@@ -42,7 +42,7 @@
   "dependencies": {
     "@sorane/core": "0.5.0",
     "@sorane/okf": "0.5.0",
-    "js-yaml": "^5.4.2",
+    "js-yaml": "^5.5.1",
     "tsx": "^4.23.15"
   },
   "optionalDependencies": {

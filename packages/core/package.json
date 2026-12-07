@@ -35,12 +35,12 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "unified": "^11.0.5",
-    "unist-util-visit": "^5.1.0"
+    "unist-util-visit": "^5.2.0"
   },
   "optionalDependencies": {
-    "@mermaid-js/mermaid-cli": "~11.17.0",
+    "@mermaid-js/mermaid-cli": "~12.2.0",
     "@sorane/font": "0.5.0",
     "@sorane/search": "0.5.0",
-    "mermaid": "~12.0.0"
+    "mermaid": "~12.4.1"
   }
 }

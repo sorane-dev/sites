@@ -88,7 +88,7 @@ export interface DiagramsConfig {
 
 export const DEFAULT_DIAGRAMS_CONFIG: Required<DiagramsConfig> = {
   enabled: false,
-  mermaid: { mode: "client", version: "~12.0.0", mmdc: "mmdc" },
+  mermaid: { mode: "client", version: "~12.4.1", mmdc: "mmdc" },
 };
 
 import type { BuildOutputsConfig, PresetLayer } from "./presets.ts";
