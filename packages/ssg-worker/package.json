@@ -10,5 +10,5 @@
     "types": "wrangler types --env-interface SoraneBuildEnv worker-configuration.d.ts",
     "check": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": { "@sorane/core": "0.5.0", "@sorane/okf": "0.5.0" }
+  "dependencies": { "@sorane/core": "0.6.0", "@sorane/okf": "0.6.0" }
 }

@@ -6,6 +6,9 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ### Added
 
+- **Design systems shared with soraneDocs** — `design_system` loads project-local `DesignSystems/<name>/tokens.yaml` and applies colors, typography and spacing in a versioned stylesheet.
+- **FAQ site starter** — the public FAQ pages can emit CSV and JSON from the same answers. The release check installs the npm tarballs in a fresh site and verifies an FAQ revision in HTML, search, CSV, JSON and OKFC.
+
 - **Experimental native WebMCP** — `search.webmcp: true` exposes `search_site`; an object can independently opt in to `read_page`, dataset metadata, OKFC pack discovery and contact draft preparation. Search shares the human UI's ranking, tags/language/date filters and normalized width/kana matching. Content tools project the public Knowledge IR; full bodies require explicit opt-in. Contact preparation preserves existing text by default and requires manual submission. Native Chromium E2E covers workflows, cancellation, offline reload, subpath URLs, publication gates and fallback. Cache versions include all runtime and data contents.
 - **Homebrew + GHCR distribution** — Homebrew formula and an amd64/arm64 container release workflow with registry provenance.
 - **Unified knowledge index (U0–U4) + OKFC hybrid** — shared chunking + Knowledge IR; OKFC pack with optional `vec_chunks`; `embedKnowledgeIr` by `text_hash`; search index via IR; **`sorane search` prefers `dist/okf/site.okfc`** (`--okfc`, `--prefer-index`); hybrid RRF when OKFC has vectors + model (`queryOkfcHybrid`). Config: `build.knowledge.embeddings: off \| auto \| on`. Design: `design/knowledge-index-unified.md`.

@@ -1,16 +1,16 @@
 {
   "name": "@sorane/search",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "FTS search indexing for sorane sites",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masanork/sorane.git",
+    "url": "git+https://github.com/sorane-dev/sites.git",
     "directory": "packages/search"
   },
-  "homepage": "https://ssg.sorane.dev",
-  "bugs": "https://github.com/masanork/sorane/issues",
+  "homepage": "https://sorane.dev/sites",
+  "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
     "src",
     "assets",
@@ -26,7 +26,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "0.5.0",
+    "@sorane/okf": "0.6.0",
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {

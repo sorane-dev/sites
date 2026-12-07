@@ -1,15 +1,15 @@
 {
   "name": "sorane",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "OKF-native static site generator (TypeScript)",
   "private": true,
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masanork/sorane.git"
+    "url": "git+https://github.com/sorane-dev/sites.git"
   },
-  "homepage": "https://ssg.sorane.dev",
-  "bugs": "https://github.com/masanork/sorane/issues",
+  "homepage": "https://sorane.dev/sites",
+  "bugs": "https://github.com/sorane-dev/sites/issues",
   "workspaces": [
     "packages/*"
   ],
