@@ -64,6 +64,12 @@ jobs:
       - name: Test with coverage gate
         run: npm run test:coverage
 
+      - name: Measure search package coverage
+        run: npm run test:coverage:search
+
+      - name: Verify the FAQ site installed from npm tarballs
+        run: npm run test:packed-faq
+
       - name: Upload coverage artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,6 +78,7 @@ jobs:
           path: |
             coverage/lcov.info
             coverage/coverage-summary.json
+            coverage-search/coverage-summary.json
           if-no-files-found: ignore
 
   project-stats:

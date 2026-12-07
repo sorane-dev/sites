@@ -1,16 +1,16 @@
 {
   "name": "@sorane/font",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Per-page WOFF2 font subsetting for sorane (bunsen WASM)",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masanork/sorane.git",
+    "url": "git+https://github.com/sorane-dev/sites.git",
     "directory": "packages/font"
   },
-  "homepage": "https://ssg.sorane.dev",
-  "bugs": "https://github.com/masanork/sorane/issues",
+  "homepage": "https://sorane.dev/sites",
+  "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
     "src",
     "wasm"

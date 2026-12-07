@@ -87,11 +87,24 @@ build:
     feed: true
     sitemap: true
     robots: true
+    faq_data: true        # data/faq.json と data/faq.csv（明示的に有効化）
 ```
 
-未指定のキーは lite 既定（`feed` / `sitemap` / `robots` のみ on）です。`preset: okf-site` は上表のフル出力をまとめて有効にします。
+未指定のキーは lite 既定（`feed` / `sitemap` / `robots` のみ on）です。`preset: okf-site` は `faq_data` を除く上表の出力をまとめて有効にします。
+
+`faq_data: true` で、公開する `type: faq` の質問と回答をCSVとJSONに出力します。URLには、原稿の質問見出しで指定した `{#id}` があれば含めます。下書き表示を有効にしたビルドやプレビューでは生成しません。
 
 `okfc: true` のとき、公開 concept を共有・配布用の **OKF Container Format**（OKFC）SQLite パックにします（概念 id は `{type}/{slug}`、本文 **FTS5**、見出しチャンク）。これは `sorane index` が管理するローカル作業 DB `.sorane/index.db` とは別の出力です。`better-sqlite3` が無い場合は警告してスキップします。
+
+### デザインシステム
+
+```yaml
+design_system: service-guide
+```
+
+サイト直下の `DesignSystems/service-guide/tokens.yaml` を読み込みます。同じファイルをsoraneDocsの原稿フォルダーでも使えます。Sitesでは文字色・リンク色・背景色・フォーカス色、書体、見出しと本文の文字サイズ・行高・段落余白をCSSに反映します。単位のないサイズはDocsと同じくポイントとして解釈し、Webでは `rem` に変換します。指定したトークンが見つからない場合や値が不正な場合は、検証とビルドでエラーを返します。
+
+[FAQサイトの構成例](https://github.com/sorane-dev/sites/tree/main/examples/faq-site)では、フォーム、検索、CSV・JSONとFAQ用のOKFCを同じサイトから生成します。
 
 ### `build.okfc`（まとまり単位・registry）
 

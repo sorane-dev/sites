@@ -1,16 +1,16 @@
 {
   "name": "@sorane/cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "OKF-native static site generator CLI",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masanork/sorane.git",
+    "url": "git+https://github.com/sorane-dev/sites.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://ssg.sorane.dev",
-  "bugs": "https://github.com/masanork/sorane/issues",
+  "homepage": "https://sorane.dev/sites",
+  "bugs": "https://github.com/sorane-dev/sites/issues",
   "keywords": [
     "ssg",
     "static-site-generator",
@@ -40,12 +40,12 @@
   },
   "prepublishOnly": "cd ../.. && npm run typecheck && npm test",
   "dependencies": {
-    "@sorane/core": "0.5.0",
-    "@sorane/okf": "0.5.0",
-    "js-yaml": "^5.4.2",
+    "@sorane/core": "0.6.0",
+    "@sorane/okf": "0.6.0",
+    "js-yaml": "^5.5.1",
     "tsx": "^4.23.15"
   },
   "optionalDependencies": {
-    "@sorane/search": "0.5.0"
+    "@sorane/search": "0.6.0"
   }
 }

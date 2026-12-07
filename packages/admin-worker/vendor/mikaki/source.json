@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/masanork/mikaki",
-  "commit": "a639defb797f81cd3c6dd520ed5b2050ccda54ee",
+  "commit": "7da23d235f1353dcdffb7d3b9b16c223d475d5c6",
   "path": "crates/helpdesk-rp/oidc.ts",
-  "sha256": "8e6a924c24a1d24f16c4f19ae7a023185d138052ee2e7a5100d590445dcffc73",
+  "sha256": "571187328bb79c698979953d77b279bd09dfc4bf1f9e9985acc4d363c70362b2",
   "license": "MIT",
   "modifications": []
 }

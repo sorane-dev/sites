@@ -48,6 +48,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Verify the FAQ site installed from npm tarballs
+        run: npm run test:packed-faq
+
       - name: CBOM drift gate
         run: npm run cbom-check
 

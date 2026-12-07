@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+
+const repo = fileURLToPath(new URL("../", import.meta.url));
+const root = mkdtempSync(join(tmpdir(), "sorane-packed-faq-"));
+const fixture = join(root, "site");
+const npmScript = process.env.npm_execpath;
+const npm = (args: string[], cwd: string) =>
+  execFileSync(npmScript ? process.execPath : "npm", npmScript ? [npmScript, ...args] : args, {
+    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"],
+  });
+
+try {
+  cpSync(resolve(repo, "examples/faq-site"), fixture, {
+    recursive: true,
+    filter: (path) => !["dist", ".sorane", "node_modules"].includes(path.split(/[\\/]/).pop() ?? ""),
+  });
+  writeFileSync(join(fixture, "package.json"), '{"private":true}\n');
+  const tarballs = ["font", "okf", "search", "core", "cli"].map((name) => {
+    const [result] = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "-w", `@sorane/${name}`,
+      "--pack-destination", root], repo)) as [{ filename: string }];
+    return join(root, result.filename);
+  });
+  npm(["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], fixture);
+
+  const cliPath = join(fixture, "node_modules/@sorane/cli/bin/sorane.mjs");
+  const cli = (...args: string[]) => execFileSync(process.execPath, [cliPath, ...args], { cwd: fixture, encoding: "utf8" });
+  const output = (path: string) => readFileSync(join(fixture, "dist", path), "utf8");
+  function build() {
+    cli("validate");
+    cli("index");
+    cli("build", "--clean");
+  }
+  function verify(answer: string) {
+    const stylesheet = output("faq.html").match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
+    assert.ok(stylesheet, "FAQ links to the compiled design tokens");
+    assert.match(output(stylesheet), /--link: #164a8a;/);
+    assert.match(output("contact.html"), /data-sorane-contact\b[^>]*action="\/_contact"/);
+    assert.ok(output("faq.html").includes(answer), "FAQ page contains the current answer");
+    assert.ok(output("assets/search-index.json").includes(answer), "search index contains the current answer");
+    assert.ok(output("data/faq.csv").includes(answer), "CSV contains the current answer");
+    const data = JSON.parse(output("data/faq.json"));
+    assert.equal(data.entries.length, 1);
+    assert.equal(data.entries[0].answer, answer);
+    assert.equal(data.entries[0].url, "https://guide.example/faq.html#opening");
+    const pack = new DatabaseSync(join(fixture, "dist/okf/units/faq.okfc"), { readOnly: true });
+    try {
+      const tables = pack.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all();
+      assert.ok(tables.some(({ name }) => name === "chunks"), "FAQ OKFC exposes its chunks");
+      assert.ok(pack.prepare("SELECT * FROM chunks").all().some((chunk) =>
+        Object.values(chunk).some((value) => typeof value === "string" && value.includes(answer))),
+      "FAQ OKFC contains the current answer");
+    } finally {
+      pack.close();
+    }
+    return data.version;
+  }
+  build();
+  const original = "窓口は平日の午前9時から受付します。";
+  const first = verify(original);
+  const revision = "窓口は平日の午前10時から受付します。";
+  const source = join(fixture, "content/faq.md");
+  writeFileSync(source, readFileSync(source, "utf8").replace(original, revision));
+  build();
+  assert.notEqual(verify(revision), first, "an FAQ revision changes the data version");
+  assert.ok(!output("assets/search-index.json").includes(original), "search omits the superseded answer");
+  console.log("Installed workspace tarballs: design tokens, contact form, and FAQ revisions verified through HTML, search, CSV, JSON and OKFC.");
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
