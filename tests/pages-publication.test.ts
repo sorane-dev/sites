@@ -202,6 +202,13 @@ test("only the reviewed Cloudflare JavaScript Detection bootstrap is excluded fr
   assert.equal(withoutPagesTransforms(FORM + jsd), FORM);
   const varied = jsd.replace("0123456789abcdef", "fedcba9876543210").replace("MTcwMDAwMDAwMA==", "MTc5MTgxMTc0MA==");
   assert.equal(withoutPagesTransforms(FORM + varied), FORM);
+  const jsdWithRay = readFileSync(new URL("./fixtures/cloudflare-js-detection-with-ray-url.html", import.meta.url), "utf8").trim();
+  const variedWithRay = jsdWithRay.replaceAll("0123456789abcdef", "fedcba9876543210").replace("MTcwMDAwMDAwMA==", "MTc5MTgxMTc0MA==");
+  assert.equal(withoutPagesTransforms(FORM + variedWithRay), FORM);
+  const mismatchedRay = variedWithRay.replace("?ray=fedcba9876543210", "?ray=0123456789abcdef");
+  assert.equal(withoutPagesTransforms(FORM + mismatchedRay), FORM + mismatchedRay);
+  const extraCode = variedWithRay.replace("</script>", "alert('extra code');</script>");
+  assert.equal(withoutPagesTransforms(FORM + extraCode), FORM + extraCode);
   const modified = jsd.replace("</script>", "alert('extra code');</script>");
   assert.equal(withoutPagesTransforms(FORM + modified), FORM + modified, "additional code cannot be hidden by a Cloudflare marker");
   const unrelated = "<script>window.__CF$cv$params={};alert('not a reviewed bootstrap')</script>";

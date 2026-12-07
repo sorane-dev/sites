@@ -38,9 +38,13 @@ export function withoutPagesTransforms(html: string) {
     // Bot Management adds this reviewed bootstrap on custom domains, with a
     // fresh ray and timestamp. Pin its entire remaining source: a script that
     // merely mentions Cloudflare, or contains extra code, must still fail.
-    const canonical = script.replace(/window\.__CF\$cv\$params=\{r:'[a-f0-9]{16}',t:'[A-Za-z0-9+/=]+'\};/g,
-      () => "window.__CF$cv$params={r:'RAY',t:'TIME'};");
-    return digest(canonical) === "016660f3823e7f69cbe84c7b6e6e3219103232ab0ac3cf4094bb7a48cfffef36" ? "" : script;
+    const params = /window\.__CF\$cv\$params=\{r:'([a-f0-9]{16})',t:'[A-Za-z0-9+/=]+'\};/.exec(script);
+    if (!params) return script;
+    const canonical = script.replace(params[0], "window.__CF$cv$params={r:'RAY',t:'TIME'};");
+    if (digest(canonical) === "016660f3823e7f69cbe84c7b6e6e3219103232ab0ac3cf4094bb7a48cfffef36") return "";
+    // The newer bootstrap also incorporates the same ray ID in the script URL.
+    const withRayUrl = canonical.replace(`?ray=${params[1]}`, "?ray=RAY");
+    return digest(withRayUrl) === "69dd8893936a4d122ab9539efcddaa035fe04cda961ccc480c7a2a75b6d07d64" ? "" : script;
   });
 }
 
