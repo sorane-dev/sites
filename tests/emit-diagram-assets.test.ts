@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
@@ -38,6 +39,9 @@ describe("contentHasMermaidFences", () => {
 
 describe("emitDiagramAssets", () => {
   test("有効時は loader と mermaid dist をコピーする", () => {
+    const require = createRequire(new URL("../packages/core/package.json", import.meta.url));
+    const { version } = require("mermaid/package.json") as { version: string };
+    const mermaidDir = `mermaid-${version}`;
     const tmp = mkdtempSync(join(tmpdir(), "sorane-emit-diag-"));
     const outDir = join(tmp, "dist");
     try {
@@ -48,13 +52,14 @@ describe("emitDiagramAssets", () => {
         contentHasMermaid: true,
       });
       expect(result.copied).toBe(true);
-      expect(result.version).toBe("12.0.0");
-      const loader = join(outDir, "assets", "diagrams", "sorane-mermaid-loader.mjs");
+      expect(result.version).toBe(version);
+      const assetsDir = join(outDir, "assets", "diagrams");
+      const loader = join(assetsDir, "sorane-mermaid-loader.mjs");
       expect(existsSync(loader)).toBe(true);
       const body = readFileSync(loader, "utf8");
       expect(body).toContain("import.meta.url");
-      expect(body).toContain("mermaid-12.0.0");
-      expect(existsSync(join(outDir, "assets", "diagrams", "mermaid-12.0.0"))).toBe(true);
+      expect(body).toContain(`${mermaidDir}/mermaid.esm.min.mjs`);
+      expect(existsSync(join(assetsDir, mermaidDir, "mermaid.esm.min.mjs"))).toBe(true);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

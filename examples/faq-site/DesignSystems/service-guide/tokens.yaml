@@ -1,0 +1,20 @@
+name: service-guide
+colors:
+  primary: "#164a8a"
+  surface: "#ffffff"
+  text: "#202932"
+  text_muted: "#46536a"
+  link: "#164a8a"
+  visited_link: "#623879"
+typography:
+  font_family: Noto Sans JP
+  heading_font_family: Noto Sans JP
+  sizes:
+    body: 12
+    h1: 24
+    h2: 18
+  line_height: 1.65
+spacing:
+  paragraph_after: 8
+  heading_before: 18
+  heading_after: 8

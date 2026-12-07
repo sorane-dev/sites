@@ -77,7 +77,8 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   const automatic=add({...files,"content/hello.md":markdown('0.1','Push-triggered proposal')});
   const refusedPush=add({...files,"content/hello.md":markdown('0.1','Refused push')});
   const rollbackPush=add({...files,"content/hello.md":markdown('0.1','Rollback push')});
-  const nativeContact=add({...files,"sorane.yaml":"site:\n  title: Native contact\n  contact:\n    page: contact.html\n    form:\n      enabled: true\n",
+  const nativeContact=add({...files,"sorane.yaml":"design_system: guide\nsite:\n  title: Native contact\n  contact:\n    page: contact.html\n    form:\n      enabled: true\n",
+    "DesignSystems/guide/tokens.yaml":"colors:\n  link: '#164a8a'\n",
     "content/contact.md":markdown('0.1','Native inquiry')});
   const sourceScript=`import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
     const commits=${JSON.stringify(commits)};
@@ -348,7 +349,11 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     assert.equal((await send()).status,404);
     const preview=await owner.post(`/api/sites/alpha/proposals/${proposal}/preview`,{}),ticket=await preview.json() as {url:string};
     const page=await publicWorker.fetch(ticket.url+'contact.html');assert.equal(page.status,200);
-    assert.match(await page.text(),/data-sorane-contact/);
+    const previewHtml=await page.text();
+    assert.match(previewHtml,/data-sorane-contact/);
+    const stylesheet=previewHtml.match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
+    assert.ok(stylesheet);
+    assert.match(await (await publicWorker.fetch(ticket.url+stylesheet)).text(),/--link: #164a8a;/);
     assert.match(page.headers.get('Content-Security-Policy')!,/connect-src 'none'/);
     assert.equal((await publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{operationId:randomUUID(),revision:await revision(),commit:nativeContact,candidate:digest})).status,201);
     const live=await fetchPublic('/alpha/contact.html');assert.match(await live.text(),/action="\/alpha\/_contact"/);

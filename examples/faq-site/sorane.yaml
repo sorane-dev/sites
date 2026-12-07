@@ -1,0 +1,24 @@
+design_system: service-guide
+
+site:
+  title: 手続き案内
+  base_url: https://guide.example
+  lang: ja
+  contact:
+    page: contact.html
+    form:
+      enabled: true
+      privacy_notice: 問い合わせへの返信に入力内容を使います。
+
+build:
+  outputs:
+    faq_data: true
+    okfc: true
+  okfc:
+    site: false
+    auto_directories: false
+    units:
+      - id: faq
+        title: 手続きFAQ
+        match:
+          types: [faq]

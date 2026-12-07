@@ -9,6 +9,8 @@ export interface BuildOutputsConfig {
   readonly feed?: boolean;
   readonly sitemap?: boolean;
   readonly robots?: boolean;
+  /** Public FAQ question/answer data as CSV and JSON. Explicit opt-in. */
+  readonly faq_data?: boolean;
 }
 
 /** サイト構成プリセット。`sorane.yaml` の `preset:` で指定。 */
@@ -23,6 +25,7 @@ export interface ResolvedBuildOutputs {
   readonly feed: boolean;
   readonly sitemap: boolean;
   readonly robots: boolean;
+  readonly faq_data: boolean;
 }
 
 export const LITE_OUTPUTS: ResolvedBuildOutputs = {
@@ -34,6 +37,7 @@ export const LITE_OUTPUTS: ResolvedBuildOutputs = {
   feed: true,
   sitemap: true,
   robots: true,
+  faq_data: false,
 };
 
 export const OKF_SITE_OUTPUTS: ResolvedBuildOutputs = {
@@ -45,6 +49,7 @@ export const OKF_SITE_OUTPUTS: ResolvedBuildOutputs = {
   feed: true,
   sitemap: true,
   robots: true,
+  faq_data: false,
 };
 
 /** `mergeConfig({ preset })` に渡す部分設定（循環 import 回避のため疎型）。 */
@@ -125,6 +130,7 @@ export function resolveBuildOutputs(outputs?: BuildOutputsConfig): ResolvedBuild
     feed: outputs.feed ?? base.feed,
     sitemap: outputs.sitemap ?? base.sitemap,
     robots: outputs.robots ?? base.robots,
+    faq_data: outputs.faq_data ?? base.faq_data,
   };
 }
 

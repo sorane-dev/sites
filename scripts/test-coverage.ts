@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const configPath = fileURLToPath(new URL("../.c8rc.json", import.meta.url));
+const searchConfigPath = fileURLToPath(new URL("./search-coverage.json", import.meta.url));
 const tsxLoader = import.meta.resolve("tsx/esm");
 
 export function coverageEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -25,9 +26,9 @@ export function coverageEnvironment(base: NodeJS.ProcessEnv = process.env): Node
   return env;
 }
 
-export function verifyCoverageTransforms(directory: string, cwd: string) {
+export function verifyCoverageTransforms(directory: string, cwd: string, configFile = configPath) {
   cwd = realpathSync(cwd);
-  const config = JSON.parse(readFileSync(configPath, "utf8")) as { include: string[]; exclude: string[] };
+  const config = JSON.parse(readFileSync(configFile, "utf8")) as { include: string[]; exclude: string[] };
   const fingerprints = new Map<string, string>();
   for (const name of readdirSync(directory).filter(name => name.endsWith(".json"))) {
     const profile = JSON.parse(readFileSync(join(directory, name), "utf8"));
@@ -50,11 +51,12 @@ export function verifyCoverageTransforms(directory: string, cwd: string) {
 }
 
 export async function runCoverage(options: {
-  cwd?: string; reportsDir?: string; files?: string[]; env?: NodeJS.ProcessEnv; quiet?: boolean;
+  cwd?: string; reportsDir?: string; files?: string[]; env?: NodeJS.ProcessEnv; quiet?: boolean; configFile?: string;
 } = {}) {
   const cwd = realpathSync(options.cwd ?? process.cwd()), reportsDir = options.reportsDir ?? resolve(cwd, "coverage");
+  const configFile = options.configFile ?? configPath;
   const code = await new Promise<number>((done, reject) => {
-    const child = spawn(process.execPath, [require.resolve("c8/bin/c8.js"), "--config", configPath, "--reports-dir", reportsDir,
+    const child = spawn(process.execPath, [require.resolve("c8/bin/c8.js"), "--config", configFile, "--reports-dir", reportsDir,
       "--temp-directory", join(reportsDir, "tmp"),
       process.execPath, "--test", "--test-isolation=none", ...(options.files ?? ["tests/**/*.test.ts"])], {
       cwd, env: coverageEnvironment(options.env), stdio: options.quiet ? "ignore" : "inherit",
@@ -64,7 +66,7 @@ export async function runCoverage(options: {
   // Never merge native type-stripping offsets with tsx-generated offsets for
   // the same file. c8 otherwise selects one map depending on profile order.
   try {
-    const files = verifyCoverageTransforms(join(reportsDir, "tmp"), cwd);
+    const files = verifyCoverageTransforms(join(reportsDir, "tmp"), cwd, configFile);
     if (!options.quiet) console.log(`[coverage] Consistent TypeScript source maps: ${files} files`);
   } catch (error) {
     if (!options.quiet) console.error(`[coverage] ${error instanceof Error ? error.message : "Profile verification failed"}`);
@@ -74,5 +76,9 @@ export async function runCoverage(options: {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await runCoverage();
+  process.exitCode = await runCoverage(process.argv.includes("--search") ? {
+    configFile: searchConfigPath,
+    reportsDir: resolve("coverage-search"),
+    files: ["tests/search.test.ts", "tests/search-cmd.test.ts", "tests/search-facets.test.ts", "tests/cli-search-index.test.ts"],
+  } : {});
 }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "./_expect.ts";
 import {
   DEFAULT_CONFIG,
+  DEFAULT_DIAGRAMS_CONFIG,
   mergeConfig,
   resolvePermalink,
 } from "../packages/core/src/config.ts";
@@ -87,7 +88,7 @@ describe("mergeConfig", () => {
     });
     expect(cfg.build.diagrams?.enabled).toBe(false);
     expect(cfg.build.diagrams?.mermaid?.mode).toBe("off");
-    expect(cfg.build.diagrams?.mermaid?.version).toBe("~12.0.0");
+    expect(cfg.build.diagrams?.mermaid?.version).toBe(DEFAULT_DIAGRAMS_CONFIG.mermaid.version);
   });
 });
 
