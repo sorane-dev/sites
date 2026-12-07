@@ -41,6 +41,13 @@ test("native WebMCP draft requires consent and manual send; receipt appears in t
   await expect(page.locator('pre img')).toHaveCount(0);
   expect(await page.evaluate(()=>(window as any).injected)).toBeUndefined();
   await expect(page.locator('main')).toContainText(receipt);
+  await expect(page.getByRole("link", { name: "メールアプリで返信を作成" }))
+    .toHaveAttribute("href", /^mailto:browser@example\.test\?subject=[^&]+$/);
+  await page.getByText("公開FAQに反映する", { exact: true }).click();
+  const publicTemplate = page.getByRole("textbox", { name: "公開用Markdownのひな形" });
+  await expect(publicTemplate).toBeVisible();
+  await expect(publicTemplate).toHaveValue(/^## 質問文/);
+  await expect(publicTemplate).not.toHaveValue(/Browser visitor|example\.test|WebMCP/);
   await page.getByLabel("対応状況",{exact:true}).selectOption("in_progress");
   const saved = page.waitForResponse(r=>r.request().method()==="POST" && r.url().startsWith(ADMIN+"/api/sites/native/inquiries/"));
   await page.getByRole("button",{name:"対応状況を保存"}).click();

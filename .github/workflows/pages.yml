@@ -1,4 +1,4 @@
-name: Deploy docs site
+name: Deploy Sorane product site
 
 on:
   push:
@@ -55,17 +55,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Update supply chain status
+      - name: Check out the product site
         if: inputs.rollback_deployment == '' && inputs.sync_current != true
-        run: npm run supply-chain:status
+        uses: actions/checkout@v4
+        with:
+          repository: sorane-dev/sorane.dev
+          ref: main
+          path: portfolio
+          persist-credentials: false
 
-      - name: Build search index
+      - name: Validate and build the product site
         if: inputs.rollback_deployment == '' && inputs.sync_current != true
-        run: node packages/cli/src/main.ts index --cwd website --force
-
-      - name: Build docs site
-        if: inputs.rollback_deployment == '' && inputs.sync_current != true
-        run: node packages/cli/src/main.ts build --cwd website --clean
+        env:
+          SORANE_SITES_DIR: ${{ github.workspace }}
+        run: |
+          npm --prefix portfolio run validate
+          npm --prefix portfolio run build
 
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts
@@ -80,4 +85,5 @@ jobs:
           args=()
           if [ -n "$ROLLBACK_DEPLOYMENT" ]; then args+=(--rollback "$ROLLBACK_DEPLOYMENT"); fi
           if [ "$SYNC_CURRENT" = "true" ]; then args+=(--sync-current); fi
+          if [ "${#args[@]}" = 0 ]; then args+=(--site-dir portfolio); fi
           node scripts/deploy-pages.ts "${args[@]}"

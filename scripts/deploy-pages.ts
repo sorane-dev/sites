@@ -13,18 +13,23 @@ async function run() {
   const { values } = parseArgs({ options: {
     rollback: { type: "string" }, "sync-current": { type: "boolean", default: false },
     commit: { type: "string" },
+    "site-dir": { type: "string" },
   } });
   if (process.env.GITHUB_REF && process.env.GITHUB_REF !== "refs/heads/main") throw new Error("main_required");
   const config = JSON.parse(readFileSync("deployment/production/contact.jsonc", "utf8"));
   if (process.env.CLOUDFLARE_ACCOUNT_ID !== config.account_id) throw new Error("account_mismatch");
   const db = config.d1_databases.find((binding: { binding: string }) => binding.binding === "DB");
-  const site = loadSoraneConfig(resolve("website"));
+  const siteDir = resolve(values["site-dir"] ?? "website");
+  const site = loadSoraneConfig(siteDir);
+  const outDir = resolve(siteDir, site.build.out_dir);
   const contact = resolveContact(site);
   if ((site.site.contact?.page ?? "contact.html") !== "contact.html" || (contact && contact.endpoint !== "/_contact"))
     throw new Error("production_contact_path_changed");
-  const commit = values.commit ?? process.env.GITHUB_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const commit = values.commit ?? (values["site-dir"] ? undefined : process.env.GITHUB_SHA) ??
+    execFileSync("git", ["rev-parse", "HEAD"], { cwd: siteDir, encoding: "utf8" }).trim();
   const restoring = Boolean(values.rollback || values["sync-current"]);
-  const form = existsSync("website/dist/contact.html") ? readFileSync("website/dist/contact.html", "utf8") : "";
+  const formPath = join(outDir, "contact.html");
+  const form = existsSync(formPath) ? readFileSync(formPath, "utf8") : "";
   if (!restoring && formPresent(form) !== Boolean(contact)) throw new Error("contact_build_mismatch");
   const actor = process.env.GITHUB_RUN_ID && /^\d+$/.test(process.env.GITHUB_RUN_ID)
     ? `github-actions:${process.env.GITHUB_RUN_ID}:${process.env.GITHUB_RUN_ATTEMPT ?? "1"}` : "local-operator";
@@ -36,7 +41,7 @@ async function run() {
       // Wrangler's documented structured output identifies this upload even if
       // another deployment appears concurrently. Human log text is not parsed.
       const status = await new Promise<number | null>((done, reject) => {
-        const child = spawn(process.execPath, [resolve("node_modules/wrangler/bin/wrangler.js"), "pages", "deploy", "website/dist",
+        const child = spawn(process.execPath, [resolve("node_modules/wrangler/bin/wrangler.js"), "pages", "deploy", outDir,
           "--project-name", "sorane", "--branch", "main", "--commit-hash", commit, "--commit-dirty=false"], {
           stdio: "ignore", env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: output, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG_SANITIZE: "true" },
         });

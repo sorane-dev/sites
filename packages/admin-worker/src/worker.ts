@@ -284,12 +284,41 @@ export default {
           if (id) {
             const inquiry = await getInquiry(env,fresh,siteId,id);
             if (api) return json(env,{inquiry});
-            return inquiryPage("問い合わせの詳細",`<p><a href="/sites/${siteId}/inquiries">受信箱へ戻る</a></p><section><h2>${escape(inquiry.subject)}</h2><p>受付番号：<code>${inquiry.id}</code></p><p>受付日時：${new Date(inquiry.created_at*1000).toISOString()}</p><p>お名前：${escape(inquiry.name || "未入力")}</p><p>返信先：${escape(inquiry.email)}</p><pre>${escape(inquiry.body)}</pre><p>保存期限：${new Date(inquiry.expires_at*1000).toISOString()}</p><form method="post" action="/api/sites/${siteId}/inquiries/${id}">${formCsrf(token)}<input type="hidden" name="version" value="${inquiry.version}"><label>対応状況<select name="status" aria-label="対応状況">${Object.entries(INQUIRY_STATUSES).map(([value,label])=>`<option value="${value}"${value===inquiry.status?" selected":""}>${label}</option>`).join("")}</select></label><button>対応状況を保存</button></form></section>`);
+            const recipient = encodeURIComponent(inquiry.email).replace("%40", "@");
+            const replySubject = encodeURIComponent(`お問い合わせへの返信（受付番号 ${inquiry.id}）`);
+            return inquiryPage("問い合わせの詳細", `
+<p><a href="/sites/${siteId}/inquiries">受信箱へ戻る</a></p>
+<section>
+  <h2>${escape(inquiry.subject)}</h2>
+  <p>受付番号：<code>${inquiry.id}</code></p>
+  <p>受付日時：${new Date(inquiry.created_at * 1000).toISOString()}</p>
+  <p>お名前：${escape(inquiry.name || "未入力")}</p>
+  <p>返信先：${escape(inquiry.email)}</p>
+  <pre>${escape(inquiry.body)}</pre>
+  <p>保存期限：${new Date(inquiry.expires_at * 1000).toISOString()}</p>
+  <p><a href="mailto:${recipient}?subject=${replySubject}">メールアプリで返信を作成</a>。送信後に対応状況を更新できます。</p>
+  <form method="post" action="/api/sites/${siteId}/inquiries/${id}">
+    ${formCsrf(token)}
+    <input type="hidden" name="version" value="${inquiry.version}">
+    <label>対応状況<select name="status" aria-label="対応状況">${Object.entries(INQUIRY_STATUSES).map(([value, label]) =>
+      `<option value="${value}"${value === inquiry.status ? " selected" : ""}>${label}</option>`).join("")}</select></label>
+    <button>対応状況を保存</button>
+  </form>
+</section>
+<details>
+  <summary>公開FAQに反映する</summary>
+  <p>既存のFAQがあれば回答や検索用の言い回しを補います。質問を追加する場合は、誰にでも当てはまる形に書き直し、対象の製品・バージョンと根拠を確認してから公開用の原稿に反映します。</p>
+  <p>氏名、メールアドレス、受付番号、固有の事情は公開原稿から除きます。</p>
+  <label>公開用Markdownのひな形<textarea rows="5" readonly>## 質問文 {#question-id}
+
+対象と回答。必要に応じて公開資料へのリンクを添える。</textarea></label>
+</details>`);
+
           }
           const inbox = await listInquiries(env,fresh,siteId,url);
           if (api) return json(env,inbox);
           const filter = url.searchParams.get("status");
-          return inquiryPage("問い合わせ受信箱",`<p><a href="/sites/${siteId}">サイト管理へ戻る</a></p><p>問い合わせは受付から30日後に削除します。メール通知は行いません。</p><form method="get"><label>対応状況<select name="status" aria-label="対応状況"><option value="">すべて</option>${Object.entries(INQUIRY_STATUSES).map(([value,label])=>`<option value="${value}"${filter===value?" selected":""}>${label}</option>`).join("")}</select></label><button>絞り込む</button></form>${inbox.inquiries.length ? `<table><thead><tr><th>件名</th><th>返信先</th><th>対応状況</th></tr></thead><tbody>${inbox.inquiries.map(inquiry=>`<tr><td><a href="/sites/${siteId}/inquiries/${inquiry.id}">${escape(inquiry.subject)}</a></td><td>${escape(inquiry.email)}</td><td>${INQUIRY_STATUSES[inquiry.status]}</td></tr>`).join("")}</tbody></table>` : "<p>問い合わせはありません。</p>"}${inbox.next ? `<p><a href="?before=${inbox.next}${filter?`&amp;status=${filter}`:""}">次の25件</a></p>` : ""}`);
+          return inquiryPage("問い合わせ受信箱",`<p><a href="/sites/${siteId}">サイト管理へ戻る</a></p><p>問い合わせは受付から30日後に削除します。</p><form method="get"><label>対応状況<select name="status" aria-label="対応状況"><option value="">すべて</option>${Object.entries(INQUIRY_STATUSES).map(([value,label])=>`<option value="${value}"${filter===value?" selected":""}>${label}</option>`).join("")}</select></label><button>絞り込む</button></form>${inbox.inquiries.length ? `<table><thead><tr><th>件名</th><th>返信先</th><th>対応状況</th></tr></thead><tbody>${inbox.inquiries.map(inquiry=>`<tr><td><a href="/sites/${siteId}/inquiries/${inquiry.id}">${escape(inquiry.subject)}</a></td><td>${escape(inquiry.email)}</td><td>${INQUIRY_STATUSES[inquiry.status]}</td></tr>`).join("")}</tbody></table>` : "<p>問い合わせはありません。</p>"}${inbox.next ? `<p><a href="?before=${inbox.next}${filter?`&amp;status=${filter}`:""}">次の25件</a></p>` : ""}`);
         }
         if (api && id && request.method === "POST") {
           const value = await body(request,env);
