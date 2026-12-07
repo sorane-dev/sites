@@ -31,6 +31,7 @@ export function loadSoraneConfig(cwd: string): SoraneConfig {
 
   return mergeConfig({
     preset: presetId,
+    design_system: doc.design_system as SoraneConfig["design_system"],
     site: doc.site as SoraneConfig["site"] | undefined,
     build: doc.build as SoraneConfig["build"] | undefined,
     fonts: doc.fonts as SoraneConfig["fonts"] | undefined,

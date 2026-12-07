@@ -1,4 +1,7 @@
 import { plainTextFromHtml } from "./plain-text.ts";
+import { createHash } from "node:crypto";
+import { readDesignSystemCss } from "./design-system.ts";
+import { emitFaqData, type FaqDataEntry } from "./faq-data.ts";
 import { resolveContact, renderContactForm, contactStyleHead, CONTACT_SCRIPT, CONTACT_SCRIPT_FILE, CONTACT_CSS, CONTACT_CSS_FILE } from "./contact.ts";
 import {
   collectAllRedirectRules,
@@ -425,8 +428,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   let contactRendered = false;
   const includeDrafts = opts.includeDrafts === true;
   const previewMode = opts.preview === true;
-  const pageEmitBase = { previewMode };
   const buildOutputs = resolveBuildOutputs(config.build.outputs);
+  const designSystemCss = readDesignSystemCss(cwd, config.design_system);
+  const designSystemStylesheet = designSystemCss
+    ? `assets/design-system-${createHash("sha256").update(designSystemCss).digest("hex").slice(0, 12)}.css`
+    : undefined;
+  const pageEmitBase = { previewMode, designSystemStylesheet };
+  const faqData: FaqDataEntry[] | undefined = buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
   const okfOpts = okfValidateOptions(config);
   const contentDir = resolve(cwd, config.build.content_dir);
   const outDir = resolve(cwd, config.build.out_dir);
@@ -920,6 +928,20 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     );
 
     const updated = frontmatterString(p.concept.frontmatter, "updated");
+    if (faqData && faqJsonLdItems && faqAnswerHtmls) {
+      for (const [index, item] of faqJsonLdItems.items.entries()) {
+        if (!item.answerMarkdown.trim()) continue;
+        const anchor = item.anchorId ? `#${encodeURIComponent(item.anchorId)}` : "";
+        faqData.push({
+          page: p.concept.title,
+          question: item.question,
+          answer: plainTextFromHtml(faqAnswerHtmls[index]).trim() || item.answerMarkdown,
+          url: (canonicalUrl ?? outRel) + anchor,
+          lang: pageLang,
+          updated: updated ?? p.concept.timestamp ?? "",
+        });
+      }
+    }
     const author = frontmatterString(p.concept.frontmatter, "author");
     const pageImageRefs = collectMarkdownImageRefs({
       body: p.concept.body,
@@ -2023,6 +2045,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   } else {
     writeFileSync(join(outDir, "assets/main.css"), DEFAULT_CSS, "utf8");
   }
+  if (designSystemStylesheet) {
+    writeFileSync(join(outDir, designSystemStylesheet), designSystemCss + "\n", "utf8");
+  }
   const templatePrintCss = resolveThemeAssetFile(cwd, "print.css");
   if (templatePrintCss) {
     copyFileSync(templatePrintCss, join(outDir, "assets/print.css"));
@@ -2136,6 +2161,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     onWarning: (message) => process.stderr.write(`[sorane] ${message}\n`),
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
+  if (faqData) emitFaqData(outDir, faqData);
 
   const { rules: redirectRules } = collectAllRedirectRules(parsed, config, i18n);
   if (redirectRules.length > 0) {

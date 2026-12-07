@@ -33,6 +33,7 @@ import {
   validateRedirectFrontmatter,
 } from "./redirects.ts";
 import { validateConfigSecurity } from "./validate-config-security.ts";
+import { readDesignSystemCss } from "./design-system.ts";
 import {
   linkSchemeGateEnabled,
   linkSchemeGateSeverity,
@@ -55,6 +56,7 @@ export type ValidateFindingCategory =
   | "glossary"
   | "reference"
   | "dataset"
+  | "design_system"
   | "i18n"
   | "lang"
   | "redirect";
@@ -340,6 +342,17 @@ export function validateSiteContent(
       ok: !findings.some((x) => x.severity === "error"),
       findings,
     });
+  }
+
+  try {
+    readDesignSystemCss(cwd, config.design_system);
+  } catch (error) {
+    files.push({
+      file: "sorane.yaml",
+      ok: false,
+      findings: [findingWithSeverity("error", "design_system", error instanceof Error ? error.message : String(error))],
+    });
+    errorCount++;
   }
 
   const redirectConfigFindings = [

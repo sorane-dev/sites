@@ -24,6 +24,7 @@ export const readFileSync = guarded(fs.readFileSync,[0]);
 export const writeFileSync = guarded(fs.writeFileSync,[0]);
 export const readdirSync = guarded(fs.readdirSync,[0]);
 export const statSync = guarded(fs.statSync,[0]);
+export const realpathSync = guarded(fs.realpathSync,[0]);
 export const mkdirSync = guarded(fs.mkdirSync,[0]);
 export const rmSync = guarded(fs.rmSync,[0]);
 export const copyFileSync = guarded(fs.copyFileSync,[0,1]);

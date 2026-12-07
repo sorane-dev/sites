@@ -257,6 +257,8 @@ export interface RedirectRuleConfig {
 }
 
 export interface SoraneConfig {
+  /** A project-local DesignSystems/<name>/tokens.yaml shared with soraneDocs. */
+  readonly design_system?: string;
   readonly site: {
     readonly title: string;
     readonly description: string;
@@ -392,6 +394,7 @@ export function mergeConfig(partial: MergeConfigInput = {}): SoraneConfig {
   const buildPartial = { ...presetLayer.build, ...rest.build };
   return {
     site,
+    ...(rest.design_system !== undefined ? { design_system: rest.design_system } : {}),
     build: {
       ...DEFAULT_CONFIG.build,
       ...buildPartial,

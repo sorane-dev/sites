@@ -24,6 +24,8 @@
     "test": "node --test \"tests/**/*.test.ts\"",
     "test:coverage": "node scripts/test-coverage.ts",
     "test:coverage:lcov": "node scripts/test-coverage.ts",
+    "test:coverage:search": "node scripts/test-coverage.ts --search",
+    "test:packed-faq": "node scripts/verify-packed-faq.ts",
     "test:e2e": "playwright test",
     "test:mermaid-build": "node --test tests/mermaid-build.test.ts tests/build-mermaid-build.test.ts",
     "test:c2pa": "node --test tests/c2pa-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts",

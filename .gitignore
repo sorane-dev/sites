@@ -13,6 +13,7 @@ rust/**/target/
 .sorane/
 vendor/models/
 coverage/
+coverage-search/
 .wrangler/
 packages/*-worker/*-configuration.d.ts
 test-results/

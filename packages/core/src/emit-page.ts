@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { ParsedConcept } from "@sorane/okf";
 import { conceptToOkfMarkdown } from "@sorane/okf";
 import { buildPage } from "./ssg.ts";
+import { escapeHtml } from "./render.ts";
 import type { SoraneConfig } from "./config.ts";
 import { resolveOgImageUrl } from "./og-meta.ts";
 import { extractDescription } from "./ssg.ts";
@@ -42,6 +43,7 @@ export interface EmitPageOptions {
   readonly bodyHtml: string;
   readonly baseUrl: string;
   readonly fontCss?: string;
+  readonly designSystemStylesheet?: string;
   readonly extraHead?: string[];
   readonly isIndex?: boolean;
   readonly showArchiveNav?: boolean;
@@ -78,6 +80,9 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
   }
 
   const extraHead = [
+    ...(opts.designSystemStylesheet
+      ? [`<link rel="stylesheet" href="${escapeHtml(rootPrefix + opts.designSystemStylesheet)}">`]
+      : []),
     ...(opts.extraHead ?? []),
     ...(opts.fontCss ? [opts.fontCss] : []),
   ];
