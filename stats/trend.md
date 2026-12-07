@@ -6,37 +6,36 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-01T23:45:59.802Z |
-| Commit | `bef26cd` |
+| Timestamp | 2026-12-07T21:00:53.437Z |
+| Commit | `d9d0170` |
 | Version | `0.5.0` |
-| Packages LOC | 24,258 |
+| Packages LOC | 24,287 |
 | Test functions | 662 |
-| Total LOC | 46,417 |
+| Total LOC | 46,469 |
 | Line coverage | 90.7% |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +495 |
-| Test functions | +4 |
-| Total LOC | +804 |
-| Coverage | -0.1% |
+| Packages LOC | +29 |
+| Test functions | — |
+| Total LOC | +52 |
+| Coverage | 0.0% |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 12,908 | 24,258 | +11,350 |
-| Test functions | 470 | 662 | +192 |
-| Total LOC | 26,621 | 46,417 | +19,796 |
+| Packages LOC | 15,209 | 24,287 | +9,078 |
+| Test functions | 493 | 662 | +169 |
+| Total LOC | 29,780 | 46,469 | +16,689 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-06-21 06:24 | `2cf36bd` | 0.3.0 | 12,908 | 470 | 26,621 | 70.6 | — |
-| 2026-06-21 06:52 | `7249015` | 0.3.0 | 15,209 | 493 | 29,780 | 68.8 | +2,301 |
+| 2026-06-21 06:52 | `7249015` | 0.3.0 | 15,209 | 493 | 29,780 | 68.8 | — |
 | 2026-06-21 07:12 | `ba4aefe` | 0.3.0 | 16,447 | 525 | 31,557 | 66.4 | +1,238 |
 | 2026-06-21 07:18 | `1072e88` | 0.3.0 | 16,590 | 534 | 31,842 | 66.4 | +143 |
 | 2026-06-21 07:40 | `5a90ade` | 0.4.0 | 17,058 | 543 | 32,564 | 66.5 | +468 |
@@ -65,6 +64,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-11-25 07:25 | `019275e` | 0.5.0 | 23,390 | 654 | 45,061 | 91.0 | +418 |
 | 2026-11-25 08:36 | `4b771da` | 0.5.0 | 23,763 | 658 | 45,613 | 90.8 | +373 |
 | 2026-12-01 23:45 | `bef26cd` | 0.5.0 | 24,258 | 662 | 46,417 | 90.7 | +495 |
+| 2026-12-07 21:00 | `d9d0170` | 0.5.0 | 24,287 | 662 | 46,469 | 90.7 | +29 |
 
 ## Workspace LOC (latest)
 
@@ -73,7 +73,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | `@sorane/core` | 16,599 |
 | `@sorane/okf` | 3,333 |
 | `@sorane/search` | 1,097 |
-| `@sorane/admin-worker` | 1,040 |
+| `@sorane/admin-worker` | 1,069 |
 | `@sorane/cli` | 997 |
 | `@sorane/ssg-worker` | 519 |
 | `@sorane/public-worker` | 349 |
