@@ -1,8 +1,20 @@
 // Native WebMCP helpers. Content comes from the build's public IR projection.
 export function registerTool(tool, options) {
-  Promise.resolve().then(() => document.modelContext.registerTool(tool, options)).catch((err) => {
+  const context = document.modelContext;
+  if (typeof context?.registerTool !== "function") return;
+  const registration = Promise.resolve().then(() => context.registerTool(tool, options)).catch((err) => {
     console.warn(`[sorane] WebMCP ${tool.name} registration failed`, err);
   });
+  return registration;
+}
+
+export function registerSearchTool({ description, inputSchema, execute }) {
+  const registration = registerTool({
+    name: "search_site", description, inputSchema, execute,
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+  });
+  if (registration) document.modelContext.waitForToolsUntil?.(registration);
+  return registration;
 }
 
 function objectInput(input, keys) {
