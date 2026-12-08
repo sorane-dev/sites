@@ -1,7 +1,7 @@
 // Browser-side search (sorane SSG).
 //
 // FTS mount: <div data-search data-index=".../assets/search-index.json">
-import { registerContentTools, registerTool } from "./webmcp.mjs";
+import { registerContentTools, registerSearchTool } from "./webmcp.mjs";
 
 const TOP_K = 10;
 const MAX_RESULTS = 20;
@@ -396,8 +396,7 @@ const enabledMounts = mounts.filter(({ root }) => root.getAttribute("data-webmcp
 // One tool per document, preferring the full search UI if a theme supplies both mounts.
 const toolMount = enabledMounts.find(({ root }) => !root.classList.contains("search--header")) || enabledMounts[0];
 if (toolMount && typeof document.modelContext?.registerTool === "function") {
-  registerTool({
-    name: "search_site",
+  registerSearchTool({
     description: "Search this site's published content by keyword. Returns titles, heading URLs and excerpts, and displays the same results in the page's search UI. Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case and Japanese kana spelling.",
     inputSchema: {
       type: "object",
@@ -414,7 +413,6 @@ if (toolMount && typeof document.modelContext?.registerTool === "function") {
       required: ["query"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input, options) => toolMount.search(validateToolInput(input), options),
   });
   registerContentTools(toolMount.root);
