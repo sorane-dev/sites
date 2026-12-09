@@ -121,6 +121,7 @@ export interface PageShellOptions {
   readonly docsSidebarHtml?: string;
   readonly headerSearchHtml?: string;
   readonly ogImageUrl?: string;
+  readonly faviconUrl?: string;
   readonly emergencyBannerHtml?: string;
   readonly siteLicense?: ResolvedSiteLicense;
 }
@@ -189,6 +190,20 @@ export function buildPage(opts: PageShellOptions): string {
     `<meta property="og:type" content="${ogType}">`,
     `<meta property="og:site_name" content="${escapeHtml(opts.siteTitle)}">`,
     `<link rel="stylesheet" href="${opts.rootPrefix}assets/main.css">`,
+    ...(opts.faviconUrl && isSafeUrl(opts.faviconUrl)
+      ? [
+          `<link rel="icon" href="${escapeHtml(opts.faviconUrl)}"${
+            (() => {
+              const lower = opts.faviconUrl.split("?")[0]?.toLowerCase() ?? "";
+              return lower.endsWith(".svg")
+                ? ' type="image/svg+xml"'
+                : lower.endsWith(".png")
+                  ? ' type="image/png"'
+                  : "";
+            })()
+          }>`,
+        ]
+      : []),
     `<link rel="alternate" type="application/ld+json" href="${opts.rootPrefix}catalog.jsonld">`,
     `<link rel="help" type="text/plain" href="${opts.rootPrefix}llms.txt">`,
   );
