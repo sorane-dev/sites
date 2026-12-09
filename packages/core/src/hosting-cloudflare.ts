@@ -38,6 +38,8 @@ export const RECOMMENDED_LOGPUSH_FIELDS = [
   "ClientRequestUserAgent",
   "EdgeResponseStatus",
   "CacheCacheStatus",
+  "ClientSSLProtocol",
+  "ClientSSLCipher",
 ] as const;
 
 export interface CloudflareOpsManifest {

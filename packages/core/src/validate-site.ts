@@ -132,9 +132,13 @@ function headingSeverity(quality: SoraneConfig["build"]["quality"]): ValidateFin
 function frontmatterRecord(source: string): Record<string, unknown> {
   const { frontmatter } = extract(source);
   if (frontmatter === null || frontmatter.length === 0) return {};
-  const parsed = parseYaml(frontmatter);
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-  return parsed as Record<string, unknown>;
+  try {
+    const parsed = parseYaml(frontmatter);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return parsed as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }
 
 function profileFromSource(source: string): string | undefined {

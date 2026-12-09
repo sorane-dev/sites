@@ -1,8 +1,14 @@
-import { MAX_FILE_BYTES, safePath } from './source-limits.ts';
+import { safePath } from './source-limits.ts';
 export type ContentChange = {path:string; before:string|null; text:string|null; base64?:string};
 export type ContentDraft = {schema:1; repository:string; changes:ContentChange[]};
 export const MAX_DRAFT_REQUEST = 196608;
-export const MAX_OFFICE_DRAFT_REQUEST = 524288;
+// Fits inside D1 proposal_draft.payload CHECK(length(payload) <= 196608).
+export const MAX_OFFICE_FILE_BYTES = 131072;
+export const MAX_OFFICE_DRAFT_REQUEST = 196608;
+const MAX_ZIP_ENTRIES = 256;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 4 * 1024 * 1024;
+const MAX_ZIP_RATIO = 50;
+const MAX_RELS_BYTES = 262144;
 const SHA256 = /^[0-9a-f]{64}$/;
 export const OFFICE_EXT = /\.(docx|xlsx|pptx)$/i;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -11,15 +17,162 @@ const object = (value:unknown): value is Record<string,unknown> => !!value && ty
 function exact(value:Record<string,unknown>, keys:string[]) {
   if (Object.keys(value).length!==keys.length || Object.keys(value).some(key=>!keys.includes(key))) throw new Error('invalid_content_draft');
 }
+
+interface ZipEntryMeta {
+  readonly name: string;
+  readonly method: number;
+  readonly compressedSize: number;
+  readonly uncompressedSize: number;
+  readonly dataOffset: number;
+}
+
+function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
+  if (out.length < 22 || out[0] !== 0x50 || out[1] !== 0x4b || out[2] !== 0x03 || out[3] !== 0x04) {
+    throw new Error('invalid_content_draft');
+  }
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  const minEocd = Math.max(0, out.length - 65557);
+  let eocdOffset = -1;
+  for (let i = out.length - 22; i >= minEocd; i--) {
+    if (view.getUint32(i, true) === 0x06054b50 && view.getUint16(i + 20, true) === out.length - i - 22) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) throw new Error('invalid_content_draft');
+  const disk = view.getUint16(eocdOffset + 4, true);
+  const cdDisk = view.getUint16(eocdOffset + 6, true);
+  const entriesOnDisk = view.getUint16(eocdOffset + 8, true);
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdSize = view.getUint32(eocdOffset + 12, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  if (
+    disk !== 0 ||
+    cdDisk !== 0 ||
+    entriesOnDisk !== totalEntries ||
+    totalEntries === 0 ||
+    totalEntries > MAX_ZIP_ENTRIES ||
+    cdOffset + cdSize > eocdOffset
+  ) {
+    throw new Error('invalid_content_draft');
+  }
+
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const entries: ZipEntryMeta[] = [];
+  let cursor = cdOffset;
+  let totalUncompressed = 0;
+  for (let idx = 0; idx < totalEntries; idx++) {
+    if (cursor + 46 > cdOffset + cdSize || view.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error('invalid_content_draft');
+    }
+    const flags = view.getUint16(cursor + 8, true);
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
+    const nameLen = view.getUint16(cursor + 28, true);
+    const extraLen = view.getUint16(cursor + 30, true);
+    const commentLen = view.getUint16(cursor + 32, true);
+    const localHeaderOffset = view.getUint32(cursor + 42, true);
+    const nameStart = cursor + 46;
+    const nextCursor = nameStart + nameLen + extraLen + commentLen;
+    if (nextCursor > cdOffset + cdSize) throw new Error('invalid_content_draft');
+    // Reject encrypted entries or unsupported compression methods (only stored=0 and deflate=8)
+    if ((flags & 0x0001) !== 0 || (method !== 0 && method !== 8)) {
+      throw new Error('invalid_content_draft');
+    }
+    const name = decoder.decode(out.subarray(nameStart, nameStart + nameLen));
+    if (
+      !name ||
+      name.startsWith('/') ||
+      name.includes('\\') ||
+      name.includes('\0') ||
+      name.split('/').some((seg) => seg === '..')
+    ) {
+      throw new Error('invalid_content_draft');
+    }
+    if (/(?:^|\/)vbaProject\.bin$/i.test(name) || /\.bin$/i.test(name)) {
+      throw new Error('invalid_content_draft');
+    }
+    if (
+      uncompressedSize > MAX_ZIP_UNCOMPRESSED_BYTES ||
+      (uncompressedSize > 1024 && (compressedSize === 0 || uncompressedSize / compressedSize > MAX_ZIP_RATIO))
+    ) {
+      throw new Error('invalid_content_draft');
+    }
+    totalUncompressed += uncompressedSize;
+    if (totalUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) {
+      throw new Error('invalid_content_draft');
+    }
+    if (localHeaderOffset + 30 > cdOffset || view.getUint32(localHeaderOffset, true) !== 0x04034b50) {
+      throw new Error('invalid_content_draft');
+    }
+    const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataOffset = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    if (dataOffset + compressedSize > cdOffset) throw new Error('invalid_content_draft');
+    entries.push({ name, method, compressedSize, uncompressedSize, dataOffset });
+    cursor = nextCursor;
+  }
+  if (!entries.some((e) => e.name === '[Content_Types].xml')) {
+    throw new Error('invalid_content_draft');
+  }
+  return entries;
+}
+
+function checkRelsXml(xml: string): void {
+  if (/TargetMode\s*=\s*["']?External/i.test(xml)) {
+    throw new Error('invalid_content_draft');
+  }
+}
+
 export function decodeOfficeBase64(base64:string): Uint8Array {
   if (!base64 || base64.length % 4 !== 0 || !BASE64.test(base64)) throw new Error('invalid_content_draft');
   let raw: string;
   try { raw = atob(base64); } catch { throw new Error('invalid_content_draft'); }
-  if (raw.length < 4 || raw.length > MAX_FILE_BYTES) throw new Error('invalid_content_draft');
+  if (raw.length < 22 || raw.length > MAX_OFFICE_FILE_BYTES) throw new Error('invalid_content_draft');
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  if (out[0] !== 0x50 || out[1] !== 0x4b || out[2] !== 0x03 || out[3] !== 0x04) throw new Error('invalid_content_draft');
+  const entries = parseZipEntries(out);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  for (const entry of entries) {
+    if (entry.name.toLowerCase().endsWith('.rels') && entry.method === 0) {
+      if (entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
+      checkRelsXml(decoder.decode(out.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize)));
+    }
+  }
   return out;
+}
+
+export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> {
+  const entries = parseZipEntries(bytes);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  for (const entry of entries) {
+    if (!entry.name.toLowerCase().endsWith('.rels')) continue;
+    if (entry.uncompressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
+    const slice = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+    if (entry.method === 0) {
+      checkRelsXml(decoder.decode(slice));
+      continue;
+    }
+    const stream = new Blob([slice as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RELS_BYTES) {
+        await reader.cancel();
+        throw new Error('invalid_content_draft');
+      }
+      chunks.push(value);
+    }
+    const full = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) { full.set(c, offset); offset += c.length; }
+    checkRelsXml(decoder.decode(full));
+  }
 }
 
 /** Closed data format, shared by admission and the builder. No authority claims. */

@@ -25,7 +25,6 @@ export type PublicationPlan = {
 };
 export const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{64}$/;
-const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const formPresent = (html: string) => /<form\b[^>]*data-sorane-contact\b[^>]*action="\/_contact"/.test(html);
 // Pages injects this analytics script after the uploaded HTML has been hashed.
@@ -69,23 +68,63 @@ function validate(records: Publication[], site: string, origins: string[]) {
 export function publicationStatements(next: Publication[], actor: string, reason: string, expected?: Publication[]): Statement[] {
   if (!next.length || !actor || actor.length > 255 || !reason || reason.length > 1000 ||
     /[\x00-\x1f\x7f]/.test(actor + reason)) throw new Error("invalid_audit");
+  if (next.some((p) => /[\x00-\x1f\x7f]/.test(p.origin + p.site_id))) throw new Error("invalid_publication");
   validate(next, next[0].site_id, next.map(p => p.origin));
   if (expected) validate(expected, next[0].site_id, next.map(p => p.origin));
   // Check every origin before changing any of them. D1 executes the entire batch
   // atomically; a stale publication or revoked owner aborts the audit and pointers.
-  const guard = expected ? expected.map(p => `EXISTS(SELECT 1 FROM pages_contact_publication WHERE origin=${quote(p.origin)} AND site_id=${quote(p.site_id)} AND event_id=${quote(p.event_id)})`).join(" AND ") : "1";
+  const guardSql = expected && expected.length > 0
+    ? expected.map(() => "EXISTS(SELECT 1 FROM pages_contact_publication WHERE origin=? AND site_id=? AND event_id=?)").join(" AND ")
+    : "1";
+  const guardParams = expected && expected.length > 0
+    ? expected.flatMap((p) => [p.origin, p.site_id, p.event_id])
+    : [];
   const statements: Statement[] = [];
   for (const [index, p] of next.entries()) {
-    const owner = p.enabled === 0 ? "1" : `EXISTS(SELECT 1 FROM site_member WHERE site_id=${quote(p.site_id)} AND role='owner')`;
-    statements.push({ sql: `INSERT INTO pages_contact_event(id,site_id,origin,deployment_id,form_digest,policy_digest,enabled,actor,reason,created_at)
-VALUES(${quote(p.event_id)},${quote(p.site_id)},${quote(p.origin)},${quote(p.deployment_id)},${quote(p.form_digest)},${quote(p.policy_digest)},${p.enabled},${quote(actor)},${quote(reason)},
-CASE WHEN ${owner} AND ${index === 0 ? guard : "1"} THEN unixepoch() ELSE NULL END)` });
-    statements.push({ sql: `INSERT INTO pages_contact_publication(origin,site_id,event_id,deployment_id,form_digest,policy_digest,enabled,published_at)
-VALUES(${quote(p.origin)},${quote(p.site_id)},${quote(p.event_id)},${quote(p.deployment_id)},${quote(p.form_digest)},${quote(p.policy_digest)},${p.enabled},unixepoch())
+    const owner = p.enabled === 0 ? "1" : "EXISTS(SELECT 1 FROM site_member WHERE site_id=? AND role='owner')";
+    const ownerParams = p.enabled === 0 ? [] : [p.site_id];
+    const rowGuardSql = index === 0 ? guardSql : "1";
+    const rowGuardParams = index === 0 ? guardParams : [];
+    statements.push({
+      sql: `INSERT INTO pages_contact_event(id,site_id,origin,deployment_id,form_digest,policy_digest,enabled,actor,reason,created_at)
+VALUES(?,?,?,?,?,?,?,?,?,
+CASE WHEN ${owner} AND ${rowGuardSql} THEN unixepoch() ELSE NULL END)`,
+      params: [p.event_id, p.site_id, p.origin, p.deployment_id, p.form_digest, p.policy_digest, p.enabled, actor, reason, ...ownerParams, ...rowGuardParams],
+    });
+    statements.push({
+      sql: `INSERT INTO pages_contact_publication(origin,site_id,event_id,deployment_id,form_digest,policy_digest,enabled,published_at)
+VALUES(?,?,?,?,?,?,?,unixepoch())
 ON CONFLICT(origin) DO UPDATE SET site_id=excluded.site_id,event_id=excluded.event_id,deployment_id=excluded.deployment_id,
-form_digest=excluded.form_digest,policy_digest=excluded.policy_digest,enabled=excluded.enabled,published_at=excluded.published_at` });
+form_digest=excluded.form_digest,policy_digest=excluded.policy_digest,enabled=excluded.enabled,published_at=excluded.published_at`,
+      params: [p.origin, p.site_id, p.event_id, p.deployment_id, p.form_digest, p.policy_digest, p.enabled],
+    });
   }
   return statements;
+}
+
+/**
+ * Formats a parameterized Statement as self-contained SQL strictly for CLI
+ * scripts that emit statements for manual `wrangler d1 execute`.
+ */
+export function formatStatementForCli(stmt: Statement): string {
+  const params = stmt.params ?? [];
+  const placeholderCount = (stmt.sql.match(/\?/g) ?? []).length;
+  if (placeholderCount !== params.length) {
+    throw new Error("statement_parameter_count_mismatch");
+  }
+  let idx = 0;
+  return stmt.sql.replace(/\?/g, () => {
+    const val = params[idx++];
+    if (typeof val === "number") {
+      if (!Number.isInteger(val)) throw new Error("invalid_sql_number");
+      return String(val);
+    }
+    if (typeof val === "string") {
+      if (/[\x00-\x1f\x7f]/.test(val)) throw new Error("invalid_sql_string");
+      return `'${val.replaceAll("'", "''")}'`;
+    }
+    throw new Error("unsupported_sql_parameter");
+  });
 }
 
 function production(d: Deployment) {

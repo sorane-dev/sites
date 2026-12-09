@@ -102,11 +102,17 @@ export function resolveOkfcPackPlans(
   for (const unit of okfc.units) {
     const id = unit.id.trim();
     if (!id || usedIds.has(id)) continue;
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) {
+      throw new Error(`invalid okfc unit id: ${id}`);
+    }
     const concepts = eligible
       .filter((e) => matchesUnit(e, unit))
       .map((e) => ({ concept: e.concept, slug: e.slug }));
     if (concepts.length === 0) continue;
     const outRel = (unit.out ?? `${okfc.units_dir}/${id}.okfc`).replace(/\\/g, "/");
+    if (outRel.startsWith("/") || outRel.split("/").some((s) => s === "..")) {
+      throw new Error(`invalid okfc unit output path: ${outRel}`);
+    }
     if (usedOut.has(outRel)) continue;
     usedIds.add(id);
     usedOut.add(outRel);

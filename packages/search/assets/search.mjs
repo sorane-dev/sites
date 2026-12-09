@@ -265,7 +265,9 @@ function setup(root) {
       setStatus(labels.searching);
       const results = ftsSearch(idx, query, type, source, limit, extra).map(({ chunk, score }) => {
         const url = new URL(chunk.url || chunk.source.replace(/\.md$/i, ".html"), siteUrl);
-        if (url.origin !== siteUrl.origin) throw new Error("invalid search result URL");
+        if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== siteUrl.origin) {
+          throw new Error("invalid search result URL");
+        }
         if (chunk.heading_slug) url.hash = chunk.heading_slug;
         return {
           title: chunk.title || chunk.source,

@@ -1,8 +1,23 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { CONTACT_LIMITS, CONTACT_RETENTION_SECONDS } from "../../core/src/contact.ts";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+
+function normalizeClientIp(raw: string): string {
+  const ip = raw.trim().split("%")[0] ?? "";
+  if (!ip.includes(":")) return ip;
+  const sides = ip.toLowerCase().split("::");
+  if (sides.length > 2) return ip;
+  const parse = (s: string) => s ? s.split(":").map((p) => Number.parseInt(p, 16)) : [];
+  const left = parse(sides[0]!);
+  const right = sides.length === 2 ? parse(sides[1]!) : [];
+  if (left.some((n) => !Number.isFinite(n)) || right.some((n) => !Number.isFinite(n))) return ip;
+  const missing = sides.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0 || (sides.length === 1 && left.length !== 8)) return ip;
+  const groups = [...left, ...Array<number>(missing).fill(0), ...right];
+  return `${groups.slice(0, 4).map((g) => g.toString(16)).join(":")}::/64`;
+}
 const MAX_REQUEST = 100000;
 class InputError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 function reject(status: number, reason: string): never { throw new InputError(status, reason); }
@@ -30,8 +45,16 @@ async function input(request: Request) {
     if (type === "application/json") value = JSON.parse(text);
     else {
       const fields = new URLSearchParams(text);
-      if ([...fields.keys()].some((key) => fields.getAll(key).length !== 1)) reject(400,"duplicate_field");
-      value = Object.fromEntries(fields);
+      const seen = new Set<string>();
+      const entries: Record<string, string> = Object.create(null);
+      let count = 0;
+      for (const [k, v] of fields) {
+        if (++count > 16) reject(400, "invalid_input");
+        if (seen.has(k)) reject(400, "duplicate_field");
+        seen.add(k);
+        entries[k] = v;
+      }
+      value = entries;
     }
   } catch (error) { if (error instanceof InputError) throw error; reject(400,"invalid_input"); }
   if (!value || typeof value !== "object" || Array.isArray(value) ||
@@ -55,7 +78,12 @@ async function input(request: Request) {
 }
 
 function response(request: Request, status: number, receipt?: string, reason?: string): Response {
-  const headers = new Headers({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
+  const headers = new Headers({
+    "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+    "Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff",
+    "X-Frame-Options":"DENY",
+    "Referrer-Policy":"no-referrer",
     "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Robots-Tag":"noindex, nofollow"});
   if (status === 429) headers.set("Retry-After", String(3600 - Math.floor(Date.now()/1000)%3600));
@@ -71,7 +99,7 @@ function response(request: Request, status: number, receipt?: string, reason?: s
 }
 
 /** Called only after the published, content-addressed manifest opts in. */
-export async function receiveContact(request: Request, env: {DB:D1Database;PUBLIC_ORIGIN:string}, site: string, candidate: string,
+export async function receiveContact(request: Request, env: {DB:D1Database;PUBLIC_ORIGIN:string;CONTACT_IP_PEPPER?:string}, site: string, candidate: string,
   source: "worker" | "pages" = "worker", onAccepted?: (receipt:string)=>void): Promise<Response> {
   try {
     if (request.headers.get("Origin") !== env.PUBLIC_ORIGIN ||
@@ -88,7 +116,10 @@ export async function receiveContact(request: Request, env: {DB:D1Database;PUBLI
     await db.prepare("INSERT OR IGNORE INTO contact_window(site_id,hour,salt) VALUES(?,?,?)").bind(site,hour,crypto.randomUUID()).run();
     const salt = await db.prepare("SELECT salt FROM contact_window WHERE site_id=? AND hour=?").bind(site,hour).first<string>("salt");
     // Only the salted, hourly hash is stored. Never retain or log raw client IPs.
-    const client = digest(`${salt}:${request.headers.get("CF-Connecting-IP") ?? "unknown"}`);
+    const clientIp = normalizeClientIp(request.headers.get("CF-Connecting-IP") ?? "unknown");
+    const client = env.CONTACT_IP_PEPPER
+      ? createHmac("sha384", env.CONTACT_IP_PEPPER).update(`${hour}:${salt}:${clientIp}`).digest("hex")
+      : digest(`${salt}:${clientIp}`);
     const id = crypto.randomUUID();
     const batch = await db.batch([
       db.prepare(`INSERT INTO contact_attempt(id,site_id,hour,client_hash) SELECT ?,?,?,?

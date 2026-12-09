@@ -25,17 +25,17 @@ export interface RenderHtmlOpts {
   readonly sanitize: 'strict';
 }
 
-export function pandocToHtml(doc: Doc, _opts: RenderHtmlOpts): string {
-  return renderBlocks(doc.blocks);
+export function pandocToHtml(doc: Doc, opts: RenderHtmlOpts): string {
+  return renderBlocks(doc.blocks, opts);
 }
 
-function renderBlocks(blocks: readonly Block[]): string {
+function renderBlocks(blocks: readonly Block[], opts?: RenderHtmlOpts): string {
   let out = '';
-  for (const b of blocks) out += renderBlock(b);
+  for (const b of blocks) out += renderBlock(b, opts);
   return out;
 }
 
-function renderBlock(block: Block): string {
+function renderBlock(block: Block, opts?: RenderHtmlOpts): string {
   switch (block.t) {
     case 'Plain':
       return renderInlines(block.c);
@@ -49,28 +49,28 @@ function renderBlock(block: Block): string {
     case 'CodeBlock':
       return renderCodeBlock(block.c[0], block.c[1]);
     case 'RawBlock':
-      return renderRawBlock(block.c[0], block.c[1]);
+      return renderRawBlock(block.c[0], block.c[1], opts);
     case 'BlockQuote':
-      return `<blockquote>\n${renderBlocks(block.c)}</blockquote>\n`;
+      return `<blockquote>\n${renderBlocks(block.c, opts)}</blockquote>\n`;
     case 'OrderedList': {
       const [[start], items] = block.c;
       const startAttr = start === 1 ? '' : ` start="${start}"`;
-      return `<ol${startAttr}>\n${renderListItems(items)}</ol>\n`;
+      return `<ol${startAttr}>\n${renderListItems(items, opts)}</ol>\n`;
     }
     case 'BulletList':
-      return `<ul>\n${renderListItems(block.c)}</ul>\n`;
+      return `<ul>\n${renderListItems(block.c, opts)}</ul>\n`;
     case 'DefinitionList': {
       let html = '<dl>\n';
       for (const [term, defs] of block.c) {
         html += `<dt>${renderInlines(term)}</dt>\n`;
-        for (const def of defs) html += `<dd>\n${renderBlocks(def)}</dd>\n`;
+        for (const def of defs) html += `<dd>\n${renderBlocks(def, opts)}</dd>\n`;
       }
       return html + '</dl>\n';
     }
     case 'HorizontalRule':
       return '<hr>\n';
     case 'Div':
-      return `<div${renderAttr(block.c[0])}>\n${renderBlocks(block.c[1])}</div>\n`;
+      return `<div${renderAttr(block.c[0])}>\n${renderBlocks(block.c[1], opts)}</div>\n`;
     case 'LineBlock': {
       const lines = block.c.map((line) => renderInlines(line));
       return `<p>${lines.join('<br>\n')}</p>\n`;
@@ -171,10 +171,10 @@ function renderTableCell(cell: TableCell, isHeader: boolean): string {
   return `<${tag}>${inner}</${tag}>`;
 }
 
-function renderListItems(items: readonly (readonly Block[])[]): string {
+function renderListItems(items: readonly (readonly Block[])[], opts?: RenderHtmlOpts): string {
   let html = '';
   for (const blocks of items) {
-    html += `<li>${renderListItemBody(blocks)}</li>\n`;
+    html += `<li>${renderListItemBody(blocks, opts)}</li>\n`;
   }
   return html;
 }
@@ -187,13 +187,13 @@ function renderListItems(items: readonly (readonly Block[])[]): string {
  *   ただし最初の子が Plain の場合は最初だけ tight 風 (`<li>a\n<ul>...</ul>\n</li>`) にする
  *   (rehype-stringify の挙動に揃える)
  */
-function renderListItemBody(blocks: readonly Block[]): string {
+function renderListItemBody(blocks: readonly Block[], opts?: RenderHtmlOpts): string {
   if (blocks.length === 0) return '';
   if (blocks.length === 1) {
     const only = blocks[0]!;
     if (only.t === 'Plain') return renderInlines(only.c);
     if (only.t === 'Para') return `\n<p>${renderInlines(only.c)}</p>\n`;
-    return `\n${renderBlock(only)}`;
+    return `\n${renderBlock(only, opts)}`;
   }
   let html = '';
   let firstPlainEmitted = false;
@@ -204,7 +204,7 @@ function renderListItemBody(blocks: readonly Block[]): string {
       firstPlainEmitted = true;
       continue;
     }
-    html += renderBlock(b);
+    html += renderBlock(b, opts);
   }
   return firstPlainEmitted ? html : `\n${html}`;
 }
@@ -220,12 +220,12 @@ function renderCodeBlock(attr: Attr, value: string): string {
     ? ` data-sorane-alt="${escapeAttr(altKv[1])}"`
     : '';
   if (isDiagram) {
-    const diagramLang = classes.find((c) => DIAGRAM_LANGS.has(c)) ?? lang;
-    return `<pre${preAttrs}><code class="language-${diagramLang}">${escapeText(value)}</code></pre>\n`;
+    const diagramLang = classes.find((c) => DIAGRAM_LANGS.has(c)) ?? lang ?? '';
+    return `<pre${preAttrs}><code class="language-${escapeAttr(diagramLang)}">${escapeText(value)}</code></pre>\n`;
   }
   const codeClass =
     typeof lang === 'string' && lang.length > 0
-      ? ` class="language-${lang}"`
+      ? ` class="language-${escapeAttr(lang)}"`
       : '';
   return `<pre><code${codeClass}>${escapeText(value)}\n</code></pre>\n`;
 }
@@ -250,7 +250,12 @@ const SAFE_BLOCK_TAGS = new Set([
   'pre',
 ]);
 
-function renderRawBlock(format: string, content: string): string {
+const STRICT_RAW_UNSAFE_TAG_RE =
+  /<(?:script|iframe|embed|object|svg|math|style|form|base|meta|link|template|noscript)\b/i;
+const STRICT_RAW_UNSAFE_ATTR_RE = /\bon[a-z]+\s*=/i;
+const STRICT_RAW_UNSAFE_SCHEME_RE = /(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/i;
+
+function renderRawBlock(format: string, content: string, opts?: RenderHtmlOpts): string {
   if (format !== 'html') return '';
   const trimmed = content.trim();
   // mermaid handler 経由の <img src="/blob/diagram/..." alt="..." loading="lazy"> は許可
@@ -262,6 +267,14 @@ function renderRawBlock(format: string, content: string): string {
   // はてな移行などの block-level raw HTML (rehype-sanitize で後段フィルタ)
   const blockMatch = /^<([a-z][a-z0-9]*)\b/i.exec(trimmed);
   if (blockMatch !== null && SAFE_BLOCK_TAGS.has(blockMatch[1]!.toLowerCase())) {
+    if (
+      opts?.sanitize === 'strict' &&
+      (STRICT_RAW_UNSAFE_TAG_RE.test(trimmed) ||
+        STRICT_RAW_UNSAFE_ATTR_RE.test(trimmed) ||
+        STRICT_RAW_UNSAFE_SCHEME_RE.test(trimmed))
+    ) {
+      return '';
+    }
     return `${content}\n`;
   }
   return '';

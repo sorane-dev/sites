@@ -110,6 +110,8 @@ export interface ImageMetadataConfig {
   readonly manifest?: string;
 }
 
+export type C2paAlgorithm = "es256" | "es384" | "es512" | "ed25519" | "ps256" | "ps384" | "ps512";
+
 export interface C2paConfig {
   readonly enabled?: boolean;
   /** 既定 true（埋め込み）。false は sidecar .c2pa（開発用） */
@@ -118,6 +120,8 @@ export interface C2paConfig {
   readonly certificate_path?: string;
   readonly private_key_path?: string;
   readonly settings_path?: string;
+  readonly algorithm?: C2paAlgorithm;
+  readonly tsa_url?: string;
 }
 
 export type QualityGateSeverity = "warn" | "error";
@@ -155,7 +159,7 @@ export const DEFAULT_SECURITY_CONFIG: Required<SecurityConfig> = {
 };
 
 export function resolveSecurityConfig(
-  config: Pick<SoraneConfig, "build">,
+  config: { readonly build: { readonly security?: SecurityConfig } },
 ): Required<SecurityConfig> {
   const raw = config.build.security ?? {};
   const strictHtml = raw.strict_html ?? DEFAULT_SECURITY_CONFIG.strict_html;

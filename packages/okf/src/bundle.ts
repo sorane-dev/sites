@@ -31,6 +31,8 @@ export interface BundleConcept {
   readonly slug: string;
 }
 
+const SAFE_BUNDLE_TYPE_RE = /^[a-z0-9][a-z0-9-]*$/;
+
 /** 公開 concept を OKF bundle エントリに変換する（{type}/{slug}.md）。 */
 export function buildBundleEntries(concepts: readonly BundleConcept[]): BundleEntry[] {
   return concepts
@@ -40,11 +42,19 @@ export function buildBundleEntries(concepts: readonly BundleConcept[]): BundleEn
       const pb = `${b.concept.type}/${b.slug}`;
       return pa < pb ? -1 : pa > pb ? 1 : 0;
     })
-    .map((c) => ({
-      path: `${c.concept.type}/${c.slug}.md`,
-      content: conceptToOkfMarkdown(c.concept),
-      mtime: conceptMtime(c.concept),
-    }));
+    .map((c) => {
+      if (!SAFE_BUNDLE_TYPE_RE.test(c.concept.type)) {
+        throw new Error(`unsafe concept type for bundle path: ${c.concept.type}`);
+      }
+      if (c.slug.startsWith("/") || c.slug.includes("\\") || c.slug.split("/").includes("..")) {
+        throw new Error(`unsafe slug for bundle path: ${c.slug}`);
+      }
+      return {
+        path: `${c.concept.type}/${c.slug}.md`,
+        content: conceptToOkfMarkdown(c.concept),
+        mtime: conceptMtime(c.concept),
+      };
+    });
 }
 
 /**
@@ -96,7 +106,15 @@ export function buildBundleRootIndex(
 function tarEntries(entries: readonly BundleEntry[]): Buffer {
   const blocks: Buffer[] = [];
   for (const entry of entries) {
-    if (entry.path.length > 100) {
+    if (
+      /[\x00-\x1f\x7f]/.test(entry.path) ||
+      entry.path.startsWith("/") ||
+      entry.path.includes("\\") ||
+      entry.path.split("/").includes("..")
+    ) {
+      throw new Error(`unsafe bundle tar entry path: ${entry.path}`);
+    }
+    if (Buffer.byteLength(entry.path, "utf8") > 100) {
       throw new Error(`bundle path exceeds tar name limit (100): ${entry.path}`);
     }
     const content = Buffer.from(entry.content, "utf8");

@@ -156,8 +156,10 @@ export {
   renderMarkdown,
   rewriteLinks,
   escapeHtml,
+  serializeJsonLdScript,
   stripDuplicateTitleHeading,
 } from "./render.ts";
+export { isSafeUrl } from "./safe-url.ts";
 export { buildCatalogJsonLd, type CatalogEntry } from "./catalog.ts";
 export { buildCatalogDcatJsonLd, hasDcatCatalogDatasets } from "./catalog-dcat.ts";
 export {

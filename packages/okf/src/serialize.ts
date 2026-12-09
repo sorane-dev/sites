@@ -29,6 +29,9 @@ export function formatScalar(value: unknown): string {
   }
   const s = String(value);
   if (s.length === 0) return "''";
+  if (/[\x00-\x1f\x7f]/.test(s) || /[,\[\]{}]/.test(s)) {
+    return JSON.stringify(s);
+  }
   if (/^\s|\s$/.test(s)) return `'${s.replace(/'/g, "''")}'`;
   if (/^[-?:,\[\]{}#&*!|>'"%@`]/.test(s)) return `'${s.replace(/'/g, "''")}'`;
   if (/:(\s|$)/.test(s)) return `'${s.replace(/'/g, "''")}'`;

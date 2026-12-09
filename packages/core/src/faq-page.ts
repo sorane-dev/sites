@@ -12,7 +12,7 @@ import {
   type OrganizationSpec,
 } from "./findability.ts";
 import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
-import { escapeHtml } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript } from "./render.ts";
 
 const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const OTHER_HEADING_RE = /^(#{1,6})\s+/;
@@ -231,5 +231,5 @@ export function buildFaqPageJsonLd(opts: {
   }
   const mediaFields = associatedMediaJsonLdFields(opts.associatedMedia ?? []);
   if (mediaFields) Object.assign(data, mediaFields);
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }

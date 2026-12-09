@@ -84,8 +84,9 @@ function buildWhere(filter: MetaFilter): { clause: string; binds: string[] } {
     binds.push(filter.docType);
   }
   if (filter.tag) {
-    conds.push("(',' || c.tags || ',') LIKE ?");
-    binds.push(`%,${filter.tag},%`);
+    const escapedTag = filter.tag.replace(/([%_\\])/g, "\\$1");
+    conds.push("(',' || c.tags || ',') LIKE ? ESCAPE '\\'");
+    binds.push(`%,${escapedTag},%`);
   }
   return { clause: conds.length ? conds.join(" AND ") : "", binds };
 }

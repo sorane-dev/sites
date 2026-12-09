@@ -1,5 +1,6 @@
 import { resolveLicenseUrl } from "./open-data.ts";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 
 export interface SiteLicenseSpec {
   /** SPDX id (e.g. `MIT`, `CC-BY-4.0`) or HTTPS license URI. */
@@ -69,7 +70,9 @@ export function siteLicenseFooterMeta(
     ? `${rootPrefix}${license.page.replace(/^\//, "")}`
     : license.url;
   const bits = [
-    `<a href="${escapeHtml(href)}" rel="license">${escapeHtml(license.id)}</a>`,
+    href && isSafeUrl(href)
+      ? `<a href="${escapeHtml(href)}" rel="license">${escapeHtml(license.id)}</a>`
+      : escapeHtml(license.id),
   ];
   if (license.copyright) {
     bits.push(escapeHtml(formatCopyright(license.copyright)));

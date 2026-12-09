@@ -22,12 +22,21 @@ function notModified(value:string|null,digest:string):boolean {
   return false;
 }
 function headers(preview = false, contact = false): Headers {
-  return new Headers({"Cache-Control":preview?"no-store":"public, max-age=0, must-revalidate",
-    "X-Content-Type-Options":"nosniff","Referrer-Policy":preview?"no-referrer":"same-origin",
-    "Content-Security-Policy":`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src ${preview ? "'none'" : "'self'"}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action ${!preview && contact ? "'self'" : "'none'"}`,
+  const scriptSrc = preview ? "'none'" : "'self'";
+  const imgSrc = preview ? "'self' data:" : "'self' data: https:";
+  return new Headers({
+    "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+    "Cache-Control":preview?"no-store":"public, max-age=0, must-revalidate",
+    "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":preview?"no-referrer":"same-origin",
+    "Content-Security-Policy":`default-src 'self'; script-src ${scriptSrc}; style-src 'self'; img-src ${imgSrc}; font-src 'self'; connect-src ${preview ? "'none'" : "'self'"}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action ${!preview && contact ? "'self'" : "'none'"}`,
     "Permissions-Policy":"camera=(), microphone=(), geolocation=()", ...(preview?{"X-Robots-Tag":"noindex, nofollow"}:{})});
 }
 function error(status:number): Response { return new Response(status===404?"Not found":"Service unavailable",{status,headers:headers(true)}); }
+function methodNotAllowed(allow: string): Response {
+  const h = headers(true);
+  h.set("Allow", allow);
+  return new Response("Method not allowed", { status: 405, headers: h });
+}
 export default {
   async fetch(request,env): Promise<Response> {
     try {
@@ -37,7 +46,7 @@ export default {
       const preview = parts[0] === "preview";
       const contactRequest = !preview && parts.length === 2 && parts[1] === "_contact";
       if (!['GET','HEAD'].includes(request.method) && !(contactRequest && request.method === "POST"))
-        return new Response("Method not allowed",{status:405,headers:{Allow:contactRequest?"POST":"GET, HEAD","Cache-Control":"no-store"}});
+        return methodNotAllowed(contactRequest?"POST":"GET, HEAD");
       let digest: string|null, siteId: string, path: string;
       if (preview) {
         const [,proposal,token,...rest] = parts;
@@ -72,7 +81,7 @@ export default {
       const contactEnabled = manifest.contact?.schema === 1 && typeof manifest.contact.page === "string" &&
         safePath(manifest.contact.page) && manifest.files.some((f)=>f.path===manifest.contact!.page && f.type==="text/html; charset=utf-8");
       if (contactRequest) {
-        if (request.method !== "POST") return new Response("Method not allowed",{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
+        if (request.method !== "POST") return methodNotAllowed("POST");
         if (!contactEnabled) return error(404);
         return await receiveContact(request,env,siteId,digest);
       }
