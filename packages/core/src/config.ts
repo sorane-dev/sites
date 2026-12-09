@@ -270,6 +270,8 @@ export interface SoraneConfig {
     readonly lang: string;
     /** 既定の OGP 画像（絶対 URL またはサイトルート相対パス。要 base_url） */
     readonly og_image?: string;
+    /** ファビコンの URL またはサイトルート相対パス（例: `/favicon.ico`, `static/favicon.png`） */
+    readonly favicon?: string;
     /** 発行主体（GovernmentOrganization 等）。JSON-LD / catalog / llms.txt に反映 */
     readonly organization?: SiteOrganizationConfig;
     readonly contact?: SiteContactConfig;

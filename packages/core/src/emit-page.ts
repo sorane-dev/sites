@@ -4,6 +4,7 @@ import type { ParsedConcept } from "@sorane/okf";
 import { conceptToOkfMarkdown } from "@sorane/okf";
 import { buildPage } from "./ssg.ts";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import type { SoraneConfig } from "./config.ts";
 import { resolveOgImageUrl } from "./og-meta.ts";
 import { extractDescription } from "./ssg.ts";
@@ -32,6 +33,17 @@ function pageOgImage(
         ? frontmatter.ogImage
         : siteOgImage;
   return resolveOgImageUrl(baseUrl, raw);
+}
+
+function resolveFaviconUrl(rootPrefix: string, favicon?: string): string | undefined {
+  if (favicon === undefined) return undefined;
+  const trimmed = favicon.trim();
+  if (trimmed.length === 0) return undefined;
+  const resolved =
+    /^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")
+      ? trimmed
+      : `${rootPrefix}${trimmed.replace(/^\.\//, "")}`;
+  return isSafeUrl(resolved) ? resolved : undefined;
 }
 
 export interface EmitPageOptions {
@@ -122,6 +134,7 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
     docsSidebarHtml: opts.docsSidebarHtml,
     headerSearchHtml: opts.headerSearchHtml,
     ogImageUrl: pageOgImage(opts.concept.frontmatter, opts.config.site.og_image, opts.baseUrl),
+    faviconUrl: resolveFaviconUrl(rootPrefix, opts.config.site.favicon),
     siteLicense,
   });
   writeFileSync(outAbs, html, "utf8");
