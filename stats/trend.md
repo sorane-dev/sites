@@ -6,8 +6,8 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-09T07:39:08.809Z |
-| Commit | `5a3701e` |
+| Timestamp | 2026-12-09T09:46:01.545Z |
+| Commit | `7470e7c` |
 | Version | `0.6.0` |
 | Packages LOC | 24,491 |
 | Test functions | 664 |
@@ -25,16 +25,15 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 21,224 | 24,491 | +3,267 |
-| Test functions | 678 | 664 | -14 |
-| Total LOC | 41,620 | 46,907 | +5,287 |
+| Packages LOC | 21,307 | 24,491 | +3,184 |
+| Test functions | 616 | 664 | +48 |
+| Total LOC | 39,713 | 46,907 | +7,194 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-07-09 04:19 | `aeec7ea` | 0.5.0 | 21,224 | 678 | 41,620 | 67.6 | — |
-| 2026-10-08 11:45 | `d46226b` | 0.5.0 | 21,307 | 616 | 39,713 | 65.1 | +83 |
+| 2026-10-08 11:45 | `d46226b` | 0.5.0 | 21,307 | 616 | 39,713 | 65.1 | — |
 | 2026-10-08 12:38 | `e016978` | 0.5.0 | 21,307 | 616 | 39,716 | 65.1 | — |
 | 2026-10-10 14:20 | `1615376` | 0.5.0 | 22,788 | 625 | 42,805 | 65.4 | +1,481 |
 | 2026-10-10 14:49 | `908c750` | 0.5.0 | 22,825 | 626 | 42,987 | 65.5 | +37 |
@@ -63,6 +62,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-08 04:40 | `1fa6770` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-09 01:55 | `57aa643` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-09 07:39 | `5a3701e` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
+| 2026-12-09 09:46 | `7470e7c` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 
 ## Workspace LOC (latest)
 
@@ -76,6 +76,4 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | `@sorane/ssg-worker` | 520 |
 | `@sorane/public-worker` | 349 |
 | `@sorane/font` | 324 |
-| `@sorane/astro` | 0 |
-| `@sorane/astro-backend-wasm` | 0 |
 
