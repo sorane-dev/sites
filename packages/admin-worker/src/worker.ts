@@ -9,7 +9,7 @@ import { enqueueBuilds, preview } from "./builds.ts";
 import { contentDraft, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
-import { ibisOfficeOrigin, createOfficeBlobToken, verifyOfficeBlobToken, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
+import { ibisOfficeOrigin, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
 import { reviewPage, settingsPage } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
 
@@ -44,10 +44,9 @@ function config(env: SoraneAdminEnv): void {
     publicOrigin.origin === String(env.RP_ORIGIN) || !/^[0-9a-f]{64}$/.test(env.EXPECTED_ENGINE))
     fail(503,"invalid_publication_configuration");
 }
-async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
+async function assertConstantTimeCsrf(request: Request, env: SoraneAdminEnv, supplied: string): Promise<void> {
   if (request.headers.get("Origin") !== env.RP_ORIGIN) fail(403, "invalid_origin");
   const browser = cookie(request, BROWSER);
-  const supplied = request.headers.get("X-CSRF-Token") ?? "";
   if (!browser || !supplied) fail(403, "invalid_csrf");
   const encoder = new TextEncoder();
   const [left, right] = await Promise.all([
@@ -56,8 +55,29 @@ async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
   ]);
   if (!crypto.subtle.timingSafeEqual(left, right)) fail(403, "invalid_csrf");
 }
+async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
+  await assertConstantTimeCsrf(request, env, request.headers.get("X-CSRF-Token") ?? "");
+}
+async function verifyFormCsrfConstantTime(request: Request, env: SoraneAdminEnv): Promise<void> {
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/x-www-form-urlencoded") return;
+  const cloned = request.clone();
+  const text = await cloned.text();
+  if (text.length > 131072) fail(413, "request_too_large");
+  const params = new URLSearchParams(text);
+  await assertConstantTimeCsrf(request, env, params.get("csrf") ?? "");
+}
+function applySecurityHeaders(env: SoraneAdminEnv, response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "same-origin");
+  if (String(env.RP_ORIGIN).startsWith("https://")) {
+    headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 async function body(request: Request, env: SoraneAdminEnv, limit=8192): Promise<Record<string, unknown>> {
   if (request.headers.get("Content-Type")?.split(";")[0] === "application/x-www-form-urlencoded") {
+    await verifyFormCsrfConstantTime(request, env);
     const form = await readForm(request, env);
     form.delete("csrf");
     const value: Record<string, unknown> = Object.fromEntries(form);
@@ -171,7 +191,8 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
       if(!source) fail(404,'proposal_not_found');
       const targetPath=url.searchParams.get('path');
       if(!targetPath) fail(404,'article_not_found');
-      const blobToken=await createOfficeBlobToken(env,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
+      const fresh = await requireSession(request, env, true);
+      const blobToken=await createOfficeBlobTicket(env,fresh,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
       const blobUrl=`${env.RP_ORIGIN}/api/sites/${site.id}/office/blob?${new URLSearchParams({token:blobToken})}`;
       extraCsp=`frame-src ${ibisOrigin}`;
       content=officeEditorPage(site,source,targetPath,ibisOrigin,blobUrl,token,crypto.randomUUID());
@@ -185,6 +206,7 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
+    const handle = async (): Promise<Response> => {
     try {
       config(env);
       const url = new URL(request.url);
@@ -200,10 +222,16 @@ export default {
         return new Response(SCRIPT, { headers });
       }
       if (request.method === "GET" && url.pathname === "/") return await home(request, env);
-      if (request.method === "POST" && url.pathname === "/login") return await login(request, env);
+      if (request.method === "POST" && url.pathname === "/login") {
+        await verifyFormCsrfConstantTime(request, env);
+        return await login(request, env);
+      }
       if (request.method === "GET" && url.pathname === "/callback") return await callback(request, env, url, "/");
       if (request.method === "POST" && url.pathname === "/backchannel") return await backchannel(request, env);
-      if (request.method === "POST" && url.pathname === "/logout") return await logout(request, env);
+      if (request.method === "POST" && url.pathname === "/logout") {
+        await verifyFormCsrfConstantTime(request, env);
+        return await logout(request, env);
+      }
       if (request.method === "GET" && url.pathname === "/api/session") {
         const session = await requireSession(request, env);
         return json(env, { sub: session.sub, issuer: env.ISSUER, csrf: await hash(cookie(request, BROWSER)), lease_until: session.lease_until });
@@ -215,6 +243,7 @@ export default {
       }
       const officeBlobMatch = /^\/api\/sites\/([^/]+)\/office\/blob$/.exec(url.pathname);
       if (officeBlobMatch && SITE_ID.test(officeBlobMatch[1]) && (request.method === "GET" || request.method === "OPTIONS")) {
+        if (String(env.ADMIN_MODE) === "inquiries") fail(404, "not_found");
         const ibisOrigin = ibisOfficeOrigin(env);
         if (!ibisOrigin) fail(404, "not_found");
         if (request.method === "OPTIONS") {
@@ -225,7 +254,7 @@ export default {
           return new Response(null, { status: 204, headers });
         }
         const tokenParam = url.searchParams.get("token") ?? "";
-        const claims = await verifyOfficeBlobToken(env, tokenParam, officeBlobMatch[1]);
+        const claims = await verifyOfficeBlobTicket(env, tokenParam, officeBlobMatch[1]);
         const headers = baseHeaders(env);
         headers.set("Access-Control-Allow-Origin", ibisOrigin);
         headers.set("Vary", "Origin");
@@ -247,7 +276,7 @@ export default {
       const match = /^\/(api\/)?sites\/([^/]+)(.*)$/.exec(url.pathname);
       if (!match || !SITE_ID.test(match[2])) fail(404, "not_found");
       const [, api, siteId, tail] = match;
-      if (String(env.ADMIN_MODE) === "inquiries" && tail && !/^\/inquiries(?:\/[0-9a-f-]+)?$/.test(tail)) fail(404,"not_found");
+      if (String(env.ADMIN_MODE) === "inquiries" && (api || tail) && !/^\/inquiries(?:\/[0-9a-f-]+)?$/.test(tail)) fail(404,"not_found");
       if (!api && (!tail || tail === "/editor" || tail === "/office") && request.method === "GET") return await sitePage(request, env, session, siteId);
       const site = await getSite(env, siteId, session.sub);
       if (api && !tail && request.method === "GET") return json(env, await siteDetails(env, site));
@@ -257,7 +286,9 @@ export default {
         return json(env, { operations: audit.results });
       }
       if(api && request.method==='POST' && (tail==='/editor' || tail==='/editor/rebuild' || tail==='/office')) {
-        const isOffice=tail==='/office', value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
+        const isOffice=tail==='/office';
+        if (isOffice && !ibisOfficeOrigin(env)) fail(404, 'not_found');
+        const value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
         const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64']:['path','title','body','timestamp'])];
         if(Object.keys(value).some(key=>!allowed.includes(key))) fail(400,'unknown_field');
         const operation=input({operationId:value.operationId,revision:value.revision,commit:'0'.repeat(40),message:'原稿を更新'},'proposal.submit');
@@ -387,11 +418,15 @@ export default {
         return page(env,"再度サインインしてください",`<p>サインインを確認できませんでした。もう一度サインインしてから操作をやり直してください。</p><p><a href="/">管理画面に戻ってサインイン</a></p>`,undefined,401);
       return json(env, { error: reason }, status);
     }
+    };
+    return applySecurityHeaders(env, await handle());
   },
   async scheduled(_event, env): Promise<void> {
     config(env); await checkInstance(env); await cleanup(env);
     await cleanupInquiries(env);
-    await env.DB.prepare("DELETE FROM preview_ticket WHERE expires_at<=?").bind(Math.floor(Date.now()/1000)).run();
+    const ts = Math.floor(Date.now()/1000);
+    await env.DB.prepare("DELETE FROM preview_ticket WHERE expires_at<=?").bind(ts).run();
+    await env.DB.prepare("DELETE FROM office_blob_ticket WHERE expires_at<=?").bind(ts).run();
     if (String(env.ADMIN_MODE) !== "inquiries") await enqueueBuilds(env);
   },
 } satisfies ExportedHandler<SoraneAdminEnv>;

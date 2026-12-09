@@ -3,7 +3,9 @@
   "account_id": "4b749427a0c80c547e726a42aff4b6fc",
   "compatibility_date": "2026-10-10",
   "compatibility_flags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "disallow_importable_env",
+    "webcrypto_modern_algorithms"
   ],
   "workers_dev": false,
   "preview_urls": false,

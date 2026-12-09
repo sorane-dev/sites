@@ -12,7 +12,8 @@ import {
   type OrganizationSpec,
 } from "./findability.ts";
 import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
-import { escapeHtml } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 
 const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const OTHER_HEADING_RE = /^(#{1,6})\s+/;
@@ -183,7 +184,11 @@ export function validateGlossaryWarnings(
 
 function seeAlsoHtml(links: readonly string[]): string {
   const anchors = links
-    .map((href) => `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`)
+    .map((href) =>
+      isSafeUrl(href)
+        ? `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`
+        : escapeHtml(href),
+    )
     .join(", ");
   return `<p class="glossary-see-also"><strong>See also:</strong> ${anchors}</p>`;
 }
@@ -304,5 +309,5 @@ export function buildGlossaryPageJsonLd(opts: {
   }
   const mediaFields = associatedMediaJsonLdFields(opts.associatedMedia ?? []);
   if (mediaFields) Object.assign(data, mediaFields);
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }

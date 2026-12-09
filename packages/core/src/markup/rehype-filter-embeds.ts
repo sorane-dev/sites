@@ -1,5 +1,5 @@
 import type { Root as HastRoot, Element } from "hast";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 import { isSafeEmbedSrc } from "../safe-url.ts";
 
 const EMBED_TAGS = new Set(["iframe", "embed", "object"]);
@@ -19,6 +19,7 @@ export function rehypeFilterEmbeds() {
       const src = srcFromNode(node);
       if (!src || !isSafeEmbedSrc(src)) {
         parent.children.splice(index, 1);
+        return [SKIP, index];
       }
     });
   };

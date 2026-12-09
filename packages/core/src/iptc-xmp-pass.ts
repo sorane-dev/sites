@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { resolveDigitalSourceType } from "@sorane/okf";
 import type { AssetProvenanceEntry } from "./asset-provenance.ts";
 
@@ -56,7 +57,7 @@ export function embedIptcXmp(
   }
 
   const binary = opts.binary ?? "exiftool";
-  const result = spawnSync(binary, [...args, filePath], {
+  const result = spawnSync(binary, [...args, "--", resolve(filePath)], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -84,7 +85,7 @@ export function probeIptcXmp(
 ): boolean {
   const result = spawnSync(
     binary,
-    ["-s", "-s", "-s", "-G1", "-XMP-iptcExt:DigitalSourceType", filePath],
+    ["-s", "-s", "-s", "-G1", "-XMP-iptcExt:DigitalSourceType", "--", resolve(filePath)],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
   if (result.status !== 0) return false;

@@ -5,6 +5,7 @@ import {
   type DocsNavEntry,
 } from "./docs.ts";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { relLinkFrom } from "./ssg.ts";
 import { siteLabels } from "./site-labels.ts";
 
@@ -52,6 +53,7 @@ export function resolveRelatedLinks(opts: {
   };
 
   for (const href of parseRelatedFrontmatter(opts.frontmatter)) {
+    if (!isSafeUrl(href)) continue;
     push(resolveHrefTitle(href, opts.titleByHref));
     if (out.length >= max) return out;
   }
@@ -82,15 +84,19 @@ export function renderArticleRelatedHtml(
   if (links.length === 0) return "";
   const labels = siteLabels(lang);
   const items = links
+    .filter((link) => isSafeUrl(link.href))
     .map((link) => {
       const href = relLinkFrom(fromRel, link.href);
+      if (!isSafeUrl(href)) return "";
       return (
         `<li class="article-related-item">` +
         `<a href="${escapeHtml(href)}" class="article-related-link">${escapeHtml(link.title)}</a>` +
         `</li>`
       );
     })
+    .filter(Boolean)
     .join("\n");
+  if (!items) return "";
   return (
     `<aside class="article-related" aria-label="${escapeHtml(labels.relatedPages)}">\n` +
     `<p class="article-related-title">${escapeHtml(labels.relatedPages)}</p>\n` +

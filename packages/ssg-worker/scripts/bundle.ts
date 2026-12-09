@@ -46,8 +46,10 @@ export async function bundleWorker(entry = join(workerRoot, "src/worker.ts")) {
     `, loader: "js" }));
     builder.onResolve({filter:/^@sorane\/(?:font|search)$/}, (args) => ({path:args.path,namespace:"unsupported-feature"}));
     builder.onLoad({filter:/.*/,namespace:"unsupported-feature"}, () => ({ contents: "throw new Error('feature requires the Linux build profile'); export {};", loader: "js" }));
-    builder.onResolve({filter:/^node:fs$/}, (args) => args.importer === join(workerRoot,"src/safe-fs.ts") ?
+    builder.onResolve({filter:/^(?:node:)?fs$/}, (args) => args.importer === join(workerRoot,"src/safe-fs.ts") ?
       {path:args.path,external:true} : {path:join(workerRoot,"src/safe-fs.ts")});
+    builder.onResolve({filter:/^(?:node:)?fs\/promises$/}, (args) => ({path:args.path,namespace:"unsupported-fs-promises"}));
+    builder.onLoad({filter:/.*/,namespace:"unsupported-fs-promises"}, () => ({ contents: "throw new Error('fs/promises is disallowed in worker build'); export {};", loader: "js" }));
   }};
   return build({ entryPoints: [entry], bundle: true, write: false, format: "esm", platform: "node",
     target: "es2023", conditions: ["workerd"], external: ["cloudflare:workers"], plugins:[plugin],

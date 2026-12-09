@@ -12,11 +12,11 @@ excludeFromList: true
 <!-- supply-chain-status:auto -->
 | 項目 | 値 |
 |------|-----|
-| バージョン | `0.4.0` |
-| リリースタグ | [`v0.4.0`](https://github.com/masanork/sorane/releases/tag/v0.4.0) |
+| バージョン | `0.6.0` |
+| リリースタグ | [`v0.6.0`](https://github.com/sorane-dev/sites/releases/tag/v0.6.0) |
 | SLSA | Build-L3（`.intoto.jsonl`） |
 | npm provenance | あり（Trusted Publisher / OIDC） |
-| 生成日時（UTC） | 2026-06-21T12:09:13.567Z |
+| 生成日時（UTC） | 2026-12-09T05:21:41.405Z |
 
 ### 公開 npm パッケージ
 
@@ -30,7 +30,14 @@ excludeFromList: true
 
 | アルゴリズム | 用途 | OID | 説明 |
 |-------------|------|-----|------|
-| SHA-256 | integrity | `2.16.840.1.101.3.4.2.1` | Node.js crypto.createHash('sha256') for font subset cache keys and search incremental hashes. |
+| SHA-256 | integrity | `2.16.840.1.101.3.4.2.1` | Node.js crypto.createHash('sha256') and Web Crypto SHA-256 for font cache keys, search/artifact integrity, CSRF digests, and PKCE. |
+| SHA-384 | integrity-cnsa2 | `2.16.840.1.101.3.4.2.2` | CNSA 2.0 compliant SHA-384 for dataset checksum verification and release digest sidecars (.sha384). |
+| SHA-512 | integrity-cnsa2 | `2.16.840.1.101.3.4.2.3` | High-margin SHA-512 for dataset distribution checksum verification. |
+| HMAC-SHA-384 | pseudonymization | `1.2.840.113549.2.10` | HMAC-SHA-384 (CONTACT_IP_PEPPER) for privacy-preserving rate-limit bucket hashing in public-worker. |
+| ECDSA-P256-SHA256 | oidc-auth-legacy-quantum-vulnerable | `1.2.840.10045.4.3.2` | ES256 JWS assertion & ID-token verification in vendored masanork/mikaki OIDC client (NIST IR 8547 deprecation track). |
+| SHA-1 | legacy-interoperability-exempted | `1.3.14.3.2.26` | Quarantined Git object framing (40-hex SHA-1 tree/blob IDs) strictly scoped to Cloudflare Workers Git Artifacts compatibility. |
+| TLS 1.3 + X25519MLKEM768 | transport-pqc-hybrid | `—` | Cloudflare Edge HTTPS transport configured for TLS 1.3 minimum, HSTS, and hybrid post-quantum key agreement (X25519MLKEM768), audited via Logpush ClientSSLProtocol/ClientSSLCipher. |
+| C2PA (delegated c2patool) | provenance-delegated | `—` | Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process. |
 
 機械可読: [supply-chain.json](/supply-chain.json) · [cbom.json](/cbom.json)
 <!-- /supply-chain-status:auto -->

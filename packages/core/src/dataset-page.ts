@@ -12,6 +12,7 @@ import {
   type DistributionRef,
 } from "./open-data.ts";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -30,11 +31,15 @@ function distributionRow(
   const checksum = dist.checksum
     ? `<div class="dataset-checksum"><code>${escapeHtml(dist.checksum)}</code></div>`
     : "";
+  const accessCell =
+    href && isSafeUrl(href)
+      ? `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`
+      : escapeHtml(dist.accessURL);
   return (
     `<tr>` +
     `<td>${escapeHtml(dist.title)}</td>` +
     `<td><code>${escapeHtml(dist.format)}</code></td>` +
-    `<td><a href="${escapeHtml(href)}">${escapeHtml(href)}</a>${size}${checksum}</td>` +
+    `<td>${accessCell}${size}${checksum}</td>` +
     `</tr>`
   );
 }
@@ -88,13 +93,18 @@ export function validateDatasetWarnings(
               `dataset: distribution "${dist.title}" byteSize (${dist.byteSize}) does not match file size (${actualSize})`,
             );
           }
-          if (dist.checksum && /^sha256:[0-9a-f]{64}$/i.test(dist.checksum)) {
-            const actualHash = createHash("sha256").update(readFileSync(localAbs)).digest("hex");
-            const expectedHash = dist.checksum.slice("sha256:".length).toLowerCase();
-            if (actualHash !== expectedHash) {
-              warnings.push(
-                `dataset: distribution "${dist.title}" sha256 checksum mismatch (actual: sha256:${actualHash})`,
-              );
+          if (dist.checksum && /^sha(256|384|512):[0-9a-f]+$/i.test(dist.checksum)) {
+            const [algoRaw, expectedRaw] = dist.checksum.split(":");
+            const algo = algoRaw!.toLowerCase() as "sha256" | "sha384" | "sha512";
+            const expectedLen = algo === "sha256" ? 64 : algo === "sha384" ? 96 : 128;
+            if (expectedRaw!.length === expectedLen) {
+              const actualHash = createHash(algo).update(readFileSync(localAbs)).digest("hex");
+              const expectedHash = expectedRaw!.toLowerCase();
+              if (actualHash !== expectedHash) {
+                warnings.push(
+                  `dataset: distribution "${dist.title}" ${algo} checksum mismatch (actual: ${algo}:${actualHash})`,
+                );
+              }
             }
           }
         }
@@ -133,13 +143,14 @@ export function renderDatasetPageBody(
 
   const meta: string[] = [];
   if (license) {
-    meta.push(
-      `<p class="dataset-meta"><strong>License:</strong> <a href="${escapeHtml(license)}">${escapeHtml(String(licenseRaw))}</a></p>`,
-    );
+    const licenseHtml = isSafeUrl(license)
+      ? `<a href="${escapeHtml(license)}">${escapeHtml(String(licenseRaw))}</a>`
+      : escapeHtml(String(licenseRaw));
+    meta.push(`<p class="dataset-meta"><strong>License:</strong> ${licenseHtml}</p>`);
   }
   if (publisher) {
     const pub =
-      publisher.url !== undefined
+      publisher.url !== undefined && isSafeUrl(publisher.url)
         ? `<a href="${escapeHtml(publisher.url)}">${escapeHtml(publisher.name)}</a>`
         : escapeHtml(publisher.name);
     meta.push(`<p class="dataset-meta"><strong>Publisher:</strong> ${pub}</p>`);
@@ -156,9 +167,10 @@ export function renderDatasetPageBody(
     meta.push(`<p class="dataset-meta"><strong>Language:</strong> <code>${escapeHtml(language)}</code></p>`);
   }
   if (concept.resource) {
-    meta.push(
-      `<p class="dataset-meta"><strong>Resource:</strong> <a href="${escapeHtml(concept.resource)}">${escapeHtml(concept.resource)}</a></p>`,
-    );
+    const resourceHtml = isSafeUrl(concept.resource)
+      ? `<a href="${escapeHtml(concept.resource)}">${escapeHtml(concept.resource)}</a>`
+      : escapeHtml(concept.resource);
+    meta.push(`<p class="dataset-meta"><strong>Resource:</strong> ${resourceHtml}</p>`);
   }
 
   const table =

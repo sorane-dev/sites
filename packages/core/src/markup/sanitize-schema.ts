@@ -70,7 +70,7 @@ export interface SanitizeSchemaOptions {
 
 /** はてな移行記事の HTML を許可しつつ script 等は落とす。 */
 export function buildSanitizeSchema(opts: SanitizeSchemaOptions = {}): Schema {
-  const strict = opts.strictHtml === true;
+  const strict = opts.strictHtml !== false;
   const tagNames = strict
     ? BASE_TAG_NAMES
     : [...BASE_TAG_NAMES, ...EMBED_TAG_NAMES];

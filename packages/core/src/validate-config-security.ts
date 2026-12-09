@@ -1,4 +1,4 @@
-import type { SoraneConfig } from "./config.ts";
+import type { SecurityConfig, SoraneConfig } from "./config.ts";
 import { resolveSecurityConfig } from "./config.ts";
 import type { ValidateFinding } from "./validate-site.ts";
 import { validateEmergencyBannerUrls } from "./validate-unsafe-links.ts";
@@ -11,26 +11,32 @@ const KNOWN_BINARIES: Record<string, readonly string[]> = {
   vivliostyle: ["vivliostyle"],
 };
 
-function basenameOnly(path: string): string {
-  const trimmed = path.trim();
-  const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
-  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
-}
-
 function validateBinaryField(
   label: string,
   value: string | undefined,
   allowed: readonly string[],
 ): string | undefined {
   if (!value) return undefined;
-  const base = basenameOnly(value);
-  if (base.includes("/") || base.includes("\\") || base.includes("..")) {
+  const trimmed = value.trim();
+  if (/[\x00-\x1f\x7f]/.test(trimmed) || trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..")) {
     return `${label} must be a bare executable name, got ${value}`;
   }
-  if (!allowed.includes(base)) {
+  if (!allowed.includes(trimmed)) {
     return `${label} must be one of ${allowed.join(", ")}, got ${value}`;
   }
   return undefined;
+}
+
+export function assertBinaryAllowed(
+  config: { readonly build: { readonly security?: SecurityConfig } },
+  label: string,
+  value: string | undefined,
+  allowed: readonly string[],
+): void {
+  const security = resolveSecurityConfig(config);
+  if (security.allow_custom_binaries) return;
+  const err = validateBinaryField(label, value, allowed);
+  if (err) throw new Error(err);
 }
 
 export function validateConfigSecurity(config: SoraneConfig): readonly ValidateFinding[] {

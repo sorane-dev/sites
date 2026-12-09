@@ -11,7 +11,8 @@ import {
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config.ts";
+import { assertBinaryAllowed } from "../validate-config-security.ts";
 import { diagramSourceHash } from "./diagram-hash.ts";
 
 const execFileAsync = promisify(execFile);
@@ -20,9 +21,17 @@ export function isMermaidBuildEnabled(config?: DiagramsConfig): boolean {
   return config?.enabled !== false && config?.mermaid?.mode === "build";
 }
 
-export function resolveMmdcBinary(config: DiagramsConfig): string {
+export function resolveMmdcBinary(config: DiagramsConfig, security?: SecurityConfig): string {
   const require = createRequire(import.meta.url);
   const configured = config.mermaid?.mmdc;
+  if (security) {
+    assertBinaryAllowed(
+      { build: { security } } as Parameters<typeof assertBinaryAllowed>[0],
+      "build.diagrams.mermaid.mmdc",
+      configured,
+      ["mmdc"],
+    );
+  }
   if (configured && configured.length > 0 && configured !== "mmdc") return configured;
   const candidates = [
     join(process.cwd(), "node_modules", ".bin", "mmdc"),

@@ -44,6 +44,31 @@ export function validateMarkdownLinkSchemes(
   return findings;
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  colon: ":",
+  tab: "\t",
+  newline: "\n",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+function decodeHtmlAttrEntities(raw: string): string {
+  return raw.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);?/gi, (m, body: string) => {
+    if (body.startsWith("#x") || body.startsWith("#X")) {
+      const cp = Number.parseInt(body.slice(2), 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    if (body.startsWith("#")) {
+      const cp = Number.parseInt(body.slice(1), 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    return NAMED_HTML_ENTITIES[body.toLowerCase()] ?? m;
+  });
+}
+
 export function validateHtmlUnsafeEmbeds(body: string): readonly UnsafeLinkFinding[] {
   const findings: UnsafeLinkFinding[] = [];
   if (RAW_EMBED_RE.test(body)) {
@@ -59,7 +84,7 @@ export function validateHtmlUnsafeEmbeds(body: string): readonly UnsafeLinkFindi
       re.lastIndex = 0;
       let m: RegExpExecArray | null;
       while ((m = re.exec(line)) !== null) {
-        const href = (m[2] ?? m[3] ?? "").trim();
+        const href = decodeHtmlAttrEntities(m[2] ?? m[3] ?? "").trim();
         if (!href || href.startsWith("#")) continue;
         const err = validateLinkHref(href);
         if (err) findings.push({ message: `${err} (line ${i + 1})`, line: i + 1 });

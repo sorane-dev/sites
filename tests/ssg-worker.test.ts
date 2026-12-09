@@ -68,6 +68,8 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   const unsafe=add({...files,"content/hello.md":markdown()+"\n[unsafe](javascript:alert(1))"});
   const symlink=add({...files,"leak":"/bundle/secret"},{leak:"120000"});
   const traversal=add({...files,"sorane.yaml":"build:\n  content_dir: ../secret\n"});
+  const reservedStatic=add({...files,"sorane.yaml":"build:\n  static_dir: assets\n"});
+  const activeStatic=add({...files,"static/evil.svg":"<svg onload='alert(1)'/>"});
   const fonts=add({...files,"sorane.yaml":"fonts:\n  enabled: true\n"});
   const large=add({...files,"static/large.txt":"x".repeat(262145)});
   const corrupt=add(files);const blob=Object.keys(commits[corrupt].blobs)[0];commits[corrupt].blobs[blob]=Buffer.from("wrong bytes").toString("base64");
@@ -183,7 +185,8 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   });
   await t.test("invalid, oversized, escaped and inconsistent source never replaces publication",async()=>{
     for(const [commit,expected] of [[invalid,"validation_failed"],[unsafe,"validation_failed"],[symlink,"source_symlink_or_submodule"],
-      [traversal,"invalid_build_directory"],[fonts,"feature_requires_linux_build_profile"],[large,"source_size_limit"],
+      [traversal,"invalid_build_directory"],[reservedStatic,"invalid_build_directory"],[activeStatic,"active_static_asset_disallowed"],
+      [fonts,"feature_requires_linux_build_profile"],[large,"source_size_limit"],
       [corrupt,"blob_hash_mismatch"],[badTree,"tree_hash_mismatch"]]) {
       const badId=await submit(commit), job=await completed(badId);assert.equal(job.status,"failed",JSON.stringify(job));assert.equal(job.error,expected);
       assert.equal(job.candidate_digest,null);
@@ -355,9 +358,25 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     assert.ok(stylesheet);
     assert.match(await (await publicWorker.fetch(ticket.url+stylesheet)).text(),/--link: #164a8a;/);
     assert.match(page.headers.get('Content-Security-Policy')!,/connect-src 'none'/);
+    assert.match(page.headers.get('Content-Security-Policy')!,/script-src 'none'/);
+    assert.match(page.headers.get('Content-Security-Policy')!,/img-src 'self' data:/);
+    assert.equal(page.headers.get('Strict-Transport-Security'),'max-age=63072000; includeSubDomains');
     assert.equal((await publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{operationId:randomUUID(),revision:await revision(),commit:nativeContact,candidate:digest})).status,201);
     const live=await fetchPublic('/alpha/contact.html');assert.match(await live.text(),/action="\/alpha\/_contact"/);
     const received=await send();assert.equal(received.status,201,await received.clone().text());
     const inbox=await owner.get('/api/sites/alpha/inquiries');assert.equal((await inbox.json() as any).inquiries[0].subject,'Pipeline inquiry');
+
+    const extraParams=new URLSearchParams();
+    for(let i=0;i<18;i++) extraParams.append(`f${i}`,'v');
+    assert.equal((await fetchPublic('/alpha/_contact',{method:'POST',headers:{Origin:PUBLIC,'Content-Type':'application/x-www-form-urlencoded'},body:extraParams.toString()})).status,400);
+
+    for(let i=1;i<=5;i++) {
+      const r=await fetchPublic('/alpha/_contact',{method:'POST',headers:{Origin:PUBLIC,'Content-Type':'application/json','CF-Connecting-IP':`2001:db8:abcd:1::${i}`},
+        body:JSON.stringify({request_id:randomUUID(),email:`u${i}@example.test`,subject:'Rate test',body:'IPv6 bucket',consent:true})});
+      assert.equal(r.status,201);
+    }
+    const sixth=await fetchPublic('/alpha/_contact',{method:'POST',headers:{Origin:PUBLIC,'Content-Type':'application/json','CF-Connecting-IP':'2001:db8:abcd:1::9999'},
+      body:JSON.stringify({request_id:randomUUID(),email:'u6@example.test',subject:'Rate test',body:'Same /64',consent:true})});
+    assert.equal(sixth.status,429);
   });
 });

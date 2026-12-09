@@ -7,7 +7,12 @@ import {
   collectAllRedirectRules,
   formatRedirectsFile,
   isRedirectPage,
+  redirectValidationOptions,
+  validateRedirectConfigRules,
+  validateRedirectFrontmatter,
 } from "./redirects.ts";
+import { assertBinaryAllowed } from "./validate-config-security.ts";
+import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 import { resolveBuildOutputs } from "./presets.ts";
 import {
   parseConcept,
@@ -39,7 +44,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, parse, relative, resolve } from "node:path";
 import {
   buildAiBadgeHtml,
   parseAiDisclosure,
@@ -368,7 +373,15 @@ function articleNavFor(
 export function tarBytes(entries: Array<{ path: string; content: string }>): Buffer {
   const blocks: Buffer[] = [];
   for (const entry of entries) {
-    if (entry.path.length > 100) {
+    if (
+      /[\x00-\x1f\x7f]/.test(entry.path) ||
+      entry.path.startsWith("/") ||
+      entry.path.includes("\\") ||
+      entry.path.split("/").includes("..")
+    ) {
+      throw new Error(`unsafe bundle tar entry path: ${entry.path}`);
+    }
+    if (Buffer.byteLength(entry.path, "utf8") > 100) {
       throw new Error(`bundle path exceeds tar name limit (100): ${entry.path}`);
     }
     const content = Buffer.from(entry.content, "utf8");
@@ -444,6 +457,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   }
 
   if (opts.clean && existsSync(outDir)) {
+    const cwdAbs = resolve(cwd);
+    if (outDir === parse(outDir).root || outDir === cwdAbs || isPathInside(outDir, cwdAbs, { allowEqual: true })) {
+      throw new Error(`refusing to clean unsafe out_dir: ${outDir}`);
+    }
     rmSync(outDir, { recursive: true, force: true });
   }
   if (buildOutputs.okf_bundle || buildOutputs.okfc) {
@@ -489,7 +506,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const siteFindability = findabilityFlags(config.site);
   const diagramConfig = config.build.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const mermaidOutDir = join(outDir, "assets", "diagrams", "mermaid");
-  if (isMermaidBuildEnabled(diagramConfig)) mkdirSync(mermaidOutDir, { recursive: true });
+  if (isMermaidBuildEnabled(diagramConfig)) {
+    assertBinaryAllowed(
+      config,
+      "build.diagrams.mermaid.mmdc",
+      diagramConfig.mermaid?.mmdc,
+      ["mmdc"],
+    );
+    mkdirSync(mermaidOutDir, { recursive: true });
+  }
   const glossaryLinkIndex = buildGlossaryLinkIndex(parsed, config, i18n);
   const security = resolveSecurityConfig(config);
   const sanitizeOpts = { strictHtml: security.strict_html || !security.allow_embeds };
@@ -1965,7 +1990,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     const registryBundles: OkfcRegistryBundle[] = [];
     for (const plan of plans) {
       try {
-        const dbPath = join(outDir, plan.outRel);
+        const dbPath = resolveSafeUnderDir(outDir, plan.outRel, "okfc output");
         mkdirSync(dirname(dbPath), { recursive: true });
         const planIds = new Set(
           plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)),
@@ -2156,6 +2181,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     contentDir,
     c2pa: config.build.c2pa,
     imageMetadata: config.build.image_metadata,
+    security,
     skipC2pa: opts.skipC2pa,
     inlineImages,
     onWarning: (message) => process.stderr.write(`[sorane] ${message}\n`),
@@ -2163,6 +2189,16 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   });
   if (faqData) emitFaqData(outDir, faqData);
 
+  const redirectOpts = redirectValidationOptions(config);
+  const redirectFindings = [
+    ...validateRedirectConfigRules(config.build.redirects, redirectOpts),
+    ...parsed.flatMap((p) =>
+      validateRedirectFrontmatter(p.concept.frontmatter, redirectOpts),
+    ),
+  ].filter((f) => f.severity === "error");
+  if (redirectFindings.length > 0) {
+    throw new Error(`unsafe redirect rule: ${redirectFindings[0]!.message}`);
+  }
   const { rules: redirectRules } = collectAllRedirectRules(parsed, config, i18n);
   if (redirectRules.length > 0) {
     writeFileSync(join(outDir, "_redirects"), formatRedirectsFile(redirectRules), "utf8");

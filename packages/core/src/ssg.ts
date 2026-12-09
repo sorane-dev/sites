@@ -24,7 +24,8 @@ import {
   searchFacetOptionsHtml,
   searchSourceFacetOptionsHtml,
 } from "./search-facets.ts";
-import { escapeHtml, stripDuplicateTitleHeading } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { ogLocaleFromLang } from "./og-meta.ts";
 import { siteLabels, type SiteLabels } from "./site-labels.ts";
 import {
@@ -481,7 +482,7 @@ export function buildCreativeWorkJsonLd(opts: {
   if (opts.licenseUrl) {
     data.license = opts.licenseUrl;
   }
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }
 
 const SERIF_FONT_STYLES = new Set(["GJM", "serif", "mincho"]);
@@ -645,10 +646,10 @@ export function renderArticleBody(
 export function renderBlogIndexBody(opts: BlogIndexOptions): string {
   const labels = opts.labels ?? siteLabels(opts.lang ?? "ja");
   const links = [
-    opts.profileUrl
+    opts.profileUrl && isSafeUrl(opts.profileUrl)
       ? `<a href="${escapeHtml(opts.profileUrl)}" class="blog-profile-link">${escapeHtml(labels.profile)}</a>`
       : "",
-    opts.githubUrl
+    opts.githubUrl && isSafeUrl(opts.githubUrl)
       ? `<a href="${escapeHtml(opts.githubUrl)}" class="blog-profile-link">${escapeHtml(labels.github)}</a>`
       : "",
   ]

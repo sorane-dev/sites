@@ -54,8 +54,9 @@ if(office){
   const status=office.querySelector('[data-office-status]'),csrf=office.querySelector('input[name=csrf]').value;
   let saving=false;
   const toBase64=buf=>{const bytes=new Uint8Array(buf);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(bin);};
+  const frame=office.querySelector('iframe');
   window.addEventListener('message',async event=>{
-    if(event.origin!==office.dataset.ibisOrigin)return;
+    if(!frame||event.source!==frame.contentWindow||event.origin!==office.dataset.ibisOrigin)return;
     const msg=event.data;
     if(!msg||msg.source!=='ibisoffice')return;
     if(msg.type==='close'){if(!saving)location.assign(office.dataset.back);return;}

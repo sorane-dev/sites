@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { extname, join } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { buildE2eFixture } from "./e2e-fixture.mjs";
 import { contactE2e } from "./e2e-contact-fixture.mjs";
@@ -34,11 +34,29 @@ const contact = await contactE2e(join(outDir,"native"),port);
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   try {if(await contact.handle(req,res,url)) return;} catch {res.writeHead(500);res.end('test fixture failed');return;}
-  let rel = decodeURIComponent(url.pathname);
+  let rel: string;
+  try {
+    rel = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("bad request");
+    return;
+  }
+  if (rel.includes("\0")) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("forbidden");
+    return;
+  }
   if (rel.endsWith("/")) rel += "index.html";
   if (rel === "/") rel = "/index.html";
-  const filePath = join(outDir, rel.replace(/^\//, ""));
-  if (!existsSync(filePath)) {
+  const filePath = resolve(outDir, rel.replace(/^\/+/, ""));
+  const relFromOut = relative(outDir, filePath);
+  if (relFromOut.startsWith("..") || isAbsolute(relFromOut)) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("forbidden");
+    return;
+  }
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("not found");
     return;

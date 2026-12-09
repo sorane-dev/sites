@@ -74,7 +74,7 @@ test("Pages release coordinator preserves atomic policies and recovers failed re
   await t.test("failed activation rolls back this deployment and restores both policies", async () => {
     await reset(); let fail = true;
     io.query = async batch => {
-      if (fail && batch.some(s => s.sql.includes("publish: Verified"))) { fail = false; throw new Error("D1 unavailable"); }
+      if (fail && batch.some(s => s.params?.some(p => typeof p === "string" && p.includes("publish: Verified")))) { fail = false; throw new Error("D1 unavailable"); }
       return query(batch);
     };
     const result = await publishPages(io, plan); assert.equal(result.recovery, "restored"); assert.equal(current.id, old.id);
@@ -83,7 +83,7 @@ test("Pages release coordinator preserves atomic policies and recovers failed re
   await t.test("lost activation response also disables, rolls back and recovers", async () => {
     await reset(); let fail = true;
     io.query = async batch => { const result = await query(batch);
-      if (fail && batch.some(s => s.sql.includes("publish: Verified"))) { fail = false; throw new Error("response lost after commit"); }
+      if (fail && batch.some(s => s.params?.some(p => typeof p === "string" && p.includes("publish: Verified")))) { fail = false; throw new Error("response lost after commit"); }
       return result;
     };
     assert.equal((await publishPages(io, plan)).recovery, "restored");
@@ -113,7 +113,7 @@ test("Pages release coordinator preserves atomic policies and recovers failed re
   await t.test("a foreign deployment appearing after activation leaves this policy disabled", async () => {
     await reset(); const foreign = deployment();
     io.query = async batch => { const result = await query(batch);
-      if (batch.some(s => s.sql.includes("publish: Verified"))) current = foreign;
+      if (batch.some(s => s.params?.some(p => typeof p === "string" && p.includes("publish: Verified")))) current = foreign;
       return result;
     };
     assert.equal((await publishPages(io, plan)).recovery, "manual_review_required");

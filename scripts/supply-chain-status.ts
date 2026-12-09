@@ -77,7 +77,7 @@ export interface SupplyChainStatus {
 
 export function buildSupplyChainStatus(version: string): SupplyChainStatus {
   const tag = `v${version}`;
-  const repo = "https://github.com/masanork/sorane";
+  const repo = "https://github.com/sorane-dev/sites";
   return {
     schema_version: 1,
     generated_at: new Date().toISOString(),

@@ -28,21 +28,63 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 concurrency:
   group: sorane-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.ref == 'refs/heads/main'
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "23"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check out the product site
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: sorane-dev/sorane.dev
+          ref: main
+          path: portfolio
+          persist-credentials: false
+
+      - name: Validate and build the product site
+        env:
+          SORANE_SITES_DIR: ${{ github.workspace }}
+        run: |
+          npm --prefix portfolio run validate
+          npm --prefix portfolio run build
+
+      - name: Upload built site artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pages-portfolio-dist
+          path: portfolio/dist
+          if-no-files-found: error
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (always() && (needs.build.result == 'success' || needs.build.result == 'skipped'))
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "23"
 
@@ -55,22 +97,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check out the product site
+      - name: Download built site artifact
         if: inputs.rollback_deployment == '' && inputs.sync_current != true
-        uses: actions/checkout@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          repository: sorane-dev/sorane.dev
-          ref: main
-          path: portfolio
-          persist-credentials: false
-
-      - name: Validate and build the product site
-        if: inputs.rollback_deployment == '' && inputs.sync_current != true
-        env:
-          SORANE_SITES_DIR: ${{ github.workspace }}
-        run: |
-          npm --prefix portfolio run validate
-          npm --prefix portfolio run build
+          name: pages-portfolio-dist
+          path: portfolio/dist
 
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts
