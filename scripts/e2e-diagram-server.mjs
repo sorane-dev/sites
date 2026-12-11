@@ -34,7 +34,7 @@ const contact = await contactE2e(join(outDir,"native"),port);
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   try {if(await contact.handle(req,res,url)) return;} catch {res.writeHead(500);res.end('test fixture failed');return;}
-  let rel: string;
+  let rel;
   try {
     rel = decodeURIComponent(url.pathname);
   } catch {
