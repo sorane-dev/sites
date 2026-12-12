@@ -55,7 +55,6 @@ export function configuration(source: Source, baseUrl: string) {
       const fm = metadata as Record<string,unknown>;
       if (fm.slug !== undefined && (typeof fm.slug !== "string" || !safePath(fm.slug))) throw new Error("invalid_content_slug");
       if (fm.redirect !== undefined) throw new Error("redirect_requires_static_assets_profile");
-      if (fm.view === "search") throw new Error("feature_requires_linux_build_profile");
     }
   }
   return {...config, site:{...config.site,base_url:baseUrl}, build:{...config.build,
@@ -88,7 +87,7 @@ export async function buildSource(source: Source, commit: string, proposalId: st
       try { report = validateSiteContent(cwd,config); }
       catch { throw new Error("invalid_source_content"); }
       if (!report.ok) return {ok:false as const, error:"validation_failed", report};
-      await runBuild({cwd,config,clean:true,skipC2pa:true});
+      await runBuild({cwd,config,clean:true,skipC2pa:true,offlineSearch:false});
       const outputs: {path:string; data:Uint8Array}[] = [];
       let total = 0;
       function visit(path: string, prefix="") {

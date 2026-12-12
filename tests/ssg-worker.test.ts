@@ -82,6 +82,7 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   const nativeContact=add({...files,"sorane.yaml":"design_system: guide\nsite:\n  title: Native contact\n  contact:\n    page: contact.html\n    form:\n      enabled: true\n",
     "DesignSystems/guide/tokens.yaml":"colors:\n  link: '#164a8a'\n",
     "content/contact.md":markdown('0.1','Native inquiry')});
+  const cmsBase=add({...files,"content/search.md":"---\ntype: article\nprofile: sorane-okf/0.1\nview: search\ntitle: Search\n---\n"});
   const sourceScript=`import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
     const commits=${JSON.stringify(commits)};
     class Repo extends RpcTarget {
@@ -101,7 +102,27 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   const probe=await bundleWorker(probeEntry);
   const publicBundle=await build({entryPoints:[new URL("../packages/public-worker/src/worker.ts",import.meta.url).pathname],bundle:true,write:false,format:"esm",platform:"node",target:"es2023"});
   const common={modules:true,compatibilityDate:"2026-10-08",compatibilityFlags:["nodejs_compat","disallow_importable_env"]};
-  const f=await fixture(t,{engine:engineId(),bucket:"pipeline-bucket",sourceService:{name:'builder',entrypoint:'ContentSource'},workers:[
+  let feedVersion=1, feedFailure=false, feedRequests=0;
+  let mirrorPath="/release#notes";
+  const f=await fixture(t,{engine:engineId(),bucket:"pipeline-bucket",sourceService:{name:'builder',entrypoint:'ContentSource'},
+    bindings:{SOURCE_FEED_ORIGINS:"https://feeds.example"},
+    feed:request=>{
+      if (request.url==="https://feeds.example/bulletin.atom") {
+        return new MFResponse(`<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>alternate-id</id>
+          <title>Independent bulletin</title><link href="${mirrorPath}"/><updated>2026-12-02T00:00:00Z</updated>
+        </entry></feed>`);
+      }
+      assert.equal(request.url,"https://feeds.example/releases.atom");
+      feedRequests++;
+      if(feedFailure) return new MFResponse("Unavailable",{status:503});
+      const etag=`"release-${feedVersion}"`;
+      if(request.headers.get("If-None-Match")===etag) return new MFResponse(null,{status:304});
+      return new MFResponse(`<feed xmlns="http://www.w3.org/2005/Atom">
+        <entry><id>previous</id><title>Before the date boundary</title><link href="/old"/><updated>2026-11-30T14:59:59Z</updated></entry>
+        <entry><id>good</id><title>Official release ${feedVersion}</title><link href="/release"/><updated>2026-11-30T15:00:00Z</updated></entry>
+        <entry><id>undated</id><title>Needs a date</title><link href="/undated"/></entry>
+      </feed>`,{headers:{ETag:etag,"Content-Type":"application/atom+xml"}});
+    },workers:[
     {...common,name:"source",script:sourceScript},
     {...common,name:'push-probe',script:probe.outputFiles[0].text,d1Databases:{DB:'pipeline-db'},
       bindings:{ARTIFACTS_NAMESPACE:'test-namespace',ARTIFACTS_PUSH_SOURCES:JSON.stringify([pushSource])},serviceBindings:{ARTIFACTS:'source'}},
@@ -379,4 +400,143 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
       body:JSON.stringify({request_id:randomUUID(),email:'u6@example.test',subject:'Rate test',body:'Same /64',consent:true})});
     assert.equal(sixth.status,429);
   });
+  await t.test("dated feed collection and document catalogue flow through the news editor to exact HTML, Atom and search publication",async()=>{
+    assert.equal((await owner.post("/api/sites/alpha/members",{operationId:randomUUID(),revision:await revision(),sub:"editor",role:"editor"})).status,201);
+    const proposed=await submit(cmsBase);
+    const baseBuilt=await completed(proposed);
+    assert.equal(baseBuilt.status,"ready",JSON.stringify(baseBuilt));
+    // The current revision is read at the time of each approval.
+    const approval=async(proposal:string,candidate:string)=>publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{
+      operationId:randomUUID(),revision:await revision(),commit:cmsBase,candidate,
+    });
+    assert.equal((await approval(proposed,String(baseBuilt.candidate_digest))).status,201);
+    const root="/api/sites/alpha/cms";
+    const post=async(path:string,data:unknown,status:number,actor=owner)=>{
+      const response=await actor.post(root+path,data);
+      const value=await response.json();
+      assert.equal(response.status,status,JSON.stringify(value));
+      return value as any;
+    };
+    const source={title:"Fixture releases",homepage:"https://feeds.example/",feed:"https://feeds.example/releases.atom"};
+    await post("/policy",{since:"2026-12-01"},200);
+    await post("/sources",{...source,feed:"https://unapproved.example/atom"},400);
+    await post("/sources",source,403,editor);
+    const {id:sourceId}=await post("/sources",source,201);
+    await post("/documents",{documents:[{
+      id:"standard-2024",title:"A current 2024 standard",publisher:"Standards",url:"https://standards.example/spec",
+      version:"2024 Edition",kind:"標準",state:"現行",document_date:"2024-08-13",checked_on:"2026-12-12",description:"Current reference.",
+    }]},200);
+    const cron=await f.request("/cdn-cgi/local/scheduled?format=json");
+    assert.equal(cron.status,200,await cron.clone().text());
+    assert.equal(feedRequests,1);
+    const items = async()=> (await (await owner.get(root+"/news")).json() as any).items as any[];
+    let entries=await items();
+    assert.equal(entries.length,2);
+    assert.ok(entries.some(item=>item.title==="Needs a date"&&item.source_at===null));
+    const id=entries.find(item=>item.title==="Official release 1").id;
+    const known=entries.find(item=>item.id===id);
+    assert.equal(known.source_at,"2026-11-30T15:00:00.000Z");
+    const sources=async()=> (await (await owner.get(root+"/sources")).json() as any).sources;
+    assert.equal((await sources())[0].changed_count,2);
+    assert.match(await (await owner.get("/sites/alpha?view=cms")).text(),/2026-12-01/);
+    assert.match(await (await owner.get("/sites/alpha?view=cms&tab=documents")).text(),/A current 2024 standard/);
+    const directoryProposal=randomUUID();
+    await post("/build",{operationId:directoryProposal,revision:await revision()},201,editor);
+    const directory=await completed(directoryProposal);
+    assert.equal(directory.status,"ready",JSON.stringify(directory));
+    assert.equal((await approval(directoryProposal,String(directory.candidate_digest))).status,201);
+    assert.match(await (await fetchPublic("/alpha/cms-documents.html")).text(),/A current 2024 standard/);
+    await post(`/sources/${sourceId}/run`,{},201);
+    assert.equal((await sources())[0].outcome,"unchanged");
+    feedFailure=true;
+    await post(`/sources/${sourceId}/run`,{},201);
+    assert.equal((await sources())[0].error,"http_503");
+    assert.equal((await items()).length,2);
+    feedFailure=false;feedVersion++;
+    await post(`/sources/${sourceId}/run`,{},201);
+    entries=await items();
+    const changed=entries.find(item=>item.id===id);
+    assert.equal(changed.title,"Official release 2");
+    assert.equal(await f.db.prepare("SELECT count(*) AS n FROM cms_item_revision WHERE item_id=?").bind(id).first("n"),2);
+    const document={
+      id:"release-spec",title:"Release specification",publisher:"Upstream Publisher",url:"https://feeds.example/release#spec",
+      version:"1.0",kind:"標準",state:"現行",document_date:"2026-12-01",checked_on:"2026-12-12",description:"Official release documentation.",
+    };
+    await post("/documents",{documents:[document]},200);
+    await post("/documents",{documents:[document]},200);
+    await post("/documents",{documents:[{...document,version:"1.1"}]},200);
+    const get=async(tail:string)=>await (await owner.get(root+tail)).json() as any;
+    const history=(await get("/documents/release-spec/history")).revisions;
+    assert.deepEqual(history.map((row:any)=>row.snapshot.version),["1.1","1.0"]);
+    assert.equal(history[0].resource_id,changed.resource_id);
+    const savedDoc=(await get("/documents")).documents.find((row:any)=>row.id===document.id);
+    assert.equal(savedDoc.resource_id,changed.resource_id);
+    const {id:mirrorId}=await post("/sources",{
+      title:"Alternate feed",homepage:"https://feeds.example/#newsletter",feed:"https://feeds.example/bulletin.atom",
+    },201);
+    const feedRows=await sources();
+    assert.equal(feedRows[0].provider_id,feedRows[1].provider_id);
+    await post(`/sources/${mirrorId}/run`,{},201);
+    assert.equal((await items()).length,2,"a second collection path does not create a second news candidate");
+    const resourcePath=`/resources/${changed.resource_id}`;
+    let resource=(await get(resourcePath)).resource;
+    assert.equal(resource.primary_item_id,id);
+    assert.equal(resource.documents[0].publisher,"Upstream Publisher");
+    assert.deepEqual(new Set(resource.observations.map((row:any)=>row.source_title)),new Set(["Fixture releases","Alternate feed"]));
+    const mirror=resource.observations.find((row:any)=>row.source_id===mirrorId);
+    await post(`/news/${mirror.item_id}`,{
+      title:"Duplicate",body:"Duplicate story",sourceRevision:mirror.digest,newsRevision:0,eventDate:"2026-12-02",
+    },409,editor);
+    mirrorPath="/moved";
+    await post(`/sources/${mirrorId}/run`,{},201);
+    resource=(await get(resourcePath)).resource;
+    assert.deepEqual(resource.urls,["https://feeds.example/moved","https://feeds.example/release"]);
+    mirrorPath="/undated";
+    const {run:conflictRun}=await post(`/sources/${mirrorId}/run`,{},201);
+    const {conflicts}=await get(`/sources/${mirrorId}/runs/${conflictRun}/conflicts`);
+    assert.equal(conflicts.length,1);
+    assert.equal(conflicts[0].existing_resource_id,changed.resource_id);
+    assert.equal(conflicts[0].url,"https://feeds.example/undated");
+    assert.equal((await sources()).find((row:any)=>row.id===mirrorId).conflict_count,1);
+    resource=(await get(resourcePath)).resource;
+    assert.equal(resource.observations.find((row:any)=>row.source_id===mirrorId&&row.current).url,"https://feeds.example/moved");
+    assert.match(await (await owner.get(`/sites/alpha?view=cms&tab=resources&resource=${changed.resource_id}`)).text(),/Alternate feed/);
+    assert.match(await (await owner.get("/sites/alpha?view=cms&tab=documents&document=release-spec")).text(),/1.0/);
+    await f.seedSite("registry-isolation",{owner:"owner"});
+    assert.equal((await owner.get(`/api/sites/registry-isolation/cms${resourcePath}`)).status,404);
+    const manuscript={title:"December PQC migration note",body:"Check deployed TLS key agreement profiles.",
+      sourceRevision:changed.current_revision,newsRevision:0,eventDate:"2026-12-01"};
+    await post(`/news/${id}`,{...manuscript,sourceRevision:known.current_revision},409,editor);
+    await post(`/news/${id}`,{...manuscript,eventDate:"2026-11-30"},409,editor);
+    assert.equal((await post(`/news/${id}`,manuscript,201,editor)).revision,1);
+    const submitNews=async()=>{
+      const proposalId=randomUUID();
+      await post(`/news/${id}/build`,{operationId:proposalId,revision:await revision(),newsRevision:1},201,editor);
+      const build=await completed(proposalId);
+      assert.equal(build.status,"ready",JSON.stringify(build));
+      return {proposalId,digest:String(build.candidate_digest)};
+    };
+    const next=await submitNews(), stale=await submitNews();
+    const retained=await (await owner.get(`/api/sites/alpha/proposals/${next.proposalId}/draft`)).json() as {changes:{path:string;text:string}[]};
+    assert.match(retained.changes.find(c=>c.path.startsWith("content/news-"))!.text,/author: Upstream Publisher/);
+    assert.doesNotMatch(retained.changes.find(c=>c.path.endsWith("cms-sources.md"))!.text,/Alternate feed/);
+    const article=`news-${id.slice(0,32)}.html`;
+    assert.equal((await fetchPublic(`/alpha/${article}`)).status,404);
+    const ticket=await (await owner.post(`/api/sites/alpha/proposals/${next.proposalId}/preview`,{})).json() as {url:string};
+    const expected=await (await publicWorker.fetch(ticket.url+article)).text();
+    assert.match(expected,/December PQC migration note/);
+    assert.match(expected,/https:\/\/feeds.example\/release/);
+    assert.equal((await approval(next.proposalId,next.digest)).status,201);
+    assert.equal((await approval(stale.proposalId,stale.digest)).status,409);
+    assert.equal(await (await fetchPublic(`/alpha/${article}`)).text(),expected);
+    assert.match(await (await fetchPublic("/alpha/cms-documents.html")).text(),/A current 2024 standard/);
+    assert.match(await (await fetchPublic("/alpha/cms-sources.html")).text(),/Fixture releases/);
+    assert.match(await (await fetchPublic("/alpha/feed.xml")).text(),/December PQC migration note/);
+    assert.match(await (await fetchPublic("/alpha/search.html")).text(),/assets\/search.mjs/);
+    assert.match(await (await fetchPublic("/alpha/assets/search-index.json")).text(),/December PQC migration note/);
+    await post("/policy",{since:"2026-12-02"},200);
+    assert.ok((await items()).some(item=>item.id===id),
+      "a more recent observation keeps the same candidate visible after moving the date cutoff");
+  });
+
 });

@@ -18,7 +18,7 @@ export function engineId(): string {
       else { hash.update(path + "\0"); hash.update(readFileSync(resolve(root, path))); }
     }
   }
-  for (const dir of ["packages/core/src", "packages/okf/src", "packages/okf/profile", "packages/ssg-worker/src", "packages/ssg-worker/scripts"]) visit(dir);
+  for (const dir of ["packages/core/src", "packages/search/src", "packages/search/assets", "packages/okf/src", "packages/okf/profile", "packages/ssg-worker/src", "packages/ssg-worker/scripts"]) visit(dir);
   hash.update(readFileSync(resolve(root, "package-lock.json")));
   return hash.digest("hex");
 }
@@ -44,7 +44,21 @@ export async function bundleWorker(entry = join(workerRoot, "src/worker.ts")) {
       export function getProfileValidator(profile){const v=validators[profile];if(!v)throw new Error('unsupported profile');return v;}
       export function profileSchemaPath(){throw new Error('schema files are compiled into the Worker');}
     `, loader: "js" }));
-    builder.onResolve({filter:/^@sorane\/(?:font|search)$/}, (args) => ({path:args.path,namespace:"unsupported-feature"}));
+    builder.onResolve({filter:/^@sorane\/search$/}, () => ({path:"browser-search",namespace:"worker-search"}));
+    builder.onLoad({filter:/.*/,namespace:"worker-search"}, () => ({
+      resolveDir:root, loader:"ts", contents:`
+        import { emitSearchAssets as emit } from "./packages/search/src/emit-search-assets.ts";
+        export { searchChunksFromKnowledgeIr } from "./packages/search/src/from-ir.ts";
+        const bundledScripts = {
+          search: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/search.mjs"),"utf8"))},
+          webmcp: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/webmcp.mjs"),"utf8"))},
+        };
+        export function emitSearchAssets(options) {
+          return emit({...options,bundledScripts,offlineServiceWorker:false});
+        }
+      `,
+    }));
+    builder.onResolve({filter:/^@sorane\/font$/}, (args) => ({path:args.path,namespace:"unsupported-feature"}));
     builder.onLoad({filter:/.*/,namespace:"unsupported-feature"}, () => ({ contents: "throw new Error('feature requires the Linux build profile'); export {};", loader: "js" }));
     builder.onResolve({filter:/^(?:node:)?fs$/}, (args) => args.importer === join(workerRoot,"src/safe-fs.ts") ?
       {path:args.path,external:true} : {path:join(workerRoot,"src/safe-fs.ts")});

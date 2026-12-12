@@ -17,6 +17,7 @@ export interface EmitSearchAssetsOptions {
   readonly metadataBySource?: ReadonlyMap<string, { lang: string; updated?: string }>;
   readonly webmcpContent?: unknown;
   readonly repoRoot?: string;
+  readonly bundledScripts?: { readonly search: string; readonly webmcp: string };
   /** Search HTML page path relative to outDir (for offline navigation fallback). */
   readonly searchPageRel?: string;
   /** Emit root `sw.js` for offline FTS (default true). */
@@ -47,7 +48,12 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
     },
   );
 
-  const okScript = copySearchScript(opts.outDir, opts.repoRoot);
+  const scripts = opts.bundledScripts;
+  if (scripts) {
+    writeFileSync(join(assetsDir, "search.mjs"), scripts.search, "utf8");
+    writeFileSync(join(assetsDir, "webmcp.mjs"), scripts.webmcp, "utf8");
+  }
+  const okScript = scripts !== undefined || copySearchScript(opts.outDir, opts.repoRoot);
   if (opts.webmcpContent) {
     writeFileSync(join(assetsDir, "webmcp-content.json"), JSON.stringify(opts.webmcpContent), "utf8");
   } else {
