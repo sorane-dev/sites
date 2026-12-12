@@ -40,6 +40,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      product_commit: ${{ steps.product.outputs.commit }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -53,6 +55,7 @@ jobs:
         run: npm ci
 
       - name: Check out the product site
+        id: product
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/sorane.dev
@@ -71,7 +74,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pages-portfolio-dist
-          path: portfolio/dist
+          path: |
+            portfolio/dist
+            portfolio/sorane.yaml
           if-no-files-found: error
 
   deploy:
@@ -102,7 +107,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: pages-portfolio-dist
-          path: portfolio/dist
+          path: portfolio
 
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts
@@ -113,9 +118,20 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ROLLBACK_DEPLOYMENT: ${{ inputs.rollback_deployment }}
           SYNC_CURRENT: ${{ inputs.sync_current }}
+          PRODUCT_COMMIT: ${{ needs.build.outputs.product_commit }}
         run: |
           args=()
           if [ -n "$ROLLBACK_DEPLOYMENT" ]; then args+=(--rollback "$ROLLBACK_DEPLOYMENT"); fi
           if [ "$SYNC_CURRENT" = "true" ]; then args+=(--sync-current); fi
-          if [ "${#args[@]}" = 0 ]; then args+=(--site-dir portfolio); fi
+          if [ "${#args[@]}" = 0 ]; then
+            if [ ! -s portfolio/sorane.yaml ] || [ ! -s portfolio/dist/index.html ]; then
+              echo "::error::Product-site artifact must contain sorane.yaml and dist/index.html"
+              exit 1
+            fi
+            if [[ ! "$PRODUCT_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Missing or invalid product-site source commit"
+              exit 1
+            fi
+            args+=(--site-dir portfolio --commit "$PRODUCT_COMMIT")
+          fi
           node scripts/deploy-pages.ts "${args[@]}"
