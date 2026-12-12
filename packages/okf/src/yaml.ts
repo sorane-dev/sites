@@ -5,7 +5,7 @@ const MAX_YAML_ALIASES = 50;
 
 /** CORE_SCHEMA で YAML を読む（日付の自動 Date 化を防ぐ）。 */
 export function parseYaml(source: string): unknown {
-  if (Buffer.byteLength(source, "utf8") > MAX_YAML_BYTES) {
+  if (source.length > MAX_YAML_BYTES || new TextEncoder().encode(source).length > MAX_YAML_BYTES) {
     throw new Error("YAML input exceeds size limit");
   }
   const aliases = source.match(/(?:^|[\s,\[\]{}:])\*[A-Za-z0-9_-]+/gm);

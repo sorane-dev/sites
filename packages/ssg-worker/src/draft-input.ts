@@ -57,7 +57,7 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     throw new Error('invalid_content_draft');
   }
 
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   const entries: ZipEntryMeta[] = [];
   let cursor = cdOffset;
   let totalUncompressed = 0;
@@ -133,7 +133,7 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   const entries = parseZipEntries(out);
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   for (const entry of entries) {
     if (entry.name.toLowerCase().endsWith('.rels') && entry.method === 0) {
       if (entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
@@ -145,7 +145,7 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
 
 export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> {
   const entries = parseZipEntries(bytes);
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   for (const entry of entries) {
     if (!entry.name.toLowerCase().endsWith('.rels')) continue;
     if (entry.uncompressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
@@ -154,7 +154,7 @@ export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> 
       checkRelsXml(decoder.decode(slice));
       continue;
     }
-    const stream = new Blob([slice as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const stream = new Blob([new Uint8Array(slice)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
     const reader = stream.getReader();
     const chunks: Uint8Array[] = [];
     let total = 0;

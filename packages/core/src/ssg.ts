@@ -783,6 +783,7 @@ export function buildSearchMount(
      * Shown on page variant only (B: agent / CLI offline pack).
      */
     readonly okfcHref?: string;
+    readonly offlineServiceWorker?: boolean;
   } = {},
 ): string {
   const variant = opts.variant ?? "page";
@@ -827,7 +828,7 @@ export function buildSearchMount(
       ? "オフライン: 索引を一度読み込むと、この端末でオフライン全文検索ができます（Service Worker）。"
       : "Offline: after the index loads once, full-text search works offline on this device (Service Worker).";
     const parts: string[] = [
-      `<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`,
+      ...(opts.offlineServiceWorker === false ? [] : [`<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`]),
     ];
     if (opts.okfcHref) {
       const href = opts.okfcHref.startsWith("http")

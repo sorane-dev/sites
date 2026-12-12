@@ -206,6 +206,7 @@ import {
 import { okfValidateOptions } from "./okf-config.ts";
 
 export interface BuildOptions {
+  readonly offlineSearch?: boolean;
   readonly cwd: string;
   readonly config: Partial<SoraneConfig>;
   readonly clean?: boolean;
@@ -682,11 +683,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     if (!headerSearchEnabled || page.isSearch) return {};
     return {
       headerSearchHtml: buildSearchMount(rootPrefix, {
+        offlineServiceWorker: opts.offlineSearch,
         variant: "header",
         lang: config.site.lang,
         webmcp: config.search.webmcp,
       }),
-      extraHead: buildSearchHead(rootPrefix),
+      extraHead: buildSearchHead(rootPrefix, { offlineServiceWorker: opts.offlineSearch }),
     };
   }
 
@@ -907,6 +909,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       pageDiagrams = searchIntro?.diagrams ?? emptyDiagramMeta();
       bodyHtml =
         buildSearchMount(rootPrefix, {
+          offlineServiceWorker: opts.offlineSearch,
           lang: pageLang,
           webmcp: config.search.webmcp,
           okfcHref: buildOutputs.okfc ? "okf/site.okfc" : undefined,
@@ -1114,7 +1117,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     });
     const extraHead = isSearch
       ? [
-          ...buildSearchHead(rootPrefix),
+          ...buildSearchHead(rootPrefix, { offlineServiceWorker: opts.offlineSearch }),
           ...(diagramHead ? [diagramHead] : []),
         ]
       : [
@@ -2260,7 +2263,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         metadataBySource,
         webmcpContent,
         searchPageRel,
-        offlineServiceWorker: true,
+        offlineServiceWorker: opts.offlineSearch,
         sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
         onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
       });

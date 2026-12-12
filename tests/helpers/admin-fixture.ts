@@ -16,7 +16,7 @@ export const COMMIT = "a".repeat(40);
 
 // A protocol fixture, not a production Mikaki instance. The Worker still performs
 // real ES256 verification, private_key_jwt, PKCE, HTTP and D1 operations.
-export async function fixture(t: Pick<import("node:test").TestContext,"after">, extra?: {workers: Record<string, unknown>[]; engine: string; bucket: string; origin?: string; adminMode?:string; sourceService?:{name:string;entrypoint:string}; bindings?: Record<string, string>}) {
+export async function fixture(t: Pick<import("node:test").TestContext,"after">, extra?: {workers: Record<string, unknown>[]; engine: string; bucket: string; origin?: string; adminMode?:string; sourceService?:{name:string;entrypoint:string}; bindings?: Record<string, string>; feed?: (request: MFRequest) => MFResponse | Promise<MFResponse>}) {
   const origin = extra?.origin ?? ORIGIN;
   const op = await generateKeyPair("ES256", { extractable: true });
   const rp = await generateKeyPair("ES256", { extractable: true });
@@ -29,6 +29,7 @@ export async function fixture(t: Pick<import("node:test").TestContext,"after">, 
   let onCheck: (() => Promise<void>) | undefined;
   async function provider(request: MFRequest): Promise<MFResponse> {
     const url = new URL(request.url);
+    if (url.origin!==ISSUER && extra?.feed) return extra.feed(request);
     assert.equal(url.origin, ISSUER, "all outbound traffic is restricted to the fixture issuer");
     if (url.pathname === "/jwks") return MFResponse.json({ keys: [opJwk] });
     if (outage) return new MFResponse("unavailable", { status: 503 });
@@ -79,13 +80,20 @@ export async function fixture(t: Pick<import("node:test").TestContext,"after">, 
     ...(extra?.sourceService?{serviceBindings:{CONTENT_SOURCE:extra.sourceService}}:{}),
     d1Databases: { DB: randomUUID() }, outboundService: provider,
   } satisfies Parameters<typeof convertV4MiniflareOptions>[0];
-  const makeOptions = (bindings: Record<string,string> = {}) => extra ? convertV4MiniflareOptions({workers: [{...options, d1Databases:{DB:"pipeline-db"}, bindings:{...options.bindings,...bindings}}, ...extra.workers]} as Parameters<typeof convertV4MiniflareOptions>[0]) : convertV4MiniflareOptions({...options,bindings:{...options.bindings,...bindings}});
+  const makeOptions = (bindings: Record<string,string> = {}) => {
+    const admin={...options,bindings:{...options.bindings,...bindings}};
+    if (!extra) return convertV4MiniflareOptions(admin);
+    const local = convertV4MiniflareOptions({
+      workers:[{...admin,d1Databases:{DB:"pipeline-db"}},...extra.workers],
+    } as Parameters<typeof convertV4MiniflareOptions>[0]);
+    return {...local,unsafeTriggerHandlers:!!extra.feed,unsafeCdnCgiAllowedHosts:[new URL(origin).hostname]};
+  };
   const mf = new Miniflare(makeOptions());
   t.after(() => mf.dispose());
   let db = await mf.getD1Database("DB","admin");
-  for (const name of ["0001_admin.sql", "0002_build_and_publish.sql", "0003_artifacts_push.sql", "0004_content_drafts.sql", "0005_contact.sql", "0006_pages_contact.sql", "0007_contact_notifications.sql", "0008_office_blob_ticket.sql"]) {
+  for (const name of ["0001_admin.sql", "0002_build_and_publish.sql", "0003_artifacts_push.sql", "0004_content_drafts.sql", "0005_contact.sql", "0006_pages_contact.sql", "0007_contact_notifications.sql", "0008_office_blob_ticket.sql", "0009_source_news.sql", "0010_resource_registry.sql"]) {
     const migration = readFileSync(new URL(`migrations/${name}`, ROOT), "utf8").replace(/^--.*$/gm, "").trim();
-    const statements = migration.split(/;\s*(?=CREATE|ALTER|$)/).filter((s) => s.trim());
+    const statements = migration.split(/;\s*(?=CREATE|ALTER|INSERT|UPDATE|$)/).filter((s) => s.trim());
     await db.batch(statements.map((statement) => db.prepare(statement)));
   }
   await db.prepare("INSERT INTO admin_instance VALUES(1,?,?,?)").bind(ISSUER, CLIENT, origin).run();

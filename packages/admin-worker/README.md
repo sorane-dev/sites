@@ -297,3 +297,68 @@ will not include those changes until a separately authorized Git adoption occurs
 Copying the browser cookie or a UserInfo token to an agent is not a supported
 delegation method. Productive workload access remains pending Mikaki's verified
 issuer/launcher, current grant/run checks and exact adoption contract.
+
+## News and source catalogue
+
+The site administration navigation opens the collection inbox, feed registry, and
+reference document catalogue. Site owners register public RSS/Atom endpoints,
+pause or run collection, set the inclusive news start date in Japan time, and
+manage document metadata. The HTTPS origins permitted for fetch are configured
+as a comma-separated `SOURCE_FEED_ORIGINS` Worker variable. Leave it empty to
+disable feed collection. Feed redirects are recorded as failures. Register the
+origin and final canonical endpoint for a feed that has moved.
+
+Apply the administration database migrations before enabling the inbox.
+The existing Cron invocation claims a bounded set of due sources. A successful
+source is due again after one day. D1 leases, HTTP validators, per-source backoff,
+and recorded source revisions handle concurrent runs and failures. A date policy
+change resets fetch validators so the feed can be reconsidered under the new
+cutoff. The cutoff covers news. A reference document may predate it, and a feed
+item with no date requires a date at editorial save. Feeds provide a bounded
+recent window. Review official archives for earlier entries within the window
+of interest.
+
+A site with a ready base build can save and preview an edited news item or
+generate a directory-only preview. The current public candidate supplies the
+base after the first publication. Each preview freezes the projected Markdown,
+and approval is guarded against publication of a newer base in the meantime.
+The renderer assigns stable paths to news and generates `cms-sources.html` and
+`cms-documents.html`. To seed those directories as Markdown in Git, mark
+`cms-sources.md` with `cms_managed: cms-sources` and `cms-documents.md` with
+`cms_managed: cms-documents` so CMS proposals can update their files.
+
+The document catalogue accepts a JSON object with a `documents` array for
+initial intake. Each document has `id`, `title`, `publisher`, `url`, `version`,
+`kind`, `state`, `checked_on`, `description`, and optional `document_date`.
+The first rollout uses the existing retained-draft limits, including 16
+changed paths per proposal. Before a long-running archive exceeds that limit,
+adopt the generated Markdown into a new Git base or move to a dedicated larger
+publication snapshot. Ordinary Git and manuscript proposals continue to build
+from their chosen source.
+
+### Providers, endpoints and resources
+
+The public source directory lists providers. Several collection endpoints
+registered against the same provider homepage share that entry. Each endpoint
+keeps its own poll state, conditional request validators, runs and external IDs.
+The provider name describes who supplied the feed. A news citation attributes
+an author only when a linked catalogue record identifies the publisher.
+
+Resources are scoped to a site. Resource matching compares the public URL after
+removing its fragment, while citations and observations retain the full link.
+The path, scheme and query remain part of the identity. A resource can connect
+several feed observations and curated documents. The first observation serves
+as the news candidate, with already edited entries retained during migration.
+The resource screen shows the linked records and the titles and dates captured
+from each feed. A document's editorial metadata history is recorded separately
+from metadata observed in feeds.
+
+A stable feed ID can supply a new URL alias. If that URL already identifies a
+different resource, the collection run keeps both associations and shows the
+conflicting URL and resources for editorial review. Distinct URLs without
+shared evidence stay independent. A catalogue record can move to a new URL,
+with its older revision still pointing to the previous resource.
+
+Migration `0010_resource_registry.sql` backfills the registry from existing
+feed entries and catalogue records. It leaves article IDs, retained manuscripts
+and approval references intact.
