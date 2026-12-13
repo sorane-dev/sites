@@ -17,6 +17,7 @@ import { resolveBuildOutputs } from "./presets.ts";
 import {
   parseConcept,
   buildBundleEntries,
+  buildOkfBundle,
   buildBundleRootIndex,
   isBuildableContentType,
   isOkfNonConceptReservedFile,
@@ -71,6 +72,7 @@ import {
   resolveGlossaryTermMeta,
   type GlossaryTermIndexEntry,
 } from "./glossary-term-page.ts";
+import { collectGlossaryReferences } from "./glossary-references.ts";
 import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
 import {
   discoverDirectoryIndexes,
@@ -85,7 +87,7 @@ import {
   buildReferencePageJsonLd,
   renderReferencePageBody,
 } from "./reference-page.ts";
-import { stripDuplicateTitleHeading } from "./render.ts";
+import { serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
 import {
   DEFAULT_DIAGRAMS_CONFIG,
   mergeConfig,
@@ -121,6 +123,7 @@ import {
   sanitizeListDescription,
   buildWebSiteJsonLd,
   rootPrefixFromRel,
+  relLinkFrom,
   type ArticleListEntry,
   type ArticleNav,
 } from "./ssg.ts";
@@ -388,7 +391,7 @@ export function tarBytes(entries: Array<{ path: string; content: string }>): Buf
     }
     const content = Buffer.from(entry.content, "utf8");
     const header = Buffer.alloc(512, 0);
-    header.write(entry.path, 0, "ascii");
+    header.write(entry.path, 0, "utf8");
     header.write("0000644\0", 100, "ascii");
     header.write("0000000\0", 108, "ascii");
     header.write("0000000\0", 116, "ascii");
@@ -526,12 +529,30 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     );
     mkdirSync(mermaidOutDir, { recursive: true });
   }
-  const glossaryLinkIndex = buildGlossaryLinkIndex(parsed, config, i18n);
+  const contentPages = parsed.filter(({ concept, relPath }) =>
+    isBuildableContentType(concept.type, concept.profile) &&
+    !isSystemPage(concept) && !isNotFoundSource(relPath) &&
+    !isRedirectPage(concept.frontmatter) && includePageInBuild(concept, includeDrafts));
+  const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
+  const glossary = collectGlossaryReferences(contentPages.map((source) => ({
+    source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
+  })), glossaryLinkIndex);
+  // Term hrefs in the global index are relative to the site root.
+  const indexesByPrefix = new Map([["./", glossaryLinkIndex]]);
+  function glossaryIndexFor(rootPrefix: string) {
+    let index = indexesByPrefix.get(rootPrefix);
+    if (!index) {
+      index = new Map([...glossaryLinkIndex].map(([id, term]) =>
+        [id, { ...term, href: rootPrefix + term.href }]));
+      indexesByPrefix.set(rootPrefix, index);
+    }
+    return index;
+  }
   const security = resolveSecurityConfig(config);
   const sanitizeOpts = { strictHtml: security.strict_html || !security.allow_embeds };
   const bodySectionOpts = (rootPrefix: string): BodySectionOptions => ({
     diagrams: diagramConfig,
-    glossaryIndex: glossaryLinkIndex,
+    glossaryIndex: glossaryIndexFor(rootPrefix),
     sanitize: sanitizeOpts,
     rootPrefix,
     mermaidOutDir,
@@ -751,16 +772,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const glossaryTermEntries: GlossaryTermIndexEntry[] = [];
 
   // --- Phase A: content pages（article, dataset, reference, glossary, glossary-term, faq）---
-  for (const p of parsed) {
-    if (
-      !isBuildableContentType(p.concept.type, p.concept.profile) ||
-      isSystemPage(p.concept) ||
-      isNotFoundSource(p.relPath) ||
-      !includePageInBuild(p.concept, includeDrafts)
-    ) {
-      continue;
-    }
-
+  for (const source of contentPages) {
+    const body = glossary.htmlBodies.get(source);
+    const p = body === undefined ? source : { ...source, concept: { ...source.concept, body } };
     const effectiveType = resolveEffectiveType(p.concept.type, p.concept.profile);
     const pageLocale = resolvePageLocaleInfo(p, config, i18n);
     const { outRel, lang: pageLang } = pageLocale;
@@ -779,9 +793,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       i18n,
     );
     const slug = slugFromRel(pageLocale.logicalRelPath);
-    if (isRedirectPage(p.concept.frontmatter)) {
-      continue;
-    }
     const depth = outRel.replace(/\\/g, "/").split("/").length - 1;
     const rootPrefix = depth > 0 ? "../".repeat(depth) : "./";
     const isSearch =
@@ -811,6 +822,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     let faqAnswerHtmls: string[] | undefined;
     let glossaryResolved: ReturnType<typeof resolveGlossaryTerms> | undefined;
     let glossaryDefinitionHtmls: string[] | undefined;
+    let termDefinitionHtml: string | undefined;
     let glossaryTermMeta: ReturnType<typeof resolveGlossaryTermMeta> | undefined;
     const canonicalUrl = baseUrl.length > 0 ? `${baseUrl}/${outRel}` : undefined;
     if (effectiveType === "dataset") {
@@ -893,8 +905,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         bodySectionOpts(rootPrefix),
       );
       pageDiagrams = section.diagrams;
+      termDefinitionHtml = section.html;
       bodyHtml = renderGlossaryTermPageBody(p.concept, section.html, glossaryTermMeta, {
-        rootPrefix,
+        rootPrefix, lang: pageLang, badgeHtml,
+        references: [...(glossary.references.get(outRel)?.values() ?? [])],
       });
       const rawDesc =
         p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
@@ -1057,8 +1071,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
                   siteTitle: config.site.title,
                   lang: pageLang,
                   termId: glossaryTermMeta.termId,
-                  inDefinedTermSet: glossaryTermMeta.inDefinedTermSet,
-                  definitionHtml: bodyHtml,
+                  inDefinedTermSet: glossaryTermMeta.inDefinedTermSet && baseUrl && !/^(?:[a-z]+:|\/)/i.test(glossaryTermMeta.inDefinedTermSet)
+                    ? `${baseUrl}/${glossaryTermMeta.inDefinedTermSet}` : glossaryTermMeta.inDefinedTermSet,
+                  definitionHtml: termDefinitionHtml ?? "",
                   definitionMarkdown: p.concept.body,
                   seeAlso: glossaryTermMeta.seeAlso,
                   aiDisclosure:
@@ -1178,10 +1193,29 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   if (glossaryTermEntries.length > 0) {
     const termsIndexRel = "glossary/terms/index.html";
+    const bundlePath = "okf/glossary.tar.gz";
+    const exportTerms = buildOutputs.glossary_bundle && !previewMode && !includeDrafts;
+    if (exportTerms) {
+      const entries = glossary.terms.map(({ source, slug }) => ({
+        slug,
+        concept: { ...source.concept, body: glossary.bundleBodies.get(source) ?? source.concept.body },
+      }));
+      if (new Set(entries.map((entry) => entry.slug)).size !== entries.length) {
+        throw new Error("glossary_bundle requires unique glossary-term filenames");
+      }
+      mkdirSync(join(outDir, "okf"), { recursive: true });
+      writeFileSync(join(outDir, bundlePath), await buildOkfBundle(entries, {
+        title: config.site.title + (config.site.lang.startsWith("ja") ? " 用語集" : " Glossary"),
+      }));
+    }
     const termsIndexHtml = renderGlossaryTermIndexBody(
       config.site.title,
       glossaryTermEntries,
-      { fromRel: termsIndexRel, lang: config.site.lang },
+      {
+        fromRel: termsIndexRel,
+        lang: config.site.lang,
+        bundleHref: exportTerms ? relLinkFrom(termsIndexRel, bundlePath) : undefined,
+      },
     );
     const termsIndexConcept = syntheticConcept(
       `${config.site.title} — ${config.site.lang.startsWith("ja") ? "用語一覧" : "Glossary terms"}`,
@@ -1193,6 +1227,19 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       i18n.defaultLang,
       termsIndexHtml,
     );
+    const termsJsonLd = serializeJsonLdScript({
+      "@context": "https://schema.org",
+      "@type": "DefinedTermSet",
+      name: termsIndexConcept.title,
+      url: baseUrl ? `${baseUrl}/${termsIndexRel}` : "index.html",
+      hasDefinedTerm: glossaryTermEntries.map(({ href, title, termId }) => {
+        const url = baseUrl ? `${baseUrl}/${href}` : relLinkFrom(termsIndexRel, href);
+        return {
+          "@type": "DefinedTerm", name: title, url,
+          ...(termId ? { "@id": `${url}#${termId}`, termCode: termId } : {}),
+        };
+      }),
+    });
     const termsIndexChrome = headerSearchFor(termsIndexRoot, { isSearch: false });
     emitPage({
       ...pageEmitBase,
@@ -1207,7 +1254,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       showArchiveNav: showArchiveInHeader,
       searchPath: searchNavPath,
       headerSearchHtml: termsIndexChrome.headerSearchHtml,
-      extraHead: termsIndexChrome.extraHead,
+      extraHead: [termsJsonLd, ...(termsIndexChrome.extraHead ?? [])],
     });
     builtPages += 1;
     siteEntries.push({ url: termsIndexRel, lastmod: undefined, isIndex: false });
@@ -1940,7 +1987,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         !isNotFoundSource(p.relPath),
     )
     .map((p) => ({
-      concept: p.concept,
+      concept: glossary.bundleBodies.has(p)
+        ? { ...p.concept, body: glossary.bundleBodies.get(p)! }
+        : p.concept,
       slug: slugFromRel(p.relPath),
     }));
   const conceptBundleEntries = buildBundleEntries(bundleConcepts);

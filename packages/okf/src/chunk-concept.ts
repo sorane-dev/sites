@@ -104,11 +104,11 @@ class SlugLedger {
   }
 }
 
-function parseH2HeadingLabel(node: Heading): string {
-  const raw = nodeToText(node).trim();
-  const m = H2_ANCHOR_SUFFIX_RE.exec(raw);
-  if (m === null) return raw;
-  return raw.slice(0, m.index).trim();
+/** The HTML, search and WebMCP views must agree on authored FAQ and glossary IDs. */
+export function parseStructuredHeading(text: string): { label: string; anchorId?: string } {
+  const raw = text.trim();
+  const match = H2_ANCHOR_SUFFIX_RE.exec(raw);
+  return match ? { label: raw.slice(0, match.index).trim(), anchorId: match[1] } : { label: raw };
 }
 
 interface H2Section {
@@ -122,7 +122,7 @@ function splitMdastH2Sections(body: string): H2Section[] {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as Root;
   const ledger = new SlugLedger();
   const sections: H2Section[] = [];
-  let current: { heading: string; body: RootContent[] } | null = null;
+  let current: { heading: string; slug: string; body: RootContent[] } | null = null;
 
   for (const node of tree.children) {
     if (node.type === "heading" && node.depth === 2) {
@@ -131,10 +131,11 @@ function splitMdastH2Sections(body: string): H2Section[] {
         sections.push({
           heading: current.heading,
           body: bodyText,
-          slug: ledger.next(current.heading),
+          slug: current.slug,
         });
       }
-      current = { heading: parseH2HeadingLabel(node), body: [] };
+      const { label, anchorId } = parseStructuredHeading(nodeToText(node));
+      current = { heading: label, slug: anchorId ?? ledger.next(label), body: [] };
       continue;
     }
     if (current !== null) current.body.push(node);
@@ -145,7 +146,7 @@ function splitMdastH2Sections(body: string): H2Section[] {
     sections.push({
       heading: current.heading,
       body: bodyText,
-      slug: ledger.next(current.heading),
+      slug: current.slug,
     });
   }
 

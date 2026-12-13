@@ -1176,3 +1176,27 @@ span.glossary-term-unresolved {
 .search-extra-filters input { max-width: 100%; padding: .35rem; }
 .webmcp-preview { margin: 2rem 0; padding: 1rem; border: 1px solid var(--border, #ccc); border-radius: .5rem; }
 .webmcp-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; font: inherit; }
+
+.glossary-term-index-link {
+  font-weight: 700;
+}
+
+.glossary-references {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.glossary-references h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.glossary-references ul {
+  padding-inline-start: 1.3rem;
+  margin-block: 0.6rem;
+}
+
+.glossary-references li + li {
+  margin-top: 0.4rem;
+}

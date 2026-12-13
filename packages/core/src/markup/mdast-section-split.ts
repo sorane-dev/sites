@@ -1,9 +1,8 @@
+import { parseStructuredHeading } from "@sorane/okf";
 import type { Heading, Root, RootContent } from "mdast";
 import { processMarkdownToMdast } from "./process-markdown.ts";
 import { mdastNodeToPlainText } from "./mdast-plaintext.ts";
 import { mdastNodesToMarkdown } from "./mdast-to-source.ts";
-
-const ANCHOR_SUFFIX_RE = /\s*\{#([^}]+)\}\s*$/;
 
 export interface MdastSection {
   readonly label: string;
@@ -20,19 +19,12 @@ export interface MdastSectionSplitResult {
 }
 
 function parseHeadingLabel(node: Heading): {
-  readonly text: string;
+  readonly label: string;
   readonly anchorId?: string;
   readonly line: number;
 } {
   const raw = node.children.map((c) => mdastNodeToPlainText(c)).join("").trim();
-  const m = ANCHOR_SUFFIX_RE.exec(raw);
-  const line = node.position?.start.line ?? 1;
-  if (m === null) return { text: raw, line };
-  return {
-    text: raw.slice(0, m.index).trim(),
-    anchorId: m[1],
-    line,
-  };
+  return { ...parseStructuredHeading(raw), line: node.position?.start.line ?? 1 };
 }
 
 function preambleLineFrom(nodes: readonly RootContent[]): number | undefined {
@@ -69,7 +61,7 @@ export function splitMdastOnH2(tree: Root): MdastSectionSplitResult {
       }
       const meta = parseHeadingLabel(node as Heading);
       current = {
-        label: meta.text,
+        label: meta.label,
         anchorId: meta.anchorId,
         line: meta.line,
         body: [],

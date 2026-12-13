@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -35,6 +36,26 @@ test("PWA builds include subdirectory-safe markup and version the final offline 
     const first = readFileSync(join(dist, "sw.js"), "utf8");
     assert.match(first, /nested\/page\.html/);
     assert.match(first, /webmcp-content\.json/);
+    // A fragment belongs to the browser, not to the offline cache key.
+    const scope = "https://example.test/docs/";
+    let navigate!: (event: unknown) => void;
+    runInNewContext(first, {
+      URL, Response,
+      self: {
+        registration: { scope },
+        addEventListener(name: string, handler: typeof navigate) {
+          if (name === "fetch") navigate = handler;
+        },
+      },
+      fetch: async () => { throw new Error("offline"); },
+      caches: { open: async () => ({ match: (href: string) => new Response(href) }) },
+    });
+    const result = await new Promise<Response>((respondWith) => navigate({
+      request: { method: "GET", mode: "navigate", headers: new Headers(),
+        url: scope + "nested/page.html?q=term#definition" },
+      respondWith,
+    }));
+    assert.equal(await result.text(), scope + "nested/page.html");
     writeFileSync(join(dist, "nested/page.html"), "Customized guide");
     emitPwaAssets(dist, config);
     assert.notEqual(readFileSync(join(dist, "sw.js"), "utf8"), first);

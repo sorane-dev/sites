@@ -138,7 +138,7 @@ distributions:
 
 ### 単一用語ページ（`glossary-term`）
 
-1 語 1 ファイルで transclusion や深いリンク向けです。`term_id` と親用語集 `inDefinedTermSet`（または `glossary`）を推奨します。2 件以上あると `glossary/terms/index.html` にタグ一覧風の索引が自動生成されます。
+用語を個別に参照するには、1 語につき 1 ファイルを作ります。公開後はファイル名と `term_id` を維持します。1 件以上あると `glossary/terms/index.html` に一覧を生成します。親用語集の `inDefinedTermSet` にはこの一覧か別の用語集を指定できます。
 
 ```yaml
 ---
@@ -153,6 +153,10 @@ A downloadable representation of a dataset.
 ```
 
 出力 HTML のパスは `permalink` の `{{slug}}` 規則に従います（`content/glossary/terms/distribution.md` → `distribution.html`）。
+
+記事からは `[Distribution](glossary/terms/distribution.md)` のように、原稿の位置を基準に通常の Markdown リンクを書きます。用語ページには参照元と `sources` の出典を表示します。FAQ の質問には `## 質問 {#id}` と固定 ID を付けると、その質問に戻れます。`[[term:distribution]]` は空音独自の記法です。ほかの OKF ツールでも辿れるようにするには Markdown リンクを使います。
+
+`build.outputs.glossary_bundle: true` を指定すると、一覧から `okf/glossary.tar.gz` をダウンロードできます。内容は `index.md` と公開中の単一用語ページです。用語同士の Markdown リンクは配布先のファイル名に合わせて変換します。ファイル名はサイト内で重複させないでください。記事や FAQ も同梱する場合は `build.outputs.okf_bundle` を使います。
 
 ## 参照（reference）の例
 

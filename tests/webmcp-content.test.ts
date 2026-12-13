@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildKnowledgeIr, normalizeConcept } from "@sorane/okf";
+import { buildKnowledgeIr, chunkConceptBody, normalizeConcept } from "@sorane/okf";
 import { resolveWebMcpConfig } from "../packages/core/src/config.ts";
 import { buildWebMcpContent, webMcpSections, webMcpUpdated } from "../packages/core/src/webmcp-content.ts";
 import { buildSearchMount } from "../packages/core/src/ssg.ts";
@@ -90,4 +90,18 @@ test("dataset projection respects publisher and license fallback, with no body u
   assert.deepEqual(data.packs, opts.packs);
   const missing = buildWebMcpContent(ir, { ...opts, webmcp: { datasets: true } });
   assert.equal(missing.pages.find((page) => page.title === "Fallback")!.dataset!.license, undefined);
+});
+
+test("FAQ and glossary anchors survive title edits in search and WebMCP", () => {
+  const body = "## Updated heading {#Fixed-ID}\n\nSome helpful text.\n\n## Next {#日本語}\n\nAnother long definition.";
+  for (const type of ["faq", "glossary"]) {
+    const concept = normalizeConcept({ type, title: "Guide" }, body, "guide");
+    const chunks = chunkConceptBody(concept);
+    assert.deepEqual(chunks.map(c => c.heading_slug), ["Fixed-ID", "日本語"]);
+    assert.equal(chunks[0].heading_path, "Guide / Updated heading");
+    const sections = webMcpSections(body, "Guide", type);
+    assert.deepEqual(sections.map(s => s.id), ["Fixed-ID", "日本語"]);
+    assert.equal(sections[0].title, "Updated heading");
+  }
+  assert.notEqual(webMcpSections(body, "Guide", "article")[0].id, "Fixed-ID");
 });

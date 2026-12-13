@@ -81,6 +81,7 @@ function serviceWorker(version: string, files: readonly string[]): string {
     "  if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;",
     '  if (request.mode === "navigate") {',
     "    url.search = '';",
+    "    url.hash = '';",
     '    if (url.pathname.endsWith("/")) url.pathname += "index.html";',
     "    event.respondWith(fetch(request).catch(async () => {",
     "      const cache = await caches.open(CACHE);",

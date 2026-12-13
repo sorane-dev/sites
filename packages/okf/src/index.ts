@@ -109,6 +109,7 @@ export {
 export {
   CONCEPT_MIN_STRUCTURED,
   chunkConceptBody,
+  parseStructuredHeading,
   type ConceptChunk,
 } from "./chunk-concept.ts";
 export {

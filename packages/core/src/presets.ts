@@ -11,6 +11,8 @@ export interface BuildOutputsConfig {
   readonly robots?: boolean;
   /** Public FAQ question/answer data as CSV and JSON. Explicit opt-in. */
   readonly faq_data?: boolean;
+  /** Downloadable OKF bundle of published standalone glossary terms. */
+  readonly glossary_bundle?: boolean;
 }
 
 /** サイト構成プリセット。`sorane.yaml` の `preset:` で指定。 */
@@ -26,6 +28,7 @@ export interface ResolvedBuildOutputs {
   readonly sitemap: boolean;
   readonly robots: boolean;
   readonly faq_data: boolean;
+  readonly glossary_bundle: boolean;
 }
 
 export const LITE_OUTPUTS: ResolvedBuildOutputs = {
@@ -38,6 +41,7 @@ export const LITE_OUTPUTS: ResolvedBuildOutputs = {
   sitemap: true,
   robots: true,
   faq_data: false,
+  glossary_bundle: false,
 };
 
 export const OKF_SITE_OUTPUTS: ResolvedBuildOutputs = {
@@ -50,6 +54,7 @@ export const OKF_SITE_OUTPUTS: ResolvedBuildOutputs = {
   sitemap: true,
   robots: true,
   faq_data: false,
+  glossary_bundle: false,
 };
 
 /** `mergeConfig({ preset })` に渡す部分設定（循環 import 回避のため疎型）。 */
@@ -131,6 +136,7 @@ export function resolveBuildOutputs(outputs?: BuildOutputsConfig): ResolvedBuild
     sitemap: outputs.sitemap ?? base.sitemap,
     robots: outputs.robots ?? base.robots,
     faq_data: outputs.faq_data ?? base.faq_data,
+    glossary_bundle: outputs.glossary_bundle ?? base.glossary_bundle,
   };
 }
 
