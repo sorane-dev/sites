@@ -13,7 +13,8 @@ import {
 } from "./findability.ts";
 import { escapeHtml, serializeJsonLdScript } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
-import { relLinkFrom } from "./ssg.ts";
+import type { GlossaryReference } from "./glossary-references.ts";
+import { articleSourcesBlock, relLinkFrom } from "./ssg.ts";
 
 export interface GlossaryTermPageMeta {
   readonly termId?: string;
@@ -88,19 +89,17 @@ function seeAlsoHtml(links: readonly string[], rootPrefix: string): string {
   return `<p class="glossary-see-also"><strong>See also:</strong> ${anchors}</p>`;
 }
 
-function parentGlossaryHtml(href: string, rootPrefix: string): string {
-  if (!isSafeUrl(href)) {
-    return `<p class="glossary-term-parent"><strong>Glossary:</strong> ${escapeHtml(href)}</p>`;
-  }
+function parentGlossaryHtml(href: string, rootPrefix: string, ja: boolean): string {
   const resolved = href.startsWith("/") || /^https?:\/\//i.test(href) ? href : rootPrefix + href;
-  return (
-    `<p class="glossary-term-parent">` +
-    `<strong>Glossary:</strong> ` +
-    (isSafeUrl(resolved)
-      ? `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>`
-      : escapeHtml(href)) +
-    `</p>`
-  );
+  if (!isSafeUrl(href) || !isSafeUrl(resolved)) return "";
+  return `<p class="glossary-term-parent"><a href="${escapeHtml(resolved)}">${ja ? "用語集" : "Glossary"}</a></p>`;
+}
+
+function referencesHtml(links: readonly GlossaryReference[], ja: boolean): string {
+  const items = links.filter(({ href }) => isSafeUrl(href))
+    .map(({ href, title }) => `<li><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></li>`).join("");
+  if (!items) return "";
+  return `<section class="glossary-references"><h2>${ja ? "この用語を参照しているページ" : "Pages linking here"}</h2><ul>${items}</ul></section>`;
 }
 
 /** 単一用語ページの HTML。 */
@@ -108,9 +107,16 @@ export function renderGlossaryTermPageBody(
   concept: OkfConcept,
   definitionHtml: string,
   meta: GlossaryTermPageMeta,
-  opts?: { readonly rootPrefix?: string },
+  opts?: {
+    readonly rootPrefix?: string;
+    readonly lang?: string;
+    readonly badgeHtml?: string;
+    readonly references?: readonly GlossaryReference[];
+  },
 ): string {
   const rootPrefix = opts?.rootPrefix ?? "./";
+  const lang = opts?.lang ?? "en";
+  const ja = lang.startsWith("ja");
   const description =
     typeof concept.description === "string" && concept.description.length > 0
       ? `<p class="glossary-term-description">${escapeHtml(concept.description)}</p>`
@@ -122,7 +128,7 @@ export function renderGlossaryTermPageBody(
       : "";
   const parent =
     meta.inDefinedTermSet && meta.inDefinedTermSet.length > 0
-      ? parentGlossaryHtml(meta.inDefinedTermSet, rootPrefix)
+      ? parentGlossaryHtml(meta.inDefinedTermSet, rootPrefix, ja)
       : "";
   const seeAlso =
     meta.seeAlso && meta.seeAlso.length > 0
@@ -137,10 +143,13 @@ export function renderGlossaryTermPageBody(
     description +
     language +
     parent +
+    (opts?.badgeHtml ?? "") +
     `</header>` +
     `<section class="glossary-term"${idAttr}>` +
     `<div class="glossary-definition">${definitionHtml}${seeAlso}</div>` +
     `</section>` +
+    articleSourcesBlock(concept, lang) +
+    referencesHtml(opts?.references ?? [], ja) +
     `</article>`
   );
 }
@@ -206,15 +215,16 @@ export interface GlossaryTermIndexEntry {
 export function renderGlossaryTermIndexBody(
   siteTitle: string,
   entries: readonly GlossaryTermIndexEntry[],
-  opts?: { readonly fromRel?: string; readonly lang?: string },
+  opts?: { readonly fromRel?: string; readonly lang?: string; readonly bundleHref?: string },
 ): string {
   const fromRel = opts?.fromRel ?? "glossary/terms/index.html";
+  const parents = new Set(entries.map((entry) => entry.parentHref));
   const items = [...entries]
     .sort((a, b) => a.title.localeCompare(b.title, opts?.lang ?? "ja"))
     .map((entry) => {
       const href = relLinkFrom(fromRel, entry.href);
       const parent =
-        entry.parentHref && entry.parentHref.length > 0
+        parents.size > 1 && entry.parentHref && entry.parentHref.length > 0
           ? ` <span class="glossary-term-index-parent">(${escapeHtml(entry.parentHref)})</span>`
           : "";
       const desc =
@@ -232,9 +242,12 @@ export function renderGlossaryTermIndexBody(
     .join("\n");
 
   const indexTitle = opts?.lang?.startsWith("ja") ? "用語一覧" : "Glossary terms";
+  const download = opts?.bundleHref && isSafeUrl(opts.bundleHref)
+    ? `<a class="glossary-download" href="${escapeHtml(opts.bundleHref)}" download>${opts.lang?.startsWith("ja") ? "用語集をダウンロード（OKF・tar.gz）" : "Download glossary (OKF, tar.gz)"}</a>`
+    : "";
   return (
     `<div class="blog-index glossary-term-index">` +
-    `<header class="blog-header"><h1>${escapeHtml(siteTitle)} — ${escapeHtml(indexTitle)}</h1></header>` +
+    `<header class="blog-header"><h1>${escapeHtml(siteTitle)} — ${escapeHtml(indexTitle)}</h1>${download}</header>` +
     `<ul class="blog-list glossary-term-index-list">${items}</ul>` +
     `</div>`
   );

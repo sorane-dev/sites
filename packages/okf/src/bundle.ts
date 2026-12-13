@@ -120,7 +120,7 @@ function tarEntries(entries: readonly BundleEntry[]): Buffer {
     const content = Buffer.from(entry.content, "utf8");
     const name = entry.path;
     const header = Buffer.alloc(512, 0);
-    header.write(name, 0, "ascii");
+    header.write(name, 0, "utf8");
     header.write("0000644\0", 100, "ascii");
     header.write("0000000\0", 108, "ascii");
     header.write("0000000\0", 116, "ascii");
