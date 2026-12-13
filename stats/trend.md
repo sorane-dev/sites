@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-13T09:42:04.155Z |
-| Commit | `2aaf86d` |
+| Timestamp | 2026-12-13T11:10:53.221Z |
+| Commit | `76ff272` |
 | Version | `0.6.0` |
-| Packages LOC | 26,994 |
-| Test functions | 682 |
-| Total LOC | 50,595 |
+| Packages LOC | 27,117 |
+| Test functions | 684 |
+| Total LOC | 50,788 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +151 |
+| Packages LOC | +123 |
 | Test functions | +2 |
-| Total LOC | +263 |
+| Total LOC | +193 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 22,858 | 26,994 | +4,136 |
-| Test functions | 642 | 682 | +40 |
-| Total LOC | 43,896 | 50,595 | +6,699 |
+| Packages LOC | 22,858 | 27,117 | +4,259 |
+| Test functions | 643 | 684 | +41 |
+| Total LOC | 43,920 | 50,788 | +6,868 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-10-12 13:06 | `2822052` | 0.5.0 | 22,858 | 642 | 43,896 | 65.5 | — |
 | 2026-10-12 13:55 | `0ac345b` | 0.5.0 | 22,858 | 643 | 43,920 | 65.5 | — |
 | 2026-10-12 15:50 | `4deaf78` | 0.5.0 | 22,858 | 646 | 44,069 | 91.0 | — |
 | 2026-10-12 16:50 | `ec85e3f` | 0.5.0 | 22,972 | 647 | 44,418 | 90.9 | +114 |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-13 07:59 | `493d44c` | 0.6.0 | 26,729 | 679 | 50,132 | — | — |
 | 2026-12-13 08:51 | `5f0429c` | 0.6.0 | 26,843 | 680 | 50,332 | — | +114 |
 | 2026-12-13 09:42 | `2aaf86d` | 0.6.0 | 26,994 | 682 | 50,595 | — | +151 |
+| 2026-12-13 11:10 | `76ff272` | 0.6.0 | 27,117 | 684 | 50,788 | — | +123 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 17,900 |
+| `@sorane/core` | 18,023 |
 | `@sorane/okf` | 3,367 |
 | `@sorane/admin-worker` | 2,178 |
 | `@sorane/search` | 1,104 |
