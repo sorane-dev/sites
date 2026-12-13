@@ -11,11 +11,18 @@ on:
       - "scripts/cloudflare-pages-auth.mjs"
       - "scripts/deploy-pages.ts"
       - "scripts/pages-publication.ts"
+      - "scripts/site-build-evidence.mjs"
       - "deployment/production/contact.jsonc"
+      - "deployment/production/pages-tls-observations.json"
       - "cbom.json"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/pages.yml"
+      - "scripts/site-build-evidence.mjs"
+      - "deployment/production/pages-tls-observations.json"
   workflow_dispatch:
     inputs:
       rollback_deployment:
@@ -37,11 +44,12 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      product_commit: ${{ steps.product.outputs.commit }}
+      product_commit: ${{ steps.evidence.outputs.product_commit }}
+      subjects: ${{ steps.evidence.outputs.subjects }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -55,7 +63,6 @@ jobs:
         run: npm ci
 
       - name: Check out the product site
-        id: product
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/sorane.dev
@@ -70,6 +77,20 @@ jobs:
           npm --prefix portfolio run validate
           npm --prefix portfolio run build
 
+      - name: Inventory the exact site files and build dependencies
+        id: evidence
+        run: |
+          product_commit="$(git -C portfolio rev-parse HEAD)"
+          npm sbom --package-lock-only --sbom-format=cyclonedx > "$RUNNER_TEMP/build-sbom.json"
+          node scripts/site-build-evidence.mjs prepare --dist portfolio/dist --name "Sorane product site" \
+            --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
+            --source "github.com/sorane-dev/sorane.dev@$product_commit" \
+            --hash-usage "Product stylesheet fingerprint and offline cache version (portfolio/scripts/postbuild.mjs)" \
+            --build-sbom "$RUNNER_TEMP/build-sbom.json" \
+            --tls-observations deployment/production/pages-tls-observations.json
+          subjects="$(cd portfolio/dist/build-evidence && sha256sum site-manifest.json | base64 -w0)"
+          printf 'product_commit=%s\nsubjects=%s\n' "$product_commit" "$subjects" >> "$GITHUB_OUTPUT"
+
       - name: Upload built site artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -78,10 +99,23 @@ jobs:
             portfolio/dist
             portfolio/sorane.yaml
           if-no-files-found: error
+          include-hidden-files: true
+
+  provenance:
+    if: github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    needs: [build]
+    permissions:
+      actions: read
+      contents: write # The generator declares this permission for its optional release job.
+      id-token: write
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    with:
+      base64-subjects: ${{ needs.build.outputs.subjects }}
+      provenance-name: site-provenance.intoto.jsonl
 
   deploy:
-    if: github.ref == 'refs/heads/main' && (always() && (needs.build.result == 'success' || needs.build.result == 'skipped'))
-    needs: [build]
+    if: github.ref == 'refs/heads/main' && !cancelled() && (needs.provenance.result == 'success' || (needs.build.result == 'skipped' && (inputs.rollback_deployment != '' || inputs.sync_current == true)))
+    needs: [build, provenance]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -109,6 +143,33 @@ jobs:
           name: pages-portfolio-dist
           path: portfolio
 
+      - name: Download signed provenance
+        if: needs.provenance.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.provenance.outputs.provenance-name }}
+          path: portfolio/dist/build-evidence
+
+      - name: Verify provenance and every file selected for deployment
+        if: needs.provenance.result == 'success'
+        env:
+          PRODUCT_COMMIT: ${{ needs.build.outputs.product_commit }}
+        run: |
+          verifier="$RUNNER_TEMP/slsa-verifier"
+          curl --fail --silent --show-error --location \
+            https://github.com/slsa-framework/slsa-verifier/releases/download/v2.7.1/slsa-verifier-linux-amd64 \
+            --output "$verifier"
+          echo "946dbec729094195e88ef78e1734324a27869f03e2c6bd2f61cbc06bd5350339  $verifier" | sha256sum --check
+          chmod +x "$verifier"
+          evidence=portfolio/dist/build-evidence
+          "$verifier" verify-artifact "$evidence/site-manifest.json" \
+            --provenance-path "$evidence/site-provenance.intoto.jsonl" \
+            --source-uri github.com/sorane-dev/sites --source-branch main \
+            --builder-id https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml
+          node scripts/site-build-evidence.mjs verify --dist portfolio/dist \
+            --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
+            --source "github.com/sorane-dev/sorane.dev@$PRODUCT_COMMIT"
+
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts
 
@@ -135,3 +196,22 @@ jobs:
             args+=(--site-dir portfolio --commit "$PRODUCT_COMMIT")
           fi
           node scripts/deploy-pages.ts "${args[@]}"
+
+      - name: Check the evidence published on both Pages domains
+        if: needs.provenance.result == 'success'
+        run: |
+          for host in sorane.dev ssg.sorane.dev; do
+            for path in site-manifest.json site-provenance.intoto.jsonl sbom.json build-sbom.json cbom.json; do
+              for attempt in {1..6}; do
+                if curl --fail --silent --show-error --max-time 15 "https://$host/build-evidence/$path" |
+                  cmp -s - "portfolio/dist/build-evidence/$path"; then
+                  break
+                fi
+                if [ "$attempt" -eq 6 ]; then
+                  echo "::error::Evidence on $host differs from the verified build: $path"
+                  exit 1
+                fi
+                sleep 3
+              done
+            done
+          done

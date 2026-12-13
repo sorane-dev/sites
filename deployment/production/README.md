@@ -1,6 +1,23 @@
 # sorane.dev の問い合わせ環境
 
 Pages プロジェクト `sorane` は `sorane.dev` と `ssg.sorane.dev` を配信します。
+
+## 静的サイトの部品表とビルド来歴
+
+両ドメインの `/build-evidence/` に配信ファイルのSBOM、ジェネレーターのnpmロックファイルから作ったSBOM、CBOM、配信ファイルのSHA-256一覧と署名済みビルド来歴を置きます。CBOMのTLS項目は `pages-tls-observations.json` に測定日時とクライアントを記録した外部観測です。問い合わせWorkerは別のデプロイで管理します。
+
+```sh
+curl -fsSLO https://sorane.dev/build-evidence/site-manifest.json
+curl -fsSLO https://sorane.dev/build-evidence/site-provenance.intoto.jsonl
+slsa-verifier verify-artifact site-manifest.json \
+  --provenance-path site-provenance.intoto.jsonl \
+  --source-uri github.com/sorane-dev/sites --source-branch main
+curl -fsSLO https://sorane.dev/build-evidence/cbom.json
+jq -r '.files[] | select(.path == "build-evidence/cbom.json") | .sha256 + "  cbom.json"' \
+  site-manifest.json | sha256sum --check
+```
+
+来歴はSHA-256一覧を署名対象にします。配信ファイルと部品表のダイジェストはその一覧に含まれます。Pages用の `_headers` などもビルド側で照合します。公開経路で変換されるHTMLを調べるときは、Actionsの `pages-portfolio-dist` を取得して確認します。
 静的配信とは別に、次の本番専用 Worker と D1 を使用します。
 
 | リソース | 対象 |
