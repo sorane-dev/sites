@@ -1,4 +1,4 @@
-import type { KnowledgeIr, OkfConcept } from "@sorane/okf";
+import { parseStructuredHeading, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
 import { resolveWebMcpConfig, type SearchConfig } from "./config.ts";
 import { SlugLedger } from "./heading-slug.ts";
@@ -29,13 +29,15 @@ export function webMcpUpdated(concept: OkfConcept): string | undefined {
 }
 
 /** Complete sections, including short/empty ones that search deliberately omits. */
-export function webMcpSections(body: string, title: string) {
+export function webMcpSections(body: string, title: string, type?: string) {
   const markdown = stripDuplicateTitleHeading(body, title);
   const tree = processMarkdownToMdast(markdown);
   const ledger = new SlugLedger();
   const headings = tree.children.filter((node) => node.type === "heading").map((node) => {
     const text = mdastNodeToPlainText(node).trim();
-    return { id: ledger.next(text), title: text, depth: node.depth,
+    const { label, anchorId } = node.depth === 2 && (type === "faq" || type === "glossary")
+      ? parseStructuredHeading(text) : { label: text };
+    return { id: anchorId ?? ledger.next(label), title: label, depth: node.depth,
       start: node.position!.start.offset!, end: node.position!.end.offset! };
   });
   return headings.map((heading, i) => {
@@ -68,7 +70,7 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
       lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: c.tags ?? [],
       ...(features.read_page ? {
         body: entry.pack.body, body_format: entry.pack.body_format,
-        sections: webMcpSections(c.body, c.title),
+        sections: webMcpSections(c.body, c.title, c.type),
         sources: c.sources ?? [], verified: c.verified ?? [],
         generated: c.generated, status: c.status, superseded_by: c.superseded_by, stale_after: c.stale_after,
         ...(disclosure ? { ai_disclosure: disclosure } : {}),
