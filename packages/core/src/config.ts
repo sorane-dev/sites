@@ -275,6 +275,8 @@ export interface SoraneConfig {
     readonly og_image?: string;
     /** ファビコンの URL またはサイトルート相対パス（例: `/favicon.ico`, `static/favicon.png`） */
     readonly favicon?: string;
+    /** Optional GA4 measurement ID (G-...) for public static builds. */
+    readonly google_analytics_id?: string;
     /** 発行主体（GovernmentOrganization 等）。JSON-LD / catalog / llms.txt に反映 */
     readonly organization?: SiteOrganizationConfig;
     readonly contact?: SiteContactConfig;
