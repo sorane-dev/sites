@@ -126,6 +126,18 @@ Body markdown here.
 
 See [OKF profile](https://ssg.sorane.dev/okf-profile.html) and [AI content disclosure](https://ssg.sorane.dev/ai-disclosure.html) for image provenance (IPTC XMP, C2PA) and `content/asset-provenance.yaml`.
 
+## Google Analytics
+
+Set the GA4 measurement ID in `sorane.yaml` to enable the Google tag on generated public pages.
+
+```yaml
+site:
+  google_analytics_id: G-XXXXXXXXXX
+```
+
+The build includes the tag's script origin and initialization hash in the generated
+`_headers` Content Security Policy. Preview builds and builds that include drafts omit the tag.
+
 ## Build outputs
 
 Lite defaults (no `preset:` or `preset: blog`) emit HTML, `feed.xml`, `sitemap.xml`, and `robots.txt`. Full OKF/agent outputs require `preset: okf-site` or explicit `build.outputs`:

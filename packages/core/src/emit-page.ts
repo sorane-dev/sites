@@ -1,3 +1,4 @@
+import type { GoogleAnalyticsTag } from "./google-analytics.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ParsedConcept } from "@sorane/okf";
@@ -59,6 +60,7 @@ export interface EmitPageOptions {
   readonly fontCss?: string;
   readonly designSystemStylesheet?: string;
   readonly extraHead?: string[];
+  readonly analytics?: GoogleAnalyticsTag;
   readonly isIndex?: boolean;
   readonly showArchiveNav?: boolean;
   readonly searchPath?: string;
@@ -95,6 +97,7 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
   }
 
   const extraHead = [
+    ...(opts.analytics ? [opts.analytics.html] : []),
     ...(opts.designSystemStylesheet
       ? [`<link rel="stylesheet" href="${escapeHtml(rootPrefix + opts.designSystemStylesheet)}">`]
       : []),

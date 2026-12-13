@@ -98,6 +98,7 @@ import {
   type SoraneConfig,
 } from "./config.ts";
 import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
+import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import { buildSecurityHeadersFile } from "./security-headers.ts";
 import {
   breadcrumbItemsForPage,
@@ -460,7 +461,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     webmcp,
     lang: config.site.lang,
   };
-  const pageEmitBase = { previewMode, designSystemStylesheet, pwa };
+  const analytics = previewMode || includeDrafts
+    ? undefined
+    : buildGoogleAnalyticsTag(config.site.google_analytics_id);
+  const pageEmitBase = { previewMode, designSystemStylesheet, pwa, analytics };
   const faqData: FaqDataEntry[] | undefined = buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
   const okfOpts = okfValidateOptions(config);
   const contentDir = resolve(cwd, config.build.content_dir);
@@ -2271,7 +2275,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   if (security.emit_security_headers) {
     const headersPath = join(outDir, "_headers");
-    const headers = buildSecurityHeadersFile(security);
+    const headers = buildSecurityHeadersFile(security, { googleAnalyticsScriptHash: analytics?.scriptHash });
     writeFileSync(headersPath, headers, "utf8");
     process.stdout.write("[sorane] security headers → _headers\n");
   }
