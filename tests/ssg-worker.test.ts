@@ -79,7 +79,7 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   const automatic=add({...files,"content/hello.md":markdown('0.1','Push-triggered proposal')});
   const refusedPush=add({...files,"content/hello.md":markdown('0.1','Refused push')});
   const rollbackPush=add({...files,"content/hello.md":markdown('0.1','Rollback push')});
-  const nativeContact=add({...files,"sorane.yaml":"design_system: guide\nsite:\n  title: Native contact\n  contact:\n    page: contact.html\n    form:\n      enabled: true\n",
+  const nativeContact=add({...files,"sorane.yaml":"design_system: guide\nsite:\n  title: Native contact\n  contact:\n    page: contact.html\n    form:\n      enabled: true\n  footer:\n    show_contact: true\n",
     "DesignSystems/guide/tokens.yaml":"colors:\n  link: '#164a8a'\n",
     "content/contact.md":markdown('0.1','Native inquiry')});
   const cmsBase=add({...files,"content/search.md":"---\ntype: article\nprofile: sorane-okf/0.1\nview: search\ntitle: Search\n---\n"});
@@ -375,6 +375,7 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     const page=await publicWorker.fetch(ticket.url+'contact.html');assert.equal(page.status,200);
     const previewHtml=await page.text();
     assert.match(previewHtml,/data-sorane-contact/);
+    assert.match(previewHtml,/<a href="\.\/contact\.html">お問い合わせ<\/a>/);
     const stylesheet=previewHtml.match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
     assert.ok(stylesheet);
     assert.match(await (await publicWorker.fetch(ticket.url+stylesheet)).text(),/--link: #164a8a;/);
@@ -384,6 +385,7 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     assert.equal(page.headers.get('Strict-Transport-Security'),'max-age=63072000; includeSubDomains');
     assert.equal((await publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{operationId:randomUUID(),revision:await revision(),commit:nativeContact,candidate:digest})).status,201);
     const live=await fetchPublic('/alpha/contact.html');assert.match(await live.text(),/action="\/alpha\/_contact"/);
+    assert.match(await (await fetchPublic('/alpha/index.html')).text(),/<a href="\.\/contact\.html">お問い合わせ<\/a>/);
     const received=await send();assert.equal(received.status,201,await received.clone().text());
     const inbox=await owner.get('/api/sites/alpha/inquiries');assert.equal((await inbox.json() as any).inquiries[0].subject,'Pipeline inquiry');
 

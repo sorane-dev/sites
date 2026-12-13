@@ -15,6 +15,7 @@ import {
 } from "./emergency-banner.ts";
 import { resolveBuildOutputs } from "./presets.ts";
 import { resolveSiteLicense } from "./site-license.ts";
+import { renderSiteFooterInfo } from "./site-footer.ts";
 import { buildPwaHead, type PwaConfig } from "./pwa.ts";
 import {
   draftPageBannerHtml,
@@ -138,6 +139,7 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
     headerSearchHtml: opts.headerSearchHtml,
     ogImageUrl: pageOgImage(opts.concept.frontmatter, opts.config.site.og_image, opts.baseUrl),
     faviconUrl: resolveFaviconUrl(rootPrefix, opts.config.site.favicon),
+    siteFooterInfoHtml: renderSiteFooterInfo(opts.config.site, rootPrefix, pageLang),
     siteLicense,
   });
   writeFileSync(outAbs, html, "utf8");

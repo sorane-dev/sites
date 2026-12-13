@@ -76,6 +76,7 @@ export {
   resolveWebMcpConfig,
   resolveOkfcBuildConfig,
   type SoraneConfig,
+  type SiteFooterConfig,
   type SearchConfig,
   type WebMcpConfig,
   type OkfConfig,

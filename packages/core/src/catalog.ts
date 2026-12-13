@@ -1,6 +1,7 @@
 import type { OkfConcept } from "@sorane/okf";
 import { deriveTrustTier, resolveEffectiveType } from "@sorane/okf";
 import type { TranslationEntry } from "./i18n.ts";
+import type { OrganizationKind } from "./findability.ts";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
 import {
   isDatasetCatalogEntry,
@@ -27,7 +28,7 @@ export interface CatalogEntry {
 export interface CatalogPublisher {
   readonly name: string;
   readonly url?: string;
-  readonly type?: "Organization" | "GovernmentOrganization";
+  readonly type?: OrganizationKind;
 }
 
 export interface BuildCatalogOptions {

@@ -23,9 +23,31 @@ build:
 
 記事ごとに `og_image` frontmatter で上書きできます（絶対 URL またはサイトルート相対パス）。
 
-## 問い合わせフォーム
+## サイト運営者と問い合わせ窓口
 
-`site.contact.form.enabled: true` を指定すると、`site.contact.page` の本文の後に Sorane の問い合わせフォームを生成します。受付には Sorane の受付・管理 Worker と D1 が必要です。Pages 配信では同一オリジンの `/_contact` に専用 Worker を接続でき、静的配信を継続できます。
+`site.organization` に公開する運営者名とURLを設定します。法人・団体は `Organization`、行政機関は `GovernmentOrganization`、個人は `Person` を指定します。`site.footer` で運営者名、運営案内ページ、問い合わせ先をフッターに表示できます。
+
+公開GitHub Issuesや外部フォームで受け付ける場合は、問い合わせを受け付けるページを `site.contact.url` に設定します。
+
+```yaml
+site:
+  organization:
+    name: Example Editorial Team
+    url: https://example.org/
+    type: Organization
+  contact:
+    url: https://github.com/example/project/issues/new/choose
+  footer:
+    show_organization: true
+    about_page: about.html
+    show_contact: true
+```
+
+`footer.about_page` には、編集方針や連絡先を説明する既存のページの出力パスを指定します。サイト内に問い合わせ案内を置く場合は `site.contact.page` を設定し、そのページから窓口を案内できます。両方の問い合わせ先を設定した場合、フッターからはサイト内の案内ページを開けます。
+
+### サイト内の問い合わせフォーム
+
+`site.contact.form.enabled: true` を指定すると、`site.contact.page` の本文の後に Sorane の問い合わせフォームを生成します。問い合わせページの Markdown はサイト側で用意します。受付には Sorane の受付・管理 Worker と D1 が必要です。Pages 配信では同一オリジンの `/_contact` に専用 Worker を接続でき、静的配信を継続できます。
 
 ```yaml
 site:
@@ -34,11 +56,13 @@ site:
     form:
       enabled: true
       privacy_notice: 入力内容は問い合わせへの対応に使用し、受付から30日後に削除します。
+  footer:
+    show_contact: true
 ```
 
 所有者は管理画面の問い合わせ受信箱で確認し、未対応・対応中・対応済みを切り替えられます。Pages 用 Worker では、運用者が通知先とメール送信を設定すると新着通知を受け取れます。メールには受信箱のリンクを載せ、問い合わせ本文や送信者情報は含めません。受付を明示的に有効にした本番サイトだけが問い合わせを保存でき、プレビューホストは受付対象に含めません。`prepare_contact` を有効にした WebMCP は下書き入力までを行い、送信と同意は利用者が行います。
 
-設定と運用の詳細は [問い合わせ受付の手順](https://github.com/masanork/sorane/blob/main/docs/native-contact.md) を参照してください。
+設定と運用の詳細は [問い合わせ受付の手順](https://github.com/sorane-dev/sites/blob/main/docs/native-contact.md) を参照してください。
 
 ## プリセット
 
@@ -177,7 +201,7 @@ site:
 ```
 
 - `organization` … `WebSite` / 記事 JSON-LD / `catalog.jsonld` / `llms.txt` の発行主体
-- `contact` … `llms.txt` の問い合わせ先
+- `contact` … `llms.txt` の問い合わせ先。フッターの表示は `site.footer.show_contact` で設定
 - `kototoi` … Passkey 問い合わせフォーム（[kototoi 運用](kototoi.html)）
 - `findability.search_action` … 検索ページがあるとき `SearchAction`（`search.html?q=`）を出力
 - 記事 frontmatter（任意）: `identifier`, `subject`, `audience`, `coverage`, `updated`（サイトマップ `lastmod` に反映）

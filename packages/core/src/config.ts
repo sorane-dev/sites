@@ -222,6 +222,7 @@ import type {
 } from "./findability.ts";
 import type { SiteI18nConfig } from "./i18n.ts";
 import type { SiteEmergencyConfig } from "./emergency-banner.ts";
+import type { SiteFooterConfig } from "./site-footer.ts";
 import type { SiteHostingConfig } from "./hosting-cloudflare.ts";
 
 export type {
@@ -231,6 +232,7 @@ export type {
   SiteOrganizationConfig,
 } from "./findability.ts";
 export type { LocaleConfig, SiteI18nConfig } from "./i18n.ts";
+export type { SiteFooterConfig } from "./site-footer.ts";
 export type {
   EmergencyMessageSpec,
   EmergencySeverity,
@@ -278,6 +280,7 @@ export interface SoraneConfig {
     /** 発行主体（GovernmentOrganization 等）。JSON-LD / catalog / llms.txt に反映 */
     readonly organization?: SiteOrganizationConfig;
     readonly contact?: SiteContactConfig;
+    readonly footer?: SiteFooterConfig;
     readonly findability?: SiteFindabilityConfig;
     /** 多言語（hreflang）。`locales` があるときのみ有効 */
     readonly i18n?: SiteI18nConfig;

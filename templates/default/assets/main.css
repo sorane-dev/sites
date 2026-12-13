@@ -423,6 +423,12 @@ article td {
   font-size: 0.85em;
 }
 
+.site-footer-info nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
 /* --- Docs site layout --- */
 body.docs-site {
   max-width: none;

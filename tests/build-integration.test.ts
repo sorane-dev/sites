@@ -285,6 +285,11 @@ Custom body only.
         "    type: GovernmentOrganization",
         "  contact:",
         "    email: info@example.go.jp",
+        "    url: https://github.com/example/site/issues/new/choose",
+        "  footer:",
+        "    show_organization: true",
+        "    about_page: about.html",
+        "    show_contact: true",
         "build:",
         "  content_dir: content",
         "  out_dir: dist",
@@ -309,6 +314,11 @@ Custom body only.
       "---\ntype: article\ntitle: Search\nview: search\nprofile: sorane-okf/0.1\n---\n\nSearch.\n",
       "utf8",
     );
+    writeFileSync(
+      join(root, "content", "about.md"),
+      "---\ntype: reference\ntitle: About\nprofile: sorane-okf/0.3\n---\n\nAbout the site.\n",
+      "utf8",
+    );
     try {
       const { runIndexCmd } = await import("../packages/cli/src/index-cmd.ts");
       await runIndexCmd(["--cwd", root, "--force"]);
@@ -321,6 +331,11 @@ Custom body only.
       const indexHtml = readFileSync(join(outDir, "index.html"), "utf8");
       expect(indexHtml).toContain("GovernmentOrganization");
       expect(indexHtml).toContain("SearchAction");
+      expect(indexHtml).toContain('<p class="site-operator">運営 <a href="https://www.example.go.jp/">Example Agency</a></p>');
+      expect(indexHtml).toContain('<a href="./about.html">このサイトについて</a>');
+      expect(indexHtml).toContain('<a href="https://github.com/example/site/issues/new/choose">お問い合わせ</a>');
+      const archiveHtml = readFileSync(join(outDir, "archive", "index.html"), "utf8");
+      expect(archiveHtml).toContain('<a href="../about.html">このサイトについて</a>');
       const guideHtml = readFileSync(join(outDir, "guide.html"), "utf8");
       expect(guideHtml).toContain("BreadcrumbList");
       expect(guideHtml).toContain("GOV-1");
@@ -329,6 +344,7 @@ Custom body only.
       const llms = readFileSync(join(outDir, "llms.txt"), "utf8");
       expect(llms).toContain("## Publisher");
       expect(llms).toContain("info@example.go.jp");
+      expect(llms).toContain("[Contact](https://github.com/example/site/issues/new/choose)");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
