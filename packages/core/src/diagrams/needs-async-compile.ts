@@ -1,6 +1,7 @@
 import type { DiagramsConfig } from "../config.ts";
 import { isMermaidBuildEnabled } from "./compile-mermaid.ts";
+import { isNativeFenceCompileEnabled } from "./compile-native-fences.ts";
 
 export function needsAsyncDiagramCompile(config?: DiagramsConfig): boolean {
-  return isMermaidBuildEnabled(config);
+  return isNativeFenceCompileEnabled(config) || isMermaidBuildEnabled(config);
 }

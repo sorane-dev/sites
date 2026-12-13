@@ -79,6 +79,7 @@ export type MermaidMode = "client" | "build" | "off";
 
 export interface DiagramsConfig {
   readonly enabled?: boolean;
+  readonly native?: boolean;
   readonly mermaid?: {
     readonly mode?: MermaidMode;
     readonly version?: string;
@@ -88,6 +89,7 @@ export interface DiagramsConfig {
 
 export const DEFAULT_DIAGRAMS_CONFIG: Required<DiagramsConfig> = {
   enabled: false,
+  native: false,
   mermaid: { mode: "client", version: "~12.4.1", mmdc: "mmdc" },
 };
 
