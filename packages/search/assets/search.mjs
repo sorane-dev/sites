@@ -147,31 +147,15 @@ function showEmptyState(resultsEl, root, message) {
   root.setAttribute("aria-expanded", "true");
 }
 
-function setup(root) {
-  const form = root.querySelector(".search-form");
-  const input = root.querySelector(".search-input");
-  const facet = root.querySelector(".search-facet:not(.search-facet--source)");
-  const sourceFacet = root.querySelector(".search-facet--source");
-  const status = root.querySelector("[data-search-status]");
-  const resultsEl = root.querySelector("[data-search-results]");
-  const indexUrl = root.getAttribute("data-index");
-  const labels = labelsFor(root.getAttribute("data-lang"));
-  if (!form || !input || !indexUrl || !resultsEl) return;
+function searchBackend(indexUrl, onLoading) {
   // Index URLs are site-relative, even when this mount is on a nested page.
   const siteUrl = new URL("../", new URL(indexUrl, document.baseURI));
-
   let index = null;
-  let active = null;
-
-  const setStatus = (msg) => {
-    if (!status) return;
-    status.textContent = msg;
-  };
 
   async function loadIndex(signal) {
     signal?.throwIfAborted();
     if (index) return index;
-    setStatus(labels.loadingIndex);
+    onLoading?.();
     // Service Worker serves cache-first for search-index.json after install.
     let res;
     try {
@@ -191,6 +175,54 @@ function setup(root) {
     signal?.throwIfAborted();
     if (!Array.isArray(json.chunks)) throw new Error("invalid search index");
     index = json;
+    return index;
+  }
+
+  function findResults(idx, query, type, source, limit, filters) {
+    return ftsSearch(idx, query, type, source, limit, filters).map(({ chunk, score }) => {
+      const url = new URL(chunk.url || chunk.source.replace(/\.md$/i, ".html"), siteUrl);
+      if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== siteUrl.origin) {
+        throw new Error("invalid search result URL");
+      }
+      if (chunk.heading_slug) url.hash = chunk.heading_slug;
+      return {
+        title: chunk.title || chunk.source,
+        url: url.href,
+        heading: chunk.heading_path || "",
+        snippet: chunk.snippet || (chunk.text ? makeSnippet(chunk.text, query) : ""),
+        doc_type: chunk.doc_type,
+        source: chunk.source,
+        score,
+        tags: String(chunk.tags || "").split(/[,\n]/).map((tag) => tag.trim()).filter(Boolean),
+        ...(chunk.lang ? { lang: chunk.lang } : {}),
+        ...(chunk.updated ? { updated: chunk.updated } : {}),
+        ...(chunk.digital_source_type ? { digital_source_type: chunk.digital_source_type } : {}),
+      };
+    });
+  }
+  return { loadIndex, findResults };
+}
+
+function setup(root) {
+  const form = root.querySelector(".search-form");
+  const input = root.querySelector(".search-input");
+  const facet = root.querySelector(".search-facet:not(.search-facet--source)");
+  const sourceFacet = root.querySelector(".search-facet--source");
+  const status = root.querySelector("[data-search-status]");
+  const resultsEl = root.querySelector("[data-search-results]");
+  const indexUrl = root.getAttribute("data-index");
+  const labels = labelsFor(root.getAttribute("data-lang"));
+  if (!form || !input || !indexUrl || !resultsEl) return;
+  let active = null;
+
+  const setStatus = (msg) => {
+    if (!status) return;
+    status.textContent = msg;
+  };
+
+  const backend = searchBackend(indexUrl, () => setStatus(labels.loadingIndex));
+  async function loadIndex(signal) {
+    const index = await backend.loadIndex(signal);
     const hint = root.querySelector("[data-search-offline-hint]");
     if (hint && typeof navigator !== "undefined" && navigator.onLine === false) {
       hint.textContent = labels.offline;
@@ -263,26 +295,7 @@ function setup(root) {
       const idx = await loadIndex(requestSignal);
       requestSignal.throwIfAborted();
       setStatus(labels.searching);
-      const results = ftsSearch(idx, query, type, source, limit, extra).map(({ chunk, score }) => {
-        const url = new URL(chunk.url || chunk.source.replace(/\.md$/i, ".html"), siteUrl);
-        if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== siteUrl.origin) {
-          throw new Error("invalid search result URL");
-        }
-        if (chunk.heading_slug) url.hash = chunk.heading_slug;
-        return {
-          title: chunk.title || chunk.source,
-          url: url.href,
-          heading: chunk.heading_path || "",
-          snippet: chunk.snippet || (chunk.text ? makeSnippet(chunk.text, query) : ""),
-          doc_type: chunk.doc_type,
-          source: chunk.source,
-          score,
-          tags: String(chunk.tags || "").split(/[,\n]/).map((tag) => tag.trim()).filter(Boolean),
-          ...(chunk.lang ? { lang: chunk.lang } : {}),
-          ...(chunk.updated ? { updated: chunk.updated } : {}),
-          ...(chunk.digital_source_type ? { digital_source_type: chunk.digital_source_type } : {}),
-        };
-      });
+      const results = backend.findResults(idx, query, type, source, limit, extra);
       render(results, type, source, extra);
       return { query, type, source, ...extra, count: results.length, results };
     } catch (err) {
@@ -397,9 +410,13 @@ const mounts = [...document.querySelectorAll("[data-search]")].map(setup).filter
 const enabledMounts = mounts.filter(({ root }) => root.getAttribute("data-webmcp") === "true");
 // One tool per document, preferring the full search UI if a theme supplies both mounts.
 const toolMount = enabledMounts.find(({ root }) => !root.classList.contains("search--header")) || enabledMounts[0];
-if (toolMount && typeof document.modelContext?.registerTool === "function") {
+const toolRoot = toolMount?.root ?? document.querySelector("[data-webmcp-root][data-index]");
+if (toolRoot && typeof document.modelContext?.registerTool === "function") {
+  const backend = toolMount ? undefined : searchBackend(toolRoot.getAttribute("data-index"));
   registerSearchTool({
-    description: "Search this site's published content by keyword. Returns titles, heading URLs and excerpts, and displays the same results in the page's search UI. Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case and Japanese kana spelling.",
+    description: "Search this site's published content by keyword. Returns titles, heading URLs and excerpts." +
+      (toolMount ? " Displays the same results in the page's search UI." : "") +
+      " Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case and Japanese kana spelling.",
     inputSchema: {
       type: "object",
       properties: {
@@ -415,7 +432,16 @@ if (toolMount && typeof document.modelContext?.registerTool === "function") {
       required: ["query"],
       additionalProperties: false,
     },
-    execute: async (input, options) => toolMount.search(validateToolInput(input), options),
+    execute: async (input, options) => {
+      const request = validateToolInput(input);
+      if (toolMount) return toolMount.search(request, options);
+      const { query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "" } = request;
+      const filters = { tags, lang, updated_after, updated_before };
+      const index = await backend.loadIndex(options?.signal);
+      options?.signal?.throwIfAborted();
+      const results = backend.findResults(index, query, type, source, limit, filters);
+      return { query, type, source, ...filters, count: results.length, results };
+    },
   });
-  registerContentTools(toolMount.root);
+  registerContentTools(toolRoot);
 }

@@ -771,6 +771,21 @@ export function isSearchView(frontmatter: Record<string, unknown>): boolean {
 
 export type SearchMountVariant = "page" | "header";
 
+function webMcpAttributes(rootPrefix: string, raw: SearchConfig["webmcp"]): string {
+  const webmcp = resolveWebMcpConfig(raw);
+  if (!webmcp.enabled) return "";
+  const tools = [
+    webmcp.read_page && "read_page",
+    webmcp.datasets && "get_dataset",
+    webmcp.knowledge_packs && "get_knowledge_pack",
+  ].filter(Boolean).join(" ");
+  const content = tools
+    ? ` data-webmcp-content="${escapeHtml(rootPrefix + "assets/webmcp-content.json")}" data-webmcp-tools="${tools}"`
+    : "";
+  const contact = webmcp.contact ? ' data-webmcp-contact-enabled="true"' : "";
+  return ' data-webmcp="true"' + content + contact;
+}
+
 export function buildSearchMount(
   rootPrefix: string,
   opts: {
@@ -792,12 +807,7 @@ export function buildSearchMount(
   const facetOpts = searchFacetOptionsHtml(lang);
   const sourceFacetOpts = searchSourceFacetOptionsHtml(lang);
   const indexUrl = `${rootPrefix}assets/search-index.json`;
-  const webmcp = resolveWebMcpConfig(opts.webmcp);
-  const extended = webmcp.read_page || webmcp.datasets || webmcp.knowledge_packs;
-  const searchAttrs = ` data-mode="fts"` + (webmcp.enabled ? ` data-webmcp="true"` : "") +
-    (extended ? ` data-webmcp-content="${escapeHtml(`${rootPrefix}assets/webmcp-content.json`)}"` : "") +
-    (extended ? ` data-webmcp-tools="${[webmcp.read_page && "read_page", webmcp.datasets && "get_dataset", webmcp.knowledge_packs && "get_knowledge_pack"].filter(Boolean).join(" ")}"` : "") +
-    (webmcp.contact ? ` data-webmcp-contact-enabled="true"` : "");
+  const searchAttrs = ' data-mode="fts"' + webMcpAttributes(rootPrefix, opts.webmcp);
   const searchClass = variant === "header" ? "search search--header" : "search";
   const form =
     variant === "header"
@@ -863,7 +873,7 @@ export function buildSearchMount(
 
 export function buildSearchHead(
   rootPrefix: string,
-  opts: { readonly offlineServiceWorker?: boolean } = {},
+  opts: { readonly offlineServiceWorker?: boolean; readonly webmcp?: SearchConfig["webmcp"]; readonly lang?: string } = {},
 ): string[] {
   const offline = opts.offlineServiceWorker !== false;
   const swRegister = offline
@@ -876,8 +886,12 @@ export function buildSearchHead(
       `</script>`
     : "";
 
+  const webmcp = webMcpAttributes(rootPrefix, opts.webmcp);
+  const toolRoot = webmcp
+    ? ` data-webmcp-root data-index="${escapeHtml(rootPrefix + "assets/search-index.json")}" data-lang="${escapeHtml(opts.lang ?? "ja")}"${webmcp}`
+    : "";
   return [
-    `<script type="module" src="${rootPrefix}assets/search.mjs"></script>`,
+    `<script type="module" src="${rootPrefix}assets/search.mjs"${toolRoot}></script>`,
     ...(swRegister ? [swRegister] : []),
   ];
 }

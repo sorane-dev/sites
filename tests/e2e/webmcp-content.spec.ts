@@ -75,6 +75,21 @@ test("new filters share human UI behavior and normalize width and kana", async (
   await expect(page.locator(".search-hit")).toHaveCount(cleared.count);
 });
 
+test("custom headers can omit search markup while native tools still return content", async ({ page }) => {
+  await page.route("**/index.html", async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/\sdata-search(?=\s|>)/g, "");
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/index.html");
+  await expect(page.locator("[data-search]")).toHaveCount(0);
+  const result = await invoke(page, "search_site", { query: "contractneedle", type: "article", limit: 1 });
+  expect(result.count).toBe(1);
+  const article = await invoke(page, "read_page", { url: result.results[0].url.split("#")[0] });
+  expect(article.body).toContain("contractneedle");
+  expect(article.sources).not.toHaveLength(0);
+});
+
 test("dataset metadata resolves local and external distributions without downloading", async ({ page, request }) => {
   await page.goto("/index.html");
   let downloads = 0;

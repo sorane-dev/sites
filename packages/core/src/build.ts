@@ -136,6 +136,7 @@ import {
   slugifyTag,
 } from "./blog-pages.ts";
 import { emitPage } from "./emit-page.ts";
+import { emitPwaAssets, removePwaAssets } from "./pwa.ts";
 import { siteChromeText, siteLabels } from "./site-labels.ts";
 import type { OkfConcept } from "@sorane/okf";
 import {
@@ -447,7 +448,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const designSystemStylesheet = designSystemCss
     ? `assets/design-system-${createHash("sha256").update(designSystemCss).digest("hex").slice(0, 12)}.css`
     : undefined;
-  const pageEmitBase = { previewMode, designSystemStylesheet };
+  const pwa = previewMode || includeDrafts ? undefined : config.build.pwa;
+  const webmcp = previewMode || includeDrafts ? false : config.search.webmcp;
+  const webmcpEnabled = resolveWebMcpConfig(webmcp).enabled;
+  const searchHeadOptions = {
+    offlineServiceWorker: !pwa && opts.offlineSearch !== false && !previewMode && !includeDrafts,
+    webmcp,
+    lang: config.site.lang,
+  };
+  const pageEmitBase = { previewMode, designSystemStylesheet, pwa };
   const faqData: FaqDataEntry[] | undefined = buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
   const okfOpts = okfValidateOptions(config);
   const contentDir = resolve(cwd, config.build.content_dir);
@@ -468,6 +477,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     mkdirSync(join(outDir, "okf"), { recursive: true });
   }
   mkdirSync(join(outDir, "assets"), { recursive: true });
+  if (!pwa) removePwaAssets(outDir);
 
   const mdFiles = walkMarkdown(contentDir);
   const parsed: ParsedConcept[] = [];
@@ -656,7 +666,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const indexDbPath = resolve(cwd, config.search.index);
   const headerSearchOptedIn = existsSync(indexDbPath);
   let searchPackageAvailable = false;
-  if (headerSearchOptedIn) {
+  if (headerSearchOptedIn || webmcpEnabled) {
     try {
       await import("@sorane/search");
       searchPackageAvailable = true;
@@ -680,15 +690,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     rootPrefix: string,
     page: { readonly docsLayout?: boolean; readonly isSearch?: boolean },
   ): { readonly headerSearchHtml?: string; readonly extraHead?: string[] } {
-    if (!headerSearchEnabled || page.isSearch) return {};
+    if (page.isSearch || (!headerSearchEnabled && !(webmcpEnabled && searchPackageAvailable))) return {};
     return {
-      headerSearchHtml: buildSearchMount(rootPrefix, {
-        offlineServiceWorker: opts.offlineSearch,
+      headerSearchHtml: headerSearchEnabled ? buildSearchMount(rootPrefix, {
+        offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
         variant: "header",
         lang: config.site.lang,
-        webmcp: config.search.webmcp,
-      }),
-      extraHead: buildSearchHead(rootPrefix, { offlineServiceWorker: opts.offlineSearch }),
+        webmcp,
+      }) : undefined,
+      extraHead: buildSearchHead(rootPrefix, searchHeadOptions),
     };
   }
 
@@ -909,9 +919,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       pageDiagrams = searchIntro?.diagrams ?? emptyDiagramMeta();
       bodyHtml =
         buildSearchMount(rootPrefix, {
-          offlineServiceWorker: opts.offlineSearch,
+          offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
           lang: pageLang,
-          webmcp: config.search.webmcp,
+          webmcp,
           okfcHref: buildOutputs.okfc ? "okf/site.okfc" : undefined,
         }) +
         (searchIntro
@@ -1117,7 +1127,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     });
     const extraHead = isSearch
       ? [
-          ...buildSearchHead(rootPrefix, { offlineServiceWorker: opts.offlineSearch }),
+          ...buildSearchHead(rootPrefix, searchHeadOptions),
           ...(diagramHead ? [diagramHead] : []),
         ]
       : [
@@ -2217,7 +2227,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   // An incremental build may no longer emit a search UI at all.
   rmSync(join(outDir, "assets/webmcp-content.json"), { force: true });
-  if (searchPageRel || headerSearchEnabled) {
+  if (searchPageRel || headerSearchEnabled || (webmcpEnabled && searchPackageAvailable)) {
     try {
       const { emitSearchAssets } = await import("@sorane/search");
       const searchEligible = parsed.filter(
@@ -2244,10 +2254,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         { sourcePathByConceptId: searchPathById },
       );
       const { searchChunksFromKnowledgeIr } = await import("@sorane/search");
-      const features = resolveWebMcpConfig(config.search.webmcp);
+      const features = resolveWebMcpConfig(webmcp);
       const webmcpContent = features.read_page || features.datasets || features.knowledge_packs
         ? buildWebMcpContent(searchIr, {
-          webmcp: config.search.webmcp, metadataBySource,
+          webmcp, metadataBySource,
           sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
           machineReadable: siteAiFlags.machineReadable,
           defaultLicense: config.site.open_data?.default_license,
@@ -2263,7 +2273,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         metadataBySource,
         webmcpContent,
         searchPageRel,
-        offlineServiceWorker: opts.offlineSearch,
+        offlineServiceWorker: searchHeadOptions.offlineServiceWorker,
         sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
         onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
       });
@@ -2283,5 +2293,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     }
   }
 
+  if (pwa) emitPwaAssets(outDir, config, searchPageRel ? [searchPageRel] : []);
   return { pages: builtPages, errors: 0, durationMs: performance.now() - startedAt };
 }

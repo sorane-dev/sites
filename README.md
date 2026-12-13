@@ -162,7 +162,7 @@ Search uses two UI layers:
 
 See `examples/minimal/content/search.md`. Header-only sites can omit `search.md`; open-data / gov sites usually keep it.
 
-Opt in to experimental native WebMCP on pages with search UI:
+Opt in to experimental native WebMCP:
 
 ```yaml
 search:
@@ -171,11 +171,13 @@ search:
 
 Supported browsers discover a single `search_site` tool with this setting. It accepts `query`,
 optional `type` / `source`, `tags` (all must match), `lang`, and inclusive
-`updated_after` / `updated_before` date filters, and `limit` (1–20; default 10), displays
-the same results as human search, and returns titles, absolute heading URLs,
+`updated_after` / `updated_before` date filters, and `limit` (1–20; default 10). It displays
+results when a search form exists and returns titles, absolute heading URLs,
 excerpts, and applied filters. It uses the existing public search index; no
 server, model, or polyfill is required. The default is off, and ordinary search
-works when WebMCP is unavailable. The product site opts in for experimentation.
+works when WebMCP is unavailable. Custom themes can omit the search form and
+keep the generated `search.mjs` module and its attributes in the head to expose
+the same tools. Preview and draft builds omit tool registration.
 
 Enable additional tools independently as your site needs them:
 
@@ -216,6 +218,36 @@ execution, cancellation, offline search, and fallback:
 ```bash
 npm run test:e2e -- tests/e2e/webmcp-*.spec.ts
 ```
+
+## Installable site and offline pages
+
+For a static site served over HTTPS, enable PWA output in `sorane.yaml`:
+
+```yaml
+build:
+  pwa:
+    short_name: Example
+    theme_color: "#14583f"
+    background_color: "#ffffff"
+    icon_192: static/icon-192.png
+    icon_512: static/icon-512.png
+    precache:
+      - faq.html
+```
+
+Place two square PNG icons in the static assets and use output-relative paths
+for the icons and additional offline files. The build emits a manifest and a
+scope-specific service worker. The home page, stylesheet, icons, and browser
+search assets are included. Add the pages and their custom assets that should
+open offline to `precache`. The site fetches navigation online first and shows
+an offline page for paths outside the cache. The browser handles installation
+and the local cache after the first successful online visit.
+
+If a custom build rewrites the generated site, call
+`emitPwaAssets(outDir, config, additionalFiles)` from `@sorane/core` after those
+changes to version the final offline files. Custom themes keep the emitted
+manifest and `pwa-register.mjs` head entries. PWA output is available in the CLI
+and Linux build profile.
 
 **OKF 0.3 open-data demo** (`dataset`, `reference`, `glossary`, `faq`, search facets):
 

@@ -15,6 +15,7 @@ import {
 } from "./emergency-banner.ts";
 import { resolveBuildOutputs } from "./presets.ts";
 import { resolveSiteLicense } from "./site-license.ts";
+import { buildPwaHead, type PwaConfig } from "./pwa.ts";
 import {
   draftPageBannerHtml,
   isDraftFrontmatter,
@@ -69,6 +70,7 @@ export interface EmitPageOptions {
   readonly ogLocaleAlternates?: readonly string[];
   readonly localeId?: string;
   readonly previewMode?: boolean;
+  readonly pwa?: PwaConfig;
 }
 
 export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalUrl?: string } {
@@ -96,6 +98,7 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
       ? [`<link rel="stylesheet" href="${escapeHtml(rootPrefix + opts.designSystemStylesheet)}">`]
       : []),
     ...(opts.extraHead ?? []),
+    ...(opts.pwa ? buildPwaHead(rootPrefix, opts.pwa) : []),
     ...(opts.fontCss ? [opts.fontCss] : []),
   ];
 

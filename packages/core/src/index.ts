@@ -1,4 +1,5 @@
 export { runBuild, type BuildOptions, type BuildResult } from "./build.ts";
+export { emitPwaAssets, type PwaConfig } from "./pwa.ts";
 export {
   collectAllRedirectRules,
   formatRedirectsFile,

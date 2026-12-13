@@ -41,7 +41,7 @@ export interface WebMcpConfig {
 export interface SearchConfig {
   /** FTS インデックスの出力先（既定: .sorane/index.db） */
   readonly index?: string;
-  /** 対応ブラウザに search_site ツールを公開（既定: false）。検索 UI が必要。 */
+  /** 対応ブラウザに search_site ツールを公開（既定: false）。 */
   readonly webmcp?: boolean | WebMcpConfig;
 }
 
@@ -93,6 +93,7 @@ export const DEFAULT_DIAGRAMS_CONFIG: Required<DiagramsConfig> = {
 
 import type { BuildOutputsConfig, PresetLayer } from "./presets.ts";
 import type { OkfcBuildConfig } from "./okfc-config.ts";
+import type { PwaConfig } from "./pwa.ts";
 
 export type { BuildOutputsConfig, SoranePreset } from "./presets.ts";
 export type {
@@ -301,6 +302,8 @@ export interface SoraneConfig {
     readonly permalink: string;
     /** 存在すれば out_dir へ再帰コピーする静的資産ディレクトリ（例: static/）。 */
     readonly static_dir?: string;
+    /** インストールとオフライン表示を有効化する公開サイト設定。 */
+    readonly pwa?: PwaConfig;
     readonly blog?: BlogBuildConfig;
     readonly ai_disclosure?: AiDisclosureConfig;
     readonly diagrams?: DiagramsConfig;
