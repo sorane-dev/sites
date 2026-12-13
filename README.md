@@ -2,6 +2,24 @@
 
 OKF-native static site generator. Markdown concepts with YAML frontmatter become a static site with machine-readable outputs for agents and search tools.
 
+## soraneMark fences
+
+To render rich Markdown fences in a static build, install `sorane-render` from
+[soraneMark](https://github.com/sorane-dev/mark) or set `SORANE_MARKUP_BIN` to the
+binary path, then enable native fences in `sorane.yaml`.
+
+```yaml
+build:
+  diagrams:
+    enabled: true
+    native: true
+```
+
+The native renderer handles its supported fences, including prompts, packet
+diagrams and structured data previews. Ordinary code remains selectable code.
+The `mermaid.mode: off` setting still leaves Mermaid source as code. The static
+build embeds the rendered markup and keeps the renderer out of the browser.
+
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 
 - **Product site:** https://sorane.dev/ (built from `website/` in this repo; also available at https://ssg.sorane.dev/)

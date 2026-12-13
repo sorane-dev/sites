@@ -18,6 +18,7 @@ import {
 } from "./remark-inject-built-figures.ts";
 import { remarkDiagramFences } from "./parse-diagram-fence.ts";
 import { rehypeDiagramPre } from "./rehype-diagram-pre.ts";
+import { compileNativeFences, isNativeFenceCompileEnabled } from "./compile-native-fences.ts";
 import type {
   RenderOptions,
   RenderedMarkdown,
@@ -25,6 +26,8 @@ import type {
 } from "../render.ts";
 import { rewriteLinks } from "../render.ts";
 import { buildSanitizeSchema } from "../markup/sanitize-schema.ts";
+import { processMarkdownToMdast } from "../markup/process-markdown.ts";
+import { renderMdastToHtml } from "../markup/render-mdast.ts";
 import { rehypeFilterEmbeds } from "../markup/rehype-filter-embeds.ts";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeRaw from "rehype-raw";
@@ -134,6 +137,18 @@ export async function renderMarkdownDocumentAsync(
 ): Promise<RenderedMarkdown> {
   const diagramConfig = opts?.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const outline: TocEntry[] = [];
+  if (isNativeFenceCompileEnabled(diagramConfig)) {
+    const tree = processMarkdownToMdast(rewriteLinks(markdown), {
+      diagrams: diagramConfig,
+      glossaryIndex: opts?.glossaryIndex,
+    });
+    const nativeFences = await compileNativeFences(tree, diagramConfig, opts?.onDiagramWarning);
+    return {
+      html: renderMdastToHtml(tree, outline, opts?.sanitize, nativeFences),
+      outline,
+      diagrams: countDiagramsForConfig(tree, diagramConfig),
+    };
+  }
   const diagrams: DiagramRenderMeta = emptyDiagramMeta();
 
   const tree = unified()

@@ -7,6 +7,7 @@ import { SlugLedger } from "../heading-slug.ts";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { rehypeDiagramPre } from "../diagrams/rehype-diagram-pre.ts";
+import { rehypeNativeFences } from "../diagrams/rehype-native-fences.ts";
 import { rehypeFilterEmbeds } from "./rehype-filter-embeds.ts";
 import { buildSanitizeSchema, type TocEntry, type SanitizeSchemaOptions } from "./sanitize-schema.ts";
 
@@ -53,6 +54,7 @@ export function rehypePostProcess(
   html: string,
   outline: TocEntry[],
   sanitizeOpts?: SanitizeSchemaOptions,
+  nativeFences?: ReadonlyMap<string, string>,
 ): string {
   const schema = buildSanitizeSchema(sanitizeOpts);
   const allowEmbeds = sanitizeOpts?.strictHtml !== true;
@@ -71,8 +73,9 @@ export function rehypePostProcess(
     })
     .use(rehypeCollectOutline(outline));
   if (allowEmbeds) chain.use(rehypeFilterEmbeds);
+  chain.use(rehypeSanitize, schema);
+  if (nativeFences?.size) chain.use(rehypeNativeFences(nativeFences));
   return chain
-    .use(rehypeSanitize, schema)
     .use(rehypeStringify)
     .processSync(html)
     .toString();

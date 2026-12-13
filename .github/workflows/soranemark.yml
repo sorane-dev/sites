@@ -1,0 +1,50 @@
+name: soraneMark integration
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/soranemark.yml"
+      - "packages/core/**"
+      - "tests/native-soranemark-build.test.ts"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/soranemark.yml"
+      - "packages/core/**"
+      - "tests/native-soranemark-build.test.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  native-fences:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: sorane-dev/mark
+          ref: 3a90fbb76f4e518648a915894ec478c1f0c9c0d2
+          path: .deps/mark
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "23"
+      - run: npm ci
+      - name: Build sorane-render
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/mark-target
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal
+          cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
+            --no-default-features --features diagrams,specifications --bin sorane-render
+      - name: Test the native renderer through Sites
+        env:
+          SORANE_MARKUP_BIN: ${{ runner.temp }}/mark-target/debug/sorane-render
+        run: node --test tests/native-soranemark-build.test.ts
