@@ -1,10 +1,53 @@
 // sorane-mermaid-loader.mjs — client-side Mermaid rendering (bunsen 013 pattern).
 
-function sanitizeSvgMarkup(svg) {
-  return svg
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
-    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+const BLOCKED_SVG_TAGS = new Set([
+  "script",
+  "foreignobject",
+  "iframe",
+  "object",
+  "embed",
+  "animate",
+  "animatetransform",
+  "animatemotion",
+  "set",
+]);
+
+function isSafeSvgHref(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed || trimmed.startsWith("#")) return true;
+  try {
+    const parsed = new URL(trimmed, "https://sorane.invalid");
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeSvgElement(svg) {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root || root.tagName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
+    return null;
+  }
+  const walk = (node) => {
+    for (const child of [...node.children]) {
+      if (BLOCKED_SVG_TAGS.has(child.tagName.toLowerCase())) {
+        child.remove();
+      } else {
+        walk(child);
+      }
+    }
+    for (const attr of [...node.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on")) {
+        node.removeAttribute(attr.name);
+      } else if ((name === "href" || name === "xlink:href") && !isSafeSvgHref(attr.value)) {
+        node.removeAttribute(attr.name);
+      }
+    }
+  };
+  walk(root);
+  return document.importNode(root, true);
 }
 
 (async () => {
@@ -40,8 +83,11 @@ function sanitizeSvgMarkup(svg) {
       const figure = document.createElement("figure");
       figure.setAttribute("role", "img");
       figure.setAttribute("aria-label", alt);
-      figure.innerHTML = sanitizeSvgMarkup(svg);
-      pre.replaceWith(figure);
+      const safeSvg = sanitizeSvgElement(svg);
+      if (safeSvg) {
+        figure.replaceChildren(safeSvg);
+        pre.replaceWith(figure);
+      }
     } catch (err) {
       console.error(`[sorane-mermaid] render failed (idx=${i}):`, err);
     } finally {

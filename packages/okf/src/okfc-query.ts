@@ -56,8 +56,9 @@ function filterClauses(opts?: QueryOkfcFtsOptions): {
   const typeClause = types.length ? ` AND c.type IN (${types.map(() => "?").join(",")})` : "";
   binds.push(...types);
   const tag = opts?.tag?.trim();
-  const tagClause = tag ? ` AND (',' || COALESCE(c.tags,'') || ',') LIKE ?` : "";
-  if (tag) binds.push(`%,${tag},%`);
+  const escapedTag = tag ? tag.replace(/([%_\\])/g, "\\$1") : undefined;
+  const tagClause = escapedTag ? ` AND (',' || COALESCE(c.tags,'') || ',') LIKE ? ESCAPE '\\'` : "";
+  if (escapedTag) binds.push(`%,${escapedTag},%`);
   const statusClause = opts?.excludeDeprecated === false ? "" : ` AND c.status != 'deprecated'`;
   return { typeClause, tagClause, statusClause, binds };
 }

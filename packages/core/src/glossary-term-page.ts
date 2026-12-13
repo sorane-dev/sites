@@ -11,7 +11,8 @@ import {
   creativeWorkFindabilityFields,
   type OrganizationSpec,
 } from "./findability.ts";
-import { escapeHtml } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { relLinkFrom } from "./ssg.ts";
 
 export interface GlossaryTermPageMeta {
@@ -77,19 +78,27 @@ export function validateGlossaryTermWarnings(
 function seeAlsoHtml(links: readonly string[], rootPrefix: string): string {
   const anchors = links
     .map((href) => {
-      const resolved = href.startsWith("/") || href.startsWith("http") ? href : rootPrefix + href;
-      return `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>`;
+      if (!isSafeUrl(href)) return escapeHtml(href);
+      const resolved = href.startsWith("/") || /^https?:\/\//i.test(href) ? href : rootPrefix + href;
+      return isSafeUrl(resolved)
+        ? `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>`
+        : escapeHtml(href);
     })
     .join(", ");
   return `<p class="glossary-see-also"><strong>See also:</strong> ${anchors}</p>`;
 }
 
 function parentGlossaryHtml(href: string, rootPrefix: string): string {
-  const resolved = href.startsWith("/") || href.startsWith("http") ? href : rootPrefix + href;
+  if (!isSafeUrl(href)) {
+    return `<p class="glossary-term-parent"><strong>Glossary:</strong> ${escapeHtml(href)}</p>`;
+  }
+  const resolved = href.startsWith("/") || /^https?:\/\//i.test(href) ? href : rootPrefix + href;
   return (
     `<p class="glossary-term-parent">` +
     `<strong>Glossary:</strong> ` +
-    `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>` +
+    (isSafeUrl(resolved)
+      ? `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>`
+      : escapeHtml(href)) +
     `</p>`
   );
 }
@@ -182,7 +191,7 @@ export function buildGlossaryTermJsonLd(opts: {
   if (opts.aiDisclosure) Object.assign(data, aiDisclosureJsonLdFields(opts.aiDisclosure));
   const mediaFields = associatedMediaJsonLdFields(opts.associatedMedia ?? []);
   if (mediaFields) Object.assign(data, mediaFields);
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }
 
 export interface GlossaryTermIndexEntry {

@@ -79,7 +79,11 @@ export function registerContentTools(root) {
 
   function localUrl(raw) {
     const url = new URL(textInput(raw, "url"), siteUrl);
-    if (url.origin !== siteUrl.origin || !url.pathname.startsWith(siteUrl.pathname)) {
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      url.origin !== siteUrl.origin ||
+      !url.pathname.startsWith(siteUrl.pathname)
+    ) {
       throw new TypeError("URL must belong to this site");
     }
     return url;
@@ -111,13 +115,14 @@ export function registerContentTools(root) {
       const selected = section ?? (url.hash ? decodeURIComponent(url.hash.slice(1)) : undefined);
       const match = selected ? page.sections.find((entry) => entry.id === selected) : undefined;
       if (selected && !match) throw new Error("Heading section not found");
-      const canonicalUrl = new URL(page.url, siteUrl);
+      const canonicalUrl = localUrl(page.url);
       if (match) canonicalUrl.hash = match.id;
       const { dataset, sections, ...metadata } = page;
+      const pageBaseUrl = localUrl(page.url).href;
       const result = { ...metadata, url: canonicalUrl.href, body: match ? match.body : page.body,
         body_format: match ? "markdown" : page.body_format,
         ...(match ? { section: match.id } : {}),
-        toc: sections.map(({ id, title, depth }) => ({ id, title, depth, url: `${new URL(page.url, siteUrl).href}#${encodeURIComponent(id)}` })) };
+        toc: sections.map(({ id, title, depth }) => ({ id, title, depth, url: `${pageBaseUrl}#${encodeURIComponent(id)}` })) };
       signal?.throwIfAborted();
       display(match ? `${page.title} / ${match.title}` : page.title, result.body,
         [{ title: ja ? "ページを開く" : "Open page", url: result.url }]);

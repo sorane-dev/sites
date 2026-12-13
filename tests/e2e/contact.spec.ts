@@ -144,8 +144,18 @@ test("previewing a generated form cannot submit a live inquiry",async({page,requ
   const preview=new URL(url);
   let sent=0;page.on('request',r=>{if(r.method()==='POST')sent++;});
   await page.goto(preview.pathname+'contact.html');
-  await expect(page.getByRole('button',{name:'問い合わせを送信'})).toBeDisabled();
-  await expect(page.locator('[data-sorane-contact-status]')).toContainText('プレビューでは問い合わせを送信できません');
+  await page.getByLabel("返信先メールアドレス").fill("preview@example.test");
+  await page.getByLabel("件名", { exact: true }).fill("Preview inquiry");
+  await page.getByLabel("お問い合わせ内容").fill("The preview must block this submission.");
+  await page.locator("[name=consent]").check();
+  const blocked = page.waitForEvent("console", {
+    predicate: (message) => message.type() === "error" && message.text().includes("form-action 'none'"),
+  });
+  // A blocked form submission never completes the navigation Playwright waits for on click.
+  await Promise.all([
+    blocked,
+    page.getByRole("button", { name: "問い合わせを送信" }).evaluate((button) => (button as HTMLButtonElement).click()),
+  ]);
   expect(sent).toBe(0);
 });
 

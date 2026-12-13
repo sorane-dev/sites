@@ -4,9 +4,10 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { extractCharset } from "./extract-charset.ts";
 import { buildFontStackCss } from "./font-face.ts";
 import { subsetWoff2 } from "./wasm-subsetter.ts";
@@ -83,9 +84,15 @@ function loadFonts(cwd: string, config: FontConfig): LoadedFont[] | null {
         continue;
       }
       const sourcePath = resolve(cwd, spec.source);
+      const cwdReal = realpathSync(cwd);
       if (!existsSync(sourcePath)) {
         process.stderr.write(`[sorane] font source not found: ${sourcePath} (skipping ${family})\n`);
         continue;
+      }
+      const sourceReal = realpathSync(sourcePath);
+      const rel = relative(cwdReal, sourceReal);
+      if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+        throw new Error(`font source must stay within project directory: ${spec.source}`);
       }
       loaded.push({
         family,

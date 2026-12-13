@@ -1,14 +1,38 @@
 import { describe, expect, test } from "./_expect.ts";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { unified } from "unified";
+import rehypeParse from "rehype-parse";
+import type { Element, Root as HastRoot } from "hast";
 import {
   isSafeUrl,
   isSafeEmbedSrc,
   validateRedirectTarget,
   validateLinkHref,
 } from "../packages/core/src/safe-url.ts";
-import { isBlockedIpAddress, isBlockedHostname } from "../packages/core/src/fetch-url-guard.ts";
+import {
+  isBlockedIpAddress,
+  isBlockedHostname,
+  guardedFetch,
+} from "../packages/core/src/fetch-url-guard.ts";
 import { buildSanitizeSchema } from "../packages/core/src/markup/sanitize-schema.ts";
+import { rehypeFilterEmbeds } from "../packages/core/src/markup/rehype-filter-embeds.ts";
 import { mergeConfig } from "../packages/core/src/config.ts";
 import { resolveSecurityConfig } from "../packages/core/src/config.ts";
+import { serializeJsonLdScript } from "../packages/core/src/render.ts";
+import { validateHtmlUnsafeEmbeds } from "../packages/core/src/validate-unsafe-links.ts";
+import {
+  normalizeRedirectFrom,
+  normalizeRedirectTo,
+} from "../packages/core/src/redirects.ts";
+import { assertBinaryAllowed } from "../packages/core/src/validate-config-security.ts";
+import { isPathInside, resolveSafeUnderDir } from "../packages/core/src/safe-path.ts";
+import { fetchImportImages } from "../packages/core/src/import/fetch-images.ts";
+import { validateDatasetWarnings } from "../packages/core/src/dataset-page.ts";
+import { formatScalar } from "../packages/okf/src/serialize.ts";
 import { buildFtsWebIndex } from "../packages/search/src/web-export.ts";
 import { stripUnsafeHtmlEmbeds } from "../packages/core/src/import/strip-unsafe-html.ts";
 import { emergencyBannerHtml } from "../packages/core/src/emergency-banner.ts";
@@ -129,10 +153,189 @@ describe("emergency banner", () => {
 });
 
 describe("security headers", () => {
-  test("emits CSP and X-Frame-Options", () => {
+  test("emits CSP, HSTS, COOP, CORP and X-Frame-Options", () => {
     const file = buildSecurityHeadersFile({ csp_profile: "strict" });
     expect(file).toContain("Content-Security-Policy:");
+    expect(file).toContain("connect-src 'self'");
     expect(file).toContain("frame-ancestors 'none'");
+    expect(file).toContain("Strict-Transport-Security: max-age=63072000; includeSubDomains");
+    expect(file).toContain("Cross-Origin-Opener-Policy: same-origin");
+    expect(file).toContain("Cross-Origin-Resource-Policy: same-origin");
     expect(file).toContain("X-Frame-Options: DENY");
+  });
+});
+
+describe("hardening regressions", () => {
+  test("serializeJsonLdScript escapes HTML breakout and JS line separators", () => {
+    const out = serializeJsonLdScript({
+      name: "</script><script>alert(1)</script> & \u2028\u2029",
+    });
+    const prefix = '<script type="application/ld+json">';
+    const suffix = "</script>";
+    assert.ok(out.startsWith(prefix) && out.endsWith(suffix));
+    const inner = out.slice(prefix.length, -suffix.length);
+    expect(inner).not.toContain("</script>");
+    expect(inner).not.toContain("<");
+    expect(inner).not.toContain(">");
+    expect(inner).not.toContain("&");
+    expect(inner).not.toContain("\u2028");
+    expect(inner).not.toContain("\u2029");
+    expect(inner).toContain("\\u003c");
+    expect(inner).toContain("\\u2028");
+  });
+
+  test("URL and entity bypasses are rejected across safe-url and validateHtmlUnsafeEmbeds", () => {
+    expect(isSafeUrl("java\tscript:alert(1)")).toBe(false);
+    expect(isSafeUrl("\\evil.example")).toBe(false);
+    expect(isSafeUrl("/\\evil.example")).toBe(false);
+    const findings = validateHtmlUnsafeEmbeds(
+      '<a href="&#x6a;avascript:alert(1)">x</a><a href="java&#x09;script:alert(2)">y</a>',
+    );
+    assert.ok(findings.length >= 2);
+  });
+
+  test("redirects normalization rejects whitespace, backslashes, and control chars", () => {
+    assert.throws(() => normalizeRedirectFrom("/a b"));
+    assert.throws(() => normalizeRedirectFrom("/a\x00"));
+    assert.throws(() => normalizeRedirectTo("/a\\b"));
+    assert.throws(() => normalizeRedirectTo("/a\rb"));
+  });
+
+  test("assertBinaryAllowed blocks path separators and disallowed binaries", () => {
+    const cfg = { build: { security: { allow_custom_binaries: false } } };
+    assert.throws(() => assertBinaryAllowed(cfg, "mmdc", "./mmdc", ["mmdc"]));
+    assert.throws(() => assertBinaryAllowed(cfg, "mmdc", "/usr/bin/mmdc", ["mmdc"]));
+    assert.throws(() => assertBinaryAllowed(cfg, "mmdc", "..\\mmdc", ["mmdc"]));
+    assert.throws(() => assertBinaryAllowed(cfg, "mmdc", "pandoc", ["mmdc"]));
+    assert.doesNotThrow(() => assertBinaryAllowed(cfg, "mmdc", "mmdc", ["mmdc"]));
+  });
+
+  test("isPathInside and resolveSafeUnderDir block sibling prefix, traversal, and symlink escape", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-path-test-"));
+    try {
+      const root = join(dir, "out");
+      const sibling = join(dir, "out2");
+      const outside = join(dir, "secret.txt");
+      mkdirSync(root);
+      mkdirSync(sibling);
+      writeFileSync(outside, "secret");
+      symlinkSync(outside, join(root, "link.txt"));
+      expect(isPathInside(root, sibling, { allowEqual: true })).toBe(false);
+      expect(isPathInside(root, join(root, "link.txt"), { realpath: true })).toBe(false);
+      assert.throws(() => resolveSafeUnderDir(root, "../out2/p.html"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("fetch-url-guard blocks IPv4-mapped IPv6, NAT64, bracketed IPv6, and HTTPS downgrade", async () => {
+    expect(isBlockedIpAddress("::ffff:127.0.0.1")).toBe(true);
+    expect(isBlockedIpAddress("64:ff9b::10.0.0.1")).toBe(true);
+    expect(isBlockedIpAddress("[::1]")).toBe(true);
+    await assert.rejects(
+      guardedFetch(
+        "https://8.8.8.8/start",
+        {},
+        {
+          fetchFn: async () =>
+            new Response(null, { status: 302, headers: { location: "http://8.8.8.8/plain" } }),
+        },
+      ),
+      /downgrade/,
+    );
+  });
+
+  test("fetchImportImages rejects SVG/HTML and non-raster responses", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-img-test-"));
+    try {
+      const md = join(dir, "post.md");
+      writeFileSync(md, "![svg](https://8.8.8.8/img.svg)\n");
+      const res = await fetchImportImages({
+        cwd: dir,
+        markdownPaths: [md],
+        skipFetchGuard: true,
+        fetchFn: async () =>
+          new Response("<svg onload=alert(1)/>", {
+            status: 200,
+            headers: { "content-type": "image/svg+xml" },
+          }),
+      });
+      assert.equal(res.downloadedCount, 0);
+      assert.equal(res.skippedCount, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rehypeFilterEmbeds strips adjacent consecutive unsafe embeds", () => {
+    const processor = unified()
+      .use(rehypeParse, { fragment: true })
+      .use(rehypeFilterEmbeds);
+    const tree = processor.runSync(
+      processor.parse(
+        '<iframe src="http://bad.example/1"></iframe><embed src="javascript:alert(1)"><iframe src="https://good.example/ok"></iframe>',
+      ),
+    ) as HastRoot;
+    const elements = tree.children.filter(
+      (c): c is Element => c.type === "element",
+    );
+    assert.equal(elements.length, 1);
+    assert.equal(elements[0]!.tagName, "iframe");
+    assert.equal(elements[0]!.properties?.src, "https://good.example/ok");
+  });
+
+  test("buildSanitizeSchema defaults to strict HTML and stripUnsafeHtmlEmbeds drops nested tags", () => {
+    const schema = buildSanitizeSchema();
+    assert.ok(!schema.tagNames?.includes("iframe"));
+    assert.ok(!schema.tagNames?.includes("script"));
+    const cleaned = stripUnsafeHtmlEmbeds(
+      '<div>safe</div><script>x</script><iframe src="https://x"><iframe></iframe></iframe>',
+    );
+    expect(cleaned).toContain("safe");
+    expect(cleaned).not.toContain("<script");
+    expect(cleaned).not.toContain("<iframe");
+  });
+
+  test("formatScalar quotes newlines and YAML flow delimiters", () => {
+    assert.equal(formatScalar("a\nb"), '"a\\nb"');
+    assert.equal(formatScalar("[1, 2]"), '"[1, 2]"');
+    assert.equal(formatScalar("{a: 1}"), '"{a: 1}"');
+  });
+
+  test("validateDatasetWarnings verifies sha384 and sha512 checksums", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-ds-test-"));
+    try {
+      const payload = Buffer.from("dataset-bytes");
+      writeFileSync(join(dir, "data.csv"), payload);
+      const h384 = createHash("sha384").update(payload).digest("hex");
+      const h512 = createHash("sha512").update(payload).digest("hex");
+      assert.deepEqual(
+        validateDatasetWarnings(
+          {
+            license: "CC-BY-4.0",
+            publisher: { name: "Example Org" },
+            distributions: [
+              { title: "s384", format: "CSV", accessURL: "/static/data.csv", checksum: `sha384:${h384}` },
+              { title: "s512", format: "CSV", accessURL: "/static/data.csv", checksum: `sha512:${h512}` },
+            ],
+          },
+          { staticDir: dir },
+        ),
+        [],
+      );
+      const mismatch = validateDatasetWarnings(
+        {
+          license: "CC-BY-4.0",
+          publisher: { name: "Example Org" },
+          distributions: [
+            { title: "bad", format: "CSV", accessURL: "/static/data.csv", checksum: `sha384:${"0".repeat(96)}` },
+          ],
+        },
+        { staticDir: dir },
+      );
+      assert.ok(mismatch.some((m) => m.includes("sha384 checksum mismatch")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -10,7 +10,52 @@ import { fixture, ORIGIN } from "./helpers/admin-fixture.ts";
 const IBIS_ORIGIN = "https://ibis.sorane.dev";
 const PUBLIC = "https://public.sorane.example";
 const sha = (kind: string, data: Buffer) => createHash("sha1").update(`${kind} ${data.length}\0`).update(data).digest("hex");
-const makeZip = (marker: string) => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(marker, "utf8")]);
+function buildStoredZip(files: Record<string, string | Buffer>): Buffer {
+  const localParts: Buffer[] = [];
+  const cdParts: Buffer[] = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBuf = Buffer.from(name, "utf8");
+    const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    localParts.push(local, data);
+
+    const cd = Buffer.alloc(46 + nameBuf.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0, 8);
+    cd.writeUInt16LE(0, 10);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    nameBuf.copy(cd, 46);
+    cdParts.push(cd);
+    offset += local.length + data.length;
+  }
+  const cdSize = cdParts.reduce((sum, b) => sum + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(Object.keys(files).length, 8);
+  eocd.writeUInt16LE(Object.keys(files).length, 10);
+  eocd.writeUInt32LE(cdSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localParts, ...cdParts, eocd]);
+}
+const makeZip = (marker: string) =>
+  buildStoredZip({
+    "[Content_Types].xml": "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>",
+    "word/document.xml": `<w:document>${marker}</w:document>`,
+  });
 
 type Entry = { name: string; mode: string; hash: string; type: string };
 type Repo = { tree: string; trees: Record<string, Entry[]>; blobs: Record<string, string> };
@@ -97,11 +142,13 @@ test("admin-worker embeds ibisOffice editor, serves signed CORS blob, and builds
   assert.match(listHtml, /static\/report\.docx/);
   assert.match(listHtml, /ibisOffice で編集/);
 
-  // 2. Office editor page sets frame-src CSP and embeds ibisOffice iframe with signed open= URL
+  // 2. Office editor page sets frame-src CSP, sandbox without clipboard-read, and embeds ibisOffice iframe with signed open= URL
   const officePageRes = await owner.get(`/sites/alpha/office?${new URLSearchParams({ proposal: initialId, path: "static/report.docx" })}`);
   assert.equal(officePageRes.status, 200);
   assert.match(officePageRes.headers.get("Content-Security-Policy") ?? "", new RegExp(`frame-src ${IBIS_ORIGIN}`));
   const officeHtml = await officePageRes.text();
+  assert.match(officeHtml, /sandbox="allow-scripts allow-same-origin allow-downloads"/);
+  assert.doesNotMatch(officeHtml, /clipboard-read/);
   const srcMatch = /<iframe[^>]+src="([^"]+)"/.exec(officeHtml);
   assert.ok(srcMatch, "iframe src must be present");
   const iframeUrl = new URL(srcMatch[1].replaceAll("&amp;", "&"));
@@ -176,4 +223,41 @@ test("admin-worker embeds ibisOffice editor, serves signed CORS blob, and builds
   const savedMd = mdDraftJson.changes.find((c) => c.path === "content/index.md")?.text ?? "";
   assert.match(savedMd, /x-ibis-format: document/);
   assert.match(savedMd, /generated: \{ by: human:owner, at:/);
+
+  // 8. Rejects zip-slip, VBA macro binaries, and external .rels relationships in Office uploads
+  const unsafeArchives = [
+    buildStoredZip({ "[Content_Types].xml": "<Types/>", "../evil.txt": "escape" }),
+    buildStoredZip({ "[Content_Types].xml": "<Types/>", "word/vbaProject.bin": "macro" }),
+    buildStoredZip({
+      "[Content_Types].xml": "<Types/>",
+      "_rels/.rels": '<Relationships><Relationship Target="https://evil.example/x" TargetMode="External"/></Relationships>',
+    }),
+  ];
+  for (const badZip of unsafeArchives) {
+    const res = await owner.post("/api/sites/alpha/office", {
+      operationId: randomUUID(),
+      revision: await revision(),
+      proposalId: initialId,
+      path: "static/report.docx",
+      base64: badZip.toString("base64"),
+    });
+    assert.equal(res.status, 400);
+  }
+
+  // 9. ADMIN_MODE="inquiries" disables site/office routes and logout revokes office_blob_ticket
+  const freshPage = await owner.get(`/sites/alpha/office?${new URLSearchParams({ proposal: initialId, path: "static/report.docx" })}`);
+  assert.equal(freshPage.status, 200);
+  const freshSrc = /<iframe[^>]+src="([^"]+)"/.exec(await freshPage.text());
+  assert.ok(freshSrc);
+  const freshBlobUrl = new URL(new URL(freshSrc[1].replaceAll("&amp;", "&")).searchParams.get("open")!);
+  assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 200);
+
+  await f.reconfigure({ IBIS_OFFICE_ORIGIN: IBIS_ORIGIN, ADMIN_MODE: "inquiries" });
+  assert.equal((await owner.get("/api/sites/alpha")).status, 404);
+  assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 404);
+
+  await f.reconfigure({ IBIS_OFFICE_ORIGIN: IBIS_ORIGIN });
+  assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 200);
+  await f.backchannel(owner.sid);
+  assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 403);
 });

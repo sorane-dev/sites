@@ -29,15 +29,22 @@ export function parseRedirectStatus(frontmatter: Record<string, unknown>): numbe
 }
 
 export function normalizeRedirectFrom(from: string): string {
+  if (/[\x00-\x1f\x7f]/.test(from)) throw new Error("redirect from contains control characters");
   const trimmed = from.trim();
   if (!trimmed) throw new Error("redirect from is empty");
+  if (/\s/.test(trimmed)) throw new Error("redirect from must not contain whitespace");
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
 export function normalizeRedirectTo(to: string): string {
+  if (/[\x00-\x1f\x7f]/.test(to)) throw new Error("redirect to contains control characters");
   const trimmed = to.trim();
   if (!trimmed) throw new Error("redirect to is empty");
+  if (/\s/.test(trimmed)) throw new Error("redirect to must not contain whitespace");
+  if (trimmed.startsWith("\\") || trimmed.startsWith("/\\") || trimmed.includes("\\")) {
+    throw new Error("redirect to must not contain backslashes");
+  }
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
@@ -104,6 +111,14 @@ export function mergeRedirectRules(
 
 export function formatRedirectsFile(rules: readonly RedirectRule[]): string {
   if (rules.length === 0) return "";
+  for (const r of rules) {
+    if (/[\x00-\x1f\x7f\s]/.test(r.from) || /[\x00-\x1f\x7f\s]/.test(r.to)) {
+      throw new Error(`unsafe redirect rule token: ${r.from} -> ${r.to}`);
+    }
+    if (r.to.startsWith("//") || r.to.startsWith("/\\") || r.to.includes("\\")) {
+      throw new Error(`unsafe redirect target: ${r.to}`);
+    }
+  }
   return `${rules.map((r) => `${r.from} ${r.to} ${r.status}`).join("\n")}\n`;
 }
 

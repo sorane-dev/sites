@@ -13,6 +13,7 @@ import {
   resolveLicenseUrl,
   resolveMediaType,
 } from "./open-data.ts";
+import { serializeJsonLdScript } from "./render.ts";
 
 export interface CatalogEntry {
   readonly slug: string;
@@ -274,5 +275,5 @@ export function buildDatasetPageJsonLd(
 ): string {
   const node = buildDatasetNode(entry, machineReadable, "", undefined);
   node["@context"] = "https://schema.org";
-  return `<script type="application/ld+json">${JSON.stringify(node)}</script>`;
+  return serializeJsonLdScript(node);
 }

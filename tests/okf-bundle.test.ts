@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "./_expect.ts";
 import {
@@ -70,6 +71,14 @@ describe("buildOkfBundle", () => {
 });
 
 describe("yaml", () => {
+  test("UTF-8 のバイト数で YAML のサイズ上限を判定する", () => {
+    const maxBytes = 256 * 1024;
+    const text = "あ".repeat(Math.floor(maxBytes / 3));
+    expect(parseYaml(`${text}\n`)).toBe(text);
+    assert.throws(() => parseYaml(`${text}aa`), /YAML input exceeds size limit/);
+    assert.throws(() => parseYaml("a".repeat(maxBytes + 1)), /YAML input exceeds size limit/);
+  });
+
   test("parse と dump の往復", () => {
     const doc = { type: "article", title: "T", count: 1 };
     const yaml = dumpYaml(doc);

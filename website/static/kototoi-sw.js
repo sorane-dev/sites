@@ -35,23 +35,42 @@ function notifyOpenClients(data) {
   });
 }
 
+function safeSameOriginUrl(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const parsed = new URL(raw, self.location.origin);
+    if (parsed.origin !== self.location.origin) return null;
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? {};
+  let data = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = {};
+  }
+  const safeUrl = safeSameOriginUrl(data.url);
+  const safeData = { ...data, url: safeUrl ?? undefined };
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(data.title ?? 'kototoi', {
-        body: data.body ?? '',
-        data: { url: data.url, tag: data.tag },
-        tag: data.tag,
+      self.registration.showNotification(safeData.title ?? 'kototoi', {
+        body: safeData.body ?? '',
+        data: { url: safeUrl, tag: safeData.tag },
+        tag: safeData.tag,
       }),
-      notifyOpenClients(data),
+      notifyOpenClients(safeData),
     ]),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url;
+  const url = safeSameOriginUrl(event.notification.data?.url);
   const tag = event.notification.data?.tag;
   if (!url) return;
   const threadId = threadIdFromPayload({ url, tag });

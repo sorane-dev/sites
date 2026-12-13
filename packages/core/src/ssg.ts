@@ -24,7 +24,8 @@ import {
   searchFacetOptionsHtml,
   searchSourceFacetOptionsHtml,
 } from "./search-facets.ts";
-import { escapeHtml, stripDuplicateTitleHeading } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { ogLocaleFromLang } from "./og-meta.ts";
 import { siteLabels, type SiteLabels } from "./site-labels.ts";
 import {
@@ -120,6 +121,7 @@ export interface PageShellOptions {
   readonly docsSidebarHtml?: string;
   readonly headerSearchHtml?: string;
   readonly ogImageUrl?: string;
+  readonly faviconUrl?: string;
   readonly emergencyBannerHtml?: string;
   readonly siteLicense?: ResolvedSiteLicense;
 }
@@ -188,6 +190,20 @@ export function buildPage(opts: PageShellOptions): string {
     `<meta property="og:type" content="${ogType}">`,
     `<meta property="og:site_name" content="${escapeHtml(opts.siteTitle)}">`,
     `<link rel="stylesheet" href="${opts.rootPrefix}assets/main.css">`,
+    ...(opts.faviconUrl && isSafeUrl(opts.faviconUrl)
+      ? [
+          `<link rel="icon" href="${escapeHtml(opts.faviconUrl)}"${
+            (() => {
+              const lower = opts.faviconUrl.split("?")[0]?.toLowerCase() ?? "";
+              return lower.endsWith(".svg")
+                ? ' type="image/svg+xml"'
+                : lower.endsWith(".png")
+                  ? ' type="image/png"'
+                  : "";
+            })()
+          }>`,
+        ]
+      : []),
     `<link rel="alternate" type="application/ld+json" href="${opts.rootPrefix}catalog.jsonld">`,
     `<link rel="help" type="text/plain" href="${opts.rootPrefix}llms.txt">`,
   );
@@ -481,7 +497,7 @@ export function buildCreativeWorkJsonLd(opts: {
   if (opts.licenseUrl) {
     data.license = opts.licenseUrl;
   }
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }
 
 const SERIF_FONT_STYLES = new Set(["GJM", "serif", "mincho"]);
@@ -645,10 +661,10 @@ export function renderArticleBody(
 export function renderBlogIndexBody(opts: BlogIndexOptions): string {
   const labels = opts.labels ?? siteLabels(opts.lang ?? "ja");
   const links = [
-    opts.profileUrl
+    opts.profileUrl && isSafeUrl(opts.profileUrl)
       ? `<a href="${escapeHtml(opts.profileUrl)}" class="blog-profile-link">${escapeHtml(labels.profile)}</a>`
       : "",
-    opts.githubUrl
+    opts.githubUrl && isSafeUrl(opts.githubUrl)
       ? `<a href="${escapeHtml(opts.githubUrl)}" class="blog-profile-link">${escapeHtml(labels.github)}</a>`
       : "",
   ]
@@ -767,6 +783,7 @@ export function buildSearchMount(
      * Shown on page variant only (B: agent / CLI offline pack).
      */
     readonly okfcHref?: string;
+    readonly offlineServiceWorker?: boolean;
   } = {},
 ): string {
   const variant = opts.variant ?? "page";
@@ -811,7 +828,7 @@ export function buildSearchMount(
       ? "オフライン: 索引を一度読み込むと、この端末でオフライン全文検索ができます（Service Worker）。"
       : "Offline: after the index loads once, full-text search works offline on this device (Service Worker).";
     const parts: string[] = [
-      `<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`,
+      ...(opts.offlineServiceWorker === false ? [] : [`<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`]),
     ];
     if (opts.okfcHref) {
       const href = opts.okfcHref.startsWith("http")

@@ -1,15 +1,15 @@
-/** import 時に危険な HTML 埋め込みを除去する。 */
+import { unified } from "unified";
+import rehypeParse from "rehype-parse";
+import rehypeSanitize from "rehype-sanitize";
+import rehypeStringify from "rehype-stringify";
+import { buildSanitizeSchema } from "../markup/sanitize-schema.ts";
 
-const STRIP_TAGS = ["script", "iframe", "embed", "object", "link", "meta", "base"] as const;
+/** import 時に危険な HTML 埋め込みを除去する。 */
+const strictProcessor = unified()
+  .use(rehypeParse, { fragment: true })
+  .use(rehypeSanitize, buildSanitizeSchema({ strictHtml: true }))
+  .use(rehypeStringify);
 
 export function stripUnsafeHtmlEmbeds(html: string): string {
-  let out = html;
-  for (const tag of STRIP_TAGS) {
-    const re = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, "gi");
-    out = out.replace(re, "");
-    const selfClosing = new RegExp(`<${tag}\\b[^>]*\\/?>`, "gi");
-    out = out.replace(selfClosing, "");
-  }
-  out = out.replace(/\s+on\w+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi, "");
-  return out;
+  return String(strictProcessor.processSync(html));
 }

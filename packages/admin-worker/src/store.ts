@@ -64,7 +64,8 @@ export function can(role: Role, action: Action): boolean { return allowed[action
 /** Guard permissions, the RP lease, the site revision, state and audit in one D1 batch. */
 export async function mutate(
   env: SoraneAdminEnv, session: Session, site: Site, action: Action,
-  input: { operationId: string; revision: number; sub?: string; role?: Role; commit?: string; message?: string; proposalId?: string; candidate?: string; draft?:ContentDraft },
+  input: { operationId: string; revision: number; sub?: string; role?: Role; commit?: string; message?: string; proposalId?: string; candidate?: string; draft?:ContentDraft;
+    cms?: {itemId:string|null;newsRevision:number|null;baseApprovalId:string|null} },
 ): Promise<{ operation: Operation; replay: boolean }> {
   if (!can(site.role, action)) fail(403, "permission_denied");
   const db = env.DB.withSession("first-primary");
@@ -115,11 +116,23 @@ export async function mutate(
     ).bind(input.operationId, site.id, input.commit!, input.message!, session.sub, timestamp, draft?.repository??null, digest??null, ...proof));
     if (draft) changes.push(db.prepare(`INSERT INTO proposal_draft(proposal_id,digest,payload) SELECT ?,?,? WHERE ${admitted}`)
       .bind(input.operationId,digest!,JSON.stringify(draft),...proof));
+    if (input.cms) {
+      guard = " AND (SELECT approval_id FROM site_publication WHERE site_id=s.id) IS ?";
+      parameters.push(input.cms.baseApprovalId);
+      changes.push(db.prepare(`INSERT INTO cms_proposal(proposal_id,item_id,news_revision,base_approval_id)
+        SELECT ?,?,?,? WHERE ${admitted}`)
+        .bind(input.operationId,input.cms.itemId,input.cms.newsRevision,input.cms.baseApprovalId,...proof));
+    }
     changes.push(db.prepare(`INSERT INTO build_job(proposal_id) SELECT ? WHERE ${admitted}`)
       .bind(input.operationId, ...proof));
   } else {
     guard = " AND EXISTS(SELECT 1 FROM proposal p JOIN build_job b ON b.proposal_id=p.id WHERE p.id=? AND p.site_id=s.id AND p.commit_id=? AND p.state='submitted' AND b.status='ready' AND b.candidate_digest=? AND b.engine_id=?)";
-    parameters.push(input.proposalId!, input.commit!, input.candidate!, env.EXPECTED_ENGINE);
+    guard += ` AND NOT EXISTS (
+      SELECT 1 FROM cms_proposal c LEFT JOIN cms_news_revision n ON n.item_id=c.item_id AND n.revision=c.news_revision
+      WHERE c.proposal_id=? AND (c.base_approval_id IS NOT (SELECT approval_id FROM site_publication WHERE site_id=s.id)
+        OR n.event_date<coalesce((SELECT news_since FROM cms_policy WHERE site_id=s.id),''))
+    )`;
+    parameters.push(input.proposalId!, input.commit!, input.candidate!, env.EXPECTED_ENGINE,input.proposalId!);
     changes.push(db.prepare(
       `INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest,tree_hash,engine_id)
        SELECT ?,p.id,?,?,?,?,b.candidate_digest,b.tree_hash,b.engine_id FROM proposal p JOIN build_job b ON b.proposal_id=p.id WHERE p.id=? AND ${admitted}`,

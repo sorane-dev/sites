@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { guardedFetch, readGuardedResponse } from '../fetch-url-guard.ts';
 
 const MD_IMG_RE = /!\[[^\]]*]\((https?:\/\/[^)]+)\)/g;
@@ -38,12 +39,44 @@ function shouldSkipUrl(url: string): boolean {
   return url.includes('google.com/analytics') || url.includes('hatena.ne.jp/keyword');
 }
 
-function urlHashFilename(url: string): string {
-  const urlObj = new URL(url);
-  let ext = extname(urlObj.pathname) || '.jpg';
-  if (ext.includes('?')) ext = ext.split('?')[0]!;
-  const hash = Buffer.from(url).toString('base64url').substring(0, 16);
-  return `${hash}${ext}`;
+const ALLOWED_IMAGE_MIME_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/avif': '.avif',
+};
+
+function sniffRasterExtension(buf: Buffer): string | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return '.png';
+  }
+  if (buf.length >= 6 && (buf.subarray(0, 6).toString('ascii') === 'GIF87a' || buf.subarray(0, 6).toString('ascii') === 'GIF89a')) {
+    return '.gif';
+  }
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return '.webp';
+  }
+  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp' && buf.subarray(8, 12).toString('ascii') === 'avif') {
+    return '.avif';
+  }
+  return null;
+}
+
+function urlHashPrefix(url: string): string {
+  return createHash('sha256').update(url).digest('hex').slice(0, 16);
 }
 
 async function downloadImage(
@@ -53,10 +86,12 @@ async function downloadImage(
   skipFetchGuard: boolean,
 ): Promise<{ path: string; downloaded: boolean } | null> {
   try {
-    const filename = urlHashFilename(url);
-    const destPath = join(destDir, filename);
-    if (existsSync(destPath)) {
-      return { path: destPath, downloaded: false };
+    const hash = urlHashPrefix(url);
+    for (const candidateExt of ['.jpg', '.png', '.gif', '.webp', '.avif']) {
+      const existing = join(destDir, `${hash}${candidateExt}`);
+      if (existsSync(existing)) {
+        return { path: existing, downloaded: false };
+      }
     }
 
     const init = {
@@ -69,7 +104,23 @@ async function downloadImage(
       throw new Error(`status ${response.status}`);
     }
 
+    const contentTypeHeader = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    let ext: string | null = null;
+    if (contentTypeHeader && contentTypeHeader.length > 0) {
+      ext = ALLOWED_IMAGE_MIME_EXT[contentTypeHeader] ?? null;
+      if (!ext) throw new Error(`disallowed content-type: ${contentTypeHeader}`);
+    }
+
     const buffer = await readGuardedResponse(response);
+    const sniffed = sniffRasterExtension(buffer);
+    if (!ext) {
+      ext = sniffed;
+    } else if (!sniffed && contentTypeHeader !== 'image/avif') {
+      throw new Error('response bytes do not match raster image magic');
+    }
+    if (!ext) throw new Error('unrecognized image bytes');
+
+    const destPath = join(destDir, `${hash}${ext}`);
     writeFileSync(destPath, buffer);
     return { path: destPath, downloaded: true };
   } catch {

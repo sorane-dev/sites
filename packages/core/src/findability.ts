@@ -1,4 +1,5 @@
 import type { SoraneConfig } from "./config.ts";
+import { serializeJsonLdScript } from "./render.ts";
 
 export type OrganizationKind = "Organization" | "GovernmentOrganization";
 
@@ -145,7 +146,7 @@ export function buildWebSiteJsonLd(opts: {
       "query-input": "required name=search_term_string",
     };
   }
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }
 
 export function buildBreadcrumbJsonLd(opts: {
@@ -162,7 +163,7 @@ export function buildBreadcrumbJsonLd(opts: {
       item: item.url,
     })),
   };
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }
 
 export function breadcrumbItemsForPage(opts: {

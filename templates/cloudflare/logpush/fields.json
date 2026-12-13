@@ -9,5 +9,7 @@
   "ClientRequestURI",
   "ClientRequestUserAgent",
   "EdgeResponseStatus",
-  "CacheCacheStatus"
+  "CacheCacheStatus",
+  "ClientSSLProtocol",
+  "ClientSSLCipher"
 ]

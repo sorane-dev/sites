@@ -1,15 +1,45 @@
 /**
- * Authoritative hash algorithms sorane dispatches at runtime (CBOM drift gate).
- * Update cbom.json in the same PR when this list changes.
+ * Authoritative cryptographic inventory & CBOM drift gate for sorane.
+ * Aligned with ONCD/NSA/CISA PQC & CNSA 2.0 readiness guidance:
+ * - Track every cryptographic hash, MAC, asymmetric/JWS, and protocol boundary.
+ * - Explicitly quarantine & justify any legacy SHA-1 usage (e.g., Git object IDs).
+ * - Update cbom.json in the same PR whenever this inventory changes.
  */
 export interface HashAlgorithmSpec {
   readonly bomRef: string;
   readonly name: string;
-  /** Argument passed to `crypto.createHash()` */
+  /** Argument passed to `crypto.createHash()` (lowercase node/WebCrypto token) */
   readonly nodeName: string;
   readonly description: string;
   readonly oid: string;
   readonly role: string;
+  readonly nistQuantumSecurityLevel: number;
+  readonly classicalSecurityLevel: number;
+  readonly cnsa2Compliant: boolean;
+}
+
+export interface LegacyExemption {
+  readonly bomRef: string;
+  readonly algorithm: string;
+  readonly primitive: "hash" | "mac" | "signature";
+  readonly oid: string;
+  /** Exact repository-relative path where this legacy primitive is strictly scoped. */
+  readonly path: string;
+  readonly reason: string;
+  readonly migrationTarget: string;
+}
+
+export interface CryptographicInventoryEntry {
+  readonly bomRef: string;
+  readonly name: string;
+  readonly assetType: "algorithm" | "protocol";
+  readonly primitive?: "hash" | "mac" | "signature";
+  readonly oid?: string;
+  readonly role: string;
+  readonly description: string;
+  readonly nistQuantumSecurityLevel?: number;
+  readonly pqcMigrationTarget?: string;
+  readonly scopePath?: string;
 }
 
 export const SUPPORTED_HASH_ALGORITHMS: readonly HashAlgorithmSpec[] = [
@@ -18,8 +48,116 @@ export const SUPPORTED_HASH_ALGORITHMS: readonly HashAlgorithmSpec[] = [
     name: "SHA-256",
     nodeName: "sha256",
     description:
-      "Node.js crypto.createHash('sha256') for font subset cache keys and search incremental hashes.",
+      "Node.js crypto.createHash('sha256') and Web Crypto SHA-256 for font cache keys, search/artifact integrity, CSRF digests, and PKCE.",
     oid: "2.16.840.1.101.3.4.2.1",
     role: "integrity",
+    nistQuantumSecurityLevel: 2,
+    classicalSecurityLevel: 128,
+    cnsa2Compliant: false,
+  },
+  {
+    bomRef: "sorane-crypto-sha384",
+    name: "SHA-384",
+    nodeName: "sha384",
+    description:
+      "CNSA 2.0 compliant SHA-384 for dataset checksum verification and release digest sidecars (.sha384).",
+    oid: "2.16.840.1.101.3.4.2.2",
+    role: "integrity-cnsa2",
+    nistQuantumSecurityLevel: 4,
+    classicalSecurityLevel: 192,
+    cnsa2Compliant: true,
+  },
+  {
+    bomRef: "sorane-crypto-sha512",
+    name: "SHA-512",
+    nodeName: "sha512",
+    description:
+      "High-margin SHA-512 for dataset distribution checksum verification.",
+    oid: "2.16.840.1.101.3.4.2.3",
+    role: "integrity-cnsa2",
+    nistQuantumSecurityLevel: 5,
+    classicalSecurityLevel: 256,
+    cnsa2Compliant: true,
   },
 ] as const;
+
+export const LEGACY_EXEMPTIONS: readonly LegacyExemption[] = [
+  {
+    bomRef: "sorane-legacy-git-sha1",
+    algorithm: "sha1",
+    primitive: "hash",
+    oid: "1.3.14.3.2.26",
+    path: "packages/ssg-worker/src/artifacts.ts",
+    reason:
+      "Cloudflare Workers Git Artifacts RPC identifies immutable tree/blob objects by 40-hex Git SHA-1 OIDs; retained strictly as non-secret transport framing.",
+    migrationTarget: "Git SHA-256 object format when upstream artifact service supports it",
+  },
+] as const;
+
+export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[] = [
+  {
+    bomRef: "sorane-crypto-hmac-sha384",
+    name: "HMAC-SHA-384",
+    assetType: "algorithm",
+    primitive: "mac",
+    oid: "1.2.840.113549.2.10",
+    role: "pseudonymization",
+    description:
+      "HMAC-SHA-384 (CONTACT_IP_PEPPER) for privacy-preserving rate-limit bucket hashing in public-worker.",
+    nistQuantumSecurityLevel: 4,
+    pqcMigrationTarget: "Retain HMAC-SHA-384 / KMAC256 (CNSA 2.0 symmetric strength)",
+  },
+  {
+    bomRef: "sorane-crypto-ecdsa-es256",
+    name: "ECDSA-P256-SHA256",
+    assetType: "algorithm",
+    primitive: "signature",
+    oid: "1.2.840.10045.4.3.2",
+    role: "oidc-auth-legacy-quantum-vulnerable",
+    description:
+      "ES256 JWS assertion & ID-token verification in vendored masanork/mikaki OIDC client (NIST IR 8547 deprecation track).",
+    nistQuantumSecurityLevel: 0,
+    pqcMigrationTarget: "ML-DSA-87 / ML-DSA-65 (CNSA 2.0) + ES384 transition in upstream masanork/mikaki",
+    scopePath: "packages/admin-worker/vendor/mikaki/oidc.ts",
+  },
+  {
+    bomRef: "sorane-protocol-cf-edge-tls",
+    name: "TLS 1.3 + X25519MLKEM768",
+    assetType: "protocol",
+    role: "transport-pqc-hybrid",
+    description:
+      "Cloudflare Edge HTTPS transport configured for TLS 1.3 minimum, HSTS, and hybrid post-quantum key agreement (X25519MLKEM768), audited via Logpush ClientSSLProtocol/ClientSSLCipher.",
+    pqcMigrationTarget: "ML-KEM-1024 / X25519MLKEM768",
+  },
+  {
+    bomRef: "sorane-protocol-c2patool",
+    name: "C2PA (delegated c2patool)",
+    assetType: "protocol",
+    role: "provenance-delegated",
+    description:
+      "Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process.",
+    pqcMigrationTarget: "CNSA 2.0 / ML-DSA-87 once standardized in C2PA specification & c2patool",
+  },
+] as const;
+
+export const BANNED_HASH_ALGORITHMS = new Set([
+  "md4",
+  "md5",
+  "sha1",
+  "ripemd160",
+]);
+
+export const BANNED_MAC_ALGORITHMS = new Set([
+  "md5",
+  "sha1",
+  "hmac-md5",
+  "hmac-sha1",
+]);
+
+export const BANNED_JWS_ALGORITHMS = new Set([
+  "none",
+  "HS256",
+  "HS384",
+  "HS512",
+  "RS256",
+]);

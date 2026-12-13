@@ -1,5 +1,14 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import {
   loadAssetProvenance,
   lookupAssetProvenance,
@@ -19,7 +28,10 @@ import {
   isImageMetadataPath,
 } from "./iptc-xmp-pass.ts";
 import type { MarkdownImageRef } from "./markdown-image-refs.ts";
-import type { C2paConfig, ImageMetadataConfig } from "./config.ts";
+import type { C2paConfig, ImageMetadataConfig, SecurityConfig } from "./config.ts";
+import { resolveSecurityConfig } from "./config.ts";
+import { assertBinaryAllowed } from "./validate-config-security.ts";
+import { isPathInside } from "./safe-path.ts";
 
 export interface StaticAssetPassOptions {
   readonly cwd: string;
@@ -29,6 +41,7 @@ export interface StaticAssetPassOptions {
   readonly contentDir: string;
   readonly c2pa?: C2paConfig;
   readonly imageMetadata?: ImageMetadataConfig;
+  readonly security?: SecurityConfig;
   readonly skipC2pa?: boolean;
   readonly inlineImages?: readonly MarkdownImageRef[];
   readonly onWarning?: (message: string) => void;
@@ -63,6 +76,12 @@ export async function processStaticAssets(
 
   const outRoot = join(opts.outDir, opts.staticDirName);
   if (existsSync(opts.staticSrc)) {
+    const staticRootReal = realpathSync(opts.staticSrc);
+    for (const abs of walkFiles(opts.staticSrc)) {
+      if (lstatSync(abs).isSymbolicLink() && !isPathInside(staticRootReal, abs, { realpath: true })) {
+        throw new Error(`static asset symlink escapes static_dir: ${abs}`);
+      }
+    }
     cpSync(opts.staticSrc, outRoot, { recursive: true });
   }
 
@@ -74,6 +93,10 @@ export async function processStaticAssets(
   const imageMetadataConfig = opts.imageMetadata;
   const imageMetadataEnabled = imageMetadataConfig?.enabled === true;
   const exiftoolBinary = imageMetadataConfig?.exiftool ?? "exiftool";
+  const configShim = { build: { security: resolveSecurityConfig({ build: { security: opts.security } } as Parameters<typeof resolveSecurityConfig>[0]) } };
+  if (imageMetadataEnabled) {
+    assertBinaryAllowed(configShim, "build.image_metadata.exiftool", exiftoolBinary, ["exiftool"]);
+  }
   let exiftoolReady = false;
   if (imageMetadataEnabled) {
     if (exiftoolAvailable(exiftoolBinary)) {
@@ -91,6 +114,7 @@ export async function processStaticAssets(
   let c2paBinary = c2paConfig?.binary ?? "c2patool";
 
   if (c2paConfig?.enabled === true && !skipC2pa) {
+    assertBinaryAllowed(configShim, "build.c2pa.binary", c2paBinary, ["c2patool"]);
     credentials = resolveC2paCredentials(c2paConfig);
     if (!credentials) {
       warn(
@@ -150,7 +174,10 @@ export async function processStaticAssets(
 
   for (const ref of opts.inlineImages ?? []) {
     if (ref.kind !== "content") continue;
-    const outAbs = join(opts.outDir, ref.outRel);
+    const outAbs = resolve(opts.outDir, ref.outRel);
+    if (!isPathInside(opts.outDir, outAbs)) {
+      throw new Error(`inline image output escapes outDir: ${ref.outRel}`);
+    }
     mkdirSync(dirname(outAbs), { recursive: true });
     copyFileSync(ref.srcAbs, outAbs);
     inlineImagesCopied += 1;

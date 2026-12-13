@@ -3,11 +3,12 @@
   "name": "sorane-admin",
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-08",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "disallow_importable_env", "webcrypto_modern_algorithms"],
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
     "ADMIN_MODE": "full",
+    "SOURCE_FEED_ORIGINS": "",
     "ISSUER": "https://auth.mikaki.org",
     "RP_ORIGIN": "http://localhost:8787",
     "CLIENT_ID": "register-this-rp-with-mikaki",

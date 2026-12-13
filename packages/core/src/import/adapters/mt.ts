@@ -17,7 +17,7 @@ export function parseMtExport(text: string, opts?: ParseMtExportOptions): Import
     const blocks = chunk.split('-----\n');
     const headerBlock = blocks[0] ?? '';
 
-    const metadata: Record<string, string> = {};
+    const metadata: Record<string, string> = Object.create(null);
     for (const line of headerBlock.split('\n')) {
       const match = line.match(/^([^:]+): (.*)$/);
       if (match) metadata[match[1]!.trim()] = match[2]!.trim();

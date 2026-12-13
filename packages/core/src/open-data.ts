@@ -1,3 +1,5 @@
+import { isSafeUrl } from "./safe-url.ts";
+
 export interface PublisherRef {
   readonly name: string;
   readonly url?: string;
@@ -91,8 +93,9 @@ export function isKnownLicenseId(license: string): boolean {
 
 export function resolveLicenseUrl(license: string): string {
   const trimmed = license.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return SPDX_LICENSE_URL[trimmed] ?? trimmed;
+  if (trimmed in SPDX_LICENSE_URL) return SPDX_LICENSE_URL[trimmed]!;
+  if (/^https?:\/\//i.test(trimmed) && isSafeUrl(trimmed)) return trimmed;
+  return isSafeUrl(trimmed) && !/^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : "";
 }
 
 export function resolveMediaType(format: string): string {
@@ -168,12 +171,14 @@ export function resolveDistributionUrl(
   pageUrl: string,
 ): string {
   const trimmed = accessURL.trim();
+  if (!isSafeUrl(trimmed)) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (trimmed.startsWith("/")) {
     return baseUrl.length > 0 ? `${baseUrl}${trimmed}` : trimmed;
   }
   try {
-    return new URL(trimmed, pageUrl).href;
+    const resolved = new URL(trimmed, pageUrl).href;
+    return isSafeUrl(resolved) ? resolved : "";
   } catch {
     return trimmed;
   }

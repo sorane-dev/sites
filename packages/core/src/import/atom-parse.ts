@@ -63,15 +63,26 @@ function extractDcDate(fragment: string): string | undefined {
   return m ? decodeXmlContent(m[1]!.trim()) : undefined;
 }
 
+const XML_NAMED_ENTITIES: Record<string, string> = {
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  amp: '&',
+};
+
 export function decodeXmlContent(raw: string): string {
   const cdata = raw.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
   const text = cdata ? cdata[1]! : raw;
-  return text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h: string) => String.fromCodePoint(parseInt(h, 16)));
+  return text.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-fA-F]+);/g, (m, entity: string) => {
+    if (entity.startsWith('#x')) {
+      const cp = Number.parseInt(entity.slice(2), 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    if (entity.startsWith('#')) {
+      const cp = Number.parseInt(entity.slice(1), 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    return XML_NAMED_ENTITIES[entity] ?? m;
+  });
 }

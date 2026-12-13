@@ -10,7 +10,8 @@ import {
   creativeWorkFindabilityFields,
   type OrganizationSpec,
 } from "./findability.ts";
-import { escapeHtml } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 
 const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const GFM_TABLE_ROW_RE = /^\|.+\|$/;
@@ -88,9 +89,10 @@ export function validateReferenceWarnings(
 function referenceMetaHtml(concept: OkfConcept): string {
   const meta: string[] = [];
   if (concept.resource) {
-    meta.push(
-      `<p class="reference-meta"><strong>Source:</strong> <a href="${escapeHtml(concept.resource)}">${escapeHtml(concept.resource)}</a></p>`,
-    );
+    const resHtml = isSafeUrl(concept.resource)
+      ? `<a href="${escapeHtml(concept.resource)}">${escapeHtml(concept.resource)}</a>`
+      : escapeHtml(concept.resource);
+    meta.push(`<p class="reference-meta"><strong>Source:</strong> ${resHtml}</p>`);
   }
   const identifier = concept.frontmatter.identifier;
   if (typeof identifier === "string" && identifier.length > 0) {
@@ -180,5 +182,5 @@ export function buildReferencePageJsonLd(opts: {
   }
   const mediaFields = associatedMediaJsonLdFields(opts.associatedMedia ?? []);
   if (mediaFields) Object.assign(data, mediaFields);
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  return serializeJsonLdScript(data);
 }

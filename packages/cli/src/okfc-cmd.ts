@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { resolveSafeUnderDir } from "../../core/src/safe-path.ts";
 import {
   buildOkfcRegistry,
   okfcRegistryToJson,
@@ -149,7 +150,7 @@ async function runOkfcPack(argv: string[]): Promise<void> {
   );
   const registryBundles: OkfcRegistryBundle[] = [];
   for (const plan of plans) {
-    const dbPath = resolve(outDir, plan.outRel);
+    const dbPath = resolveSafeUnderDir(outDir, plan.outRel, "okfc output");
     mkdirSync(dirname(dbPath), { recursive: true });
     const planIds = new Set(
       plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)),

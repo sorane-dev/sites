@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -69,10 +70,18 @@ function resolveHtmlUnderDist(distDir: string, html: string): string {
   if (!normAbs.startsWith(normDist)) {
     throw new Error(`html path must be under ${distDir}`);
   }
+  if (!/\.html$/i.test(normAbs)) {
+    throw new Error(`html path must have .html extension: ${html}`);
+  }
   if (!existsSync(normAbs)) {
     throw new Error(`HTML file not found: ${normAbs} (run sorane build first)`);
   }
-  return normAbs;
+  const realDist = realpathSync(distDir);
+  const realAbs = realpathSync(normAbs);
+  if (realAbs !== realDist && !realAbs.startsWith(`${realDist}/`)) {
+    throw new Error(`html path symlink must stay under ${distDir}`);
+  }
+  return realAbs;
 }
 
 async function exportHtmlToPdf(
@@ -82,16 +91,18 @@ async function exportHtmlToPdf(
   invocation: VivliostyleInvocation,
   diagrams: SoraneConfig["build"]["diagrams"],
 ): Promise<void> {
-  const raw = readFileSync(htmlAbs, "utf8");
+  const realDistDir = realpathSync(distDir);
+  const realHtmlAbs = realpathSync(htmlAbs);
+  const raw = readFileSync(realHtmlAbs, "utf8");
   const prepared = await prepareHtmlForPdfAsync(raw, {
-    distDir,
+    distDir: realDistDir,
     diagrams,
   });
-  const printHtmlAbs = htmlAbs.replace(/\.html$/i, ".print.html");
+  const printHtmlAbs = realHtmlAbs.replace(/\.html$/i, `.${process.pid}.print.html`);
   writeFileSync(printHtmlAbs, prepared, "utf8");
-  const printRel = relative(distDir, printHtmlAbs).replace(/\\/g, "/");
+  const printRel = relative(realDistDir, printHtmlAbs).replace(/\\/g, "/");
   try {
-    vivliostyleHtmlToPdf(printRel, outPath, { cwd: distDir, invocation });
+    vivliostyleHtmlToPdf(printRel, outPath, { cwd: realDistDir, invocation });
   } finally {
     unlinkSync(printHtmlAbs);
   }

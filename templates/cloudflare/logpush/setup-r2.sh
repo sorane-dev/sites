@@ -29,28 +29,29 @@ DEST_CONF="r2://${R2_BUCKET}/${R2_PATH_PREFIX}/{DATE}?account-id=${CLOUDFLARE_AC
 
 echo "Creating Logpush job '${JOB_NAME}' (zone ${ZONE_ID} → R2 ${R2_BUCKET}/${R2_PATH_PREFIX}/{DATE})..."
 
-RESP="$(curl -sS -X POST "${API}/zones/${ZONE_ID}/logpush/jobs" \
-  -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+PAYLOAD="$(jq -n \
+  --arg name "$JOB_NAME" \
+  --arg dest "$DEST_CONF" \
+  --argjson fields "$FIELDS" \
+  '{
+    name: $name,
+    dataset: "http_requests",
+    enabled: true,
+    output_options: {
+      field_names: $fields,
+      timestamp_format: "rfc3339",
+      sample_rate: 1
+    },
+    destination_conf: $dest
+  }')"
+
+RESP="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -X POST "${API}/zones/${ZONE_ID}/logpush/jobs" \
   -H "Content-Type: application/json" \
-  --data "$(jq -n \
-    --arg name "$JOB_NAME" \
-    --arg dest "$DEST_CONF" \
-    --argjson fields "$FIELDS" \
-    '{
-      name: $name,
-      dataset: "http_requests",
-      enabled: true,
-      output_options: {
-        field_names: $fields,
-        timestamp_format: "rfc3339",
-        sample_rate: 1
-      },
-      destination_conf: $dest
-    }')")"
+  --data-binary @- <<<"$PAYLOAD")"
 
 if echo "$RESP" | jq -e '.success == true' >/dev/null; then
   echo "Logpush job created:"
-  echo "$RESP" | jq '.result | {id, dataset, enabled, destination_conf}'
+  echo "$RESP" | jq '.result | {id, dataset, enabled}'
 else
   echo "Logpush API error:" >&2
   echo "$RESP" | jq '.' >&2

@@ -8,6 +8,7 @@ import {
   type EuAiLabel,
 } from "@sorane/okf";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { siteLabels } from "./site-labels.ts";
 
 export type { AiSystemRef, EuAiLabel };
@@ -125,13 +126,15 @@ export function buildAiBadgeHtml(
   const icon = `${opts.rootPrefix}assets/ai-labels/${euLabelFile(label)}.svg`;
   const title = disclosureTitle(label, opts.lang);
   const detail = d.note ? `<p class="ai-disclosure-detail">${escapeHtml(d.note)}</p>` : "";
-  const policy = opts.policyUrl
-    ? `<p class="ai-disclosure-policy"><a href="${escapeHtml(opts.policyUrl)}">${escapeHtml(siteLabels(opts.lang).aiPolicyLink)}</a></p>`
-    : "";
-  const meta =
-    `<p class="ai-disclosure-meta">` +
-    `<a href="${escapeHtml(d.digitalSourceType)}" rel="external noopener">` +
-    `IPTC: ${escapeHtml(d.digitalSourceCode)}</a></p>`;
+  const policy =
+    opts.policyUrl && isSafeUrl(opts.policyUrl)
+      ? `<p class="ai-disclosure-policy"><a href="${escapeHtml(opts.policyUrl)}">${escapeHtml(siteLabels(opts.lang).aiPolicyLink)}</a></p>`
+      : "";
+  const meta = isSafeUrl(d.digitalSourceType)
+    ? `<p class="ai-disclosure-meta">` +
+      `<a href="${escapeHtml(d.digitalSourceType)}" rel="external noopener">` +
+      `IPTC: ${escapeHtml(d.digitalSourceCode)}</a></p>`
+    : `<p class="ai-disclosure-meta">IPTC: ${escapeHtml(d.digitalSourceCode)}</p>`;
   return (
     `<aside class="ai-disclosure ai-disclosure--${escapeHtml(label)}" role="note" ` +
     `aria-label="${escapeHtml(siteLabels(opts.lang).aiDisclosureAria)}">\n` +

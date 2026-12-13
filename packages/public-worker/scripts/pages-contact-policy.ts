@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { digest, records, publicationStatements } from "../../../scripts/pages-publication.ts";
+import { digest, formatStatementForCli, records, publicationStatements } from "../../../scripts/pages-publication.ts";
 
 // Operator-only, reviewed deployment activation. This command emits SQL and
 // never deploys, contacts Cloudflare, or grants a browser publication privilege.
@@ -26,4 +26,4 @@ const bytes=readFileSync(required("form",4096));
 if (!values.disable && !/<form\b[^>]*data-sorane-contact\b[^>]*action="\/_contact"/.test(bytes.toString("utf8")))
   throw new Error("The Pages build must contain the generated same-origin contact form");
 const next=records({site,origins,formDigest:digest(bytes.toString("utf8")),enabled:!values.disable},deployment);
-for (const {sql} of publicationStatements(next,actor,reason)) console.log(sql+";");
+for (const stmt of publicationStatements(next,actor,reason)) console.log(formatStatementForCli(stmt)+";");

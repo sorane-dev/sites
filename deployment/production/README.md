@@ -132,3 +132,21 @@ gh workflow run pages.yml --ref main -f sync_current=true
 従来の `wrangler pages deploy` や Cloudflare の画面から行う変更は、この同期処理を通りません。
 既存の公開記録が公開中の Pages とずれている場合、通常の公開は変更前に止まり、
 上記の同期またはロールバックによる復旧を求めます。
+
+## 暗号資産インベントリ（CBOM）・TLS 1.3・耐量子暗号（PQC）移行方針
+
+ONCD/NSA/CISA 共同声明（PP-26-4956 / CNSA 2.0）に沿った本番運用のベースラインと移行計画を以下に維持します。
+
+### 1. Cloudflare ゾーン / エッジ TLS 設定（必須）
+- **Minimum TLS Version:** `TLS 1.3`
+- **Always Use HTTPS / Automatic HTTPS Rewrites:** 有効
+- **HSTS:** Edge Certificates および Worker レスポンス（`max-age=63072000; includeSubDomains`）を有効化
+- **Post-Quantum TLS:** Cloudflare のハイブリッド耐量子鍵交換（`X25519MLKEM768`）を有効に維持
+- **監査:** Logpush（`http_requests`）で `ClientSSLProtocol` / `ClientSSLCipher` を記録し、非 TLS 1.3 トラフィックを可視化
+
+### 2. 上流 `masanork/mikaki`（`vendor/mikaki/oidc.ts`）PQC 移行チェックリスト
+`packages/admin-worker/vendor/mikaki/oidc.ts` は `source.json` の SHA-256 と一致させる不変ベンダリングのため、以下の暗号アジリティ・耐量子強化は上流 `masanork/mikaki` で実施し、`npm --prefix packages/admin-worker run sync-mikaki` で取り込みます。
+- **JWS アルゴリズム拡張（CNSA 2.0 / NIST IR 8547 移行）:** クライアントアサーション署名・JWKS 検証を現行の `ES256`（`nistQuantumSecurityLevel: 0`）から `ES384` および `ML-DSA-87` / `ML-DSA-65`（Cloudflare Workers / WebCrypto 対応後）へ移行できる設定駆動のアジリティ対応
+- **`issuerKeys()` キャッシュの健全化:** `/oidc/callback` における初回トークン検証時にも JWKS キャッシュ（または Cache API）を利用し、ログインスパイク時の上流フェッチを抑制
+- **ブラウザーセッション Cookie ローテーション:** ログイン完了時・ログアウト時に `__Host-sorane_browser` をローテーションし、セッション固定化耐性を強化
+

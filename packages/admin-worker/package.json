@@ -12,6 +12,7 @@
     "build": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
-    "jose": "6.3.0"
+    "jose": "6.3.0",
+    "saxes": "6.0.0"
   }
 }

@@ -24,9 +24,11 @@ jobs:
     name: supply-chain gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "23"
 
@@ -59,16 +61,19 @@ jobs:
 
   publish-npm:
     name: publish npm
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     needs: supply-chain-gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # Trusted Publisher requires npm CLI >= 11.5.1 (Node 23 ships npm 10.x).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
@@ -137,14 +142,16 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -152,7 +159,7 @@ jobs:
 
       - name: Extract image metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
@@ -162,7 +169,7 @@ jobs:
 
       - name: Build and publish image
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -173,7 +180,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Attest image provenance
-        uses: actions/attest@v2
+        uses: actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc # v2
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push.outputs.digest }}
@@ -184,9 +191,11 @@ jobs:
     needs: supply-chain-gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "23"
 
@@ -194,7 +203,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Pack workspace tarballs + sha256
+      - name: Pack workspace tarballs + sha256 + sha384
         shell: bash
         run: |
           set -euo pipefail
@@ -207,24 +216,27 @@ jobs:
             exit 1
           fi
           if command -v sha256sum >/dev/null 2>&1; then
-            (cd packs && sha256sum -- ./*.tgz > checksums.sha256)
+            (cd packs && sha256sum -- ./*.tgz > checksums.sha256 && sha384sum -- ./*.tgz > checksums.sha384)
           else
-            (cd packs && shasum -a 256 -- ./*.tgz > checksums.sha256)
+            (cd packs && shasum -a 256 -- ./*.tgz > checksums.sha256 && shasum -a 384 -- ./*.tgz > checksums.sha384)
           fi
           for tgz in ./packs/*.tgz; do
             if command -v sha256sum >/dev/null 2>&1; then
               sha256sum "$tgz" > "${tgz}.sha256"
+              sha384sum "$tgz" > "${tgz}.sha384"
             else
               shasum -a 256 "$tgz" > "${tgz}.sha256"
+              shasum -a 384 "$tgz" > "${tgz}.sha384"
             fi
           done
       - name: Upload npm pack artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: npm-packs
           path: |
             packs/*.tgz
             packs/*.tgz.sha256
+            packs/*.tgz.sha384
           if-no-files-found: error
 
   source:
@@ -236,9 +248,11 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Build source archive + cbom inject + sha256
+      - name: Build source archive + cbom inject + sha256 + sha384
         shell: bash
         run: |
           set -euo pipefail
@@ -254,29 +268,35 @@ jobs:
           mv cbom.tmp cbom.json
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "$src" > "${src}.sha256"
+            sha384sum "$src" > "${src}.sha384"
             sha256sum cbom.json > cbom.json.sha256
+            sha384sum cbom.json > cbom.json.sha384
           else
             shasum -a 256 "$src" > "${src}.sha256"
+            shasum -a 384 "$src" > "${src}.sha384"
             shasum -a 256 cbom.json > cbom.json.sha256
+            shasum -a 384 cbom.json > cbom.json.sha384
           fi
 
       # CBOM is crypto-only CycloneDX; attest-sbom rejects it — use generic attest.
       - name: Attest CBOM (CycloneDX)
-        uses: actions/attest@v2
+        uses: actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc # v2
         with:
           subject-path: cbom.json
           predicate-type: https://cyclonedx.org/bom
           predicate-path: cbom.json
 
       - name: Upload source + cbom artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: source-cbom
           path: |
             sorane-${{ github.ref_name }}.tar.gz
             sorane-${{ github.ref_name }}.tar.gz.sha256
+            sorane-${{ github.ref_name }}.tar.gz.sha384
             cbom.json
             cbom.json.sha256
+            cbom.json.sha384
           if-no-files-found: error
 
   sbom:
@@ -288,16 +308,18 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "23"
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Generate SBOM + sha256
+      - name: Generate SBOM + sha256 + sha384
         shell: bash
         run: |
           set -euo pipefail
@@ -308,23 +330,26 @@ jobs:
           fi
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum sbom.json > sbom.json.sha256
+            sha384sum sbom.json > sbom.json.sha384
           else
             shasum -a 256 sbom.json > sbom.json.sha256
+            shasum -a 384 sbom.json > sbom.json.sha384
           fi
 
       - name: Attest SBOM (CycloneDX)
-        uses: actions/attest-sbom@v2
+        uses: actions/attest-sbom@bd218ad0dbcb3e146bd073d1d9c6d78e08aa8a0b # v2
         with:
           subject-path: sbom.json
           sbom-path: sbom.json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom
           path: |
             sbom.json
             sbom.json.sha256
+            sbom.json.sha384
           if-no-files-found: error
 
   compute-digests:
@@ -335,7 +360,7 @@ jobs:
       hashes: ${{ steps.hash.outputs.hashes }}
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts
           merge-multiple: true
@@ -380,22 +405,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts
           merge-multiple: true
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           fail_on_unmatched_files: true
           generate_release_notes: true
           files: |
             artifacts/*.tgz
             artifacts/*.tgz.sha256
+            artifacts/*.tgz.sha384
             artifacts/sorane-*.tar.gz
             artifacts/sorane-*.tar.gz.sha256
+            artifacts/sorane-*.tar.gz.sha384
             artifacts/cbom.json
             artifacts/cbom.json.sha256
+            artifacts/cbom.json.sha384
             artifacts/sbom.json
             artifacts/sbom.json.sha256
+            artifacts/sbom.json.sha384

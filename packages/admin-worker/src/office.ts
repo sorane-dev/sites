@@ -1,15 +1,15 @@
 import { extract } from '../../okf/src/extract.ts';
 import { patchFrontmatterActorEvent } from '../../okf/src/frontmatter-patch.ts';
-import { fail, escape, formCsrf } from '../vendor/mikaki/oidc.ts';
-import { contentDraft, decodeOfficeBase64, OFFICE_EXT, type ContentChange } from '../../ssg-worker/src/draft-input.ts';
+import { fail, escape, formCsrf, hash, now, random, type Session } from '../vendor/mikaki/oidc.ts';
+import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, OFFICE_EXT, type ContentChange } from '../../ssg-worker/src/draft-input.ts';
 import type { ContentWorkspace } from '../../ssg-worker/src/content-workspace.ts';
 import { icon } from './ui.ts';
 import type { Site } from './store.ts';
 
 type OfficeEnv = SoraneAdminEnv & { IBIS_OFFICE_ORIGIN?: string };
 
-const TOKEN_TTL_SECONDS = 300;
-const BASE64_CHUNK = 0x8000;
+const TICKET_TTL_SECONDS = 60;
+const TICKET_TOKEN = /^[0-9a-f-]{72}$/;
 
 export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   const raw = (env as OfficeEnv).IBIS_OFFICE_ORIGIN;
@@ -24,71 +24,65 @@ export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   }
 }
 
-async function officeSigningKey(env: SoraneAdminEnv): Promise<CryptoKey> {
-  const secret = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`sorane-office-blob:${env.RP_PRIVATE_JWK}`));
-  return await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK));
-  }
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-}
-
-function fromBase64Url(value: string): Uint8Array {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('invalid_token');
-  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-export async function createOfficeBlobToken(
+export async function createOfficeBlobTicket(
   env: SoraneAdminEnv,
+  session: Session,
   claims: { siteId: string; proposalId: string; path: string },
-  nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<string> {
-  const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({ ...claims, exp: nowSeconds + TOKEN_TTL_SECONDS })));
-  const key = await officeSigningKey(env);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
-  return `${payload}.${toBase64Url(sig)}`;
+  const token = random();
+  const timestamp = now();
+  const expiry = Math.min(
+    timestamp + TICKET_TTL_SECONDS,
+    session.lease_until,
+    session.idle_expires_at,
+    session.parent_expires_at,
+  );
+  if (expiry <= timestamp) fail(401, 'session_expired');
+  const inserted = await env.DB.withSession('first-primary')
+    .prepare(
+      `INSERT INTO office_blob_ticket(token_hash,session_hash,site_id,proposal_id,path,actor_sub,expires_at)
+       SELECT ?,rs.token_hash,p.site_id,p.id,?,m.sub,? FROM proposal p
+       JOIN site_member m ON m.site_id=p.site_id AND m.role IN ('owner','editor')
+       JOIN rp_session rs ON rs.sub=m.sub
+       WHERE p.id=? AND p.site_id=? AND m.sub=? AND rs.token_hash=?
+       AND rs.lease_until>? AND rs.idle_expires_at>? AND rs.parent_expires_at>?`,
+    )
+    .bind(
+      await hash(token),
+      claims.path,
+      expiry,
+      claims.proposalId,
+      claims.siteId,
+      session.sub,
+      session.token_hash,
+      timestamp,
+      timestamp,
+      timestamp,
+    )
+    .run();
+  if (inserted.meta.changes !== 1) fail(403, 'permission_denied');
+  return token;
 }
 
-export async function verifyOfficeBlobToken(
+export async function verifyOfficeBlobTicket(
   env: SoraneAdminEnv,
   token: string,
   expectedSiteId: string,
-  nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<{ siteId: string; proposalId: string; path: string }> {
-  const parts = token.split('.');
-  if (parts.length !== 2) fail(403, 'invalid_office_token');
-  let sigBytes: Uint8Array;
-  let parsed: unknown;
-  try {
-    sigBytes = fromBase64Url(parts[1]);
-    const key = await officeSigningKey(env);
-    const ok = await crypto.subtle.verify('HMAC', key, sigBytes as BufferSource, new TextEncoder().encode(parts[0]));
-    if (!ok) fail(403, 'invalid_office_token');
-    parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[0])));
-  } catch (error) {
-    if (error instanceof Error && error.name === 'HttpError') throw error;
-    fail(403, 'invalid_office_token');
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) fail(403, 'invalid_office_token');
-  const obj = parsed as Record<string, unknown>;
-  if (
-    obj.siteId !== expectedSiteId ||
-    typeof obj.proposalId !== 'string' ||
-    typeof obj.path !== 'string' ||
-    typeof obj.exp !== 'number' ||
-    obj.exp <= nowSeconds
-  ) {
-    fail(403, 'invalid_office_token');
-  }
-  return { siteId: obj.siteId, proposalId: obj.proposalId, path: obj.path };
+  if (!TICKET_TOKEN.test(token)) fail(403, 'invalid_office_token');
+  const timestamp = now();
+  const row = await env.DB.withSession('first-primary')
+    .prepare(
+      `SELECT t.site_id,t.proposal_id,t.path FROM office_blob_ticket t
+       JOIN rp_session rs ON rs.token_hash=t.session_hash AND rs.sub=t.actor_sub
+       JOIN site_member m ON m.site_id=t.site_id AND m.sub=t.actor_sub AND m.role IN ('owner','editor')
+       WHERE t.token_hash=? AND t.site_id=? AND t.expires_at>?
+       AND rs.lease_until>? AND rs.idle_expires_at>? AND rs.parent_expires_at>?`,
+    )
+    .bind(await hash(token), expectedSiteId, timestamp, timestamp, timestamp, timestamp)
+    .first<{ site_id: string; proposal_id: string; path: string }>();
+  if (!row) fail(403, 'invalid_office_token');
+  return { siteId: row.site_id, proposalId: row.proposal_id, path: row.path };
 }
 
 export async function fetchOfficeFile(env: SoraneAdminEnv, siteId: string, proposalId: string, path: string): Promise<Response> {
@@ -168,6 +162,7 @@ export async function officeDraft(source: ContentWorkspace, value: Record<string
   let decoded: Uint8Array;
   try {
     decoded = decodeOfficeBase64(value.base64);
+    await assertSafeOfficeArchive(decoded);
   } catch {
     fail(400, 'invalid_editor_content');
   }
@@ -216,6 +211,6 @@ export function officeEditorPage(
 <div class="office-shell" data-office-editor data-ibis-origin="${escape(ibisOrigin)}" data-action="/api/sites/${site.id}/office" data-review="${route}?view=review" data-back="${route}" data-operation-id="${escape(operationId)}" data-revision="${site.revision}" data-proposal-id="${escape(source.proposalId)}" data-path="${escape(file.path)}">
   ${formCsrf(token)}
   <p class="status-message" data-office-status role="status" aria-live="polite"></p>
-  <iframe class="office-frame" title="${escape(fileName)} — ibisOffice" src="${escape(iframeSrc)}" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe class="office-frame" title="${escape(fileName)} — ibisOffice" src="${escape(iframeSrc)}" sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write"></iframe>
 </div>`;
 }

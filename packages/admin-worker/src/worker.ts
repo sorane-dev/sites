@@ -9,9 +9,15 @@ import { enqueueBuilds, preview } from "./builds.ts";
 import { contentDraft, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
-import { ibisOfficeOrigin, createOfficeBlobToken, verifyOfficeBlobToken, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
+import { ibisOfficeOrigin, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
 import { reviewPage, settingsPage } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
+
+import { addSource, cmsConflicts, cmsRuns, cmsSources, collectDueSources, manualCollection, setSourceEnabled } from "./cms-collect.ts";
+import { cmsDocumentHistory, cmsDocuments, cmsPolicy, saveDocuments, setNewsSince } from "./cms-documents.ts";
+import { cmsDraft, cmsItems, saveNews } from "./cms-news.ts";
+import { cmsResource, cmsResources } from "./cms-resources.ts";
+import { cmsPage } from "./cms-ui.ts";
 
 const SITE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -44,10 +50,9 @@ function config(env: SoraneAdminEnv): void {
     publicOrigin.origin === String(env.RP_ORIGIN) || !/^[0-9a-f]{64}$/.test(env.EXPECTED_ENGINE))
     fail(503,"invalid_publication_configuration");
 }
-async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
+async function assertConstantTimeCsrf(request: Request, env: SoraneAdminEnv, supplied: string): Promise<void> {
   if (request.headers.get("Origin") !== env.RP_ORIGIN) fail(403, "invalid_origin");
   const browser = cookie(request, BROWSER);
-  const supplied = request.headers.get("X-CSRF-Token") ?? "";
   if (!browser || !supplied) fail(403, "invalid_csrf");
   const encoder = new TextEncoder();
   const [left, right] = await Promise.all([
@@ -56,8 +61,29 @@ async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
   ]);
   if (!crypto.subtle.timingSafeEqual(left, right)) fail(403, "invalid_csrf");
 }
+async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
+  await assertConstantTimeCsrf(request, env, request.headers.get("X-CSRF-Token") ?? "");
+}
+async function verifyFormCsrfConstantTime(request: Request, env: SoraneAdminEnv): Promise<void> {
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/x-www-form-urlencoded") return;
+  const cloned = request.clone();
+  const text = await cloned.text();
+  if (text.length > 131072) fail(413, "request_too_large");
+  const params = new URLSearchParams(text);
+  await assertConstantTimeCsrf(request, env, params.get("csrf") ?? "");
+}
+function applySecurityHeaders(env: SoraneAdminEnv, response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "same-origin");
+  if (String(env.RP_ORIGIN).startsWith("https://")) {
+    headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 async function body(request: Request, env: SoraneAdminEnv, limit=8192): Promise<Record<string, unknown>> {
   if (request.headers.get("Content-Type")?.split(";")[0] === "application/x-www-form-urlencoded") {
+    await verifyFormCsrfConstantTime(request, env);
     const form = await readForm(request, env);
     form.delete("csrf");
     const value: Record<string, unknown> = Object.fromEntries(form);
@@ -146,10 +172,11 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
   const editor=url.pathname.endsWith('/editor'), office=url.pathname.endsWith('/office');
   const requested=url.searchParams.get('view')??'articles';
   const view=(editor||office)?'articles':requested;
-  if(!['articles','review','settings'].includes(view)) fail(404,'not_found');
+  if(!['articles','review','settings','cms'].includes(view)) fail(404,'not_found');
   if(view==='settings' && site.role!=='owner') fail(403,'permission_denied');
   let content:string, extraCsp='';
   if(view==='review') content=reviewPage(env,site,proposals,publication,token,hidden);
+  else if(view==='cms') content=await cmsPage(env,site,token,url.searchParams);
   else if(view==='settings') content=settingsPage(site,members,token,hidden);
   else {
     const selected=url.searchParams.get('proposal')??proposals[0]?.id;
@@ -171,7 +198,8 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
       if(!source) fail(404,'proposal_not_found');
       const targetPath=url.searchParams.get('path');
       if(!targetPath) fail(404,'article_not_found');
-      const blobToken=await createOfficeBlobToken(env,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
+      const fresh = await requireSession(request, env, true);
+      const blobToken=await createOfficeBlobTicket(env,fresh,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
       const blobUrl=`${env.RP_ORIGIN}/api/sites/${site.id}/office/blob?${new URLSearchParams({token:blobToken})}`;
       extraCsp=`frame-src ${ibisOrigin}`;
       content=officeEditorPage(site,source,targetPath,ibisOrigin,blobUrl,token,crypto.randomUUID());
@@ -185,6 +213,7 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
+    const handle = async (): Promise<Response> => {
     try {
       config(env);
       const url = new URL(request.url);
@@ -200,10 +229,16 @@ export default {
         return new Response(SCRIPT, { headers });
       }
       if (request.method === "GET" && url.pathname === "/") return await home(request, env);
-      if (request.method === "POST" && url.pathname === "/login") return await login(request, env);
+      if (request.method === "POST" && url.pathname === "/login") {
+        await verifyFormCsrfConstantTime(request, env);
+        return await login(request, env);
+      }
       if (request.method === "GET" && url.pathname === "/callback") return await callback(request, env, url, "/");
       if (request.method === "POST" && url.pathname === "/backchannel") return await backchannel(request, env);
-      if (request.method === "POST" && url.pathname === "/logout") return await logout(request, env);
+      if (request.method === "POST" && url.pathname === "/logout") {
+        await verifyFormCsrfConstantTime(request, env);
+        return await logout(request, env);
+      }
       if (request.method === "GET" && url.pathname === "/api/session") {
         const session = await requireSession(request, env);
         return json(env, { sub: session.sub, issuer: env.ISSUER, csrf: await hash(cookie(request, BROWSER)), lease_until: session.lease_until });
@@ -215,6 +250,7 @@ export default {
       }
       const officeBlobMatch = /^\/api\/sites\/([^/]+)\/office\/blob$/.exec(url.pathname);
       if (officeBlobMatch && SITE_ID.test(officeBlobMatch[1]) && (request.method === "GET" || request.method === "OPTIONS")) {
+        if (String(env.ADMIN_MODE) === "inquiries") fail(404, "not_found");
         const ibisOrigin = ibisOfficeOrigin(env);
         if (!ibisOrigin) fail(404, "not_found");
         if (request.method === "OPTIONS") {
@@ -225,7 +261,7 @@ export default {
           return new Response(null, { status: 204, headers });
         }
         const tokenParam = url.searchParams.get("token") ?? "";
-        const claims = await verifyOfficeBlobToken(env, tokenParam, officeBlobMatch[1]);
+        const claims = await verifyOfficeBlobTicket(env, tokenParam, officeBlobMatch[1]);
         const headers = baseHeaders(env);
         headers.set("Access-Control-Allow-Origin", ibisOrigin);
         headers.set("Vary", "Origin");
@@ -247,7 +283,7 @@ export default {
       const match = /^\/(api\/)?sites\/([^/]+)(.*)$/.exec(url.pathname);
       if (!match || !SITE_ID.test(match[2])) fail(404, "not_found");
       const [, api, siteId, tail] = match;
-      if (String(env.ADMIN_MODE) === "inquiries" && tail && !/^\/inquiries(?:\/[0-9a-f-]+)?$/.test(tail)) fail(404,"not_found");
+      if (String(env.ADMIN_MODE) === "inquiries" && (api || tail) && !/^\/inquiries(?:\/[0-9a-f-]+)?$/.test(tail)) fail(404,"not_found");
       if (!api && (!tail || tail === "/editor" || tail === "/office") && request.method === "GET") return await sitePage(request, env, session, siteId);
       const site = await getSite(env, siteId, session.sub);
       if (api && !tail && request.method === "GET") return json(env, await siteDetails(env, site));
@@ -256,8 +292,99 @@ export default {
         const audit = await env.DB.withSession("first-primary").prepare("SELECT * FROM admin_operation WHERE site_id=? ORDER BY created_at DESC,id LIMIT 100").bind(siteId).all();
         return json(env, { operations: audit.results });
       }
+      if (api && tail.startsWith("/cms/")) {
+        const cmsTail=tail.slice(4);
+        if (request.method==="GET") {
+          if (cmsTail==="/policy") return json(env,{news_since:await cmsPolicy(env,site.id)});
+          if (cmsTail==="/sources") return json(env,{sources:await cmsSources(env,site.id)});
+          if (cmsTail==="/documents") return json(env,{documents:await cmsDocuments(env,site.id)});
+          const documentHistory=/^\/documents\/([a-z0-9][a-z0-9_-]{0,99})\/history$/.exec(cmsTail);
+          if (documentHistory) return json(env,{revisions:await cmsDocumentHistory(env,site.id,documentHistory[1])});
+          if (cmsTail==="/resources") return json(env,{resources:await cmsResources(env,site.id,url.searchParams.get("before")??undefined)});
+          const resourceRoute=/^\/resources\/([a-f0-9]{64})$/.exec(cmsTail);
+          if (resourceRoute) {
+            const resource=await cmsResource(env,site.id,resourceRoute[1]);
+            if (!resource) fail(404,"resource_not_found");
+            return json(env,{resource});
+          }
+          if (cmsTail==="/news") return json(env,{items:await cmsItems(env,site.id,undefined,url.searchParams.get("before")??undefined)});
+          const history=/^\/sources\/([0-9a-f-]+)\/runs$/.exec(cmsTail);
+          if (history && UUID.test(history[1])) return json(env,{runs:await cmsRuns(env,site.id,history[1])});
+          const conflicts=/^\/sources\/([0-9a-f-]+)\/runs\/([0-9a-f-]+)\/conflicts$/.exec(cmsTail);
+          if (conflicts && UUID.test(conflicts[1]) && UUID.test(conflicts[2]))
+            return json(env,{conflicts:await cmsConflicts(env,site.id,conflicts[1],conflicts[2])});
+          const detail=/^\/news\/([a-f0-9]{64})$/.exec(cmsTail);
+          if (detail) {
+            const [item]=await cmsItems(env,site.id,detail[1]);
+            if (!item) fail(404,"news_not_found");
+            return json(env,{item});
+          }
+        }
+        if (request.method==="POST") {
+          const form=request.headers.get("Content-Type")?.split(";")[0]==="application/x-www-form-urlencoded";
+          const value=await body(request,env,65536);
+          const fresh=await requireSession(request,env,true);
+          const route=`/sites/${site.id}?view=cms`;
+          const reply=(data:object,destination=route,status=200)=>{
+            if (!form) return json(env,data,status);
+            const headers=baseHeaders(env);
+            headers.set("Location",destination);
+            return new Response(null,{status:303,headers});
+          };
+          if (cmsTail==="/policy") {
+            await setNewsSince(env,site,fresh,value.since);
+            return reply({},route+"&tab=sources");
+          }
+          if (cmsTail==="/sources") {
+            const id=await addSource(env,site,fresh,value);
+            return reply({id},route+"&tab=sources",201);
+          }
+          if (cmsTail==="/documents") {
+            let documents= form ? [value] : value.documents;
+            if (form && typeof value.catalog==="string") {
+              try { documents=JSON.parse(value.catalog)?.documents; }
+              catch { fail(400,"invalid_cms_document"); }
+            }
+            await saveDocuments(env,site,fresh,documents);
+            return reply({},route+"&tab=documents");
+          }
+          const sourceRoute=/^\/sources\/([0-9a-f-]+)\/(run|enabled)$/.exec(cmsTail);
+          if (sourceRoute && UUID.test(sourceRoute[1])) {
+            const [,id,action]=sourceRoute;
+            if (action==="run") {
+              const run=await manualCollection(env,site,fresh,id);
+              return reply({run},route+"&tab=sources",201);
+            }
+            if (![true,false,"true","false"].includes(value.enabled as boolean|string)) fail(400,"invalid_source_state");
+            await setSourceEnabled(env,site,fresh,id,value.enabled===true||value.enabled==="true");
+            return reply({},route+"&tab=sources");
+          }
+          const submitCms=async (selection?:{id:string;revision:number})=>{
+            const operation=input({operationId:value.operationId,revision:value.revision,commit:"0".repeat(40),message:"ニュース"}, "proposal.submit");
+            const saved=await cmsDraft(env,site,selection);
+            const result=await mutate(env,fresh,site,"proposal.submit",{...operation,...saved});
+            ctx.waitUntil(enqueueBuilds(env).catch(()=>console.error(JSON.stringify({event:"build_outbox_send_failed"}))));
+            return reply({proposal_id:operation.operationId,replay:result.replay},`/sites/${site.id}?view=review`,result.replay?200:201);
+          };
+          if (cmsTail==="/build") return await submitCms();
+          const newsRoute=/^\/news\/([a-f0-9]{64})(\/build)?$/.exec(cmsTail);
+          if (newsRoute) {
+            const [,id,build]=newsRoute;
+            if (!build) {
+              const revision=await saveNews(env,site,fresh,id,value);
+              return reply({revision},route+"&item="+id,201);
+            }
+            const newsRevision=Number(value.newsRevision);
+            if (!Number.isSafeInteger(newsRevision)||newsRevision<1) fail(400,"invalid_news_revision");
+            return await submitCms({id,revision:newsRevision});
+          }
+        }
+        fail(404,"not_found");
+      }
       if(api && request.method==='POST' && (tail==='/editor' || tail==='/editor/rebuild' || tail==='/office')) {
-        const isOffice=tail==='/office', value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
+        const isOffice=tail==='/office';
+        if (isOffice && !ibisOfficeOrigin(env)) fail(404, 'not_found');
+        const value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
         const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64']:['path','title','body','timestamp'])];
         if(Object.keys(value).some(key=>!allowed.includes(key))) fail(400,'unknown_field');
         const operation=input({operationId:value.operationId,revision:value.revision,commit:'0'.repeat(40),message:'原稿を更新'},'proposal.submit');
@@ -387,11 +514,18 @@ export default {
         return page(env,"再度サインインしてください",`<p>サインインを確認できませんでした。もう一度サインインしてから操作をやり直してください。</p><p><a href="/">管理画面に戻ってサインイン</a></p>`,undefined,401);
       return json(env, { error: reason }, status);
     }
+    };
+    return applySecurityHeaders(env, await handle());
   },
   async scheduled(_event, env): Promise<void> {
     config(env); await checkInstance(env); await cleanup(env);
     await cleanupInquiries(env);
-    await env.DB.prepare("DELETE FROM preview_ticket WHERE expires_at<=?").bind(Math.floor(Date.now()/1000)).run();
-    if (String(env.ADMIN_MODE) !== "inquiries") await enqueueBuilds(env);
+    const ts = Math.floor(Date.now()/1000);
+    await env.DB.prepare("DELETE FROM preview_ticket WHERE expires_at<=?").bind(ts).run();
+    await env.DB.prepare("DELETE FROM office_blob_ticket WHERE expires_at<=?").bind(ts).run();
+    if (String(env.ADMIN_MODE) !== "inquiries") {
+      await enqueueBuilds(env);
+      await collectDueSources(env);
+    }
   },
 } satisfies ExportedHandler<SoraneAdminEnv>;

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 import { isImageMetadataPath } from "./iptc-xmp-pass.ts";
+import { isPathInside } from "./safe-path.ts";
 
 const MARKDOWN_IMAGE_RE = /!\[([^\]]*)]\(([^)]+)\)/g;
 
@@ -64,7 +65,10 @@ export function resolveMarkdownImageRef(opts: {
   );
   const staticRoot = resolve(opts.cwd, opts.staticDirName);
 
-  if (contentResolved.startsWith(staticRoot) && existsSync(contentResolved)) {
+  if (
+    isPathInside(staticRoot, contentResolved, { realpath: true }) &&
+    existsSync(contentResolved)
+  ) {
     const staticRel = relative(staticRoot, contentResolved).replace(/\\/g, "/");
     const publicPath = `${opts.staticDirName}/${staticRel}`;
     return {
@@ -79,11 +83,14 @@ export function resolveMarkdownImageRef(opts: {
   }
 
   if (
-    contentResolved.startsWith(opts.contentDir) &&
+    isPathInside(opts.contentDir, contentResolved, { realpath: true }) &&
     existsSync(contentResolved) &&
     isImageMetadataPath(contentResolved)
   ) {
     const publicPath = publicPathForHtml(opts.outHtmlRel, markdownPath);
+    if (publicPath.startsWith("../") || publicPath.startsWith("/") || publicPath.split("/").includes("..")) {
+      return null;
+    }
     return {
       markdownPath,
       sourceMdRel: opts.sourceMdRel,

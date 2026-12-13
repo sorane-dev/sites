@@ -85,3 +85,13 @@ Do not confuse with **zone HTTP Traffic** (Analytics & Logs): page views and vis
 ## CI
 
 Site deploy stays in `template/site/.github/workflows/pages.yml`. Logpush is a **one-time zone setup**, not per-deploy. Re-run `setup-r2.sh` only when rotating destinations or fields.
+
+## TLS 1.3 & Post-Quantum Cryptography (PQC) Baseline
+
+To align edge transport with ONCD/NSA/CISA CNSA 2.0 & PQC readiness guidance, configure these zone-level **SSL/TLS** settings in Cloudflare alongside `static/_headers` (which sends HSTS, COOP, and CORP):
+
+- **Minimum TLS Version:** `TLS 1.3` (disable TLS 1.0/1.1/1.2 unless an external legacy client explicitly requires TLS 1.2).
+- **Always Use HTTPS:** `Enabled` + **Automatic HTTPS Rewrites:** `Enabled`.
+- **HSTS (Edge Certificates):** `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` (also emitted by `static/_headers`).
+- **Post-Quantum Key Agreement (`X25519MLKEM768`):** Keep Cloudflare's default TLS 1.3 hybrid post-quantum key encapsulation enabled.
+- **Auditability:** `logpush/fields.json` includes `ClientSSLProtocol` and `ClientSSLCipher` so Logpush `http_requests` records reveal any residual non-TLS 1.3 or non-PQC connections.

@@ -59,12 +59,12 @@ export function resolveI18nContext(site: SoraneConfig["site"]): I18nContext {
     };
   }
 
-  const locales: Record<string, LocaleConfig> = {};
+  const locales: Record<string, LocaleConfig> = Object.create(null);
   const prefixToLocale = new Map<string, string>();
 
   for (const [id, spec] of Object.entries(raw)) {
     const prefix = spec.path_prefix?.trim();
-    if (!prefix || prefix.includes("/")) {
+    if (!prefix || prefix === "." || prefix === ".." || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(prefix)) {
       throw new Error(
         `site.i18n.locales.${id}.path_prefix must be a non-empty single path segment`,
       );

@@ -53,7 +53,7 @@ export function loadAssetProvenance(
   const assets = (raw as Record<string, unknown>).assets;
   if (assets === null || typeof assets !== "object" || Array.isArray(assets)) return {};
 
-  const out: Record<string, AssetProvenanceEntry> = {};
+  const out: Record<string, AssetProvenanceEntry> = Object.create(null);
   for (const [key, value] of Object.entries(assets as Record<string, unknown>)) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) continue;
     const entry = value as Record<string, unknown>;
@@ -125,18 +125,30 @@ export function lookupAssetProvenance(
       ? provenanceCandidates({ staticRel: hints })
       : provenanceCandidates(hints);
   for (const key of keys) {
+    if (!Object.hasOwn(map, key)) continue;
     const entry = map[key];
     if (entry) return entry;
   }
   return undefined;
 }
 
+const ALLOWED_CREATE_INTENTS = new Set([
+  "digitalCapture",
+  "trainedAlgorithmicMedia",
+  "compositeWithTrainedAlgorithmicMedia",
+]);
+
 /** C2PA `--create` に渡す IPTC 短コードを解決する。 */
 export function resolveC2paCreateIntent(
   entry: AssetProvenanceEntry | undefined,
   fallback = "digitalCapture",
 ): string {
-  if (entry?.createIntent) return entry.createIntent;
+  if (entry?.createIntent) {
+    if (!ALLOWED_CREATE_INTENTS.has(entry.createIntent) && !/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(entry.createIntent)) {
+      throw new Error(`unsafe C2PA createIntent: ${entry.createIntent}`);
+    }
+    return entry.createIntent;
+  }
   const dst = entry?.digitalSourceType;
   if (!dst) return fallback;
   const resolved = resolveDigitalSourceType(dst);

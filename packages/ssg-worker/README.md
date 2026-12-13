@@ -34,9 +34,11 @@ sitemap, robots, catalog and text outputs. Sources need a valid content director
 and an index that produces `index.html`. The public address is
 `PUBLIC_ORIGIN/:siteId/`; the engine overrides a repository's `site.base_url`.
 
-Native Mermaid compilation, font subsetting, C2PA, image metadata tools, OKFC,
-SQLite/search pages, and redirect rules require another build profile and are
-rejected here. This Worker never falls back to silently publishing a reduced
+Browser full-text search pages generate a static index and trusted browser assets.
+Published pages run the search UI. Private previews retain their script-disabled
+CSP. Native Mermaid compilation, font subsetting, C2PA, image metadata tools,
+OKFC, SQLite-backed search, WebMCP and redirect rules require another build profile
+and are rejected here. This Worker never falls back to silently publishing a reduced
 build. `build.out_dir` must be `dist` and permalink must be `{{slug}}.html`.
 Content/static directories and explicit slugs must be confined relative paths.
 Raw embeds and unsafe link schemes are rejected. The public Worker applies its

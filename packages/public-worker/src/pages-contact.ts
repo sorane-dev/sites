@@ -4,7 +4,15 @@ import { deliverContactNotifications } from "./contact-notifications.ts";
 /** A same-origin API alongside Pages; no static content or admin cookies here. */
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
+    const headers = {
+      "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+      "Cache-Control":"no-store",
+      "X-Content-Type-Options":"nosniff",
+      "X-Frame-Options":"DENY",
+      "Referrer-Policy":"no-referrer",
+      "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'",
+      "X-Robots-Tag":"noindex, nofollow",
+    };
     const error = (status:number) => Response.json({error:status===404?"not_found":"service_unavailable"},{status,headers});
     try {
       const url = new URL(request.url), site = String(env.CONTACT_SITE_ID);

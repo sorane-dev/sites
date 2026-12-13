@@ -14,6 +14,7 @@ import {
   type AsyncRenderOptions,
 } from "./diagrams/render-async.ts";
 import { siteLabels } from "./site-labels.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import type { ArticleListEntry } from "./ssg.ts";
 import {
   parseRevisionHistory,
@@ -136,11 +137,10 @@ export function docsSidebarHtml(
     }
     const href = relLinkFrom(fromRel, entry.href);
     const current = entry.href === currentHref ? ' aria-current="page"' : "";
-    parts.push(
-      `<li class="docs-nav-item">` +
-        `<a href="${escapeHtml(href)}" class="docs-nav-link"${current}>${escapeHtml(entry.title)}</a>` +
-        `</li>\n`,
-    );
+    const itemContent = isSafeUrl(href)
+      ? `<a href="${escapeHtml(href)}" class="docs-nav-link"${current}>${escapeHtml(entry.title)}</a>`
+      : `<span class="docs-nav-link"${current}>${escapeHtml(entry.title)}</span>`;
+    parts.push(`<li class="docs-nav-item">${itemContent}</li>\n`);
   }
   if (openList) parts.push("</ul>\n");
   return (
@@ -239,10 +239,10 @@ export function renderDocsIndexBody(opts: {
 }): string {
   const labels = siteLabels(opts.lang ?? "ja");
   const links = [
-    opts.profileUrl
+    opts.profileUrl && isSafeUrl(opts.profileUrl)
       ? `<a href="${escapeHtml(opts.profileUrl)}" class="blog-profile-link">${escapeHtml(labels.profile)}</a>`
       : "",
-    opts.githubUrl
+    opts.githubUrl && isSafeUrl(opts.githubUrl)
       ? `<a href="${escapeHtml(opts.githubUrl)}" class="blog-profile-link">${escapeHtml(labels.github)}</a>`
       : "",
   ]
@@ -255,6 +255,7 @@ export function renderDocsIndexBody(opts: {
     layout === "landing" && opts.landingCtas && opts.landingCtas.length > 0
       ? `<nav class="docs-landing-cta" aria-label="${escapeHtml(labels.gettingStarted)}">\n` +
         opts.landingCtas
+          .filter((cta) => isSafeUrl(cta.href))
           .map((cta, i) => {
             const cls =
               i === 0 ? "docs-landing-cta-primary" : "docs-landing-cta-secondary";
@@ -285,6 +286,7 @@ export function renderDocsIndexBody(opts: {
       sectionTitle = entry.section;
       continue;
     }
+    if (!isSafeUrl(entry.href)) continue;
     linkItems.push(
       `<li class="docs-index-item">` +
         `<a href="${escapeHtml(entry.href)}" class="docs-index-link">${escapeHtml(entry.title)}</a>` +

@@ -7,7 +7,7 @@ const now = () => Math.floor(Date.now()/1000);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const reasons = new Set(["artifacts_requires_sha1_commit","repository_identity_mismatch","commit_not_found","source_depth_limit",
   "tree_not_found","invalid_source_tree","invalid_source_path","source_file_limit","source_size_limit","blob_hash_mismatch","tree_hash_mismatch",
-  "source_symlink_or_submodule","invalid_sorane_configuration","feature_requires_linux_build_profile","invalid_build_directory",
+  "source_symlink_or_submodule","invalid_sorane_configuration","feature_requires_linux_build_profile","invalid_build_directory","active_static_asset_disallowed",
   "unsupported_output_layout","invalid_content_slug","redirect_requires_static_assets_profile","filesystem_path_outside_build",
   "invalid_output_path","output_size_limit","missing_site_index","source_namespace_mismatch","invalid_source_content","missing_content_directory",
   "invalid_content_draft","draft_digest_mismatch","draft_base_mismatch","draft_path_not_content",
