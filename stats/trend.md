@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-13T07:59:10.177Z |
-| Commit | `493d44c` |
+| Timestamp | 2026-12-13T08:51:55.625Z |
+| Commit | `5f0429c` |
 | Version | `0.6.0` |
-| Packages LOC | 26,729 |
-| Test functions | 679 |
-| Total LOC | 50,132 |
+| Packages LOC | 26,843 |
+| Test functions | 680 |
+| Total LOC | 50,332 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | — |
-| Test functions | — |
-| Total LOC | +134 |
+| Packages LOC | +114 |
+| Test functions | +1 |
+| Total LOC | +200 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 22,858 | 26,729 | +3,871 |
-| Test functions | 638 | 679 | +41 |
-| Total LOC | 43,377 | 50,132 | +6,755 |
+| Packages LOC | 22,858 | 26,843 | +3,985 |
+| Test functions | 638 | 680 | +42 |
+| Total LOC | 43,377 | 50,332 | +6,955 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-10-12 02:15 | `394020b` | 0.5.0 | 22,858 | 638 | 43,377 | 65.5 | — |
 | 2026-10-12 02:28 | `12f6d1d` | 0.5.0 | 22,858 | 638 | 43,377 | 65.5 | — |
 | 2026-10-12 13:06 | `2822052` | 0.5.0 | 22,858 | 642 | 43,896 | 65.5 | — |
 | 2026-10-12 13:55 | `0ac345b` | 0.5.0 | 22,858 | 643 | 43,920 | 65.5 | — |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-13 04:21 | `f40f1d8` | 0.6.0 | 26,525 | 678 | 49,728 | — | — |
 | 2026-12-13 07:19 | `1c482c3` | 0.6.0 | 26,729 | 679 | 49,998 | — | +204 |
 | 2026-12-13 07:59 | `493d44c` | 0.6.0 | 26,729 | 679 | 50,132 | — | — |
+| 2026-12-13 08:51 | `5f0429c` | 0.6.0 | 26,843 | 680 | 50,332 | — | +114 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 17,637 |
+| `@sorane/core` | 17,751 |
 | `@sorane/okf` | 3,365 |
 | `@sorane/admin-worker` | 2,178 |
 | `@sorane/search` | 1,104 |
