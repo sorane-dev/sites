@@ -1,0 +1,34 @@
+[
+  {
+    "host": "sorane.dev",
+    "measuredAt": "2026-12-13T16:47:41+09:00",
+    "client": "OpenSSL 3.5.10",
+    "group": "X25519MLKEM768",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "signature": "ecdsa_secp256r1_sha256"
+  },
+  {
+    "host": "sorane.dev",
+    "measuredAt": "2026-12-13T16:47:41+09:00",
+    "client": "OpenSSL 3.5.10",
+    "group": "X25519",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "signature": "ecdsa_secp256r1_sha256"
+  },
+  {
+    "host": "ssg.sorane.dev",
+    "measuredAt": "2026-12-13T16:47:41+09:00",
+    "client": "OpenSSL 3.5.10",
+    "group": "X25519MLKEM768",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "signature": "ecdsa_secp256r1_sha256"
+  },
+  {
+    "host": "ssg.sorane.dev",
+    "measuredAt": "2026-12-13T16:47:41+09:00",
+    "client": "OpenSSL 3.5.10",
+    "group": "X25519",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "signature": "ecdsa_secp256r1_sha256"
+  }
+]
