@@ -29,7 +29,7 @@ export function configuration(source: Source, baseUrl: string) {
   try { config = mergeConfig(raw as MergeConfigInput); }
   catch { throw new Error("invalid_sorane_configuration"); }
   if (config.fonts.enabled || config.build.c2pa?.enabled || config.build.image_metadata?.enabled ||
-    config.build.diagrams?.enabled || config.build.outputs?.okfc || config.search.webmcp ||
+    config.build.diagrams?.enabled || config.build.outputs?.okfc || config.build.pwa || config.search.webmcp ||
     config.build.redirects?.length || source.files.some((f) => f.path.endsWith(".okfc") || f.path === config.search.index))
     throw new Error("feature_requires_linux_build_profile");
   for (const path of [config.build.content_dir, config.build.static_dir ?? "static"]) {
