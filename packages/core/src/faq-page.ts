@@ -137,11 +137,12 @@ export function validateFaqWarnings(body: string): readonly string[] {
   return warnings;
 }
 
-function faqSectionHtml(item: FaqItem, answerHtml: string): string {
+function faqSectionHtml(item: FaqItem, answerHtml: string, tags = ""): string {
   const idAttr = item.anchorId ? ` id="${escapeHtml(item.anchorId)}"` : "";
   return (
     `<section class="faq"${idAttr}>` +
     `<h2 class="faq-question">${escapeHtml(item.question)}</h2>` +
+    tags +
     `<div class="faq-answer">${answerHtml}</div>` +
     `</section>`
   );
@@ -153,6 +154,7 @@ export function renderFaqPageBody(
   items: readonly FaqItem[],
   answerHtmls: readonly string[],
   introHtml?: string,
+  topicLinks?: (anchor?: string) => string,
 ): string {
   const description =
     typeof concept.description === "string" && concept.description.length > 0
@@ -160,7 +162,7 @@ export function renderFaqPageBody(
       : "";
 
   const sections = items
-    .map((item, i) => faqSectionHtml(item, answerHtmls[i] ?? ""))
+    .map((item, i) => faqSectionHtml(item, answerHtmls[i] ?? "", item.anchorId ? topicLinks?.(item.anchorId) : ""))
     .join("\n");
 
   const intro = introHtml?.trim()
@@ -172,6 +174,7 @@ export function renderFaqPageBody(
     `<header class="faq-header">` +
     `<h1>${escapeHtml(concept.title)}</h1>` +
     description +
+    (topicLinks?.() ?? "") +
     `</header>` +
     intro +
     `<div class="faq-list">${sections}</div>` +

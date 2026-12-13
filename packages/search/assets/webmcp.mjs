@@ -121,7 +121,7 @@ export function registerContentTools(root) {
       const pageBaseUrl = localUrl(page.url).href;
       const result = { ...metadata, url: canonicalUrl.href, body: match ? match.body : page.body,
         body_format: match ? "markdown" : page.body_format,
-        ...(match ? { section: match.id } : {}),
+        ...(match ? { section: match.id, tags: match.tags ?? page.tags } : {}),
         toc: sections.map(({ id, title, depth }) => ({ id, title, depth, url: `${pageBaseUrl}#${encodeURIComponent(id)}` })) };
       signal?.throwIfAborted();
       display(match ? `${page.title} / ${match.title}` : page.title, result.body,

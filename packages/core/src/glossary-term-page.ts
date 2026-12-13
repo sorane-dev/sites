@@ -111,6 +111,7 @@ export function renderGlossaryTermPageBody(
     readonly rootPrefix?: string;
     readonly lang?: string;
     readonly badgeHtml?: string;
+    readonly topicLinksHtml?: string;
     readonly references?: readonly GlossaryReference[];
   },
 ): string {
@@ -143,6 +144,7 @@ export function renderGlossaryTermPageBody(
     description +
     language +
     parent +
+    (opts?.topicLinksHtml ?? "") +
     (opts?.badgeHtml ?? "") +
     `</header>` +
     `<section class="glossary-term"${idAttr}>` +
@@ -215,7 +217,7 @@ export interface GlossaryTermIndexEntry {
 export function renderGlossaryTermIndexBody(
   siteTitle: string,
   entries: readonly GlossaryTermIndexEntry[],
-  opts?: { readonly fromRel?: string; readonly lang?: string; readonly bundleHref?: string },
+  opts?: { readonly fromRel?: string; readonly lang?: string; readonly bundleHref?: string; readonly topicsHtml?: string },
 ): string {
   const fromRel = opts?.fromRel ?? "glossary/terms/index.html";
   const parents = new Set(entries.map((entry) => entry.parentHref));
@@ -247,7 +249,7 @@ export function renderGlossaryTermIndexBody(
     : "";
   return (
     `<div class="blog-index glossary-term-index">` +
-    `<header class="blog-header"><h1>${escapeHtml(siteTitle)} — ${escapeHtml(indexTitle)}</h1>${download}</header>` +
+    `<header class="blog-header"><h1>${escapeHtml(siteTitle)} — ${escapeHtml(indexTitle)}</h1>${download}${opts?.topicsHtml ?? ""}</header>` +
     `<ul class="blog-list glossary-term-index-list">${items}</ul>` +
     `</div>`
   );

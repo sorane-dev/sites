@@ -235,7 +235,8 @@ export function chunkConceptBody(concept: OkfConcept): ConceptChunk[] {
   const title = concept.title || concept.type;
   const body = concept.body ?? "";
 
-  if (STRUCTURED_DOC_TYPES.has(concept.type)) {
+  if (STRUCTURED_DOC_TYPES.has(concept.type) ||
+      (concept.type === "reference" && concept.frontmatter.section_tags !== undefined)) {
     const structured = chunkStructuredSections(body, title);
     if (structured.length > 0) return structured;
   }

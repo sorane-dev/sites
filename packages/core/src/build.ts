@@ -1,3 +1,5 @@
+import { TopicIndex } from "./topics.ts";
+import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
 import { plainTextFromHtml } from "./plain-text.ts";
 import { createHash } from "node:crypto";
 import { readDesignSystemCss } from "./design-system.ts";
@@ -88,7 +90,7 @@ import {
   buildReferencePageJsonLd,
   renderReferencePageBody,
 } from "./reference-page.ts";
-import { serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
+import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
 import {
   DEFAULT_DIAGRAMS_CONFIG,
   mergeConfig,
@@ -775,6 +777,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   );
   const staticDirName = config.build.static_dir ?? "static";
 
+  const topics = config.build.topics === undefined ? undefined : new TopicIndex(config.build.topics);
   const glossaryTermEntries: GlossaryTermIndexEntry[] = [];
 
   // --- Phase A: content pages（article, dataset, reference, glossary, glossary-term, faq）---
@@ -831,6 +834,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     let termDefinitionHtml: string | undefined;
     let glossaryTermMeta: ReturnType<typeof resolveGlossaryTermMeta> | undefined;
     const canonicalUrl = baseUrl.length > 0 ? `${baseUrl}/${outRel}` : undefined;
+    if (topics && !isSearch && effectiveType !== "reference" && effectiveType !== "faq") {
+      topics.collect(p.concept, effectiveType, outRel);
+    }
     if (effectiveType === "dataset") {
       const section = await renderBodySectionForConfig(
         p.concept.body,
@@ -843,6 +849,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       });
     } else if (effectiveType === "faq") {
       const parsedFaq = parseFaqBody(p.concept.body);
+      topics?.collect(p.concept, effectiveType, outRel, parsedFaq.items.map(i => ({
+        anchorId: i.anchorId, label: i.question,
+      })));
       faqJsonLdItems = parsedFaq;
       const answerSections = await Promise.all(
         parsedFaq.items.map((item) =>
@@ -870,6 +879,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         parsedFaq.items,
         faqAnswerHtmls,
         introSection?.html,
+        anchor => topics?.links(anchor ? outRel + "#" + anchor : outRel) ?? "",
       );
     } else if (effectiveType === "glossary") {
       const resolved = resolveGlossaryTerms(p.concept.body, p.concept.frontmatter);
@@ -914,6 +924,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       termDefinitionHtml = section.html;
       bodyHtml = renderGlossaryTermPageBody(p.concept, section.html, glossaryTermMeta, {
         rootPrefix, lang: pageLang, badgeHtml,
+        topicLinksHtml: topics?.links(outRel),
         references: [...(glossary.references.get(outRel)?.values() ?? [])],
       });
       const rawDesc =
@@ -926,12 +937,36 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         description: rawDesc ? sanitizeListDescription(rawDesc) : undefined,
       });
     } else if (effectiveType === "reference") {
-      const section = await renderBodySectionForConfig(
-        stripDuplicateTitleHeading(p.concept.body, p.concept.title),
-        bodySectionOpts(rootPrefix),
-      );
-      pageDiagrams = section.diagrams;
-      bodyHtml = renderReferencePageBody(p.concept, section.html);
+      const markdown = stripDuplicateTitleHeading(p.concept.body, p.concept.title);
+      const sections = topics && p.concept.frontmatter.section_tags !== undefined
+        ? splitMarkdownOnH2(markdown).sections : [];
+      topics?.collect(p.concept, effectiveType, outRel, sections);
+      const parts = [topics?.links(outRel) ?? ""];
+      const renderPart = async (source: string) => {
+        if (!source.trim()) return;
+        const block = await renderBodySectionForConfig(source, bodySectionOpts(rootPrefix));
+        pageDiagrams = mergeDiagramMeta(pageDiagrams, block.diagrams);
+        parts.push(block.html);
+      };
+      if (sections.length && topics) {
+        // Keep the original Markdown (including tables and link destinations).
+        const lines = markdown.split("\n");
+        await renderPart(lines.slice(0, sections[0]!.line - 1).join("\n"));
+        for (const [i, section] of sections.entries()) {
+          const { anchorId, line, label } = section;
+          const end = (sections[i + 1]?.line ?? lines.length + 1) - 1;
+          if (!anchorId) {
+            await renderPart(lines.slice(line - 1, end).join("\n"));
+            continue;
+          }
+          parts.push(`<section class="reference-entry" id="${escapeHtml(anchorId)}"><h2>${escapeHtml(label)}</h2>`);
+          await renderPart(lines.slice(line, end).join("\n"));
+          parts.push(topics.links(outRel + "#" + anchorId), "</section>");
+        }
+      } else {
+        await renderPart(markdown);
+      }
+      bodyHtml = renderReferencePageBody(p.concept, parts.join(""));
     } else if (isSearch) {
       const searchIntro = p.concept.body.trim()
         ? await renderBodySectionForConfig(p.concept.body, bodySectionOpts(rootPrefix))
@@ -963,6 +998,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     } else {
       const article = await renderArticleBodyWithMetaForConfig(p.concept, nav, {
         badgeHtml,
+        topicLinksHtml: topics?.links(outRel),
         relatedHtml: relatedHtmlForPage(
           p.concept,
           outRel,
@@ -1220,6 +1256,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       {
         fromRel: termsIndexRel,
         lang: config.site.lang,
+        topicsHtml: topics?.glossaryLinks(termsIndexRel, config.site.lang),
         bundleHref: exportTerms ? relLinkFrom(termsIndexRel, bundlePath) : undefined,
       },
     );
@@ -1809,7 +1846,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       }
 
       if (blogOpts.tags) {
-        const byTag = groupByTag(localeArticles);
+        const byTag = groupByTag(topics ? localeArticles.map(a => ({
+          ...a, tags: topics.archiveTags(a.tags),
+        })) : localeArticles);
         for (const [tagSlug, tagged] of byTag) {
           const label = tagged[0]?.tags?.find((t) => slugifyTag(t) === tagSlug) ?? tagSlug;
           const tagOutRel = `${pathPrefix}tag/${tagSlug}.html`;
@@ -1853,6 +1892,21 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         }
       }
     }
+  }
+
+  for (const { title, outRel, bodyHtml } of topics?.pages(config.site.lang) ?? []) {
+    if (siteEntries.some(entry => entry.url === outRel)) throw new Error("Topic URL collision: " + outRel);
+    const concept = syntheticConcept(title);
+    const root = rootPrefixFromRel(outRel);
+    const chrome = headerSearchFor(root, { isSearch: false });
+    emitPage({
+      ...pageEmitBase, cwd, config, outDir, outRel, concept, bodyHtml, baseUrl,
+      fontCss: await fontCssFor(concept, root, config.site.lang, bodyHtml),
+      showArchiveNav: showArchiveInHeader, searchPath: searchNavPath,
+      headerSearchHtml: chrome.headerSearchHtml, extraHead: chrome.extraHead,
+    });
+    builtPages += 1;
+    siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
   }
 
   const aiLabeledCount = articleSummaries.filter((a) => a.aiDisclosure).length;
@@ -2313,6 +2367,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       const webmcpContent = features.read_page || features.datasets || features.knowledge_packs
         ? buildWebMcpContent(searchIr, {
           webmcp, metadataBySource,
+          topicIds: topics ? href => topics.ids(href) : undefined,
           sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
           machineReadable: siteAiFlags.machineReadable,
           defaultLicense: config.site.open_data?.default_license,
@@ -2321,7 +2376,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         }) : undefined;
       await emitSearchAssets({
         outDir,
-        chunks: searchChunksFromKnowledgeIr(searchIr),
+        chunks: searchChunksFromKnowledgeIr(searchIr).map(chunk => {
+          const url = sourceToUrl.get(chunk.source);
+          return topics && url
+            ? { ...chunk, tags: topics.searchTags(url, chunk.headingSlug, chunk.tags) }
+            : chunk;
+        }),
         contentDir,
         machineReadable: siteAiFlags.machineReadable,
         snippetOnly: security.search_snippet_only,

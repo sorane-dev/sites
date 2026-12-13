@@ -2,6 +2,8 @@
 
 OKF-native static site generator. Markdown concepts with YAML frontmatter become a static site with machine-readable outputs for agents and search tools.
 
+[Shared topics](docs/shared-topics.md) connect articles, individual FAQ answers, references and glossary terms through stable tag IDs.
+
 ## soraneMark fences
 
 To render rich Markdown fences in a static build, install `sorane-render` from
