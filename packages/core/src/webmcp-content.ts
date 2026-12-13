@@ -29,13 +29,13 @@ export function webMcpUpdated(concept: OkfConcept): string | undefined {
 }
 
 /** Complete sections, including short/empty ones that search deliberately omits. */
-export function webMcpSections(body: string, title: string, type?: string) {
+export function webMcpSections(body: string, title: string, type?: string, anchoredReference = false) {
   const markdown = stripDuplicateTitleHeading(body, title);
   const tree = processMarkdownToMdast(markdown);
   const ledger = new SlugLedger();
   const headings = tree.children.filter((node) => node.type === "heading").map((node) => {
     const text = mdastNodeToPlainText(node).trim();
-    const { label, anchorId } = node.depth === 2 && (type === "faq" || type === "glossary")
+    const { label, anchorId } = node.depth === 2 && (type === "faq" || type === "glossary" || (type === "reference" && anchoredReference))
       ? parseStructuredHeading(text) : { label: text };
     return { id: anchorId ?? ledger.next(label), title: label, depth: node.depth,
       start: node.position!.start.offset!, end: node.position!.end.offset! };
@@ -51,6 +51,7 @@ export function webMcpSections(body: string, title: string, type?: string) {
 /** Project the shared content IR into opt-in public data, never a DOM scrape. */
 export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   readonly webmcp: SearchConfig["webmcp"];
+  readonly topicIds?: (href: string) => readonly string[] | undefined;
   readonly sourceToUrl: (source: string) => string;
   readonly metadataBySource: ReadonlyMap<string, WebMcpPageMetadata>;
   readonly machineReadable: boolean;
@@ -63,14 +64,19 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
     const c = entry.concept;
     const source = entry.source_path!;
     const metadata = opts.metadataBySource.get(source);
+    const url = opts.sourceToUrl(source);
     const disclosure = opts.machineReadable ? parseAiDisclosure(c.frontmatter) : null;
     const license = typeof c.frontmatter.license === "string" ? c.frontmatter.license : opts.defaultLicense;
     return {
-      url: opts.sourceToUrl(source), title: c.title, doc_type: c.type,
-      lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: c.tags ?? [],
+      url, title: c.title, doc_type: c.type,
+      lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: opts.topicIds?.(url) ?? c.tags ?? [],
       ...(features.read_page ? {
         body: entry.pack.body, body_format: entry.pack.body_format,
-        sections: webMcpSections(c.body, c.title, c.type),
+        sections: webMcpSections(c.body, c.title, c.type, c.frontmatter.section_tags !== undefined)
+          .map(section => {
+            const tags = opts.topicIds?.(url + "#" + section.id);
+            return tags ? { ...section, tags } : section;
+          }),
         sources: c.sources ?? [], verified: c.verified ?? [],
         generated: c.generated, status: c.status, superseded_by: c.superseded_by, stale_after: c.stale_after,
         ...(disclosure ? { ai_disclosure: disclosure } : {}),

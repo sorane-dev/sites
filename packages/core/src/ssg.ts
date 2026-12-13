@@ -556,6 +556,7 @@ export function renderArticleBodyWithMeta(
   opts?: {
     readonly badgeHtml?: string;
     readonly relatedHtml?: string;
+    readonly topicLinksHtml?: string;
     readonly lang?: string;
     readonly diagrams?: DiagramsConfig;
   } & BodySectionOptions,
@@ -580,7 +581,7 @@ export function renderArticleBodyWithMeta(
       author,
       ...trustMetaFromConcept(concept, opts?.lang),
     }),
-    tagsHtml(concept.tags),
+    opts?.topicLinksHtml || tagsHtml(concept.tags),
     badge,
     "</header>",
   ].join("\n");
@@ -605,6 +606,7 @@ export async function renderArticleBodyWithMetaForConfig(
   opts?: {
     readonly badgeHtml?: string;
     readonly relatedHtml?: string;
+    readonly topicLinksHtml?: string;
     readonly lang?: string;
     readonly diagrams?: DiagramsConfig;
   } & BodySectionOptions,
@@ -632,7 +634,7 @@ export async function renderArticleBodyWithMetaForConfig(
       author,
       ...trustMetaFromConcept(concept, opts?.lang),
     }),
-    tagsHtml(concept.tags),
+    opts?.topicLinksHtml || tagsHtml(concept.tags),
     badge,
     "</header>",
   ].join("\n");

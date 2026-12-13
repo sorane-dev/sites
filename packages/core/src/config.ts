@@ -312,6 +312,8 @@ export interface SoraneConfig {
     /** インストールとオフライン表示を有効化する公開サイト設定。 */
     readonly pwa?: PwaConfig;
     readonly blog?: BlogBuildConfig;
+    /** Opt-in controlled vocabulary for page and anchored section tags. */
+    readonly topics?: import("./topics.ts").TopicRegistry;
     readonly ai_disclosure?: AiDisclosureConfig;
     readonly diagrams?: DiagramsConfig;
     readonly image_metadata?: ImageMetadataConfig;
