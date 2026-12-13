@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { describe, expect, test } from "./_expect.ts";
 import {
   buildBreadcrumbJsonLd,
@@ -8,6 +9,8 @@ import {
 } from "../packages/core/src/findability.ts";
 import { buildCreativeWorkJsonLd } from "../packages/core/src/ssg.ts";
 import { buildRobotsTxt } from "../packages/core/src/site-meta.ts";
+import { mergeConfig } from "../packages/core/src/config.ts";
+import { renderSiteFooterInfo } from "../packages/core/src/site-footer.ts";
 
 describe("resolveSitemapLastmod", () => {
   test("updated が新しければ updated", () => {
@@ -110,5 +113,29 @@ describe("llmsContactSection", () => {
     expect(block).toContain("GovernmentOrganization");
     expect(block).toContain("## Contact");
     expect(block).toContain("info@example.go.jp");
+  });
+});
+
+describe("site footer information", () => {
+  test("reuses the form page and supports a personal operator", () => {
+    const site: ReturnType<typeof mergeConfig>["site"] = {
+      ...mergeConfig().site,
+      organization: { name: "Editor & publisher", type: "Person" },
+      contact: { form: { enabled: true } },
+      footer: { show_organization: true, show_contact: true },
+    };
+    const html = renderSiteFooterInfo(site, "../", "en");
+    expect(html).toContain("Operated by Editor &amp; publisher");
+    expect(html).toContain('<a href="../contact.html">Contact</a>');
+    const llms = llmsContactSection({ contact: site.contact, baseUrl: "https://ex.dev/sub" });
+    expect(llms.join("\n")).toContain("[Contact](https://ex.dev/sub/contact.html)");
+    expect(renderSiteFooterInfo({ ...site, footer: undefined }, "./", "en")).toBe("");
+  });
+
+  test("rejects unsafe external contact URLs", () => {
+    for (const url of ["javascript:alert(1)", "//example.com", "https://u:p@example.com/"]) {
+      assert.throws(() => llmsContactSection({ contact: { url }, baseUrl: "https://ex.dev" }),
+        /site\.contact\.url/);
+    }
   });
 });

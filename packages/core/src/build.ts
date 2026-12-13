@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readDesignSystemCss } from "./design-system.ts";
 import { emitFaqData, type FaqDataEntry } from "./faq-data.ts";
 import { resolveContact, renderContactForm, contactStyleHead, CONTACT_SCRIPT, CONTACT_SCRIPT_FILE, CONTACT_CSS, CONTACT_CSS_FILE } from "./contact.ts";
+import { renderSiteFooterInfo } from "./site-footer.ts";
 import {
   collectAllRedirectRules,
   formatRedirectsFile,
@@ -748,6 +749,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     );
     const extraText =
       (renderedHtml ? plainTextFromHtml(renderedHtml) : "") +
+      plainTextFromHtml(renderSiteFooterInfo(config.site, rootPrefix, pageLang)) +
       chrome +
       rubyCharsetExtraFromBody(concept.body);
     return fontProcessor.fontCssForPage({

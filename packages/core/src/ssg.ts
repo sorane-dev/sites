@@ -123,6 +123,7 @@ export interface PageShellOptions {
   readonly ogImageUrl?: string;
   readonly faviconUrl?: string;
   readonly emergencyBannerHtml?: string;
+  readonly siteFooterInfoHtml?: string;
   readonly siteLicense?: ResolvedSiteLicense;
 }
 
@@ -309,7 +310,7 @@ export function buildPage(opts: PageShellOptions): string {
     `${headerEnd}` +
     `</header>\n` +
     `${mainBlock}` +
-    `<footer class="site-footer"><p><a href="${escapeHtml(home)}">${escapeHtml(opts.siteTitle)}</a></p>\n${licenseFooter}</footer>\n` +
+    `<footer class="site-footer"><p><a href="${escapeHtml(home)}">${escapeHtml(opts.siteTitle)}</a></p>\n${opts.siteFooterInfoHtml ?? ""}${licenseFooter}</footer>\n` +
     "</body>\n</html>\n"
   );
 }

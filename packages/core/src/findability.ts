@@ -1,7 +1,7 @@
 import type { SoraneConfig } from "./config.ts";
 import { serializeJsonLdScript } from "./render.ts";
 
-export type OrganizationKind = "Organization" | "GovernmentOrganization";
+export type OrganizationKind = "Organization" | "GovernmentOrganization" | "Person";
 
 export interface SiteOrganizationConfig {
   readonly name: string;
@@ -13,6 +13,8 @@ export interface SiteOrganizationConfig {
 export interface SiteContactConfig {
   /** dist 基準の問い合わせページ（例: contact.html） */
   readonly page?: string;
+  /** 公開 GitHub Issues や外部フォームの HTTPS URL。 */
+  readonly url?: string;
   readonly email?: string;
   /** Sorane の同一オリジン受付 API を使うフォーム（既定: 無効）。 */
   readonly form?: {
@@ -20,6 +22,20 @@ export interface SiteContactConfig {
     /** 利用目的・保存期間を説明するテキスト。HTML は解釈しない。 */
     readonly privacy_notice?: string;
   };
+}
+
+export function configuredContactPage(contact?: SiteContactConfig): string | undefined {
+  return contact?.page ?? (contact?.form?.enabled === true ? "contact.html" : undefined);
+}
+
+export function externalContactUrl(contact?: SiteContactConfig): string | undefined {
+  if (contact?.url === undefined) return undefined;
+  const value = typeof contact.url === "string" ? contact.url.trim() : "";
+  const url = /^https:\/\//i.test(value) && !/[\s\\]/u.test(value) ? URL.parse(value) : null;
+  if (!url || url.username || url.password) {
+    throw new Error("site.contact.url must be an HTTPS URL without credentials");
+  }
+  return url.href;
 }
 
 export interface SiteFindabilityConfig {
@@ -197,10 +213,13 @@ export function llmsContactSection(opts: LlmsContactOptions): string[] {
     if (opts.organization.url) lines.push(`- ${opts.organization.url}`);
   }
   const c = opts.contact;
-  if (c?.page || c?.email) {
+  const page = configuredContactPage(c);
+  const url = externalContactUrl(c);
+  if (page || url || c?.email) {
     lines.push("", "## Contact", "");
-    if (c.page) lines.push(`- [Contact](${abs(c.page)})`);
-    if (c.email) lines.push(`- ${c.email}`);
+    if (page) lines.push(`- [Contact](${abs(page)})`);
+    if (url) lines.push(`- [${page ? "External contact" : "Contact"}](${url})`);
+    if (c?.email) lines.push(`- ${c.email}`);
   }
   return lines;
 }

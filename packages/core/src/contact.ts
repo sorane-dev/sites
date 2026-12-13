@@ -1,5 +1,6 @@
 import type { SoraneConfig } from "./config.ts";
 import { createHash } from "node:crypto";
+import { configuredContactPage } from "./findability.ts";
 
 export const CONTACT_LIMITS = { name: 200, email: 254, subject: 200, body: 8000 } as const;
 export const CONTACT_RETENTION_SECONDS = 30 * 86400;
@@ -7,8 +8,8 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({"&":"&amp;"
 
 export function resolveContact(config: Pick<SoraneConfig, "site">) {
   if (config.site.contact?.form?.enabled !== true) return undefined;
-  const page = config.site.contact.page ?? "contact.html";
-  if (!/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(page)) throw new Error("invalid_contact_page");
+  const page = configuredContactPage(config.site.contact);
+  if (!page || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(page)) throw new Error("invalid_contact_page");
   let base: URL;
   try { base = new URL(config.site.base_url); } catch { throw new Error("invalid_contact_base_url"); }
   if (base.username || base.password || base.search || base.hash ||
