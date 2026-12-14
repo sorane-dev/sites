@@ -205,7 +205,10 @@ Supported browsers discover a single `search_site` tool with this setting. It ac
 optional `type` / `source`, `tags` (all must match), `lang`, and inclusive
 `updated_after` / `updated_before` date filters, and `limit` (1–20; default 10). It displays
 results when a search form exists and returns titles, absolute heading URLs,
-excerpts, and applied filters. It uses the existing public search index; no
+excerpts, and applied filters. A filter can be used by itself with the query omitted.
+Filtered browsing without keywords sorts dated results newest first. Set
+`group_by_page: true` to return one matching section per page, and pass back
+`next_offset` as `offset` to continue with the same query and filters. It uses the existing public search index; no
 server, model, or polyfill is required. The default is off, and ordinary search
 works when WebMCP is unavailable. Custom themes can omit the search form and
 keep the generated `search.mjs` module and its attributes in the head to expose
@@ -223,7 +226,9 @@ search:
 ```
 
 - `read_page({url, section?})`: full content or a heading section, TOC, updated
-  date, sources, verification history and available AI disclosure.
+  date, sources, verification history and available AI disclosure. Generated topic
+  pages are readable. Authors can set `section_sources` to a map from heading
+  anchors to arrays of OKF source entries for section-specific citations.
 - `get_dataset({url})`: distribution links, formats, sizes, checksums, license
   and publisher, without downloading files.
 - `get_knowledge_pack({url?})`: emitted OKFC download links and scope; with a page

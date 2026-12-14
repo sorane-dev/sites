@@ -1894,7 +1894,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     }
   }
 
-  for (const { title, outRel, bodyHtml } of topics?.pages(config.site.lang) ?? []) {
+  const topicPages = topics?.pages(config.site.lang) ?? [];
+  for (const { title, outRel, bodyHtml } of topicPages) {
     if (siteEntries.some(entry => entry.url === outRel)) throw new Error("Topic URL collision: " + outRel);
     const concept = syntheticConcept(title);
     const root = rootPrefixFromRel(outRel);
@@ -2367,6 +2368,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       const webmcpContent = features.read_page || features.datasets || features.knowledge_packs
         ? buildWebMcpContent(searchIr, {
           webmcp, metadataBySource,
+          topicPages, siteLang: config.site.lang,
           topicIds: topics ? href => topics.ids(href) : undefined,
           sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
           machineReadable: siteAiFlags.machineReadable,

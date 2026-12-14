@@ -90,9 +90,10 @@ function matchesSourceFacet(digitalSourceType, facet) {
   return true;
 }
 
-function ftsSearch(index, query, type, source, k = TOP_K, filters = {}) {
+function ftsSearch(index, query, type, source, filters = {}) {
   const terms = tokenizeQuery(query);
-  if (terms.length === 0) return [];
+  const browsing = !query;
+  if (!browsing && terms.length === 0) return [];
   const hits = [];
   for (let i = 0; i < index.chunks.length; i++) {
     const chunk = index.chunks[i];
@@ -118,9 +119,10 @@ function ftsSearch(index, query, type, source, k = TOP_K, filters = {}) {
       if (normalizeText(chunk.title || "").includes(needle)) score += 2;
       if (normalizeText(chunk.heading_path || "").includes(needle)) score += 1;
     }
-    if (score > 0) hits.push({ index: i, score, chunk });
+    if (browsing || score > 0) hits.push({ index: i, score, chunk });
   }
-  return hits.sort((a, b) => b.score - a.score).slice(0, k);
+  return hits.sort((a, b) => b.score - a.score || (browsing
+    ? (b.chunk.updated || "").localeCompare(a.chunk.updated || "") : 0));
 }
 
 function makeSnippet(text, query, max = 160) {
@@ -178,8 +180,18 @@ function searchBackend(indexUrl, onLoading) {
     return index;
   }
 
-  function findResults(idx, query, type, source, limit, filters) {
-    return ftsSearch(idx, query, type, source, limit, filters).map(({ chunk, score }) => {
+  function findResults(idx, query, type, source, limit, filters, offset = 0, groupByPage = false) {
+    let hits = ftsSearch(idx, query, type, source, filters);
+    if (groupByPage) {
+      const pages = new Set();
+      hits = hits.filter(({ chunk }) => {
+        const page = chunk.url || chunk.source;
+        if (pages.has(page)) return false;
+        pages.add(page);
+        return true;
+      });
+    }
+    const results = hits.slice(offset, offset + limit).map(({ chunk, score }) => {
       const url = new URL(chunk.url || chunk.source.replace(/\.md$/i, ".html"), siteUrl);
       if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== siteUrl.origin) {
         throw new Error("invalid search result URL");
@@ -199,6 +211,8 @@ function searchBackend(indexUrl, onLoading) {
         ...(chunk.digital_source_type ? { digital_source_type: chunk.digital_source_type } : {}),
       };
     });
+    return { count: results.length, total: hits.length,
+      next_offset: offset + limit < hits.length ? offset + limit : null, results };
   }
   return { loadIndex, findResults };
 }
@@ -274,7 +288,7 @@ function setup(root) {
     }
   }
 
-  async function search({ query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "" }, { signal } = {}) {
+  async function search({ query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "", offset = 0, group_by_page = false }, { signal } = {}) {
     signal?.throwIfAborted();
     active?.abort();
     const controller = new AbortController();
@@ -295,9 +309,9 @@ function setup(root) {
       const idx = await loadIndex(requestSignal);
       requestSignal.throwIfAborted();
       setStatus(labels.searching);
-      const results = backend.findResults(idx, query, type, source, limit, extra);
-      render(results, type, source, extra);
-      return { query, type, source, ...extra, count: results.length, results };
+      const match = backend.findResults(idx, query, type, source, limit, extra, offset, group_by_page);
+      render(match.results, type, source, extra);
+      return { query, type, source, ...extra, ...match };
     } catch (err) {
       if (active === controller) {
         const message = requestSignal.aborted
@@ -379,11 +393,11 @@ function validateToolInput(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("search_site input must be an object");
   }
-  if (Object.keys(input).some((key) => !["query", "type", "source", "limit", "tags", "lang", "updated_after", "updated_before"].includes(key))) {
+  if (Object.keys(input).some((key) => !["query", "type", "source", "limit", "tags", "lang", "updated_after", "updated_before", "offset", "group_by_page"].includes(key))) {
     throw new TypeError("Unknown search_site input field");
   }
-  if (typeof input.query !== "string" || !input.query.trim() || input.query.length > MAX_QUERY_LENGTH) {
-    throw new TypeError(`query must be a non-empty string of at most ${MAX_QUERY_LENGTH} characters`);
+  if (input.query !== undefined && (typeof input.query !== "string" || input.query.length > MAX_QUERY_LENGTH)) {
+    throw new TypeError(`query must be a string of at most ${MAX_QUERY_LENGTH} characters`);
   }
   for (const [key, values] of [["type", DOC_TYPES], ["source", SOURCE_FACETS]]) {
     if (input[key] !== undefined && input[key] !== "" && !values.includes(input[key])) {
@@ -403,7 +417,17 @@ function validateToolInput(input) {
       (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)))) throw new TypeError(`Invalid ${name} date`);
   }
   if (input.updated_after && input.updated_before && input.updated_after > input.updated_before) throw new TypeError("Invalid updated date range");
-  return { ...input, query: input.query.trim(), ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()) } : {}) };
+  if (input.offset !== undefined && (!Number.isSafeInteger(input.offset) || input.offset < 0)) {
+    throw new TypeError("offset must be a non-negative integer");
+  }
+  if (input.group_by_page !== undefined && typeof input.group_by_page !== "boolean") {
+    throw new TypeError("group_by_page must be a boolean");
+  }
+  const query = input.query?.trim() ?? "";
+  if (!query && ![input.type, input.source, input.tags?.length, input.lang, input.updated_after, input.updated_before].some(Boolean)) {
+    throw new TypeError("Provide keywords or at least one filter");
+  }
+  return { ...input, query, ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()) } : {}) };
 }
 
 const mounts = [...document.querySelectorAll("[data-search]")].map(setup).filter(Boolean);
@@ -414,33 +438,35 @@ const toolRoot = toolMount?.root ?? document.querySelector("[data-webmcp-root][d
 if (toolRoot && typeof document.modelContext?.registerTool === "function") {
   const backend = toolMount ? undefined : searchBackend(toolRoot.getAttribute("data-index"));
   registerSearchTool({
-    description: "Search this site's published content by keyword. Returns titles, heading URLs and excerpts." +
+    description: "Search this site's published content by keyword or browse with filters alone. Returns titles, heading URLs and excerpts." +
       (toolMount ? " Displays the same results in the page's search UI." : "") +
       " Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case and Japanese kana spelling.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", minLength: 1, maxLength: MAX_QUERY_LENGTH, description: "Keywords to search for in this site." },
+        query: { type: "string", maxLength: MAX_QUERY_LENGTH, description: "Keywords to search for in this site." },
         type: { type: "string", enum: ["", ...DOC_TYPES], description: "Content type; omit or use an empty string for all types." },
         source: { type: "string", enum: ["", ...SOURCE_FACETS], description: "Source disclosure filter; omit or use an empty string for all sources." },
+        offset: { type: "integer", minimum: 0, description: "Start at next_offset from the previous result using the same inputs." },
+        group_by_page: { type: "boolean", description: "Return only the best matching section per page." },
         limit: { type: "integer", minimum: 1, maximum: MAX_RESULTS, default: TOP_K, description: "Maximum number of matching sections to return." },
         tags: { type: "array", items: { type: "string", minLength: 1, maxLength: 64 }, maxItems: 10, description: "Require all these tags. Width, case and kana variants are normalized." },
         lang: { type: "string", maxLength: 35, description: "Exact language code, e.g. ja or en. Omit or use an empty string for all languages." },
         updated_after: { type: "string", description: "Inclusive earliest updated date, YYYY-MM-DD. Pages without dates are excluded." },
         updated_before: { type: "string", description: "Inclusive latest updated date, YYYY-MM-DD. Pages without dates are excluded." },
       },
-      required: ["query"],
+
       additionalProperties: false,
     },
     execute: async (input, options) => {
       const request = validateToolInput(input);
       if (toolMount) return toolMount.search(request, options);
-      const { query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "" } = request;
+      const { query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "", offset = 0, group_by_page = false } = request;
       const filters = { tags, lang, updated_after, updated_before };
       const index = await backend.loadIndex(options?.signal);
       options?.signal?.throwIfAborted();
-      const results = backend.findResults(index, query, type, source, limit, filters);
-      return { query, type, source, ...filters, count: results.length, results };
+      const match = backend.findResults(index, query, type, source, limit, filters, offset, group_by_page);
+      return { query, type, source, ...filters, ...match };
     },
   });
   registerContentTools(toolRoot);

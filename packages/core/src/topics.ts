@@ -15,6 +15,8 @@ interface Item { kind: Kind; href: string; title: string; date: string }
 interface Topic { id: string; title: string; group?: string; archiveTag?: string; items: Item[] }
 interface Section { anchorId?: string; label: string }
 const normalize = (s: string) => s.normalize("NFKC").trim().toLowerCase();
+const markdownLink = (title: string, href: string) =>
+  `- [${title.replace(/[\\[\]]/g, "\\$&")}](<${href.replace(/>/g, "%3E")}>)`;
 const pathFor = (id: string) => "topics/" + id + ".html";
 
 /** One registry per build. Only include entries supplied by the page publication loop. */
@@ -140,7 +142,11 @@ export class TopicIndex {
       });
       const bodyHtml = '<article class="topic-page"><a href="index.html">' + title + '</a><h1>' +
         esc(topic.title) + '</h1><nav>' + jumps.join(" ") + '</nav>' + sections.join("") + '</article>';
-      return { outRel, title: topic.title, bodyHtml };
+      const toolSections = groups.map(({ kind, label, rows }) => ({
+        id: String(kind), title: label, depth: 2 as const,
+        body: rows.map(row => markdownLink(row.title, relLinkFrom(outRel, row.href))).join("\n"),
+      }));
+      return { outRel, title: topic.title, bodyHtml, toolSections };
     });
     const groups = new Map<string, string[]>();
     for (const t of active) {
@@ -152,7 +158,9 @@ export class TopicIndex {
     const directory = [...groups].map(([group, rows]) => (group ? '<h2>' + esc(group) + '</h2>' : '') +
       '<ul class="topic-directory">' + rows.join("") + '</ul>').join("");
     pages.push({ outRel: pathFor("index"), title, bodyHtml: '<article class="topic-page"><h1>' +
-      title + '</h1>' + directory + '</article>' });
+      title + '</h1>' + directory + '</article>',
+      toolSections: [{ id: "", title, depth: 2, body: active.map(t =>
+        markdownLink(t.title, t.id + ".html")).join("\n") }] });
     return pages;
   }
 }

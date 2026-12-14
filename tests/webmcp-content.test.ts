@@ -105,3 +105,22 @@ test("FAQ and glossary anchors survive title edits in search and WebMCP", () => 
   }
   assert.notEqual(webMcpSections(body, "Guide", "article")[0].id, "Fixed-ID");
 });
+
+test("projects curated section citations and public Markdown links", () => {
+  const concept = normalizeConcept({
+    type: "faq", title: "Guide",
+    section_sources: { answer: [{ resource: "https://example.org/spec", title: "Specification" }] },
+  }, "## Answer {#answer}\n\nSee the [definition](definition.md).", "guide");
+  const data = buildWebMcpContent(buildKnowledgeIr([{ concept, slug: "guide" }], { sourcePathByConceptId: new Map([["faq/guide", "guide.md"]]) }), {
+    ...opts, webmcp: { read_page: true },
+    topicPages: [{ outRel: "topics/tls.html", title: "TLS", toolSections: [{
+      id: "faq", title: "FAQ", depth: 2, body: "- [Answer](../guide.html#answer)",
+    }] }],
+  });
+  const [faq, topic] = data.pages;
+  assert.match(faq.body!, /\(definition\.html\)/);
+  assert.match(faq.sections![0].body, /\(definition\.html\)/);
+  assert.equal(faq.sections![0].sources![0].resource, "https://example.org/spec");
+  assert.equal(topic.sections![0].id, "faq");
+  assert.match(topic.body!, /guide\.html#answer/);
+});
