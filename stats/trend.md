@@ -6,35 +6,34 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-13T12:46:54.135Z |
-| Commit | `7f7c838` |
+| Timestamp | 2026-12-14T05:34:08.594Z |
+| Commit | `d7ce43f` |
 | Version | `0.6.0` |
-| Packages LOC | 27,358 |
-| Test functions | 686 |
-| Total LOC | 51,175 |
+| Packages LOC | 27,392 |
+| Test functions | 687 |
+| Total LOC | 51,242 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +241 |
-| Test functions | +2 |
-| Total LOC | +387 |
+| Packages LOC | +34 |
+| Test functions | +1 |
+| Total LOC | +67 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 22,858 | 27,358 | +4,500 |
-| Test functions | 646 | 686 | +40 |
-| Total LOC | 44,069 | 51,175 | +7,106 |
+| Packages LOC | 22,972 | 27,392 | +4,420 |
+| Test functions | 647 | 687 | +40 |
+| Total LOC | 44,418 | 51,242 | +6,824 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-10-12 15:50 | `4deaf78` | 0.5.0 | 22,858 | 646 | 44,069 | 91.0 | — |
-| 2026-10-12 16:50 | `ec85e3f` | 0.5.0 | 22,972 | 647 | 44,418 | 90.9 | +114 |
+| 2026-10-12 16:50 | `ec85e3f` | 0.5.0 | 22,972 | 647 | 44,418 | 90.9 | — |
 | 2026-11-25 07:25 | `019275e` | 0.5.0 | 23,390 | 654 | 45,061 | 91.0 | +418 |
 | 2026-11-25 08:36 | `4b771da` | 0.5.0 | 23,763 | 658 | 45,613 | 90.8 | +373 |
 | 2026-12-01 23:45 | `bef26cd` | 0.5.0 | 24,258 | 662 | 46,417 | 90.7 | +495 |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-13 09:42 | `2aaf86d` | 0.6.0 | 26,994 | 682 | 50,595 | — | +151 |
 | 2026-12-13 11:10 | `76ff272` | 0.6.0 | 27,117 | 684 | 50,788 | — | +123 |
 | 2026-12-13 12:46 | `7f7c838` | 0.6.0 | 27,358 | 686 | 51,175 | — | +241 |
+| 2026-12-14 05:34 | `d7ce43f` | 0.6.0 | 27,392 | 687 | 51,242 | — | +34 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 18,257 |
+| `@sorane/core` | 18,291 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,178 |
 | `@sorane/search` | 1,110 |
