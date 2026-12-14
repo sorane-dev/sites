@@ -113,7 +113,7 @@ test("projects curated section citations and public Markdown links", () => {
   }, "## Answer {#answer}\n\nSee the [definition](definition.md).", "guide");
   const data = buildWebMcpContent(buildKnowledgeIr([{ concept, slug: "guide" }], { sourcePathByConceptId: new Map([["faq/guide", "guide.md"]]) }), {
     ...opts, webmcp: { read_page: true },
-    topicPages: [{ outRel: "topics/tls.html", title: "TLS", toolSections: [{
+    generatedPages: [{ outRel: "topics/tls.html", title: "TLS", toolSections: [{
       id: "faq", title: "FAQ", depth: 2, body: "- [Answer](../guide.html#answer)",
     }] }],
   });
@@ -123,4 +123,19 @@ test("projects curated section citations and public Markdown links", () => {
   assert.equal(faq.sections![0].sources![0].resource, "https://example.org/spec");
   assert.equal(topic.sections![0].id, "faq");
   assert.match(topic.body!, /guide\.html#answer/);
+});
+
+test("public list extension preserves existing sections and filters unsafe targets", async () => {
+  const { extendWebMcpLists, webMcpGeneratedList } = await import("../packages/core/src/webmcp-lists.ts");
+  const section = webMcpGeneratedList(
+    '<ul><li><a href="../guide.html">Read &amp; learn</a></li><li><a href="javascript:alert(1)">Bad</a></li></ul>',
+    "Guides", "guides",
+  );
+  const page = { url: "index.html", body: "Introduction", body_format: "markdown", sections: [{ id: "intro" }] };
+  const manifest = { features: { read_page: true }, pages: [page] };
+  extendWebMcpLists(manifest, "index.html", [section]);
+  assert.deepEqual(section.items, [{ title: "Read & learn", href: "../guide.html" }]);
+  assert.deepEqual(page.sections.map(item => item.id), ["intro", "guides"]);
+  assert.match(page.body, /Read & learn/);
+  assert.throws(() => extendWebMcpLists(manifest, "index.html", [section]), /duplicate/);
 });
