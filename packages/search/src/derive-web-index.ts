@@ -1,3 +1,4 @@
+import { indexPublicNavigation } from "./navigation-index.ts";
 import { writeFileSync } from "node:fs";
 import { buildSourceDisclosureMap } from "./disclosure-map.ts";
 import {
@@ -16,6 +17,7 @@ export function deriveWebIndexFromChunks(
   outPath: string,
   sourceToUrl: (source: string) => string = defaultSourceUrl,
   opts?: {
+    readonly navigationPages?: Parameters<typeof indexPublicNavigation>[1];
     readonly contentDir?: string;
     readonly machineReadable?: boolean;
     readonly snippetOnly?: boolean;
@@ -32,6 +34,7 @@ export function deriveWebIndexFromChunks(
     snippetOnly: opts?.snippetOnly,
     metadataBySource: opts?.metadataBySource,
   });
+  if (opts?.navigationPages) indexPublicNavigation(index, opts.navigationPages, opts.snippetOnly);
   const json = JSON.stringify(index);
   writeFileSync(outPath, json, "utf8");
   return { chunks: index.chunks.length, bytes: json.length };

@@ -90,7 +90,7 @@ function matchesSourceFacet(digitalSourceType, facet) {
   return true;
 }
 
-function ftsSearch(index, query, type, source, filters = {}) {
+function ftsSearch(index, query, type, source, filters = {}, faqRanks) {
   const terms = tokenizeQuery(query);
   const browsing = !query;
   if (!browsing && terms.length === 0) return [];
@@ -105,6 +105,11 @@ function ftsSearch(index, query, type, source, filters = {}) {
     const updated = chunk.updated?.slice(0, 10);
     if (filters.updated_after && (!updated || updated < filters.updated_after)) continue;
     if (filters.updated_before && (!updated || updated > filters.updated_before)) continue;
+    if (faqRanks) {
+      const rank = faqRanks.get(`${chunk.url}#${chunk.heading_slug}`);
+      if (rank !== undefined) hits.push({ index: i, score: faqRanks.size - rank, chunk });
+      continue;
+    }
     const hay = normalizeText([
       chunk.text || chunk.snippet || "",
       chunk.title || "",
@@ -180,8 +185,21 @@ function searchBackend(indexUrl, onLoading) {
     return index;
   }
 
-  function findResults(idx, query, type, source, limit, filters, offset = 0, groupByPage = false) {
-    let hits = ftsSearch(idx, query, type, source, filters);
+  async function findResults(idx, query, type, source, limit, filters, offset = 0, groupByPage = false, signal) {
+    let faqRanks;
+    if (type === "faq" && query && typeof idx.faq_ranker === "string" &&
+        /^[a-zA-Z0-9_-]+\.mjs$/.test(idx.faq_ranker)) {
+      try {
+        const { rankFaq } = await import(new URL(idx.faq_ranker, new URL(indexUrl, document.baseURI)).href);
+        const ordered = await rankFaq(query, { signal });
+        signal?.throwIfAborted();
+        faqRanks = new Map([...new Set(ordered)].map((target, rank) => [target, rank]));
+      } catch (error) {
+        signal?.throwIfAborted();
+        console.warn("FAQ ranking unavailable, using keyword search", error);
+      }
+    }
+    let hits = ftsSearch(idx, query, type, source, filters, faqRanks);
     if (groupByPage) {
       const pages = new Set();
       hits = hits.filter(({ chunk }) => {
@@ -309,7 +327,7 @@ function setup(root) {
       const idx = await loadIndex(requestSignal);
       requestSignal.throwIfAborted();
       setStatus(labels.searching);
-      const match = backend.findResults(idx, query, type, source, limit, extra, offset, group_by_page);
+      const match = await backend.findResults(idx, query, type, source, limit, extra, offset, group_by_page, requestSignal);
       render(match.results, type, source, extra);
       return { query, type, source, ...extra, ...match };
     } catch (err) {
@@ -465,7 +483,7 @@ if (toolRoot && typeof document.modelContext?.registerTool === "function") {
       const filters = { tags, lang, updated_after, updated_before };
       const index = await backend.loadIndex(options?.signal);
       options?.signal?.throwIfAborted();
-      const match = backend.findResults(index, query, type, source, limit, filters, offset, group_by_page);
+      const match = await backend.findResults(index, query, type, source, limit, filters, offset, group_by_page, options?.signal);
       return { query, type, source, ...filters, ...match };
     },
   });

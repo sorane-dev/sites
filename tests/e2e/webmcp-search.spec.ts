@@ -210,6 +210,27 @@ test.describe("native WebMCP search", () => {
     expect(second.results[0].url).not.toBe(first.results[0].url);
   });
 
+  test("applies an opt-in FAQ ranker to indexed answers before filtering and pagination", async ({ page }) => {
+    await page.route("**/assets/search-index.json", route => route.fulfill({ json: {
+      faq_ranker: "faq-test-ranker.mjs",
+      chunks: [
+        { url: "faq.html", heading_slug: "a", title: "First", doc_type: "faq", tags: "tls" },
+        { url: "faq.html", heading_slug: "b", title: "Second", doc_type: "faq", tags: "ssh" },
+      ],
+    } }));
+    await page.route("**/assets/faq-test-ranker.mjs", route => route.fulfill({
+      contentType: "text/javascript",
+      body: 'export const rankFaq = () => ["faq.html#missing", "faq.html#b", "faq.html#a"]',
+    }));
+    await page.goto("/index.html");
+    await waitForTool(page);
+    const first = await invoke(page, { query: "alias", type: "faq", limit: 1 });
+    expect(first.results[0].url).toContain("#b");
+    expect(first.next_offset).toBe(1);
+    const filtered = await invoke(page, { query: "alias", type: "faq", tags: ["tls"] });
+    expect(filtered.results.map(hit => hit.title)).toEqual(["First"]);
+  });
+
   test("invalid input rejects without replacing successful results", async ({ page }) => {
     await page.goto("/index.html");
     await waitForTool(page);
