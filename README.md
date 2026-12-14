@@ -212,7 +212,13 @@ Filtered browsing without keywords sorts dated results newest first. Set
 server, model, or polyfill is required. The default is off, and ordinary search
 works when WebMCP is unavailable. Custom themes can omit the search form and
 keep the generated `search.mjs` module and its attributes in the head to expose
-the same tools. Preview and draft builds omit tool registration.
+the same tools. Preview and draft builds omit tool registration. Published WebMCP navigation
+pages are indexed alongside authored content. Postprocessors can call
+`indexPublicNavigation` from `@sorane/search` on the final manifest before offline
+assets are generated. A search index may set `faq_ranker` to a sibling module
+filename exporting `rankFaq(query, { signal })` and returning ordered
+`page.html#anchor` keys. It is used for queries filtered to FAQ and only ranks
+entries already present in the public index.
 
 Enable additional tools independently as your site needs them:
 

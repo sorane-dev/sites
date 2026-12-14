@@ -59,3 +59,5 @@ export {
   writeSearchServiceWorker,
   type WriteSearchServiceWorkerOptions,
 } from "./offline-sw.ts";
+
+export { indexPublicNavigation } from "./navigation-index.ts";

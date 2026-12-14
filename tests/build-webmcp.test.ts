@@ -40,6 +40,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     assert.match(archive.body, /Japanese guide/);
     assert.ok(manifest.packs.some((pack: any) => pack.id === "guides" && pack.pages.includes("en/guide.html")));
     const index = JSON.parse(readFileSync(join(dist, "assets/search-index.json"), "utf8"));
+    assert.ok(index.chunks.some((chunk: any) => chunk.url === "archive/2026-10.html"));
     assert.ok(index.chunks.every((chunk: any) => !("text" in chunk)));
     assert.ok(index.chunks.some((chunk: any) => chunk.source === "guide.md" && chunk.lang === "ja"));
     assert.ok(index.chunks.some((chunk: any) => chunk.source === "en/guide.md" && chunk.lang === "en"));

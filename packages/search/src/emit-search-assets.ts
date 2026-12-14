@@ -16,6 +16,7 @@ export interface EmitSearchAssetsOptions {
   readonly snippetOnly?: boolean;
   readonly metadataBySource?: ReadonlyMap<string, { lang: string; updated?: string }>;
   readonly webmcpContent?: unknown;
+  readonly navigationPages?: NonNullable<Parameters<typeof deriveWebIndexFromChunks>[3]>["navigationPages"];
   readonly repoRoot?: string;
   readonly bundledScripts?: { readonly search: string; readonly webmcp: string };
   /** Search HTML page path relative to outDir (for offline navigation fallback). */
@@ -41,6 +42,7 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
     join(assetsDir, "search-index.json"),
     opts.sourceToUrl,
     {
+      navigationPages: opts.navigationPages,
       contentDir: opts.contentDir,
       machineReadable: opts.machineReadable,
       snippetOnly: opts.snippetOnly,

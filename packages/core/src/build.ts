@@ -2403,6 +2403,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         snippetOnly: security.search_snippet_only,
         metadataBySource,
         webmcpContent,
+        navigationPages: webmcpContent?.pages,
         searchPageRel,
         offlineServiceWorker: searchHeadOptions.offlineServiceWorker,
         sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
