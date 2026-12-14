@@ -1,3 +1,4 @@
+import type { WebMcpListItem } from "./webmcp-lists.ts";
 import { parseStructuredHeading, parseTrustFields, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
 import { resolveWebMcpConfig, type SearchConfig } from "./config.ts";
@@ -59,10 +60,11 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   readonly publisher?: unknown;
   readonly packs: readonly WebMcpPack[];
   readonly siteLang?: string;
-  readonly topicPages?: readonly {
+  readonly generatedPages?: readonly {
     outRel: string;
     title: string;
-    toolSections: readonly { id: string; title: string; depth: 2; body: string }[];
+    lang?: string;
+    toolSections: readonly { id: string; title: string; depth: 2; body: string; items?: readonly WebMcpListItem[] }[];
   }[];
 }) {
   const features = resolveWebMcpConfig(opts.webmcp);
@@ -106,19 +108,20 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
       } } : {}),
     };
   });
-  const topicPages: typeof pages = features.read_page ? (opts.topicPages ?? []).map(page => ({
+  const generatedPages: (typeof pages[number] & { items?: readonly WebMcpListItem[] })[] = features.read_page ? (opts.generatedPages ?? []).map(page => ({
       url: page.outRel, title: page.title, doc_type: "reference",
-      lang: opts.siteLang, timestamp: undefined, updated: undefined, tags: [],
+      lang: page.lang ?? opts.siteLang, timestamp: undefined, updated: undefined, tags: [],
       body: page.toolSections.map(section => section.id
         ? `## ${section.title}\n\n${section.body}` : section.body).join("\n\n"),
       body_format: "markdown", sections: page.toolSections.filter(section => section.id)
         .map(section => ({ ...section, tags: undefined, sources: undefined })),
+      items: page.toolSections.flatMap(section => section.items ?? []),
       sources: [], verified: [],
     })) : [];
   return {
     schema_version: 1,
     features: { read_page: features.read_page, datasets: features.datasets, knowledge_packs: features.knowledge_packs },
-    pages: [...pages, ...topicPages],
+    pages: [...pages, ...generatedPages],
     packs: features.knowledge_packs ? opts.packs : [],
   };
 }

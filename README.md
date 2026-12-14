@@ -229,6 +229,11 @@ search:
   date, sources, verification history and available AI disclosure. Generated topic
   pages are readable. Authors can set `section_sources` to a map from heading
   anchors to arrays of OKF source entries for section-specific citations.
+  Archive, tag, pagination, directory and glossary lists include structured
+  `items` with absolute URLs in tool results. Static build postprocessors can
+  use `webMcpListSection` (or `webMcpGeneratedList` for a rendered public list)
+  and `extendWebMcpLists` to append lists to existing pages. Use actual published
+  anchor IDs and persist the manifest before generating offline assets.
 - `get_dataset({url})`: distribution links, formats, sizes, checksums, license
   and publisher, without downloading files.
 - `get_knowledge_pack({url?})`: emitted OKFC download links and scope; with a page

@@ -230,3 +230,5 @@ export {
   type CloudflareOpsManifest,
   type SiteHostingConfig,
 } from "./hosting-cloudflare.ts";
+
+export { extendWebMcpLists, webMcpGeneratedList, webMcpListSection, type WebMcpListItem } from "./webmcp-lists.ts";

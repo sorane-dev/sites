@@ -14,7 +14,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     const write = (path: string, fm: string, body: string) => writeFileSync(join(content, path), `---\n${fm}\n---\n\n${body}`);
     write("index.md", "type: index\ntitle: Home", "Home");
     write("search.md", "type: article\ntitle: Search\nview: search", "Search");
-    write("guide.md", 'type: article\ntitle: Japanese guide\nupdated: "2026-10-01"', "## Brief\n\n短い本文でも公開対象。");
+    write("guide.md", 'type: article\ntitle: Japanese guide\ntimestamp: "2026-10-01"\nupdated: "2026-10-01"', "## Brief\n\n短い本文でも公開対象。");
     write("en/guide.md", 'type: article\ntitle: English guide\nupdated: "2026-10-02"', "## Brief\n\nComplete English guide body.");
     write("draft.md", "type: article\ntitle: Draft\ndraft: true", "secret-draft-body");
     write("system.md", "type: article\ntitle: System\nisSystem: true", "system-page-body");
@@ -22,7 +22,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     const config = mergeConfig({
       site: { title: "T", description: "D", base_url: "https://example.test", lang: "ja",
         i18n: { locales: { en: { lang: "en", path_prefix: "en" } } } },
-      build: { content_dir: "content", out_dir: "dist", permalink: "{{slug}}.html", outputs: { okfc: true },
+      build: { content_dir: "content", out_dir: "dist", permalink: "{{slug}}.html", outputs: { okfc: true }, blog: { archives: true },
         security: { search_snippet_only: true },
         okfc: { units: [{ id: "guides", match: { dirs: ["en"] } }] } },
       search: { webmcp: { read_page: true, datasets: true, knowledge_packs: true } },
@@ -35,6 +35,9 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     assert.doesNotMatch(json, /secret-draft-body|system-page-body|not-found-body/);
     assert.equal(manifest.pages.find((page: any) => page.url === "guide.html").lang, "ja");
     assert.equal(manifest.pages.find((page: any) => page.url === "en/guide.html").lang, "en");
+    const archive = manifest.pages.find((page: any) => page.url === "archive/2026-10.html");
+    assert.ok(archive.items.some((item: any) => item.href === "../guide.html"));
+    assert.match(archive.body, /Japanese guide/);
     assert.ok(manifest.packs.some((pack: any) => pack.id === "guides" && pack.pages.includes("en/guide.html")));
     const index = JSON.parse(readFileSync(join(dist, "assets/search-index.json"), "utf8"));
     assert.ok(index.chunks.every((chunk: any) => !("text" in chunk)));

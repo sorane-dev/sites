@@ -118,12 +118,16 @@ export function registerContentTools(root) {
       if (selected && !match) throw new Error("Heading section not found");
       const canonicalUrl = localUrl(page.url);
       if (match) canonicalUrl.hash = match.id;
-      const { dataset, sections, ...metadata } = page;
+      const { dataset, sections, items: pageItems, ...metadata } = page;
       const pageBaseUrl = localUrl(page.url).href;
       const result = { ...metadata, url: canonicalUrl.href, body: match ? match.body : page.body,
         body_format: match ? "markdown" : page.body_format,
         ...(match ? { section: match.id, tags: match.tags ?? page.tags, sources: match.sources ?? page.sources } : {}),
         toc: sections.map(({ id, title, depth }) => ({ id, title, depth, url: `${pageBaseUrl}#${encodeURIComponent(id)}` })) };
+      const items = match ? match.items : pageItems;
+      if (items) result.items = items.map(({ href, ...item }) => ({
+        ...item, href: new URL(href, pageBaseUrl).href,
+      }));
       signal?.throwIfAborted();
       display(match ? `${page.title} / ${match.title}` : page.title, result.body,
         [{ title: ja ? "ページを開く" : "Open page", url: result.url }]);

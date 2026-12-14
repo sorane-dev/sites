@@ -99,6 +99,7 @@ import {
   resolveWebMcpConfig,
   type SoraneConfig,
 } from "./config.ts";
+import { webMcpGeneratedList, type WebMcpListSection } from "./webmcp-lists.ts";
 import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import { buildSecurityHeadersFile } from "./security-headers.ts";
@@ -457,7 +458,14 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     : undefined;
   const pwa = previewMode || includeDrafts ? undefined : config.build.pwa;
   const webmcp = previewMode || includeDrafts ? false : config.search.webmcp;
-  const webmcpEnabled = resolveWebMcpConfig(webmcp).enabled;
+  const webmcpFeatures = resolveWebMcpConfig(webmcp);
+  const webmcpEnabled = webmcpFeatures.enabled;
+  const generatedLists: { outRel: string; title: string; lang: string; toolSections: WebMcpListSection[] }[] = [];
+  function recordGeneratedList(outRel: string, title: string, lang: string, html: string) {
+    if (webmcpFeatures.read_page) {
+      generatedLists.push({ outRel, title, lang, toolSections: [webMcpGeneratedList(html, title)] });
+    }
+  }
   const searchHeadOptions = {
     offlineServiceWorker: !pwa && opts.offlineSearch !== false && !previewMode && !includeDrafts,
     webmcp,
@@ -1301,6 +1309,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     });
     builtPages += 1;
     siteEntries.push({ url: termsIndexRel, lastmod: undefined, isIndex: false });
+    recordGeneratedList(termsIndexRel, termsIndexConcept.title, config.site.lang, termsIndexHtml);
   }
 
   const directoryIndexes = discoverDirectoryIndexes(parsed, config, i18n, {
@@ -1344,6 +1353,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     });
     builtPages += 1;
     siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
+    recordGeneratedList(outRel, indexConcept.title, indexLang, bodyHtml);
     directoryIndexBundleRows.push({
       path: directoryIndexBundlePath(spec),
       content: directoryIndexOkfMarkdown(spec),
@@ -1727,6 +1737,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         });
         builtPages += 1;
         siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
+        recordGeneratedList(outRel, concept.title, lang, bodyHtml);
       }
 
       if (blogOpts.archives) {
@@ -1771,6 +1782,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         });
         builtPages += 1;
         siteEntries.push({ url: archiveIndexRel, lastmod: undefined, isIndex: false });
+        recordGeneratedList(archiveIndexRel, archiveIndexConcept.title, lang, archiveIndexHtml);
 
         for (const year of [...byYear.keys()].sort((a, b) => b.localeCompare(a))) {
           const yearOutRel = `${pathPrefix}archive/${year}.html`;
@@ -1803,6 +1815,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           });
           builtPages += 1;
           siteEntries.push({ url: yearOutRel, lastmod: undefined, isIndex: false });
+          recordGeneratedList(yearOutRel, yearConcept.title, lang, yearHtml);
         }
 
         for (const ym of [...byMonth.keys()].sort((a, b) => b.localeCompare(a))) {
@@ -1842,6 +1855,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           });
           builtPages += 1;
           siteEntries.push({ url: monthOutRel, lastmod: undefined, isIndex: false });
+          recordGeneratedList(monthOutRel, monthConcept.title, lang, bodyHtml);
         }
       }
 
@@ -1889,6 +1903,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           });
           builtPages += 1;
           siteEntries.push({ url: tagOutRel, lastmod: undefined, isIndex: false });
+          recordGeneratedList(tagOutRel, tagConcept.title, lang, bodyHtml);
         }
       }
     }
@@ -2364,11 +2379,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         { sourcePathByConceptId: searchPathById },
       );
       const { searchChunksFromKnowledgeIr } = await import("@sorane/search");
-      const features = resolveWebMcpConfig(webmcp);
-      const webmcpContent = features.read_page || features.datasets || features.knowledge_packs
+      const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs
         ? buildWebMcpContent(searchIr, {
           webmcp, metadataBySource,
-          topicPages, siteLang: config.site.lang,
+          generatedPages: [...topicPages, ...generatedLists], siteLang: config.site.lang,
           topicIds: topics ? href => topics.ids(href) : undefined,
           sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
           machineReadable: siteAiFlags.machineReadable,
