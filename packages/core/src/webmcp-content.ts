@@ -1,10 +1,10 @@
-import { parseStructuredHeading, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
+import { parseStructuredHeading, parseTrustFields, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
 import { resolveWebMcpConfig, type SearchConfig } from "./config.ts";
 import { SlugLedger } from "./heading-slug.ts";
 import { processMarkdownToMdast } from "./markup/process-markdown.ts";
 import { mdastNodeToPlainText } from "./markup/mdast-plaintext.ts";
-import { stripDuplicateTitleHeading } from "./render.ts";
+import { rewriteLinks, stripDuplicateTitleHeading } from "./render.ts";
 import { parseDistributions, parsePublisher, resolveLicenseUrl, resolveMediaType } from "./open-data.ts";
 
 export interface WebMcpPageMetadata {
@@ -58,6 +58,12 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   readonly defaultLicense?: string;
   readonly publisher?: unknown;
   readonly packs: readonly WebMcpPack[];
+  readonly siteLang?: string;
+  readonly topicPages?: readonly {
+    outRel: string;
+    title: string;
+    toolSections: readonly { id: string; title: string; depth: 2; body: string }[];
+  }[];
 }) {
   const features = resolveWebMcpConfig(opts.webmcp);
   const pages = ir.concepts.map((entry) => {
@@ -66,16 +72,25 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
     const metadata = opts.metadataBySource.get(source);
     const url = opts.sourceToUrl(source);
     const disclosure = opts.machineReadable ? parseAiDisclosure(c.frontmatter) : null;
+    const sectionSources = c.frontmatter.section_sources;
     const license = typeof c.frontmatter.license === "string" ? c.frontmatter.license : opts.defaultLicense;
     return {
       url, title: c.title, doc_type: c.type,
       lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: opts.topicIds?.(url) ?? c.tags ?? [],
       ...(features.read_page ? {
-        body: entry.pack.body, body_format: entry.pack.body_format,
+        body: entry.pack.body_format === "markdown" ? rewriteLinks(entry.pack.body) : entry.pack.body,
+        body_format: entry.pack.body_format,
         sections: webMcpSections(c.body, c.title, c.type, c.frontmatter.section_tags !== undefined)
           .map(section => {
             const tags = opts.topicIds?.(url + "#" + section.id);
-            return tags ? { ...section, tags } : section;
+            const rawSources = sectionSources && typeof sectionSources === "object"
+              && Object.hasOwn(sectionSources, section.id)
+              ? (sectionSources as Record<string, unknown>)[section.id] : undefined;
+            const parsed = rawSources === undefined ? undefined : parseTrustFields({ sources: rawSources });
+            if (parsed?.issues.length) {
+              throw new Error(`Invalid section_sources for ${source}#${section.id}: ${parsed.issues[0]!.message}`);
+            }
+            return { ...section, body: rewriteLinks(section.body), tags, sources: parsed?.sources };
           }),
         sources: c.sources ?? [], verified: c.verified ?? [],
         generated: c.generated, status: c.status, superseded_by: c.superseded_by, stale_after: c.stale_after,
@@ -91,10 +106,19 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
       } } : {}),
     };
   });
+  const topicPages: typeof pages = features.read_page ? (opts.topicPages ?? []).map(page => ({
+      url: page.outRel, title: page.title, doc_type: "reference",
+      lang: opts.siteLang, timestamp: undefined, updated: undefined, tags: [],
+      body: page.toolSections.map(section => section.id
+        ? `## ${section.title}\n\n${section.body}` : section.body).join("\n\n"),
+      body_format: "markdown", sections: page.toolSections.filter(section => section.id)
+        .map(section => ({ ...section, tags: undefined, sources: undefined })),
+      sources: [], verified: [],
+    })) : [];
   return {
     schema_version: 1,
     features: { read_page: features.read_page, datasets: features.datasets, knowledge_packs: features.knowledge_packs },
-    pages,
+    pages: [...pages, ...topicPages],
     packs: features.knowledge_packs ? opts.packs : [],
   };
 }

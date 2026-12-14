@@ -18,6 +18,8 @@ interface SearchResponse {
   type: string;
   source: string;
   count: number;
+  total: number;
+  next_offset: number | null;
   results: SearchResult[];
 }
 
@@ -70,7 +72,7 @@ test.describe("native WebMCP search", () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual(["get_dataset", "get_knowledge_pack", "read_page", "search_site"]);
     expect(tools.every((tool) => tool.annotations.readOnlyHint && tool.annotations.untrustedContentHint)).toBe(true);
     const search = tools.find((tool) => tool.name === "search_site")!;
-    expect(search.schema.required).toEqual(["query"]);
+    expect(search.schema.required ?? []).toEqual([]);
     expect(search.schema.additionalProperties).toBe(false);
     expect(search.schema.properties.limit).toMatchObject({ minimum: 1, maximum: 20, default: 10 });
   });
@@ -195,6 +197,18 @@ test.describe("native WebMCP search", () => {
       await expect(page.locator(`[id="${new URL(section.url).hash.slice(1)}"]`)).toBeVisible();
     });
   }
+
+  test("browses filtered pages and returns a stable next offset", async ({ page }) => {
+    await page.goto("/index.html");
+    await waitForTool(page);
+    const input = { type: "article", group_by_page: true, limit: 1 };
+    const first = await invoke(page, input);
+    expect(first.total).toBeGreaterThan(1);
+    expect(first.next_offset).toBe(1);
+    const second = await invoke(page, { ...input, offset: first.next_offset });
+    expect(second.total).toBe(first.total);
+    expect(second.results[0].url).not.toBe(first.results[0].url);
+  });
 
   test("invalid input rejects without replacing successful results", async ({ page }) => {
     await page.goto("/index.html");
