@@ -521,6 +521,8 @@ search:
 
 読み取り系の URL は検索結果から渡せます。サイト内の公開ページだけを対象とし、未公開ページや別オリジンは拒否します。取得結果はページ内にも表示します。`get_knowledge_pack` の利用には `build.outputs.okfc: true` が必要です。パックが未生成の場合は空配列を返します。
 
+`read_page: true` を有効にすると、トップページからも `find_passages` でサイト全体の公開本文を検索できます。既定では Knowledge IR の段落を使い、`mark_chunks_dir` に対応ファイルがあるページは soraneMark の段落を優先します。重複ページなどはフロントマターの `webmcp_passages: false` で段落検索の対象外にできます。
+
 追加データは公開対象の Knowledge IR から `assets/webmcp-content.json` に生成します。**本文の公開には `read_page: true` が必要です。** `search_snippet_only: true` でもこの明示設定を行うと、別 JSON に本文を含めます。抜粋だけを公開したいサイトでは `read_page` を有効にしないでください。`datasets` / `knowledge_packs` だけでは本文を含めません。AI 開示は `build.ai_disclosure.machine_readable` に従います。
 
 問い合わせ補助は、フォームまたはその親要素に `data-webmcp-contact` を付けて利用します。編集可能な表示中の text / email / tel / url 入力欄と textarea だけを扱い、隠し項目、ログイン、送信処理には触れません。動的にフォームが現れると登録し、消えると解除します。空音の製品サイトでは Kototoi の埋め込み先をマークし、ログイン後の新規問い合わせフォームで利用できます。

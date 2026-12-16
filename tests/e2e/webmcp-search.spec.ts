@@ -69,12 +69,16 @@ test.describe("native WebMCP search", () => {
         schema: typeof tool.inputSchema === "string" ? JSON.parse(tool.inputSchema) : tool.inputSchema,
       }));
     });
-    expect(tools.map((tool) => tool.name).sort()).toEqual(["get_dataset", "get_knowledge_pack", "read_page", "search_site"]);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["find_passages", "get_dataset", "get_knowledge_pack", "read_page", "search_site"]);
     expect(tools.every((tool) => tool.annotations.readOnlyHint && tool.annotations.untrustedContentHint)).toBe(true);
     const search = tools.find((tool) => tool.name === "search_site")!;
     expect(search.schema.required ?? []).toEqual([]);
     expect(search.schema.additionalProperties).toBe(false);
     expect(search.schema.properties.limit).toMatchObject({ minimum: 1, maximum: 20, default: 10 });
+    const passages = tools.find((tool) => tool.name === "find_passages")!;
+    expect(passages.schema.additionalProperties).toBe(false);
+    expect(passages.schema.properties.query.maxLength).toBe(256);
+    expect(passages.schema.properties.limit).toMatchObject({ minimum: 1, maximum: 10, default: 5 });
   });
 
   test("themes with both search mounts register once and use the full UI", async ({ page }) => {

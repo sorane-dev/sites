@@ -38,3 +38,5 @@ build:
 
 search:
   index: .sorane/index.db
+  webmcp:
+    read_page: true

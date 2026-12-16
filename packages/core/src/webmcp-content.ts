@@ -1,6 +1,6 @@
 import type { MarkPassage } from "./webmcp-passages.ts";
 import type { WebMcpListItem } from "./webmcp-lists.ts";
-import { parseStructuredHeading, parseTrustFields, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
+import { parseStructuredHeading, parseTrustFields, type KnowledgeChunk, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
 import { resolveWebMcpConfig, type SearchConfig } from "./config.ts";
 import { SlugLedger } from "./heading-slug.ts";
@@ -8,6 +8,11 @@ import { processMarkdownToMdast } from "./markup/process-markdown.ts";
 import { mdastNodeToPlainText } from "./markup/mdast-plaintext.ts";
 import { rewriteLinks, stripDuplicateTitleHeading } from "./render.ts";
 import { parseDistributions, parsePublisher, resolveLicenseUrl, resolveMediaType } from "./open-data.ts";
+
+interface WebMcpPassage extends MarkPassage {
+  readonly section?: string;
+  readonly sources: NonNullable<OkfConcept["sources"]>;
+}
 
 export interface WebMcpPageMetadata {
   readonly lang: string;
@@ -70,6 +75,14 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   }[];
 }) {
   const features = resolveWebMcpConfig(opts.webmcp);
+  const chunksByConcept = new Map<string, KnowledgeChunk[]>();
+  if (features.read_page) {
+    for (const chunk of ir.chunks) {
+      const siblings = chunksByConcept.get(chunk.concept_id);
+      if (siblings) siblings.push(chunk);
+      else chunksByConcept.set(chunk.concept_id, [chunk]);
+    }
+  }
   const pages = ir.concepts.map((entry) => {
     const c = entry.concept;
     const source = entry.source_path!;
@@ -78,8 +91,8 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
     const disclosure = opts.machineReadable ? parseAiDisclosure(c.frontmatter) : null;
     const sectionSources = c.frontmatter.section_sources;
     const license = typeof c.frontmatter.license === "string" ? c.frontmatter.license : opts.defaultLicense;
-    const passages = opts.markPassages?.get(source);
-    const sections = features.read_page || passages
+    const markPassages = c.frontmatter.webmcp_passages === false ? undefined : opts.markPassages?.get(source);
+    const sections = features.read_page || markPassages
       ? webMcpSections(c.body, c.title, c.type, c.frontmatter.section_tags !== undefined).map(section => {
         const tags = opts.topicIds?.(url + "#" + section.id);
         const rawSources = sectionSources && typeof sectionSources === "object"
@@ -91,7 +104,7 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
         }
         return { ...section, body: rewriteLinks(section.body), tags, sources: parsed?.sources };
       }) : [];
-    const passageEntries = passages?.map(({ heading, ...passage }) => {
+    const passageEntries: WebMcpPassage[] | undefined = markPassages?.map(({ heading, ...passage }) => {
       // Mark and Sites use different slug functions. Match the exact heading text
       // when the anchor differs and fall back to the page for ambiguous headings.
       const lastHeading = heading.at(-1);
@@ -99,7 +112,15 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
       const section = sections.find(section => section.id === passage.heading_id && section.title === lastHeading)
         ?? (matches.length === 1 ? matches[0] : undefined);
       return { ...passage, heading, section: section?.id, sources: section?.sources ?? c.sources ?? [] };
-    });
+    }) ?? (c.frontmatter.webmcp_passages === false ? undefined : chunksByConcept.get(entry.id)?.map(chunk => {
+      const section = sections.find(candidate => candidate.id === chunk.heading_slug);
+      const path = chunk.heading_path.split(" / ").filter(Boolean);
+      const heading = path[0] === c.title ? path.slice(1) : path;
+      return {
+        id: `ir-${chunk.chunk_index}`, heading_id: chunk.heading_slug || null, heading,
+        section: section?.id, text: chunk.text, sources: section?.sources ?? c.sources ?? [],
+      };
+    }));
     return {
       url, title: c.title, doc_type: c.type,
       lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: opts.topicIds?.(url) ?? c.tags ?? [],
@@ -135,7 +156,7 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   return {
     schema_version: 1,
     features: {
-      ...(opts.markPassages ? { find_passages: true } : {}),
+      ...(features.read_page || opts.markPassages ? { find_passages: true } : {}),
       read_page: features.read_page, datasets: features.datasets, knowledge_packs: features.knowledge_packs,
     },
     pages: [...pages, ...generatedPages],

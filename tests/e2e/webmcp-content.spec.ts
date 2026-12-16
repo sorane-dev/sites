@@ -46,6 +46,21 @@ test("search to complete page to section preserves dates, sources and heading li
   await expect(page.locator(`[id="${section.section}"]`)).toBeVisible();
 });
 
+test("homepage questions retrieve cited sections from other published pages", async ({ page }) => {
+  await page.goto("/");
+  const { passages } = await invoke(page, "find_passages", { query: "same published sections nested heading", limit: 3 });
+  const passage = passages.find((entry: any) => entry.url.endsWith("/en/webmcp.html#search-contract"));
+  expect(passage?.text).toContain("same published sections");
+  expect(passage?.sources[0].resource).toBe("https://developer.chrome.com/docs/ai/webmcp");
+  const scoped = await invoke(page, "find_passages", { query: "same published sections nested heading", current_page: true });
+  expect(scoped.passages).toEqual([]);
+  const result = await invoke(page, "read_page", { url: passage.url });
+  expect(result.section).toBe("search-contract");
+  expect(result.body).toContain("same published sections");
+  expect(result).not.toHaveProperty("passages");
+  expect(new URL(page.url()).pathname).toMatch(/^\/(index\.html)?$/);
+});
+
 test("new filters share human UI behavior and normalize width and kana", async ({ page }) => {
   await page.goto("/search.html");
   const result = await invoke(page, "search_site", { query: "contractneedle", tags: ["ＷＥＢＭＣＰ", "testing"],
