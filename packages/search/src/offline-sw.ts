@@ -25,14 +25,15 @@ export function buildSearchServiceWorkerSource(
   const paths = [...new Set(opts.precache.map(normalizePrecachePath))].filter(
     Boolean,
   );
-  const cacheName = `sorane-offline-search-${version}`;
   // Paths as site-root relative (no leading ./) for matching.
   return `/* sorane offline search service worker — generated */
-const CACHE = ${JSON.stringify(cacheName)};
+const SCOPE = new URL(self.registration.scope);
+const PREFIX = "sorane-offline-search:" + SCOPE.href + ":";
+const CACHE = PREFIX + ${JSON.stringify(version)};
 const PRECACHE = ${JSON.stringify(paths)};
 
 function toUrl(path) {
-  return new URL(path, self.registration.scope).href;
+  return new URL(path, SCOPE).href;
 }
 
 self.addEventListener("install", (event) => {
@@ -59,7 +60,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("sorane-offline-search-") && k !== CACHE)
+            .filter((k) => k.startsWith(PREFIX) && k !== CACHE)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -70,15 +71,8 @@ self.addEventListener("activate", (event) => {
 function isPrecached(url) {
   try {
     const u = new URL(url);
-    const scope = new URL(self.registration.scope);
-    if (u.origin !== scope.origin) return false;
-    let rel = u.pathname;
-    const base = scope.pathname.replace(/\\/+$/, "") || "";
-    if (base && rel.startsWith(base)) {
-      rel = rel.slice(base.length);
-    }
-    rel = rel.replace(/^\\/+/, "");
-    return PRECACHE.includes(rel);
+    if (u.origin !== SCOPE.origin || !u.pathname.startsWith(SCOPE.pathname)) return false;
+    return PRECACHE.includes(u.pathname.slice(SCOPE.pathname.length));
   } catch {
     return false;
   }
@@ -86,7 +80,9 @@ function isPrecached(url) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || req.headers.has("Authorization") || req.headers.has("Range")) return;
+  const url = new URL(req.url);
+  if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
 
   if (isPrecached(req.url)) {
     event.respondWith(

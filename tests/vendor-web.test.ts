@@ -44,7 +44,8 @@ describe("offline search SW", () => {
       expect(body.includes("assets/search.mjs")).toBe(true);
       expect(body.includes("search-index.json")).toBe(true);
       expect(body.includes("search.html")).toBe(true);
-      expect(body.includes("sorane-offline-search-test")).toBe(true);
+      expect(body.includes('const PREFIX = "sorane-offline-search:" + SCOPE.href + ":"')).toBe(true);
+      expect(body.includes('const CACHE = PREFIX + "test"')).toBe(true);
       const src = buildSearchServiceWorkerSource({
         precache: ["assets/search.mjs"],
         version: "v",
