@@ -22,7 +22,7 @@ export class ContentSource extends WorkerEntrypoint<SoraneBuildEnv> {
     if(filePath !== null && (!safePath(filePath) || !OFFICE_EXT.test(filePath))) return new Response(null,{status:400});
     const row=await this.env.DB.withSession('first-primary').prepare(`SELECT p.created_at,p.commit_id,p.expected_repository_id,p.draft_digest,
       s.artifact_namespace,s.artifact_repository,d.payload,d.digest FROM proposal p JOIN site s ON s.id=p.site_id
-      LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.id=? AND p.site_id=?`).bind(proposalId,siteId)
+      LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.id=? AND p.site_id=? AND NOT EXISTS(SELECT 1 FROM proposal_redaction r WHERE r.proposal_id=p.id)`).bind(proposalId,siteId)
       .first<{created_at:number;commit_id:string;expected_repository_id:string|null;draft_digest:string|null;artifact_namespace:string;artifact_repository:string;payload:string|null;digest:string|null}>();
     if(!row) return new Response(null,{status:404});
     if(row.artifact_namespace!==this.env.ARTIFACTS_NAMESPACE) return new Response(null,{status:503});

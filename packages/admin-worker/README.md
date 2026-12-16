@@ -281,7 +281,7 @@ API; the browser editor prepares this data internally from the selected article.
 
 Admission retains the canonical draft/digest, proposal, audit and durable build
 job in one D1 transaction. Exact retries keep the same operation/revision/base/data;
-change ordering is canonicalized. Draft data cannot be updated or deleted by the
+change ordering is canonicalized. Draft data cannot be changed in place by the
 application. The compact audit binds its digest and submitting human subject.
 Site details expose the digest and a member-only review link, rather than returning
 all draft bodies in the 100-proposal list. Review pages escape original text.
@@ -362,3 +362,14 @@ with its older revision still pointing to the previous resource.
 Migration `0010_resource_registry.sql` backfills the registry from existing
 feed entries and catalogue records. It leaves article IDs, retained manuscripts
 and approval references intact.
+
+### Proposal redaction
+
+A site owner can send `POST /api/sites/{site}/proposals/{proposal}/redact`
+with the standard CSRF header and JSON `{"confirmation":"{proposal}"}`.
+The operation requires a fresh Mikaki session. It records the redaction, removes
+the stored draft and build report, and invalidates preview and Office tickets in
+one D1 transaction. The proposal and approval metadata remain available for audit.
+Publish a replacement before redacting the current publication. Wait for active
+builds to finish first. The [SSG Worker maintenance procedure](../ssg-worker/README.md#build-object-maintenance)
+reclaims unreferenced R2 objects separately.

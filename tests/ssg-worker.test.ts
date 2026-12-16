@@ -542,3 +542,33 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
   });
 
 });
+
+test("maintenance preserves all live blob references and skips young or foreign objects", async () => {
+  const { collectBuildObjects } = await import(new URL("../packages/ssg-worker/src/garbage-collect.ts", import.meta.url).href);
+  const { POLICY } = await import("../packages/ssg-worker/src/manifest.ts");
+  const referenced = "1".repeat(64);
+  const manifest = JSON.stringify({ schema: 1, policy: POLICY, files: [{ digest: referenced }] });
+  const id = createHash("sha256").update(manifest).digest("hex");
+  const clock = Date.now();
+  const orphan = `blobs/${"2".repeat(64)}`;
+  const keys = [
+    { key: `manifests/${id}`, uploaded: new Date(0) },
+    { key: `blobs/${referenced}`, uploaded: new Date(0) },
+    { key: orphan, uploaded: new Date(0) },
+    { key: `blobs/${"3".repeat(64)}`, uploaded: new Date(clock) },
+    { key: "blobs/foreign", uploaded: new Date(0) },
+  ];
+  const deleted: string[] = [];
+  const db = { prepare: () => ({ bind: () => ({
+    first: async () => null, all: async () => ({ results: [{ digest: id }] }),
+  }) }) };
+  const bucket = {
+    get: async () => ({ size: Buffer.byteLength(manifest), text: async () => manifest }),
+    list: async ({ prefix }: { prefix: string }) => ({ objects: keys.filter(({ key }) => key.startsWith(prefix)), truncated: false }),
+    delete: async (objects: string[]) => { deleted.push(...objects); },
+  };
+  assert.deepEqual(await collectBuildObjects(db, bucket, false, clock), { retained: 2, eligible: 1, deleted: 0 });
+  assert.deepEqual(deleted, []);
+  assert.deepEqual(await collectBuildObjects(db, bucket, true, clock), { retained: 2, eligible: 1, deleted: 1 });
+  assert.deepEqual(deleted, [orphan]);
+});

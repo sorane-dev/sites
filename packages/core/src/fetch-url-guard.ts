@@ -1,4 +1,6 @@
 import { lookup } from "node:dns/promises";
+import type { LookupFunction } from "node:net";
+import type { Agent } from "undici";
 
 const MAX_REDIRECTS = 3;
 const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
@@ -135,16 +137,14 @@ export interface AssertFetchUrlOptions {
   readonly allowInsecureHttp?: boolean;
 }
 
-export async function assertFetchUrlAllowed(
-  url: string,
-  opts: AssertFetchUrlOptions = {},
-): Promise<void> {
+function fetchHostname(url: string, opts: AssertFetchUrlOptions): string {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     throw new Error(`invalid fetch URL: ${url}`);
   }
+  if (parsed.username || parsed.password) throw new Error("credentials are not allowed in fetch URLs");
   const allowHttp = opts.allowInsecureHttp === true;
   if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
     throw new Error(`unsupported fetch scheme: ${parsed.protocol}`);
@@ -159,13 +159,33 @@ export async function assertFetchUrlAllowed(
   if (isBlockedIpAddress(hostname)) {
     throw new Error(`blocked fetch address: ${hostname}`);
   }
+  return hostname;
+}
+
+async function publicAddresses(hostname: string) {
   const records = await lookup(hostname, { all: true });
   for (const rec of records) {
     if (isBlockedIpAddress(rec.address)) {
       throw new Error(`blocked fetch address for ${hostname}: ${rec.address}`);
     }
   }
+  return records;
 }
+
+export async function assertFetchUrlAllowed(url: string, opts: AssertFetchUrlOptions = {}): Promise<void> {
+  await publicAddresses(fetchHostname(url, opts));
+}
+
+const lookupConnection: LookupFunction = (hostname, options, callback) => {
+  void publicAddresses(hostname).then((addresses) => {
+    const candidates = options.family ? addresses.filter(record => record.family === options.family) : addresses;
+    const first = candidates[0];
+    if (!first) callback(new Error("No public address for requested address family"), []);
+    else callback(null, options.all ? candidates : first.address, first.family);
+  }, (error: NodeJS.ErrnoException) => callback(error, []));
+};
+
+let dispatcher: Promise<Agent> | undefined;
 
 export interface GuardedFetchOptions {
   readonly fetchFn?: typeof fetch;
@@ -179,18 +199,24 @@ export async function guardedFetch(
   init: RequestInit = {},
   opts: GuardedFetchOptions = {},
 ): Promise<Response> {
-  const fetchFn = opts.fetchFn ?? fetch;
+  const injected = opts.fetchFn && opts.fetchFn !== fetch ? opts.fetchFn : undefined;
+  const timeout = AbortSignal.timeout(15_000);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  const agent = injected ? undefined : await (dispatcher ??= import("undici").then(({ Agent }) =>
+    new Agent({ connect: { lookup: lookupConnection } })));
   const maxRedirects = opts.maxRedirects ?? MAX_REDIRECTS;
   const maxBytes = opts.maxBytes ?? MAX_RESPONSE_BYTES;
   let current = url;
   let startedHttps = new URL(url).protocol === "https:";
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    await assertFetchUrlAllowed(current, {
-      allowInsecureHttp: opts.allowInsecureHttp && !startedHttps,
-    });
-    const response = await fetchFn(current, { ...init, redirect: "manual" });
+    signal.throwIfAborted();
+    const hostname = fetchHostname(current, { allowInsecureHttp: opts.allowInsecureHttp && !startedHttps });
+    if (injected) await publicAddresses(hostname);
+    const request = { ...init, signal, redirect: "manual" as const, dispatcher: agent };
+    const response = await (injected ?? fetch)(current, request);
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
+      await response.body?.cancel();
       if (!location || hop === maxRedirects) {
         throw new Error(`too many redirects fetching ${url}`);
       }
@@ -204,6 +230,7 @@ export async function guardedFetch(
     }
     const length = Number(response.headers.get("content-length") ?? "0");
     if (Number.isFinite(length) && length > maxBytes) {
+      await response.body?.cancel();
       throw new Error(`response too large (${length} bytes) for ${current}`);
     }
     return response;
@@ -224,7 +251,10 @@ export async function readGuardedResponse(
     if (done) break;
     if (!value) continue;
     total += value.byteLength;
-    if (total > maxBytes) throw new Error("response body exceeds size limit");
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("response body exceeds size limit");
+    }
     chunks.push(value);
   }
   return Buffer.concat(chunks.map((c) => Buffer.from(c)));

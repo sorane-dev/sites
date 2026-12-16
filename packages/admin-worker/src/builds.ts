@@ -22,3 +22,20 @@ export async function preview(env: SoraneAdminEnv,session:Session,site:Site,prop
   if (ticket.meta.changes!==1) fail(409,"preview_or_authority_changed");
   return {url:`${env.PUBLIC_ORIGIN}/preview/${proposalId}/${token}/`,expires_at:expiry};
 }
+
+export async function redactProposal(env: SoraneAdminEnv, session: Session, site: Site, proposalId: string) {
+  if (site.role !== "owner") fail(403, "permission_denied");
+  const timestamp = now();
+  const result = await env.DB.withSession("first-primary").prepare(`
+    INSERT INTO proposal_redaction(proposal_id,actor_sub,redacted_at)
+    SELECT p.id,m.sub,? FROM proposal p JOIN site_member m ON m.site_id=p.site_id
+    JOIN rp_session rs ON rs.sub=m.sub AND rs.token_hash=?
+    WHERE p.id=? AND p.site_id=? AND m.sub=? AND m.role='owner'
+    AND min(rs.lease_until,rs.idle_expires_at,rs.parent_expires_at)>?
+    AND NOT EXISTS(SELECT 1 FROM site_publication WHERE proposal_id=p.id)
+    AND NOT EXISTS(SELECT 1 FROM build_job WHERE proposal_id=p.id AND status='building')
+    ON CONFLICT(proposal_id) DO UPDATE SET proposal_id=excluded.proposal_id
+    RETURNING proposal_id
+  `).bind(timestamp, session.token_hash, proposalId, site.id, session.sub, timestamp).first();
+  if (!result) fail(409, "proposal_redaction_unavailable");
+}

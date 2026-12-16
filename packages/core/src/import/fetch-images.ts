@@ -95,12 +95,14 @@ async function downloadImage(
     }
 
     const init = {
+      signal: AbortSignal.timeout(15_000),
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SoraneImport/1.0)' },
     };
     const response = skipFetchGuard
       ? await fetchFn(url, init)
       : await guardedFetch(url, init, { fetchFn });
     if (!response.ok) {
+      await response.body?.cancel();
       throw new Error(`status ${response.status}`);
     }
 
@@ -108,7 +110,10 @@ async function downloadImage(
     let ext: string | null = null;
     if (contentTypeHeader && contentTypeHeader.length > 0) {
       ext = ALLOWED_IMAGE_MIME_EXT[contentTypeHeader] ?? null;
-      if (!ext) throw new Error(`disallowed content-type: ${contentTypeHeader}`);
+      if (!ext) {
+        await response.body?.cancel();
+        throw new Error(`disallowed content-type: ${contentTypeHeader}`);
+      }
     }
 
     const buffer = await readGuardedResponse(response);

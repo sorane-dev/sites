@@ -45,6 +45,7 @@ export async function createOfficeBlobTicket(
        JOIN site_member m ON m.site_id=p.site_id AND m.role IN ('owner','editor')
        JOIN rp_session rs ON rs.sub=m.sub
        WHERE p.id=? AND p.site_id=? AND m.sub=? AND rs.token_hash=?
+       AND NOT EXISTS(SELECT 1 FROM proposal_redaction r WHERE r.proposal_id=p.id)
        AND rs.lease_until>? AND rs.idle_expires_at>? AND rs.parent_expires_at>?`,
     )
     .bind(

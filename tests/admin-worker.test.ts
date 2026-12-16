@@ -85,6 +85,7 @@ test("Mikaki-backed management Worker: real runtime, D1 and authorization bounda
     assert.equal(response.status, 201);
     const result = await response.json() as { state: string; deployed: boolean };
     assert.equal(result.state, "approved"); assert.equal(result.deployed, true);
+    assert.equal((await owner.post(path.replace("/approve", "/redact"), { confirmation: proposal.operationId })).status, 409);
     assert.equal((await publisher.post(path, approval)).status, 200);
     assert.equal((await publisher.post(path, await operation({ commit: COMMIT, candidate }))).status, 409);
     const row = await f.db.prepare("SELECT * FROM publication_approval WHERE proposal_id=?").bind(proposal.operationId).first();
@@ -312,4 +313,32 @@ test("vendored Mikaki authentication stays byte-for-byte pinned to its source", 
   const digest = createHash("sha256").update(readFileSync(new URL("vendor/mikaki/oidc.ts", ROOT))).digest("hex");
   assert.equal(digest, metadata.sha256); assert.deepEqual(metadata.modifications, []);
   assert.match(metadata.commit, /^[0-9a-f]{40}$/);
+});
+
+test("owner redaction discards a private build and its draft while retaining the audit", async (t) => {
+  const f = await fixture(t);
+  await f.seedSite("alpha", { owner: "owner", editor: "editor" });
+  const owner = await f.login("owner");
+  const editor = await f.login("editor");
+  const proposalId = randomUUID();
+  const result = await editor.post("/api/sites/alpha/drafts", {
+    operationId: proposalId, revision: 1, commit: COMMIT, message: "Private draft",
+    repositoryId: "fixture-repo", changes: [{ path: "content/private.md", before: null, text: "Private fixture" }],
+  });
+  assert.equal(result.status, 201);
+  const route = `/api/sites/alpha/proposals/${proposalId}`;
+  const candidate = "b".repeat(64);
+  await f.db.prepare("UPDATE build_job SET status='ready',candidate_digest=?,report=? WHERE proposal_id=?")
+    .bind(candidate, "Draft report", proposalId).run();
+  assert.equal((await owner.post(route + "/preview", {})).status, 201);
+  assert.equal((await editor.post(route + "/redact", { confirmation: proposalId })).status, 403);
+  assert.equal((await owner.post(route + "/redact", { confirmation: proposalId })).status, 200);
+  assert.equal((await owner.post(route + "/redact", { confirmation: proposalId })).status, 200);
+  for (const table of ["proposal_draft", "build_job", "preview_ticket"]) {
+    assert.equal(await f.db.prepare(`SELECT count(*) AS n FROM ${table} WHERE proposal_id=?`).bind(proposalId).first("n"), 0);
+  }
+  assert.equal(await f.db.prepare("SELECT actor_sub FROM proposal_redaction WHERE proposal_id=?").bind(proposalId).first("actor_sub"), "owner");
+  assert.equal(await f.db.prepare("SELECT count(*) AS n FROM admin_operation WHERE id=?").bind(proposalId).first("n"), 1);
+  assert.equal((await owner.get(route + "/draft")).status, 404);
+  assert.equal((await owner.post(route + "/preview", {})).status, 409);
 });

@@ -1,3 +1,5 @@
+import { isDraftFrontmatter } from "./preview-banner.ts";
+import { authoredRouteConflicts } from "./authored-routes.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
@@ -317,6 +319,11 @@ export function validateSiteContent(
   const parsedConcepts = i18nEntries.map((e) =>
     parseConcept("", e.rel, e.source, okfOpts),
   );
+  const routeConflicts = authoredRouteConflicts(parsedConcepts, config, i18n);
+  if (routeConflicts.length) {
+    errorCount += routeConflicts.length;
+    files.push({ file: "sorane.yaml", ok: false, findings: routeConflicts.map(message => findingWithSeverity("error", "redirect", message)) });
+  }
   for (const spec of discoverDirectoryIndexes(parsedConcepts, config, i18n, {
     reservedRelPaths: reservedEntries.map((e) => e.rel),
   })) {
@@ -361,7 +368,7 @@ export function validateSiteContent(
 
   const redirectConfigFindings = [
     ...validateRedirectConfigRules(config.build.redirects, redirectOpts),
-    ...validateRedirectCollisions(parsedConcepts, config, i18n),
+    ...validateRedirectCollisions(parsedConcepts.filter(page => !isDraftFrontmatter(page.concept.frontmatter)), config, i18n),
   ];
   if (redirectConfigFindings.length > 0) {
     const findings: ValidateFinding[] = [];

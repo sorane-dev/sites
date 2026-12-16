@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
@@ -206,4 +207,42 @@ Published article body long enough for search chunking with unique token ZXQRFT.
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test("special draft paths are omitted from clean production output", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sorane-special-draft-"));
+  try {
+    writeSite(dir, DRAFT_MD);
+    writeFileSync(join(dir, "content/index.md"), "---\ntype: index\ntitle: Draft home\ndraft: true\n---\nDraft home body");
+    writeFileSync(join(dir, "content/404.md"), "---\ntype: article\ntitle: Draft 404\ndraft: true\n---\nDraft 404 body");
+    writeFileSync(join(dir, "content/future.md"), "---\ntype: article\ntitle: Draft redirect\ndraft: true\nredirect: /index.html\n---\nDraft redirect");
+    await runBuild({ cwd: dir, config: okfSiteConfig(), clean: true });
+    expect(existsSync(join(dir, "dist/index.html"))).toBe(false);
+    expect(readFileSync(join(dir, "dist/404.html"), "utf8").includes("Draft 404 body")).toBe(false);
+    expect(existsSync(join(dir, "dist/_redirects"))).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI replaces old published files and stages draft output separately", async () => {
+  const { runBuildCmd, previewOutputDir } = await import("../packages/cli/src/build.ts");
+  const dir = mkdtempSync(join(tmpdir(), "sorane-cli-publication-"));
+  try {
+    writeSite(dir, DRAFT_MD.replace("draft: true", "draft: false"));
+    const args = ["--cwd", dir];
+    await runBuildCmd(args);
+    expect(existsSync(join(dir, "dist/draft-post.html"))).toBe(true);
+    writeFileSync(join(dir, "content/draft-post.md"), DRAFT_MD);
+    await runBuildCmd([...args, "--drafts"]);
+    expect(existsSync(join(previewOutputDir(dir), "draft-post.html"))).toBe(true);
+    await runBuildCmd(args);
+    expect(existsSync(join(dir, "dist/draft-post.html"))).toBe(false);
+    const home = readFileSync(join(dir, "dist/index.html"), "utf8");
+    writeFileSync(join(dir, "content/index.md"), "---\ntype: invalid\n---\nMissing title");
+    await assert.rejects(runBuildCmd(args), /validation error/);
+    expect(readFileSync(join(dir, "dist/index.html"), "utf8")).toBe(home);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

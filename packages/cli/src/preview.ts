@@ -1,8 +1,7 @@
 import { startPreviewServer } from "@sorane/core";
-import { runBuildCmd } from "./build.ts";
-import { loadSoraneConfig, parseCwdFlag } from "./config-load.ts";
+import { previewOutputDir, runBuildCmd } from "./build.ts";
+import { parseCwdFlag } from "./config-load.ts";
 import { runWatchCmd } from "./watch.ts";
-import { resolve } from "node:path";
 
 export function parsePortFlag(argv: string[]): number | undefined {
   const i = argv.indexOf("--port");
@@ -21,8 +20,7 @@ export async function runPreviewCmd(argv: string[]): Promise<void> {
   const cwd = parseCwdFlag(argv);
   const port = parsePortFlag(argv) ?? 4321;
   const withWatch = argv.includes("--watch");
-  const config = loadSoraneConfig(cwd);
-  const outDir = resolve(cwd, config.build.out_dir);
+  const outDir = previewOutputDir(cwd);
 
   await runBuildCmd(previewBuildArgv(cwd, true));
 
