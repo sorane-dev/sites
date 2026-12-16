@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-16T02:05:31.281Z |
-| Commit | `29b5672` |
+| Timestamp | 2026-12-16T02:34:38.062Z |
+| Commit | `ed981b1` |
 | Version | `0.6.0` |
-| Packages LOC | 27,769 |
-| Test functions | 692 |
-| Total LOC | 51,761 |
+| Packages LOC | 27,854 |
+| Test functions | 693 |
+| Total LOC | 51,879 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +212 |
-| Test functions | +4 |
-| Total LOC | +314 |
+| Packages LOC | +85 |
+| Test functions | +1 |
+| Total LOC | +118 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 24,491 | 27,769 | +3,278 |
-| Test functions | 664 | 692 | +28 |
-| Total LOC | 46,907 | 51,761 | +4,854 |
+| Packages LOC | 24,491 | 27,854 | +3,363 |
+| Test functions | 664 | 693 | +29 |
+| Total LOC | 46,907 | 51,879 | +4,972 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-07 22:56 | `4ac5583` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-07 23:14 | `04d840f` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-07 23:24 | `14359cc` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-07 23:34 | `759a7f6` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-15 00:15 | `35a9944` | 0.6.0 | 27,557 | 688 | 51,447 | — | — |
 | 2026-12-15 11:06 | `9377610` | 0.6.0 | 27,557 | 688 | 51,447 | — | — |
 | 2026-12-16 02:05 | `29b5672` | 0.6.0 | 27,769 | 692 | 51,761 | — | +212 |
+| 2026-12-16 02:34 | `ed981b1` | 0.6.0 | 27,854 | 693 | 51,879 | — | +85 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 18,475 |
+| `@sorane/core` | 18,560 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,203 |
 | `@sorane/search` | 1,157 |
