@@ -103,6 +103,7 @@ import {
   type SoraneConfig,
 } from "./config.ts";
 import { webMcpGeneratedList, type WebMcpListSection } from "./webmcp-lists.ts";
+import { loadMarkPassages } from "./webmcp-passages.ts";
 import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import { buildSecurityHeadersFile } from "./security-headers.ts";
@@ -2381,9 +2382,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         { sourcePathByConceptId: searchPathById },
       );
       const { searchChunksFromKnowledgeIr } = await import("@sorane/search");
-      const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs
+      const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs || webmcpFeatures.mark_chunks_dir
         ? buildWebMcpContent(searchIr, {
           webmcp, metadataBySource,
+          markPassages: webmcpFeatures.mark_chunks_dir
+            ? loadMarkPassages(cwd, webmcpFeatures.mark_chunks_dir, metadataBySource.keys())
+            : undefined,
           generatedPages: [...topicPages, ...generatedLists], siteLang: config.site.lang,
           topicIds: topics ? href => topics.ids(href) : undefined,
           sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),

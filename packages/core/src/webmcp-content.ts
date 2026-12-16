@@ -1,3 +1,4 @@
+import type { MarkPassage } from "./webmcp-passages.ts";
 import type { WebMcpListItem } from "./webmcp-lists.ts";
 import { parseStructuredHeading, parseTrustFields, type KnowledgeIr, type OkfConcept } from "@sorane/okf";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
@@ -52,6 +53,7 @@ export function webMcpSections(body: string, title: string, type?: string, ancho
 /** Project the shared content IR into opt-in public data, never a DOM scrape. */
 export function buildWebMcpContent(ir: KnowledgeIr, opts: {
   readonly webmcp: SearchConfig["webmcp"];
+  readonly markPassages?: ReadonlyMap<string, readonly MarkPassage[]>;
   readonly topicIds?: (href: string) => readonly string[] | undefined;
   readonly sourceToUrl: (source: string) => string;
   readonly metadataBySource: ReadonlyMap<string, WebMcpPageMetadata>;
@@ -76,28 +78,40 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
     const disclosure = opts.machineReadable ? parseAiDisclosure(c.frontmatter) : null;
     const sectionSources = c.frontmatter.section_sources;
     const license = typeof c.frontmatter.license === "string" ? c.frontmatter.license : opts.defaultLicense;
+    const passages = opts.markPassages?.get(source);
+    const sections = features.read_page || passages
+      ? webMcpSections(c.body, c.title, c.type, c.frontmatter.section_tags !== undefined).map(section => {
+        const tags = opts.topicIds?.(url + "#" + section.id);
+        const rawSources = sectionSources && typeof sectionSources === "object"
+          && Object.hasOwn(sectionSources, section.id)
+          ? (sectionSources as Record<string, unknown>)[section.id] : undefined;
+        const parsed = rawSources === undefined ? undefined : parseTrustFields({ sources: rawSources });
+        if (parsed?.issues.length) {
+          throw new Error(`Invalid section_sources for ${source}#${section.id}: ${parsed.issues[0]!.message}`);
+        }
+        return { ...section, body: rewriteLinks(section.body), tags, sources: parsed?.sources };
+      }) : [];
+    const passageEntries = passages?.map(({ heading, ...passage }) => {
+      // Mark and Sites use different slug functions. Match the exact heading text
+      // when the anchor differs and fall back to the page for ambiguous headings.
+      const lastHeading = heading.at(-1);
+      const matches = sections.filter(section => section.title === lastHeading);
+      const section = sections.find(section => section.id === passage.heading_id && section.title === lastHeading)
+        ?? (matches.length === 1 ? matches[0] : undefined);
+      return { ...passage, heading, section: section?.id, sources: section?.sources ?? c.sources ?? [] };
+    });
     return {
       url, title: c.title, doc_type: c.type,
       lang: metadata?.lang, timestamp: c.timestamp, updated: metadata?.updated, tags: opts.topicIds?.(url) ?? c.tags ?? [],
       ...(features.read_page ? {
         body: entry.pack.body_format === "markdown" ? rewriteLinks(entry.pack.body) : entry.pack.body,
         body_format: entry.pack.body_format,
-        sections: webMcpSections(c.body, c.title, c.type, c.frontmatter.section_tags !== undefined)
-          .map(section => {
-            const tags = opts.topicIds?.(url + "#" + section.id);
-            const rawSources = sectionSources && typeof sectionSources === "object"
-              && Object.hasOwn(sectionSources, section.id)
-              ? (sectionSources as Record<string, unknown>)[section.id] : undefined;
-            const parsed = rawSources === undefined ? undefined : parseTrustFields({ sources: rawSources });
-            if (parsed?.issues.length) {
-              throw new Error(`Invalid section_sources for ${source}#${section.id}: ${parsed.issues[0]!.message}`);
-            }
-            return { ...section, body: rewriteLinks(section.body), tags, sources: parsed?.sources };
-          }),
+        sections,
         sources: c.sources ?? [], verified: c.verified ?? [],
         generated: c.generated, status: c.status, superseded_by: c.superseded_by, stale_after: c.stale_after,
         ...(disclosure ? { ai_disclosure: disclosure } : {}),
       } : {}),
+      ...(passageEntries ? { passages: passageEntries } : {}),
       ...(features.datasets && c.type === "dataset" ? { dataset: {
         description: c.description,
         license: license ? { id: license, url: resolveLicenseUrl(license) } : undefined,
@@ -120,7 +134,10 @@ export function buildWebMcpContent(ir: KnowledgeIr, opts: {
     })) : [];
   return {
     schema_version: 1,
-    features: { read_page: features.read_page, datasets: features.datasets, knowledge_packs: features.knowledge_packs },
+    features: {
+      ...(opts.markPassages ? { find_passages: true } : {}),
+      read_page: features.read_page, datasets: features.datasets, knowledge_packs: features.knowledge_packs,
+    },
     pages: [...pages, ...generatedPages],
     packs: features.knowledge_packs ? opts.packs : [],
   };

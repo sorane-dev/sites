@@ -139,3 +139,36 @@ test("public list extension preserves existing sections and filters unsafe targe
   assert.match(page.body, /Read & learn/);
   assert.throws(() => extendWebMcpLists(manifest, "index.html", [section]), /duplicate/);
 });
+
+test("Mark passages load only for emitted sources and link to the published section", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { loadMarkPassages } = await import("../packages/core/src/webmcp-passages.ts");
+  const temp = mkdtempSync(join(tmpdir(), "sorane-mark-passages-"));
+  try {
+    mkdirSync(join(temp, "rag/en"), { recursive: true });
+    const chunk = {
+      id: "short", heading_id: "different-mark-slug", heading_path: ["Short"],
+      text: "Find the cited passage.", markdown: "ignored raw Markdown",
+      metadata: { policy_ids: ["1-2"], private_custom: "must not leak" },
+    };
+    writeFileSync(join(temp, "rag/en/guide.chunks.json"), JSON.stringify({ chunks: [chunk] }));
+    writeFileSync(join(temp, "rag/draft.chunks.json"), "unpublished malformed input");
+    const markPassages = loadMarkPassages(temp, "rag", opts.metadataBySource.keys());
+    const data = buildWebMcpContent(ir, {
+      ...opts, webmcp: { mark_chunks_dir: "rag" }, markPassages,
+    });
+    assert.equal(data.features.find_passages, true);
+    const { passages, body } = data.pages.find(page => page.url === "en/guide.html")!;
+    assert.equal(body, undefined);
+    assert.equal(passages![0].section, "short");
+    assert.equal(passages![0].sources[0].resource, "https://source.example/page");
+    assert.deepEqual(passages![0].policy_ids, ["1-2"]);
+    assert.doesNotMatch(JSON.stringify(passages), /ignored raw Markdown|must not leak/);
+    assert.match(buildSearchMount("./", { webmcp: { mark_chunks_dir: "rag" } }), /data-webmcp-tools="find_passages"/);
+    assert.throws(() => loadMarkPassages(temp, "rag", ["draft.md"]), /JSON/);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

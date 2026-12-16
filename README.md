@@ -228,6 +228,8 @@ Enable additional tools independently as your site needs them:
 search:
   webmcp:
     read_page: true
+    # Optional: project-relative sorane-render chunk output.
+    mark_chunks_dir: .work/passages
     datasets: true
     knowledge_packs: true
     contact: true
@@ -242,6 +244,10 @@ search:
   use `webMcpListSection` (or `webMcpGeneratedList` for a rendered public list)
   and `extendWebMcpLists` to append lists to existing pages. Use actual published
   anchor IDs and persist the manifest before generating offline assets.
+- `find_passages({query?, current_page?, limit?})`: retrieve passages by
+  keyword, with citations and links to published headings. When `current_page`
+  is true, only the open page is searched. Without a query this returns
+  passages from the open page, prioritizing the active URL fragment.
 - `get_dataset({url})`: distribution links, formats, sizes, checksums, license
   and publisher, without downloading files.
 - `get_knowledge_pack({url?})`: emitted OKFC download links and scope; with a page
@@ -251,6 +257,22 @@ search:
   while editable fields are available, preserves existing text by default and
   leaves submission to the user. The product site's Kototoi integration marks
   its form container; login stays in the normal UI.
+
+With `mark_chunks_dir`, place each public soraneMark RAG export at the
+same relative path as its Markdown page, replacing `.md` with
+`.chunks.json`. For example, for `content/guides/install.md`:
+
+```sh
+mkdir -p .work/passages/guides
+sorane-render --target rag --chunks-json --attach-footnotes --repeat-table-headers \
+  --expand-fences content/guides/install.md > .work/passages/guides/install.chunks.json
+```
+
+Include only content intended for public retrieval in this export. Sites loads
+only files that match emitted, search-eligible pages, publishes only the passage
+text, heading, ID and policy IDs, and takes citations from the published page
+and its `section_sources`. When a heading cannot be uniquely matched, the
+tool links to the page. Preview and draft builds omit WebMCP.
 
 Additional content comes from the same Knowledge IR as search/OKFC, in
 `assets/webmcp-content.json`. Full bodies are included **only** with an explicit
