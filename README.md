@@ -244,10 +244,14 @@ search:
   use `webMcpListSection` (or `webMcpGeneratedList` for a rendered public list)
   and `extendWebMcpLists` to append lists to existing pages. Use actual published
   anchor IDs and persist the manifest before generating offline assets.
-- `find_passages({query?, current_page?, limit?})`: retrieve passages by
-  keyword, with citations and links to published headings. When `current_page`
-  is true, only the open page is searched. Without a query this returns
-  passages from the open page, prioritizing the active URL fragment.
+- `find_passages({query?, current_page?, limit?})`: retrieve cited passages
+  from across the website, including from the homepage. It is enabled by
+  `read_page: true` and uses the same public Knowledge IR as search. When
+  soraneMark chunks are present for a page, they take precedence. Set
+  `current_page: true` only to restrict retrieval to the current page. Without
+  a query it prioritizes the active URL fragment. Set `webmcp_passages: false`
+  on duplicate or navigational pages to omit them from passage retrieval while
+  keeping them readable.
 - `get_dataset({url})`: distribution links, formats, sizes, checksums, license
   and publisher, without downloading files.
 - `get_knowledge_pack({url?})`: emitted OKFC download links and scope; with a page

@@ -16,6 +16,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     write("search.md", "type: article\ntitle: Search\nview: search", "Search");
     write("guide.md", 'type: article\ntitle: Japanese guide\ntimestamp: "2026-10-01"\nupdated: "2026-10-01"', "## Brief\n\n短い本文でも公開対象。");
     write("en/guide.md", 'type: article\ntitle: English guide\nupdated: "2026-10-02"', "## Brief\n\nComplete English guide body.");
+    write("mirror.md", "type: article\ntitle: Mirror\nwebmcp_passages: false", "A readable mirror of the published source content.");
     write("draft.md", "type: article\ntitle: Draft\ndraft: true", "secret-draft-body");
     write("system.md", "type: article\ntitle: System\nisSystem: true", "system-page-body");
     write("404.md", "type: article\ntitle: Not Found", "not-found-body");
@@ -36,6 +37,13 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     assert.doesNotMatch(json, /secret-draft-body|system-page-body|not-found-body|redirect-editor-note/);
     assert.equal(manifest.pages.find((page: any) => page.url === "guide.html").lang, "ja");
     assert.equal(manifest.pages.find((page: any) => page.url === "en/guide.html").lang, "en");
+    const guide = manifest.pages.find((page: any) => page.url === "en/guide.html");
+    assert.equal(manifest.features.find_passages, true);
+    assert.match(guide.passages[0].text, /Complete English guide body/);
+    const mirror = manifest.pages.find((page: any) => page.url === "mirror.html");
+    assert.match(mirror.body, /readable mirror/);
+    assert.equal(mirror.passages, undefined);
+    assert.match(readFileSync(join(dist, "index.html"), "utf8"), /data-webmcp-tools="read_page find_passages/);
     const archive = manifest.pages.find((page: any) => page.url === "archive/2026-10.html");
     assert.ok(archive.items.some((item: any) => item.href === "../guide.html"));
     assert.match(archive.body, /Japanese guide/);
@@ -55,7 +63,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     // Disabling body access while retaining metadata must replace the export too.
     await runBuild({ cwd: dir, config: { ...config, search: { ...config.search, webmcp: { datasets: true } } } });
     const metadataOnly = JSON.parse(readFileSync(manifestPath, "utf8"));
-    assert.ok(metadataOnly.pages.every((page: any) => !("body" in page)));
+    assert.ok(metadataOnly.pages.every((page: any) => !("body" in page) && !("passages" in page)));
     assert.deepEqual(metadataOnly.packs, []);
     write("second-home.md", "type: index\ntitle: Second home", "Conflicting home");
     await assert.rejects(runBuild({ cwd: dir, config }), /Duplicate output URL index\.html/);
