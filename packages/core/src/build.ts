@@ -1,3 +1,4 @@
+import { authoredRouteConflicts } from "./authored-routes.ts";
 import { TopicIndex } from "./topics.ts";
 import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
 import { plainTextFromHtml } from "./plain-text.ts";
@@ -19,6 +20,8 @@ import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 import { resolveBuildOutputs } from "./presets.ts";
 import {
   parseConcept,
+  extract,
+  parseYaml,
   buildBundleEntries,
   buildOkfBundle,
   buildBundleRootIndex,
@@ -333,13 +336,11 @@ function articleSummariesForLocale(
   config: SoraneConfig,
   i18n: I18nContext,
   localeId: string,
-  includeDrafts: boolean,
 ): ArticleListEntry[] {
   return parsed
     .filter(
       (p) =>
         isBlogArticle(p.concept, p.relPath) &&
-        includePageInBuild(p.concept, includeDrafts) &&
         localeIdFromRelPath(p.relPath, i18n) === localeId,
     )
     .map((p) => {
@@ -498,7 +499,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   if (!pwa) removePwaAssets(outDir);
 
   const mdFiles = walkMarkdown(contentDir);
-  const parsed: ParsedConcept[] = [];
+  const validated: ParsedConcept[] = [];
   const reservedFiles: Array<{ rel: string; source: string }> = [];
   let errors = 0;
 
@@ -506,11 +507,14 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     const rel = relative(contentDir, abs);
     const source = readFileSync(abs, "utf8");
     if (isOkfNonConceptReservedFile(rel, source)) {
+      const { frontmatter } = extract(source);
+      if (!includeDrafts && frontmatter && isDraftFrontmatter(parseYaml(frontmatter) as Record<string, unknown> ?? {}))
+        continue;
       reservedFiles.push({ rel: rel.replace(/\\/g, "/"), source });
       continue;
     }
     const p = parseConcept(abs, rel, source, okfOpts);
-    parsed.push(p);
+    validated.push(p);
     if (!p.validation.ok) {
       errors += p.validation.issues.length;
       for (const issue of p.validation.issues) {
@@ -526,8 +530,11 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     throw new Error(`build aborted: ${errors} validation error(s)`);
   }
 
+  const parsed = validated.filter(({ concept }) => includePageInBuild(concept, includeDrafts));
   const baseUrl = config.site.base_url.replace(/\/$/, "");
   const i18n = resolveI18nContext(config.site);
+  const conflicts = authoredRouteConflicts(parsed, config, i18n, includeDrafts);
+  if (conflicts.length) throw new Error(conflicts.join("\n"));
   const translationMap = buildTranslationMap(parsed, config, i18n);
   const siteOrganization = organizationFromSite(config.site);
   const siteLicense = resolveSiteLicense(config.site);
@@ -547,7 +554,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const contentPages = parsed.filter(({ concept, relPath }) =>
     isBuildableContentType(concept.type, concept.profile) &&
     !isSystemPage(concept) && !isNotFoundSource(relPath) &&
-    !isRedirectPage(concept.frontmatter) && includePageInBuild(concept, includeDrafts));
+    !isRedirectPage(concept.frontmatter));
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
   const glossary = collectGlossaryReferences(contentPages.map((source) => ({
     source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
@@ -596,7 +603,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     .filter(
       (p) =>
         isBlogArticle(p.concept, p.relPath) &&
-        includePageInBuild(p.concept, includeDrafts) &&
         localeIdFromRelPath(p.relPath, i18n) === "default",
     )
     .map((p) => {
@@ -1681,7 +1687,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         config,
         i18n,
         localeId,
-        includeDrafts,
       );
       if (localeArticles.length === 0) continue;
 
@@ -2057,7 +2062,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const bundleConcepts = parsed
     .filter(
       (p) =>
-        includePageInBuild(p.concept, includeDrafts) &&
         p.concept.type !== "index" &&
         slugFromRel(p.relPath) !== "index" &&
         !isNotFoundSource(p.relPath),
@@ -2227,7 +2231,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     cwd,
     outDir,
     config: diagramConfig,
-    contentHasMermaid: contentHasMermaidFences(mdFiles),
+    contentHasMermaid: contentHasMermaidFences(parsed.map(page => page.file)),
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
@@ -2355,12 +2359,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   if (searchPageRel || headerSearchEnabled || (webmcpEnabled && searchPackageAvailable)) {
     try {
       const { emitSearchAssets } = await import("@sorane/search");
-      const searchEligible = parsed.filter(
-        (p) =>
-          includePageInBuild(p.concept, includeDrafts) &&
-          !isSystemPage(p.concept) &&
-          !isNotFoundSource(p.relPath),
-      );
+      const emitted = new Set(siteEntries.map(entry => entry.url));
+      const searchEligible = parsed.filter((p) =>
+        !isSystemPage(p.concept) && !isNotFoundSource(p.relPath) && !isRedirectPage(p.concept.frontmatter) &&
+        emitted.has(outHtmlRelForParsed(p, config, i18n)));
       const searchPathById = new Map<string, string>();
       const metadataBySource = new Map<string, { lang: string; updated?: string }>();
       for (const p of searchEligible) {

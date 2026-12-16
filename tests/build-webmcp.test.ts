@@ -19,6 +19,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     write("draft.md", "type: article\ntitle: Draft\ndraft: true", "secret-draft-body");
     write("system.md", "type: article\ntitle: System\nisSystem: true", "system-page-body");
     write("404.md", "type: article\ntitle: Not Found", "not-found-body");
+    write("redirect.md", "type: article\ntitle: Redirect\nredirect: /guide.html", "redirect-editor-note");
     const config = mergeConfig({
       site: { title: "T", description: "D", base_url: "https://example.test", lang: "ja",
         i18n: { locales: { en: { lang: "en", path_prefix: "en" } } } },
@@ -32,7 +33,7 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     const manifestPath = join(dist, "assets/webmcp-content.json");
     const json = readFileSync(manifestPath, "utf8");
     const manifest = JSON.parse(json);
-    assert.doesNotMatch(json, /secret-draft-body|system-page-body|not-found-body/);
+    assert.doesNotMatch(json, /secret-draft-body|system-page-body|not-found-body|redirect-editor-note/);
     assert.equal(manifest.pages.find((page: any) => page.url === "guide.html").lang, "ja");
     assert.equal(manifest.pages.find((page: any) => page.url === "en/guide.html").lang, "en");
     const archive = manifest.pages.find((page: any) => page.url === "archive/2026-10.html");
@@ -56,6 +57,8 @@ test("built WebMCP export shares publication gates, supports duplicate locale sl
     const metadataOnly = JSON.parse(readFileSync(manifestPath, "utf8"));
     assert.ok(metadataOnly.pages.every((page: any) => !("body" in page)));
     assert.deepEqual(metadataOnly.packs, []);
+    write("second-home.md", "type: index\ntitle: Second home", "Conflicting home");
+    await assert.rejects(runBuild({ cwd: dir, config }), /Duplicate output URL index\.html/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

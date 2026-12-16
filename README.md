@@ -84,6 +84,8 @@ npx @sorane/cli index [--cwd <dir>] [--index <path>] [--force] [--yes]
 npx @sorane/cli search <query> [--cwd <dir>] [--type article] [--tag <slug>] [--json] [--yes]
 ```
 
+The CLI builds a fresh output tree and replaces `build.out_dir` after a successful build. Put files that should be copied into the site's static source directory. `--clean` remains accepted for existing scripts. `preview` and builds with `--drafts` or `--preview` use `.sorane/preview` inside the project.
+
 Site projects keep content in a separate directory and configure the build with `sorane.yaml`.
 
 ### Presets
