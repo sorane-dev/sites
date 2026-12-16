@@ -12,10 +12,13 @@ export function copySearchScript(outRoot: string, repoRoot?: string): boolean {
   if (!existsSync(src)) return false;
   const webmcp = join(root, "packages/search/assets/webmcp.mjs");
   if (!existsSync(webmcp)) return false;
+  const webmcpCss = join(root, "packages/search/assets/webmcp.css");
+  if (!existsSync(webmcpCss)) return false;
   const destDir = join(outRoot, "assets");
   mkdirSync(destDir, { recursive: true });
   copyFileSync(src, join(destDir, "search.mjs"));
   copyFileSync(webmcp, join(destDir, "webmcp.mjs"));
+  copyFileSync(webmcpCss, join(destDir, "webmcp.css"));
   return true;
 }
 

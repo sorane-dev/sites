@@ -38,6 +38,8 @@ export interface WebMcpConfig {
   readonly knowledge_packs?: boolean;
   /** 明示的にマークしたフォームの入力補助。送信は行わない。 */
   readonly contact?: boolean;
+  /** WebMCP対応ブラウザでステータスバッジとデバッグパネルを表示する（既定 true）。 */
+  readonly indicator?: boolean;
 }
 
 export interface SearchConfig {
@@ -57,6 +59,7 @@ export function resolveWebMcpConfig(raw: SearchConfig["webmcp"]) {
     datasets: features.datasets === true,
     knowledge_packs: features.knowledge_packs === true,
     contact: features.contact === true,
+    ...(features.indicator === false ? { indicator: false } : {}),
   };
 }
 

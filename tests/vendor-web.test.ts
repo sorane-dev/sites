@@ -21,6 +21,8 @@ describe("vendor-web", () => {
     try {
       expect(copySearchScript(tmp, repoRoot)).toBe(true);
       expect(existsSync(join(tmp, "assets", "search.mjs"))).toBe(true);
+      expect(existsSync(join(tmp, "assets", "webmcp.mjs"))).toBe(true);
+      expect(existsSync(join(tmp, "assets", "webmcp.css"))).toBe(true);
       const copied = readFileSync(join(tmp, "assets", "search.mjs"), "utf8");
       expect(copied).toBe(readSearchScript(repoRoot));
     } finally {
