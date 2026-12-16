@@ -487,5 +487,5 @@ if (toolRoot && typeof document.modelContext?.registerTool === "function") {
       return { query, type, source, ...filters, ...match };
     },
   });
-  registerContentTools(toolRoot);
+  registerContentTools(toolRoot, { tokenizeQuery, normalizeText });
 }

@@ -779,6 +779,7 @@ function webMcpAttributes(rootPrefix: string, raw: SearchConfig["webmcp"]): stri
   if (!webmcp.enabled) return "";
   const tools = [
     webmcp.read_page && "read_page",
+    webmcp.mark_chunks_dir && "find_passages",
     webmcp.datasets && "get_dataset",
     webmcp.knowledge_packs && "get_knowledge_pack",
   ].filter(Boolean).join(" ");

@@ -32,6 +32,8 @@ export interface BlogBuildConfig {
 export interface WebMcpConfig {
   /** 本文と目次を別の公開 JSON に含める（既定 false）。 */
   readonly read_page?: boolean;
+  /** Project-relative directory of sorane-render .chunks.json files. */
+  readonly mark_chunks_dir?: string;
   readonly datasets?: boolean;
   readonly knowledge_packs?: boolean;
   /** 明示的にマークしたフォームの入力補助。送信は行わない。 */
@@ -51,6 +53,7 @@ export function resolveWebMcpConfig(raw: SearchConfig["webmcp"]) {
   return {
     enabled,
     read_page: features.read_page === true,
+    ...(features.mark_chunks_dir !== undefined ? { mark_chunks_dir: features.mark_chunks_dir } : {}),
     datasets: features.datasets === true,
     knowledge_packs: features.knowledge_packs === true,
     contact: features.contact === true,
