@@ -57,8 +57,22 @@ Symlinks, submodules, `.git` paths, traversal and hash mismatches fail closed.
 Transient Artifacts/R2 errors retry; deterministic input failures stop. A failed
 proposal can be retried by submitting a new proposal with a new operation ID.
 Missed Queue sends and expired build claims are recovered by the admin's cron
-outbox, currently every ten minutes. There is no R2 garbage collector yet;
-unreferenced partial/old builds remain private and can accumulate storage.
+outbox, currently every ten minutes.
+
+### Build object maintenance
+
+Use a dedicated R2 bucket for this D1 database. Add a temporary cron trigger to the
+build Worker with `BUILD_GC_MODE=report` to count collectible objects. The collector
+verifies all live manifests, retains the blobs referenced by published, approved,
+ready and active preview candidates, and considers only recognized build keys at
+least seven days old. A run handles at most 500 candidate objects.
+
+For deletion, pause Cloudflare Queue delivery and drain old build invocations
+before changing `BUILD_GC_MODE` to `delete`. Keep delivery paused and keep other
+writers to the same bucket stopped for the entire maintenance window. Check the
+`build_object_collection` log, remove the temporary trigger and variable, then
+resume delivery. Retained audit rows are kept in D1. Redacting a proposal does not
+remove copies in Artifacts, backups or external exports.
 
 ## Verify
 

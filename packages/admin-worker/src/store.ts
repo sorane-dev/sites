@@ -54,7 +54,7 @@ export async function siteDetails(env: SoraneAdminEnv, site: Site) {
     "SELECT sub,role FROM site_member WHERE site_id=? ORDER BY sub",
   ).bind(site.id).all<{ sub: string; role: Role }>()).results : [];
   const proposals = (await db.prepare(
-    "SELECT p.*,o.actor_kind AS source,d.digest AS draft_digest,a.approved_by,a.approved_at,b.status AS build_status,b.candidate_digest,b.engine_id,b.error AS build_error,b.file_count,b.total_bytes,b.report AS validation_report FROM proposal p JOIN admin_operation o ON o.id=p.id LEFT JOIN publication_approval a ON a.proposal_id=p.id LEFT JOIN build_job b ON b.proposal_id=p.id LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.site_id=? ORDER BY p.created_at DESC,p.id LIMIT 100",
+    "SELECT p.*,o.actor_kind AS source,d.digest AS draft_digest,a.approved_by,a.approved_at,b.status AS build_status,b.candidate_digest,b.engine_id,b.error AS build_error,b.file_count,b.total_bytes,b.report AS validation_report FROM proposal p JOIN admin_operation o ON o.id=p.id LEFT JOIN publication_approval a ON a.proposal_id=p.id LEFT JOIN build_job b ON b.proposal_id=p.id LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.site_id=? AND NOT EXISTS(SELECT 1 FROM proposal_redaction r WHERE r.proposal_id=p.id) ORDER BY p.created_at DESC,p.id LIMIT 100",
   ).bind(site.id).all<Proposal>()).results;
   const publication = await db.prepare("SELECT * FROM site_publication WHERE site_id=?").bind(site.id).first();
   return { site, members, proposals, publication };

@@ -1,8 +1,10 @@
+import { collectBuildObjects } from "./garbage-collect.ts";
 import { readSource } from "./artifacts.ts";
 import { buildSource, ENGINE_ID } from "./build.ts";
 import { admitPush } from "./push.ts";
 import { contentDraft, draftDigest } from './draft-input.ts';
 export { ContentSource } from './source-reader.ts';
+type MaintenanceEnv = SoraneBuildEnv & { BUILD_GC_MODE?: "report" | "delete" };
 const now = () => Math.floor(Date.now()/1000);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const reasons = new Set(["artifacts_requires_sha1_commit","repository_identity_mismatch","commit_not_found","source_depth_limit",
@@ -26,7 +28,17 @@ function reportJson(report: Awaited<ReturnType<typeof buildSource>>["report"]): 
 
 export default {
   fetch(): Response { return new Response("Not found",{status:404}); },
+  async scheduled(_event, env) {
+    const mode = (env as MaintenanceEnv).BUILD_GC_MODE;
+    if (mode !== "report" && mode !== "delete") return;
+    const result = await collectBuildObjects(env.DB.withSession("first-primary"), env.BUILDS, mode === "delete");
+    console.log(JSON.stringify({ event: "build_object_collection", ...result }));
+  },
   async queue(batch: MessageBatch<unknown>, env: SoraneBuildEnv): Promise<void> {
+    if ((env as MaintenanceEnv).BUILD_GC_MODE === "delete") {
+      batch.retryAll({ delaySeconds: 60 });
+      return;
+    }
     const origin = new URL(env.PUBLIC_ORIGIN);
     if (origin.origin !== env.PUBLIC_ORIGIN || origin.protocol !== "https:") throw new Error("invalid_public_origin");
     if (batch.queue !== env.BUILD_QUEUE_NAME) throw new Error('unexpected_build_queue');

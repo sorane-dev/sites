@@ -5,7 +5,7 @@ import {
 } from "../vendor/mikaki/oidc.ts";
 import { errors } from "jose";
 import { ROLES, can, checkInstance, getSite, listSites, siteDetails, mutate, type Action, type Role } from "./store.ts";
-import { enqueueBuilds, preview } from "./builds.ts";
+import { enqueueBuilds, preview, redactProposal } from "./builds.ts";
 import { contentDraft, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
@@ -471,6 +471,13 @@ export default {
         return page(env,'原稿変更案',`<p>基準コミット：<code>${escape(row.commit_id)}</code></p><p>この変更案は基準コミットに重ねてビルドされます。プレビューを確認してから公開してください。</p>${draft.changes.map(change=>`<section><h2>${escape(change.path)}</h2><p>${change.before===null?'新規作成':(change.text===null&&change.base64===undefined)?'削除':'置換'}</p>${change.base64!==undefined?`<p>Office バイナリ文書（Base64 ${change.base64.length} 文字）</p>`:change.text===null?'':`<pre>${escape(change.text)}</pre>`}</section>`).join('')}<p><a href="/sites/${site.id}">管理画面に戻る</a></p>`);
       }
       if (!api || request.method !== "POST") fail(404, "not_found");
+      const redaction = /^\/proposals\/([0-9a-f-]+)\/redact$/.exec(tail);
+      if (redaction && UUID.test(redaction[1])) {
+        const value = await body(request, env);
+        if (Object.keys(value).length !== 1 || value.confirmation !== redaction[1]) fail(400, "invalid_confirmation");
+        await redactProposal(env, await requireSession(request, env, true), site, redaction[1]);
+        return json(env, { proposal_id: redaction[1], redacted: true });
+      }
       const previewRoute = /^\/proposals\/([0-9a-f-]+)\/preview$/.exec(tail);
       if (previewRoute && UUID.test(previewRoute[1])) {
         if (Object.keys(await body(request,env)).length) fail(400,"unknown_field");
