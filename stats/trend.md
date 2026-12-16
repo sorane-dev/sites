@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-16T02:34:38.062Z |
-| Commit | `ed981b1` |
+| Timestamp | 2026-12-16T03:12:46.006Z |
+| Commit | `1be3044` |
 | Version | `0.6.0` |
-| Packages LOC | 27,854 |
+| Packages LOC | 27,875 |
 | Test functions | 693 |
-| Total LOC | 51,879 |
+| Total LOC | 51,932 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +85 |
-| Test functions | +1 |
-| Total LOC | +118 |
+| Packages LOC | +21 |
+| Test functions | — |
+| Total LOC | +53 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 24,491 | 27,854 | +3,363 |
+| Packages LOC | 24,491 | 27,875 | +3,384 |
 | Test functions | 664 | 693 | +29 |
-| Total LOC | 46,907 | 51,879 | +4,972 |
+| Total LOC | 46,907 | 51,932 | +5,025 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-07 23:14 | `04d840f` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-07 23:24 | `14359cc` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-07 23:34 | `759a7f6` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-08 00:46 | `8a200b6` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-15 11:06 | `9377610` | 0.6.0 | 27,557 | 688 | 51,447 | — | — |
 | 2026-12-16 02:05 | `29b5672` | 0.6.0 | 27,769 | 692 | 51,761 | — | +212 |
 | 2026-12-16 02:34 | `ed981b1` | 0.6.0 | 27,854 | 693 | 51,879 | — | +85 |
+| 2026-12-16 03:12 | `1be3044` | 0.6.0 | 27,875 | 693 | 51,932 | — | +21 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 18,560 |
+| `@sorane/core` | 18,581 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,203 |
 | `@sorane/search` | 1,157 |
