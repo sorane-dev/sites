@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-17T23:15:21.981Z |
-| Commit | `20d35d8` |
+| Timestamp | 2026-12-17T23:18:46.328Z |
+| Commit | `baa1940` |
 | Version | `0.6.0` |
-| Packages LOC | 27,937 |
-| Test functions | 698 |
-| Total LOC | 52,811 |
+| Packages LOC | 27,938 |
+| Test functions | 700 |
+| Total LOC | 52,882 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | — |
-| Test functions | — |
-| Total LOC | — |
+| Packages LOC | +1 |
+| Test functions | +2 |
+| Total LOC | +71 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 24,491 | 27,937 | +3,446 |
-| Test functions | 664 | 698 | +34 |
-| Total LOC | 46,907 | 52,811 | +5,904 |
+| Packages LOC | 24,491 | 27,938 | +3,447 |
+| Test functions | 664 | 700 | +36 |
+| Total LOC | 46,907 | 52,882 | +5,975 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-08 04:02 | `9fba93d` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-08 04:16 | `806f508` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-08 04:33 | `55a0e0d` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-08 04:40 | `1fa6770` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-17 06:40 | `396a519` | 0.6.0 | 27,937 | 698 | 52,811 | — | +50 |
 | 2026-12-17 07:02 | `e98a5aa` | 0.6.0 | 27,937 | 698 | 52,811 | — | — |
 | 2026-12-17 23:15 | `20d35d8` | 0.6.0 | 27,937 | 698 | 52,811 | — | — |
+| 2026-12-17 23:18 | `baa1940` | 0.6.0 | 27,938 | 700 | 52,882 | — | +1 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 18,628 |
+| `@sorane/core` | 18,629 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,203 |
 | `@sorane/search` | 1,172 |
