@@ -848,10 +848,10 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
       inputSchema: {
         type: "object", additionalProperties: false,
         properties: {
-          query: { type: "string", minLength: 1, maxLength: 256 },
+          query: { type: "string", minLength: 1, maxLength: 256, description: "Keywords to search for across passages." },
           current_page: { type: "boolean", description: "Restrict search to the page currently open in the browser." },
           url: { ...urlSchema, description: "Restrict search to one published page URL." },
-          limit: { type: "integer", minimum: 1, maximum: 10, default: 5 },
+          limit: { type: "integer", minimum: 1, maximum: 10, default: 5, description: "Maximum number of passages to return (1-10, default 5)." },
           offset: { type: "integer", minimum: 0, default: 0, description: "Pagination offset from next_offset." },
         },
       },
@@ -1069,12 +1069,11 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
         properties: {
           query: { type: "string", minLength: 1, maxLength: 256, description: "Optional title or URL filter." },
           doc_type: { type: "string", minLength: 1, maxLength: 64, description: "Optional document type filter (e.g. article, reference, dataset, faq)." },
-          offset: { type: "integer", minimum: 0, default: 0 },
-          limit: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+          offset: { type: "integer", minimum: 0, default: 0, description: "Pagination offset from next_offset." },
+          limit: { type: "integer", minimum: 1, maximum: 100, default: 25, description: "Maximum number of pages to return (1-100, default 25)." },
         },
       },
       execute: async (input = {}, { signal } = {}) => {
-        objectInput(input, ["url", "section", "toc_only", "offset", "max_chars"]);
         objectInput(input, ["query", "doc_type", "offset", "limit"]);
         const query = input.query === undefined ? "" : textInput(input.query, "query", 256);
         const docType = input.doc_type === undefined ? "" : textInput(input.doc_type, "doc_type", 64);
@@ -1226,7 +1225,7 @@ function registerContactTool(ja) {
         fields: { type: "object", properties: Object.fromEntries(fields.map((field) => [field.name,
           { type: "string", maxLength: limit(field), description: field.labels?.[0]?.textContent?.trim() || field.name }])),
           minProperties: 1, additionalProperties: false },
-        overwrite: { type: "boolean", default: false },
+        overwrite: { type: "boolean", default: false, description: "Allow replacing existing non-empty field values (default false)." },
       }, required: ["fields"], additionalProperties: false },
       execute: async (input, { signal } = {}) => {
         signal?.throwIfAborted();
