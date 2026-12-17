@@ -787,7 +787,8 @@ function webMcpAttributes(rootPrefix: string, raw: SearchConfig["webmcp"]): stri
     ? ` data-webmcp-content="${escapeHtml(rootPrefix + "assets/webmcp-content.json")}" data-webmcp-tools="${tools}"`
     : "";
   const contact = webmcp.contact ? ' data-webmcp-contact-enabled="true"' : "";
-  return ' data-webmcp="true"' + content + contact;
+  const indicator = webmcp.indicator === false ? ' data-webmcp-indicator="false"' : "";
+  return ' data-webmcp="true"' + content + contact + indicator;
 }
 
 export function buildSearchMount(

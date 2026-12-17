@@ -18,7 +18,7 @@ const MANIFEST = "manifest.webmanifest";
 const REGISTER = "assets/pwa-register.mjs";
 const OFFLINE = "assets/pwa-offline.html";
 const SW_MARKER = "/* sorane PWA service worker — generated */";
-const SEARCH_FILES = ["assets/search.mjs", "assets/webmcp.mjs", "assets/search-index.json", "assets/webmcp-content.json"];
+const SEARCH_FILES = ["assets/search.mjs", "assets/webmcp.mjs", "assets/webmcp.css", "assets/search-index.json", "assets/webmcp-content.json"];
 
 function filePath(path: unknown): string {
   if (typeof path !== "string" || /[\\:#?%\u0000-\u0020]/u.test(path) ||

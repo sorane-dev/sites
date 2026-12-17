@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deriveWebIndexFromChunks } from "./derive-web-index.ts";
 import type { WebExportChunk } from "./web-export.ts";
@@ -18,7 +18,7 @@ export interface EmitSearchAssetsOptions {
   readonly webmcpContent?: unknown;
   readonly navigationPages?: NonNullable<Parameters<typeof deriveWebIndexFromChunks>[3]>["navigationPages"];
   readonly repoRoot?: string;
-  readonly bundledScripts?: { readonly search: string; readonly webmcp: string };
+  readonly bundledScripts?: { readonly search: string; readonly webmcp: string; readonly webmcpCss?: string };
   /** Search HTML page path relative to outDir (for offline navigation fallback). */
   readonly searchPageRel?: string;
   /** Emit root `sw.js` for offline FTS (default true). */
@@ -54,6 +54,9 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
   if (scripts) {
     writeFileSync(join(assetsDir, "search.mjs"), scripts.search, "utf8");
     writeFileSync(join(assetsDir, "webmcp.mjs"), scripts.webmcp, "utf8");
+    if (scripts.webmcpCss !== undefined) {
+      writeFileSync(join(assetsDir, "webmcp.css"), scripts.webmcpCss, "utf8");
+    }
   }
   const okScript = scripts !== undefined || copySearchScript(opts.outDir, opts.repoRoot);
   if (opts.webmcpContent) {
@@ -69,7 +72,9 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
 
   let serviceWorker = false;
   if (opts.offlineServiceWorker !== false && okScript) {
-    const precache = ["assets/search.mjs", "assets/webmcp.mjs", "assets/search-index.json"];
+    const precache = ["assets/search.mjs", "assets/webmcp.mjs"];
+    if (existsSync(join(opts.outDir, "assets/webmcp.css"))) precache.push("assets/webmcp.css");
+    precache.push("assets/search-index.json");
     if (opts.webmcpContent) precache.push("assets/webmcp-content.json");
     if (opts.searchPageRel) {
       precache.push(opts.searchPageRel.replace(/\\/g, "/").replace(/^\//, ""));

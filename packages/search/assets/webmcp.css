@@ -1,0 +1,449 @@
+:host {
+  --bg: #ffffff;
+  --surface: #f5f7fb;
+  --border: #d0d7e2;
+  --text: #111827;
+  --muted: #4b5563;
+  --accent: #0017c1;
+  --accent-fg: #ffffff;
+  --ok: #15803d;
+  --ok-bg: #dcfce7;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --err: #b91c1c;
+  --err-bg: #fee2e2;
+  --off: #6b7280;
+  --off-bg: #e5e7eb;
+  --code-bg: #f3f4f6;
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  all: initial;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --bg: #111827;
+    --surface: #1f2937;
+    --border: #374151;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #60a5fa;
+    --accent-fg: #0b1220;
+    --ok: #4ade80;
+    --ok-bg: #052e16;
+    --warn: #fbbf24;
+    --warn-bg: #451a03;
+    --err: #f87171;
+    --err-bg: #450a0a;
+    --off: #9ca3af;
+    --off-bg: #374151;
+    --code-bg: #0f172a;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media print {
+  :host {
+    display: none !important;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.wmcp-root {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+  max-width: calc(100vw - 2rem);
+}
+
+.wmcp-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.wmcp-badge:hover {
+  border-color: var(--accent);
+}
+
+.wmcp-badge:focus-visible,
+.wmcp-btn:focus-visible,
+.wmcp-tab:focus-visible,
+.wmcp-close:focus-visible,
+.wmcp-select:focus-visible,
+.wmcp-textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wmcp-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: var(--off);
+  flex: none;
+}
+
+.wmcp-dot--ok {
+  background: var(--ok);
+}
+
+.wmcp-dot--busy {
+  background: var(--accent);
+  animation: wmcp-pulse 0.9s ease-in-out infinite;
+}
+
+.wmcp-dot--warn {
+  background: var(--warn);
+}
+
+.wmcp-dot--err {
+  background: var(--err);
+}
+
+.wmcp-dot--off {
+  background: var(--off);
+}
+
+@keyframes wmcp-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wmcp-dot--busy {
+    animation: none;
+  }
+  .wmcp-badge {
+    transition: none;
+  }
+}
+
+.wmcp-panel {
+  pointer-events: auto;
+  width: min(29rem, calc(100vw - 2rem));
+  max-height: min(76vh, 42rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.wmcp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.wmcp-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.wmcp-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wmcp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--off-bg);
+  color: var(--off);
+  white-space: nowrap;
+}
+
+.wmcp-pill--ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.wmcp-pill--warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.wmcp-pill--err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.wmcp-close {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 0.35rem;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+}
+
+.wmcp-close:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.wmcp-env {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wmcp-cap {
+  padding: 0.08rem 0.38rem;
+  border-radius: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.wmcp-cap--yes {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.wmcp-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.4rem 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.wmcp-tab {
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  border-radius: 0.35rem 0.35rem 0 0;
+}
+
+.wmcp-tab[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: var(--bg);
+}
+
+.wmcp-body {
+  padding: 0.75rem 0.85rem;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.wmcp-pane,
+.wmcp-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.wmcp-card {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wmcp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.wmcp-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.wmcp-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.wmcp-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.wmcp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.wmcp-hint {
+  font-size: 11px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.wmcp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.wmcp-btn {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0.28rem 0.65rem;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.wmcp-btn:hover {
+  border-color: var(--accent);
+}
+
+.wmcp-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.wmcp-details summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.wmcp-pre {
+  margin: 0.35rem 0 0;
+  padding: 0.5rem;
+  border-radius: 0.35rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.wmcp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.wmcp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wmcp-select,
+.wmcp-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.wmcp-textarea {
+  min-height: 6.5rem;
+  resize: vertical;
+}
+
+.wmcp-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wmcp-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}

@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "./_expect.ts";
 import { normalizeConcept, packOkfc } from "../packages/okf/src/index.ts";
+import { emitSearchAssets } from "../packages/search/src/emit-search-assets.ts";
 
 const CLI = new URL("../packages/cli/bin/sorane.mjs", import.meta.url).pathname;
 const MINIMAL = join(import.meta.dirname, "../examples/minimal");
@@ -129,6 +130,58 @@ describe("sorane search via site.okfc (U4)", () => {
       expect(search.stderr).toContain("okfc");
       const results = JSON.parse(search.stdout) as { backend: string }[];
       expect(results[0]?.backend).toBe("okfc");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("emitSearchAssets は webmcp.css のコピー・バンドル・SW precache を行う", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-emit-assets-"));
+    try {
+      const repoRoot = join(import.meta.dirname, "..");
+      const copied = emitSearchAssets({
+        outDir: join(dir, "copied"),
+        chunks: [{
+          source: "guide.md",
+          chunkIndex: 0,
+          text: "Search asset emission check",
+          headingPath: "Intro",
+          headingSlug: "intro",
+          docType: "article",
+          title: "Guide",
+          timestamp: "2026-10-01T00:00:00Z",
+          tags: "test",
+        }],
+        sourceToUrl: (source) => source.replace(/\.md$/, ".html"),
+        repoRoot,
+      });
+      expect(copied.serviceWorker).toBe(true);
+      expect(existsSync(join(dir, "copied/assets/webmcp.css"))).toBe(true);
+      expect(readFileSync(join(dir, "copied/sw.js"), "utf8")).toContain("assets/webmcp.css");
+
+      mkdirSync(join(dir, "bundled"), { recursive: true });
+      writeFileSync(join(dir, "bundled/search.html"), "<!doctype html>", "utf8");
+      const bundled = emitSearchAssets({
+        outDir: join(dir, "bundled"),
+        chunks: [{
+          source: "guide.md",
+          chunkIndex: 0,
+          text: "Bundled asset emission check",
+          headingPath: "Intro",
+          headingSlug: "intro",
+          docType: "article",
+          title: "Guide",
+          timestamp: "2026-10-01T00:00:00Z",
+          tags: "test",
+        }],
+        sourceToUrl: (source) => source.replace(/\.md$/, ".html"),
+        webmcpContent: { schema_version: 1, features: { read_page: true }, pages: [], packs: [] },
+        searchPageRel: "/search.html",
+        bundledScripts: { search: "/* s */", webmcp: "/* w */", webmcpCss: "/* css */" },
+      });
+      expect(bundled.serviceWorker).toBe(true);
+      expect(readFileSync(join(dir, "bundled/assets/webmcp.css"), "utf8")).toBe("/* css */");
+      expect(readFileSync(join(dir, "bundled/sw.js"), "utf8")).toContain("assets/webmcp.css");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -7,11 +7,14 @@ import { buildSearchMount } from "../packages/core/src/ssg.ts";
 
 test("WebMCP feature opt-ins preserve boolean search-only configuration", () => {
   assert.deepEqual(resolveWebMcpConfig(true), { enabled: true, read_page: false, datasets: false, knowledge_packs: false, contact: false });
+  assert.equal(resolveWebMcpConfig({ indicator: false }).indicator, false);
   for (const raw of [false, undefined, null]) assert.equal(resolveWebMcpConfig(raw as any).enabled, false);
   const mount = buildSearchMount("../", { webmcp: { read_page: true, contact: true } });
   assert.match(mount, /data-webmcp-content="\.\.\/assets\/webmcp-content.json"/);
   assert.match(mount, /data-webmcp-tools="read_page find_passages"/);
   assert.match(mount, /data-webmcp-contact-enabled="true"/);
+  assert.doesNotMatch(mount, /data-webmcp-indicator=/);
+  assert.match(buildSearchMount("../", { webmcp: { indicator: false } }), /data-webmcp-indicator="false"/);
   assert.doesNotMatch(buildSearchMount("./", { webmcp: true }), /data-webmcp-content|data-webmcp-tools/);
 });
 

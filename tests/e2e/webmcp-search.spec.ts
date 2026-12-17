@@ -69,7 +69,7 @@ test.describe("native WebMCP search", () => {
         schema: typeof tool.inputSchema === "string" ? JSON.parse(tool.inputSchema) : tool.inputSchema,
       }));
     });
-    expect(tools.map((tool) => tool.name).sort()).toEqual(["find_passages", "get_dataset", "get_knowledge_pack", "read_page", "search_site"]);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["find_passages", "get_dataset", "get_knowledge_pack", "list_pages", "read_page", "search_site"]);
     expect(tools.every((tool) => tool.annotations.readOnlyHint && tool.annotations.untrustedContentHint)).toBe(true);
     const search = tools.find((tool) => tool.name === "search_site")!;
     expect(search.schema.required ?? []).toEqual([]);
