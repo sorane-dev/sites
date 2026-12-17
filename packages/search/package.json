@@ -17,7 +17,11 @@
     "scripts"
   ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./assets/ai-answer.mjs": "./assets/ai-answer.mjs",
+    "./assets/search.mjs": "./assets/search.mjs",
+    "./assets/webmcp.css": "./assets/webmcp.css",
+    "./assets/webmcp.mjs": "./assets/webmcp.mjs"
   },
   "engines": {
     "node": ">=23.6"
