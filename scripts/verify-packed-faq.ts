@@ -28,6 +28,24 @@ try {
   });
   npm(["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], fixture);
 
+  execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import { existsSync, realpathSync } from "node:fs";
+    import { join } from "node:path";
+    import { fileURLToPath } from "node:url";
+
+    const expectedDir = realpathSync(join(process.cwd(), "node_modules/@sorane/search/assets"));
+    for (const file of ["webmcp.mjs", "ai-answer.mjs", "search.mjs", "webmcp.css"]) {
+      const resolved = realpathSync(fileURLToPath(import.meta.resolve(\`@sorane/search/assets/\${file}\`)));
+      assert.equal(existsSync(resolved), true, \`missing asset: \${resolved}\`);
+      assert.ok(resolved.startsWith(expectedDir), \`expected \${resolved} inside \${expectedDir}\`);
+    }
+    const webmcp = await import("@sorane/search/assets/webmcp.mjs");
+    assert.equal(typeof webmcp.registerSearchTool, "function");
+    const aiAnswer = await import("@sorane/search/assets/ai-answer.mjs");
+    assert.equal(typeof aiAnswer.setupAiAnswer, "function");
+  `], { cwd: fixture, encoding: "utf8" });
+
   const cliPath = join(fixture, "node_modules/@sorane/cli/bin/sorane.mjs");
   const cli = (...args: string[]) => execFileSync(process.execPath, [cliPath, ...args], { cwd: fixture, encoding: "utf8" });
   const output = (path: string) => readFileSync(join(fixture, "dist", path), "utf8");

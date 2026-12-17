@@ -76,6 +76,7 @@ export {
   resolveWebMcpConfig,
   resolveAiAnswerConfig,
   resolveOkfcBuildConfig,
+  type MergeConfigInput,
   type SoraneConfig,
   type SiteFooterConfig,
   type SearchConfig,

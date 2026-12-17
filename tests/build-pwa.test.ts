@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,18 @@ import { runBuild } from "../packages/core/src/build.ts";
 import { mergeConfig } from "../packages/core/src/config.ts";
 import { emitPwaAssets } from "../packages/core/src/pwa.ts";
 
+function minimalPng(size: number): Buffer {
+  const buf = Buffer.alloc(33);
+  Buffer.from("89504e470d0a1a0a", "hex").copy(buf, 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write("IHDR", 12, "ascii");
+  buf.writeUInt32BE(size, 16);
+  buf.writeUInt32BE(size, 20);
+  buf[24] = 8;
+  buf[25] = 2;
+  return buf;
+}
+
 test("PWA builds include subdirectory-safe markup and version the final offline files", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "sorane-pwa-"));
   try {
@@ -15,8 +27,7 @@ test("PWA builds include subdirectory-safe markup and version the final offline 
     mkdirSync(join(cwd, "content/nested"), { recursive: true });
     mkdirSync(join(cwd, "static"));
     for (const size of [192, 512]) {
-      copyFileSync(join(import.meta.dirname, "../faq/static", "faq-icon-" + size + ".png"),
-        join(cwd, "static", "icon-" + size + ".png"));
+      writeFileSync(join(cwd, "static", `icon-${size}.png`), minimalPng(size));
     }
     writeFileSync(join(cwd, "content/index.md"), "---\ntype: index\ntitle: Test site\n---\n\nHome");
     writeFileSync(join(cwd, "content/nested/page.md"), "---\ntype: article\ntitle: Guide\n---\n\nPortal migration guide");
