@@ -14,11 +14,16 @@ export async function admitPush(value:unknown,env:SoraneBuildEnv):Promise<string
   const timestamp=Date.parse(metadata.eventTimestamp);
   const target=sources.find(s=>s.repository===source.repoName&&s.ref===payload.ref&&s.accountId===metadata.accountId&&s.subscriptionId===metadata.eventSubscriptionId);
   if(!target||!Number.isFinite(timestamp)||timestamp<target.enabledAt*1000||timestamp>Date.now()+300000)return null;
-  using repo=await env.ARTIFACTS.get(target.repository);
-  const info=await repo.info();
-  if(info.id!==target.repositoryId||info.name!==target.repository)throw new Error('repository_identity_mismatch');
-  const commit=await repo.readCommit(payload.after);
-  if(!commit||commit.hash!==payload.after)return null;
+  const repo = await env.ARTIFACTS.get(target.repository);
+  let commit: ArtifactsCommitMetadata | null;
+  try {
+    const info = await repo.info();
+    if (info.id !== target.repositoryId || info.name !== target.repository) throw new Error('repository_identity_mismatch');
+    commit = await repo.readCommit(payload.after);
+  } finally {
+    repo[Symbol.dispose]?.();
+  }
+  if (!commit || commit.hash !== payload.after) return null;
   const actor=`artifacts:${target.subscriptionId}`, now=Math.floor(Date.now()/1000);
   const input=JSON.stringify({site:target.site,namespace:env.ARTIFACTS_NAMESPACE,repository:target.repository,repositoryId:target.repositoryId,ref:target.ref,commit:payload.after});
   const hex=createHash('sha256').update('sorane-artifacts-push-v1\0'+input).digest('hex').slice(0,32);
