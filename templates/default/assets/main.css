@@ -423,6 +423,93 @@ article td {
   font-size: 0.85em;
 }
 
+.search-ai {
+  margin: 0.85rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 0.35rem;
+  background: var(--surface-subtle, #f8fafc);
+}
+
+.search-ai[hidden] {
+  display: none;
+}
+
+.search-ai-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+
+.search-ai-badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink, #111);
+}
+
+.search-ai-status {
+  font-size: 0.8rem;
+  color: var(--muted, #555);
+  margin-right: auto;
+}
+
+.search-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.search-ai-btn {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 0.25rem;
+  background: #fff;
+  color: var(--ink, #111);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.search-ai-btn--primary {
+  border-color: var(--link, #164a8a);
+  color: var(--link, #164a8a);
+  font-weight: 600;
+}
+
+.search-ai-body {
+  margin: 0.65rem 0 0;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  font-size: 0.95rem;
+}
+
+.search-ai-body:empty {
+  display: none;
+}
+
+.search-ai-expanded {
+  margin: 0.45rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted, #555);
+}
+
+.search-ai-sources {
+  margin: 0.6rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+}
+
+.search-ai-sources:empty {
+  display: none;
+}
+
+.search-ai-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted, #555);
+}
+
 .site-footer-info nav {
   display: flex;
   flex-wrap: wrap;

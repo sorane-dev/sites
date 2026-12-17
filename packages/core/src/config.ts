@@ -42,11 +42,33 @@ export interface WebMcpConfig {
   readonly indicator?: boolean;
 }
 
+export interface AiAnswerConfig {
+  /** ブラウザ内蔵 Web Prompt API (LanguageModel) で検索結果から回答を要約する（既定 false）。 */
+  readonly enabled?: boolean;
+  /** 根拠として渡す最大検索件数（既定 5、1〜10）。 */
+  readonly max_sources?: number;
+  /** ヒット不足時のクエリキーワード拡張（LanguageModel JSON 抽出）を有効にする（既定 true）。 */
+  readonly query_expansion?: boolean;
+}
+
 export interface SearchConfig {
   /** FTS インデックスの出力先（既定: .sorane/index.db） */
   readonly index?: string;
   /** 対応ブラウザに search_site ツールを公開（既定: false）。 */
   readonly webmcp?: boolean | WebMcpConfig;
+  /** ブラウザ内蔵 Web Prompt API で検索結果を要約回答する（既定: false）。 */
+  readonly ai_answer?: boolean | AiAnswerConfig;
+}
+
+export function resolveAiAnswerConfig(raw: SearchConfig["ai_answer"]) {
+  const obj = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const enabled = raw === true || (raw !== null && typeof raw === "object" && !Array.isArray(raw) && obj.enabled !== false);
+  const rawMax = obj.max_sources;
+  const max_sources = typeof rawMax === "number" && Number.isInteger(rawMax)
+    ? Math.max(1, Math.min(10, rawMax))
+    : 5;
+  const query_expansion = obj.query_expansion !== false;
+  return { enabled, max_sources, query_expansion };
 }
 
 export function resolveWebMcpConfig(raw: SearchConfig["webmcp"]) {

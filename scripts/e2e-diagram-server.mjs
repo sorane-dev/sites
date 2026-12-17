@@ -20,6 +20,7 @@ const outDir = join(root, "dist");
 
 await buildE2eFixture(root, outDir);
 await buildE2eFixture(join(root, "disabled-site"), join(outDir, "disabled"), { webmcp: false });
+await buildE2eFixture(join(root, "ai-answer-site"), join(outDir, "ai-answer"), { aiAnswer: true });
 await buildE2eFixture(join(root, "subsite"), join(outDir, "subsite"), { snippetOnly: true });
 await buildE2eFixture(join(root, "extended-site"), join(outDir, "extended"), { snippetOnly: true, extended: true });
 await buildE2eFixture(join(root, "native-site"), join(outDir, "native"), {

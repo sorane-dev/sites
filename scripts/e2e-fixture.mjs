@@ -11,7 +11,7 @@ const TINY_PNG = Buffer.from(
 
 /** Playwright 用の最小サイトをビルドする。 */
 export async function buildE2eFixture(root, outDir, { webmcp = true, snippetOnly = false, extended = !snippetOnly,
-  nativeContact = false, baseUrl = "https://e2e.example.test" } = {}) {
+  nativeContact = false, baseUrl = "https://e2e.example.test", aiAnswer = false } = {}) {
   const contentDir = join(root, "content");
   const staticDir = join(root, "static");
   mkdirSync(contentDir, { recursive: true });
@@ -193,8 +193,11 @@ Search the E2E fixture for Welcome and Mermaid keywords.
         outputs: { okfc: true },
         okfc: { units: [{ id: "guides", title: "English guides", match: { dirs: ["en"] } }] },
       },
-      search: { index: ".sorane/index.db", webmcp: webmcp && extended
-        ? { read_page: true, datasets: true, knowledge_packs: true, contact: true } : webmcp },
+      search: {
+        index: ".sorane/index.db",
+        webmcp: webmcp && extended ? { read_page: true, datasets: true, knowledge_packs: true, contact: true } : webmcp,
+        ...(aiAnswer ? { ai_answer: true } : {}),
+      },
     }),
     clean: true,
   });

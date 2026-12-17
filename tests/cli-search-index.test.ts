@@ -157,7 +157,9 @@ describe("sorane search via site.okfc (U4)", () => {
       });
       expect(copied.serviceWorker).toBe(true);
       expect(existsSync(join(dir, "copied/assets/webmcp.css"))).toBe(true);
+      expect(existsSync(join(dir, "copied/assets/ai-answer.mjs"))).toBe(true);
       expect(readFileSync(join(dir, "copied/sw.js"), "utf8")).toContain("assets/webmcp.css");
+      expect(readFileSync(join(dir, "copied/sw.js"), "utf8")).toContain("assets/ai-answer.mjs");
 
       mkdirSync(join(dir, "bundled"), { recursive: true });
       writeFileSync(join(dir, "bundled/search.html"), "<!doctype html>", "utf8");
@@ -177,11 +179,13 @@ describe("sorane search via site.okfc (U4)", () => {
         sourceToUrl: (source) => source.replace(/\.md$/, ".html"),
         webmcpContent: { schema_version: 1, features: { read_page: true }, pages: [], packs: [] },
         searchPageRel: "/search.html",
-        bundledScripts: { search: "/* s */", webmcp: "/* w */", webmcpCss: "/* css */" },
+        bundledScripts: { search: "/* s */", webmcp: "/* w */", webmcpCss: "/* css */", aiAnswer: "/* ai */" },
       });
       expect(bundled.serviceWorker).toBe(true);
       expect(readFileSync(join(dir, "bundled/assets/webmcp.css"), "utf8")).toBe("/* css */");
+      expect(readFileSync(join(dir, "bundled/assets/ai-answer.mjs"), "utf8")).toBe("/* ai */");
       expect(readFileSync(join(dir, "bundled/sw.js"), "utf8")).toContain("assets/webmcp.css");
+      expect(readFileSync(join(dir, "bundled/sw.js"), "utf8")).toContain("assets/ai-answer.mjs");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -460,6 +460,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     : undefined;
   const pwa = previewMode || includeDrafts ? undefined : config.build.pwa;
   const webmcp = previewMode || includeDrafts ? false : config.search.webmcp;
+  const aiAnswer = previewMode || includeDrafts ? false : config.search.ai_answer;
   const webmcpFeatures = resolveWebMcpConfig(webmcp);
   const webmcpEnabled = webmcpFeatures.enabled;
   const generatedLists: { outRel: string; title: string; lang: string; toolSections: WebMcpListSection[] }[] = [];
@@ -992,6 +993,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
           lang: pageLang,
           webmcp,
+          aiAnswer,
           okfcHref: buildOutputs.okfc ? "okf/site.okfc" : undefined,
         }) +
         (searchIntro
