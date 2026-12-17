@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+### Added
+
+- **Installable PWA static sites & theme-independent WebMCP** — static PWA manifest/service worker generation, `list_pages` / `read_page` tools, WebMCP status badge & debug inspector, and native Playwright WebMCP E2E coverage.
+- **Native `soraneMark` fences & site features** — `sorane-render` integration, shared topics, glossary linkability, site operator contact, and Google Analytics support.
+- **Opt-in Web Prompt API on-device AI answer** — `@sorane/search/assets/ai-answer.mjs` summarizes grounded search results in browsers with `LanguageModel`.
+- **Public package exports** — exported `MergeConfigInput` from `@sorane/core` and `./assets/{ai-answer.mjs,search.mjs,webmcp.css,webmcp.mjs}` from `@sorane/search`.
+
+## [0.6.0] - 2026-12-13
+
 ### Added
 
 - **Design systems shared with soraneDocs** — `design_system` loads project-local `DesignSystems/<name>/tokens.yaml` and applies colors, typography and spacing in a versioned stylesheet.
