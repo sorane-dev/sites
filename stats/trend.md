@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-17T23:23:09.274Z |
-| Commit | `97190b0` |
+| Timestamp | 2026-12-17T23:52:38.670Z |
+| Commit | `84c27cb` |
 | Version | `0.7.0` |
-| Packages LOC | 27,938 |
+| Packages LOC | 27,947 |
 | Test functions | 700 |
-| Total LOC | 52,882 |
+| Total LOC | 52,891 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | — |
+| Packages LOC | +9 |
 | Test functions | — |
-| Total LOC | — |
+| Total LOC | +9 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 24,491 | 27,938 | +3,447 |
+| Packages LOC | 24,491 | 27,947 | +3,456 |
 | Test functions | 664 | 700 | +36 |
-| Total LOC | 46,907 | 52,882 | +5,975 |
+| Total LOC | 46,907 | 52,891 | +5,984 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-08 04:33 | `55a0e0d` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-08 04:40 | `1fa6770` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-09 01:55 | `57aa643` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-09 07:39 | `5a3701e` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
@@ -63,6 +62,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-17 23:15 | `20d35d8` | 0.6.0 | 27,937 | 698 | 52,811 | — | — |
 | 2026-12-17 23:18 | `baa1940` | 0.6.0 | 27,938 | 700 | 52,882 | — | +1 |
 | 2026-12-17 23:23 | `97190b0` | 0.7.0 | 27,938 | 700 | 52,882 | — | — |
+| 2026-12-17 23:52 | `84c27cb` | 0.7.0 | 27,947 | 700 | 52,891 | — | +9 |
 
 ## Workspace LOC (latest)
 
@@ -73,7 +73,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | `@sorane/admin-worker` | 2,203 |
 | `@sorane/search` | 1,172 |
 | `@sorane/cli` | 1,054 |
-| `@sorane/ssg-worker` | 768 |
+| `@sorane/ssg-worker` | 777 |
 | `@sorane/public-worker` | 397 |
 | `@sorane/font` | 347 |
 
