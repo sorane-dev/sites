@@ -18,7 +18,7 @@ export interface EmitSearchAssetsOptions {
   readonly webmcpContent?: unknown;
   readonly navigationPages?: NonNullable<Parameters<typeof deriveWebIndexFromChunks>[3]>["navigationPages"];
   readonly repoRoot?: string;
-  readonly bundledScripts?: { readonly search: string; readonly webmcp: string; readonly webmcpCss?: string };
+  readonly bundledScripts?: { readonly search: string; readonly webmcp: string; readonly webmcpCss?: string; readonly aiAnswer?: string };
   /** Search HTML page path relative to outDir (for offline navigation fallback). */
   readonly searchPageRel?: string;
   /** Emit root `sw.js` for offline FTS (default true). */
@@ -57,6 +57,9 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
     if (scripts.webmcpCss !== undefined) {
       writeFileSync(join(assetsDir, "webmcp.css"), scripts.webmcpCss, "utf8");
     }
+    if (scripts.aiAnswer !== undefined) {
+      writeFileSync(join(assetsDir, "ai-answer.mjs"), scripts.aiAnswer, "utf8");
+    }
   }
   const okScript = scripts !== undefined || copySearchScript(opts.outDir, opts.repoRoot);
   if (opts.webmcpContent) {
@@ -74,6 +77,7 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
   if (opts.offlineServiceWorker !== false && okScript) {
     const precache = ["assets/search.mjs", "assets/webmcp.mjs"];
     if (existsSync(join(opts.outDir, "assets/webmcp.css"))) precache.push("assets/webmcp.css");
+    if (existsSync(join(opts.outDir, "assets/ai-answer.mjs"))) precache.push("assets/ai-answer.mjs");
     precache.push("assets/search-index.json");
     if (opts.webmcpContent) precache.push("assets/webmcp-content.json");
     if (opts.searchPageRel) {

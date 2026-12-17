@@ -292,6 +292,10 @@ function setup(root) {
   const labels = labelsFor(root.getAttribute("data-lang"));
   if (!form || !input || !indexUrl || !resultsEl) return;
   let active = null;
+  let searchGeneration = 0;
+  let cachedContent = null;
+  const contentUrl = root.getAttribute("data-webmcp-content");
+  const aiEnabled = root.getAttribute("data-ai-answer") === "true" && !root.classList.contains("search--header");
 
   const setStatus = (msg) => {
     if (!status) return;
@@ -307,6 +311,46 @@ function setup(root) {
     }
     return index;
   }
+
+  async function enrichSources(selected, signal) {
+    if (!contentUrl) return selected;
+    if (!cachedContent) {
+      const res = await fetch(contentUrl, { signal });
+      signal?.throwIfAborted();
+      if (res.ok) cachedContent = await res.json();
+    }
+    if (!cachedContent || !Array.isArray(cachedContent.pages)) return selected;
+    const siteUrl = new URL("../", new URL(indexUrl, document.baseURI));
+    const byPath = new Map(cachedContent.pages.map((page) => [new URL(page.url, siteUrl).pathname, page]));
+    return selected.map((item) => {
+      try {
+        const u = new URL(item.url, siteUrl);
+        const page = byPath.get(u.pathname);
+        if (!page) return item;
+        let hash = "";
+        try { hash = u.hash ? decodeURIComponent(u.hash.slice(1)) : ""; } catch { hash = ""; }
+        const sec = hash && Array.isArray(page.sections) ? page.sections.find((s) => s.id === hash) : null;
+        const richer = sec?.body || page.body;
+        if (typeof richer === "string" && richer.length > (item.snippet?.length || 0)) {
+          return { ...item, text: richer.slice(0, 900) };
+        }
+      } catch {
+        /* keep original snippet */
+      }
+      return item;
+    });
+  }
+
+  const aiPromise = aiEnabled
+    ? import("./ai-answer.mjs")
+        .then((mod) => mod.setupAiAnswer(root, {
+          lang: root.getAttribute("data-lang") || "ja",
+          maxSources: Number(root.getAttribute("data-ai-max-sources")) || 5,
+          queryExpansion: root.getAttribute("data-ai-query-expansion") !== "false",
+          enrichSources,
+        }))
+        .catch(() => null)
+    : null;
 
   function render(results, type, source, extra) {
     resultsEl.replaceChildren();
@@ -394,11 +438,15 @@ function setup(root) {
   }
 
   function run(query) {
+    searchGeneration += 1;
+    const myGen = searchGeneration;
+    aiPromise?.then((ai) => ai?.cancel());
     const trimmed = query.trim();
     if (!trimmed) {
       active?.abort();
       active = null;
       root.removeAttribute("aria-busy");
+      aiPromise?.then((ai) => ai?.clear());
       showEmptyState(resultsEl, root, labels.emptyQuery);
       setStatus(labels.emptyQuery);
       return;
@@ -415,6 +463,27 @@ function setup(root) {
       return;
     }
     search(request)
+      .then((match) => {
+        if (!aiPromise || myGen !== searchGeneration) return;
+        const filters = {
+          tags: request.tags,
+          lang: request.lang,
+          updated_after: request.updated_after,
+          updated_before: request.updated_before,
+        };
+        aiPromise.then((ai) => {
+          if (!ai || myGen !== searchGeneration) return;
+          ai.onSearch({
+            query: request.query,
+            results: match.results,
+            runSearch: async (expandedQuery, sig) => {
+              const idx = await loadIndex(sig);
+              const extra = await backend.findResults(idx, expandedQuery, request.type, request.source, 5, filters, 0, false, sig);
+              return extra.results;
+            },
+          });
+        });
+      })
       .catch(() => {});
   }
 

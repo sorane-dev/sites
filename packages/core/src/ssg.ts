@@ -13,7 +13,7 @@ import {
   type AssociatedMediaItem,
 } from "./associated-media.ts";
 import type { DiagramsConfig, SearchConfig } from "./config.ts";
-import { resolveWebMcpConfig } from "./config.ts";
+import { resolveAiAnswerConfig, resolveWebMcpConfig } from "./config.ts";
 import {
   renderBodySection,
   renderBodySectionForConfig,
@@ -791,6 +791,14 @@ function webMcpAttributes(rootPrefix: string, raw: SearchConfig["webmcp"]): stri
   return ' data-webmcp="true"' + content + contact + indicator;
 }
 
+function aiAnswerAttributes(raw: SearchConfig["ai_answer"]): string {
+  const ai = resolveAiAnswerConfig(raw);
+  if (!ai.enabled) return "";
+  const max = ai.max_sources !== 5 ? ` data-ai-max-sources="${ai.max_sources}"` : "";
+  const expand = !ai.query_expansion ? ' data-ai-query-expansion="false"' : "";
+  return ' data-ai-answer="true"' + max + expand;
+}
+
 export function buildSearchMount(
   rootPrefix: string,
   opts: {
@@ -798,6 +806,8 @@ export function buildSearchMount(
     readonly lang?: string;
     /** Register the browser's native WebMCP search_site tool (opt-in). */
     readonly webmcp?: SearchConfig["webmcp"];
+    /** Enable opt-in on-device Q&A via Web Prompt API (page variant only). */
+    readonly aiAnswer?: SearchConfig["ai_answer"];
     /**
      * Site-relative OKFC path for download (e.g. `okf/site.okfc`).
      * Shown on page variant only (B: agent / CLI offline pack).
@@ -812,7 +822,9 @@ export function buildSearchMount(
   const facetOpts = searchFacetOptionsHtml(lang);
   const sourceFacetOpts = searchSourceFacetOptionsHtml(lang);
   const indexUrl = `${rootPrefix}assets/search-index.json`;
-  const searchAttrs = ' data-mode="fts"' + webMcpAttributes(rootPrefix, opts.webmcp);
+  const aiEnabled = variant === "page" && resolveAiAnswerConfig(opts.aiAnswer).enabled;
+  const searchAttrs = ' data-mode="fts"' + webMcpAttributes(rootPrefix, opts.webmcp) +
+    (variant === "page" ? aiAnswerAttributes(opts.aiAnswer) : "");
   const searchClass = variant === "header" ? "search search--header" : "search";
   const form =
     variant === "header"
@@ -866,10 +878,15 @@ export function buildSearchMount(
       `<aside class="search-tools" data-search-tools>` + parts.join("") + `</aside>`;
   }
 
+  const aiPanel = aiEnabled
+    ? `<section class="search-ai" data-search-ai hidden aria-live="polite" aria-atomic="false"></section>`
+    : "";
+
   return (
 `<div class="${searchClass}" data-search data-index="${escapeHtml(indexUrl)}"${searchAttrs}${langAttr} role="search">` +
     `${form}` +
     `${status}` +
+    `${aiPanel}` +
     `<ol class="search-results" data-search-results role="list" aria-live="polite" aria-relevant="additions"></ol>` +
     `${tools}` +
     `</div>\n`

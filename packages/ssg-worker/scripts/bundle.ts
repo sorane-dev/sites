@@ -53,6 +53,7 @@ export async function bundleWorker(entry = join(workerRoot, "src/worker.ts")) {
           search: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/search.mjs"),"utf8"))},
           webmcp: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/webmcp.mjs"),"utf8"))},
           webmcpCss: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/webmcp.css"),"utf8"))},
+          aiAnswer: ${JSON.stringify(readFileSync(join(root,"packages/search/assets/ai-answer.mjs"),"utf8"))},
         };
         export function emitSearchAssets(options) {
           return emit({...options,bundledScripts,offlineServiceWorker:false});
