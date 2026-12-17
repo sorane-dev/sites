@@ -281,3 +281,44 @@ test.describe("offline content", () => {
     expect((await invoke(page, "get_knowledge_pack", { url: "en/webmcp.html" })).count).toBe(2);
   });
 });
+
+test("supports browsing current page, TOC preview, incremental pagination, and Japanese spacing normalization", async ({ page }) => {
+  await page.goto("/en/webmcp.html");
+
+  const listed = await invoke(page, "list_pages", {});
+  expect(listed.current_page.url).toContain("/en/webmcp.html");
+  expect(listed.current_page.toc_preview.map((item: any) => item.id)).toEqual(["search-contract", "more-examples"]);
+  expect(listed.current_page.toc_preview.every((item: any) => typeof item.chars === "number" && item.chars > 0)).toBe(true);
+  expect(listed.pages.some((entry: any) => entry.is_current && entry.url.endsWith("/en/webmcp.html"))).toBe(true);
+
+  const tocOnly = await invoke(page, "read_page", { toc_only: true });
+  expect(tocOnly.body).toBeUndefined();
+  expect(tocOnly.body_length).toBeGreaterThan(100);
+  expect(tocOnly.toc.every((entry: any) => typeof entry.chars === "number")).toBe(true);
+
+  const currentFull = await invoke(page, "read_page", {});
+  expect(currentFull.body).toContain("Search contract");
+  expect(currentFull.body).toContain("More examples");
+
+  const chunk1 = await invoke(page, "read_page", { max_chars: 100, offset: 0 });
+  expect(chunk1.truncated).toBe(true);
+  expect(chunk1.next_offset).toBeGreaterThan(0);
+  const chunk2 = await invoke(page, "read_page", { max_chars: 500, offset: chunk1.next_offset });
+  expect(chunk2.truncated).toBe(false);
+  expect(chunk2.next_offset).toBeNull();
+  expect(chunk1.body + chunk2.body).toContain("More examples");
+
+  const p1 = await invoke(page, "find_passages", { url: "/en/webmcp.html", query: "contractneedle", limit: 1, offset: 0 });
+  expect(p1.total).toBeGreaterThanOrEqual(2);
+  expect(p1.next_offset).toBe(1);
+  expect(p1.passages).toHaveLength(1);
+  const p2 = await invoke(page, "find_passages", { url: "/en/webmcp.html", query: "contractneedle", limit: 1, offset: 1 });
+  expect(p2.passages).toHaveLength(1);
+  expect(p2.passages[0].id).not.toBe(p1.passages[0].id);
+
+  // Japanese katakana compound + width + spacing normalization
+  const kanaHit = await invoke(page, "find_passages", { query: "データセット カタログ" });
+  expect(kanaHit.passages.some((item: any) => item.url.includes("kana.html"))).toBe(true);
+  const widthHit = await invoke(page, "find_passages", { query: "全角WebMCP" });
+  expect(widthHit.passages.some((item: any) => item.url.includes("kana.html"))).toBe(true);
+});

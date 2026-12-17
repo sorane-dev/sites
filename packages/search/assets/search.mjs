@@ -42,19 +42,53 @@ function labelsFor(lang) {
   return lang && lang.startsWith("ja") ? LABELS.ja : LABELS.en;
 }
 
-function tokenizeQuery(query) {
-  const normalized = normalizeText(query);
-  const terms = normalized.split(/[\s、。・，．:：;；!！?？()（）「」『』【】\[\]]+/).filter(Boolean);
-  const words = typeof Intl.Segmenter === "function"
-    ? [...new Intl.Segmenter("ja", { granularity: "word" }).segment(normalized)]
-      .filter((word) => word.isWordLike && word.segment.length >= 2).map((word) => word.segment)
-    : [];
-  return [...new Set([...terms, ...words])];
-}
+const JA_STOP = new Set([
+  "の", "に", "を", "は", "が", "で", "と", "て", "も", "や", "か", "へ",
+  "から", "まで", "より", "など", "こと", "もの", "ため", "ある", "いる", "する", "れる", "られる",
+]);
 
 function normalizeText(text) {
   return String(text).normalize("NFKC").toLowerCase()
     .replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
+}
+
+function compactText(text) {
+  return normalizeText(text).replace(/[\s・･‐‑–—()（）「」『』【】\[\].,、。:：;；/／]+/g, "");
+}
+
+function tokenizeQuery(query) {
+  const nfkc = String(query).normalize("NFKC").trim();
+  const out = new Set();
+  const rawChunks = nfkc.split(/[\s、。・，．:：;；!！?？()（）「」『』【】\[\]]+/).filter(Boolean);
+  for (const chunk of rawChunks) {
+    const norm = normalizeText(chunk);
+    if (norm && !JA_STOP.has(norm)) out.add(norm);
+    for (const m of chunk.matchAll(/[0-9a-zA-Z]+-[0-9a-zA-Z]+/g)) {
+      out.add(normalizeText(m[0]));
+    }
+    const katakanaSpans = [...chunk.matchAll(/[ァ-ヶー]{3,}/g)].map((m) => ({
+      start: m.index,
+      end: m.index + m[0].length,
+      text: m[0],
+    }));
+    for (const span of katakanaSpans) {
+      out.add(normalizeText(span.text));
+    }
+    if (typeof Intl.Segmenter === "function") {
+      const pureHiragana = /^[ぁ-ゖー]{4,}$/.test(chunk);
+      for (const seg of new Intl.Segmenter("ja", { granularity: "word" }).segment(chunk)) {
+        if (!seg.isWordLike) continue;
+        const insideKatakana = katakanaSpans.some(
+          (s) => seg.index >= s.start && seg.index + seg.segment.length <= s.end && seg.segment.length < s.text.length,
+        );
+        if (insideKatakana && seg.segment.length < 3) continue;
+        if (pureHiragana && seg.segment.length <= 2) continue;
+        const normSeg = normalizeText(seg.segment);
+        if (normSeg.length >= 2 && !JA_STOP.has(normSeg)) out.add(normSeg);
+      }
+    }
+  }
+  return [...out];
 }
 
 const AI_SOURCE_CODES = [
@@ -110,19 +144,31 @@ function ftsSearch(index, query, type, source, filters = {}, faqRanks) {
       if (rank !== undefined) hits.push({ index: i, score: faqRanks.size - rank, chunk });
       continue;
     }
-    const hay = normalizeText([
+    const rawHay = [
       chunk.text || chunk.snippet || "",
       chunk.title || "",
       chunk.heading_path || "",
       chunk.tags || "",
-    ]
-      .join(" "));
+    ].join(" ");
+    const hay = normalizeText(rawHay);
+    const hayCompact = compactText(rawHay);
+    const titleNorm = normalizeText(chunk.title || "");
+    const titleCompact = compactText(chunk.title || "");
+    const headingNorm = normalizeText(chunk.heading_path || "");
+    const headingCompact = compactText(chunk.heading_path || "");
     let score = 0;
+    let matched = 0;
     for (const term of terms) {
-      const needle = term;
-      if (hay.includes(needle)) score += 1;
-      if (normalizeText(chunk.title || "").includes(needle)) score += 2;
-      if (normalizeText(chunk.heading_path || "").includes(needle)) score += 1;
+      const tc = compactText(term);
+      const inHay = hay.includes(term) || (tc.length >= 2 && hayCompact.includes(tc));
+      if (!inHay) continue;
+      matched += 1;
+      score += 1;
+      if (titleNorm.includes(term) || (tc.length >= 2 && titleCompact.includes(tc))) score += 2;
+      if (headingNorm.includes(term) || (tc.length >= 2 && headingCompact.includes(tc))) score += 1;
+    }
+    if (!browsing && matched > 0) {
+      score *= 0.35 + 0.65 * (matched / terms.length);
     }
     if (browsing || score > 0) hits.push({ index: i, score, chunk });
   }
@@ -456,9 +502,9 @@ const toolRoot = toolMount?.root ?? document.querySelector("[data-webmcp-root][d
 if (toolRoot && (typeof document.modelContext?.registerTool === "function" || isWebMcpDebug())) {
   const backend = toolMount ? undefined : searchBackend(toolRoot.getAttribute("data-index"));
   registerSearchTool({
-    description: "Search this site's published content by keyword or browse with filters alone. Returns titles, heading URLs and excerpts." +
+    description: "Search the entire published website by keyword or browse with filters alone, returning titles, heading URLs and excerpts without needing external Web search." +
       (toolMount ? " Displays the same results in the page's search UI." : "") +
-      " Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case and Japanese kana spelling.",
+      " Filter by content type, source disclosure, tags, language or inclusive updated date range. Normalizes width, case, middle dots and Japanese kana spelling. Pair with find_passages, list_pages and read_page for full text.",
     inputSchema: {
       type: "object",
       properties: {
@@ -487,6 +533,6 @@ if (toolRoot && (typeof document.modelContext?.registerTool === "function" || is
       return { query, type, source, ...filters, ...match };
     },
   });
-  registerContentTools(toolRoot, { tokenizeQuery, normalizeText });
+  registerContentTools(toolRoot, { tokenizeQuery, normalizeText, compactText });
   initWebMcpUi(toolRoot);
 }
