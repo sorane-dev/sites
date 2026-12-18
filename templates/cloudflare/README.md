@@ -80,7 +80,14 @@ Do not confuse with **zone HTTP Traffic** (Analytics & Logs): page views and vis
 | `logpush/fields.json` | Logpush field list for `http_requests` |
 | `logpush/setup-r2.sh` | Create R2 destination + Logpush job |
 | `static/_headers` | Optional security headers (copy to site `static/_headers`) |
+| `functions/_middleware.ts` | Optional Pages Functions adapter (`@sorane/core/pages-adapter`: Content Negotiation + `/_mcp`) |
 | `wrangler.jsonc` | Reference wrangler config (R2 bucket management) |
+
+## Content Negotiation & Remote MCP on Pages Functions (optional)
+
+Static Cloudflare Pages deployments can enable RFC 9110 `Accept` Content Negotiation (`text/markdown`, `text/turtle`, `application/ld+json`) and the read-only JSON-RPC 2.0 MCP endpoint (`POST /_mcp`) by copying `functions/_middleware.ts` into the Pages repository's `functions/_middleware.ts`.
+
+`@sorane/core/pages-adapter` uses Web Standards APIs only (`env.ASSETS`, `Request`/`Response`) with zero `node:*` dependencies. Browser requests (`Accept: text/html`) pass straight through `context.next()` without extra asset fetches, and `POST /_contact` passes through untouched.
 
 ## CI
 

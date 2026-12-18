@@ -111,6 +111,21 @@ Mermaid は次の 2 モードがあります。
 
 FTS 検索はモデルを必要とせず、`search-index.json` を dist に含めます。
 
+### Content Negotiation・Remote MCP（Pages Functions アダプタ）
+
+静的な Cloudflare Pages ホスティングでも `Accept: text/markdown` / `text/turtle` / `application/ld+json` による Content Negotiation と読み取り専用 Remote MCP（`POST /_mcp`）を使いたい場合は、`functions/_middleware.ts` に `@sorane/core/pages-adapter` を配置します（テンプレート: `templates/cloudflare/functions/_middleware.ts`）。
+
+```ts
+import { createPagesMiddleware } from "@sorane/core/pages-adapter";
+
+export const onRequest = createPagesMiddleware({
+  contentNegotiation: true,
+  mcp: true,
+});
+```
+
+`node:*` 依存を持たない Web 標準実装のため `nodejs_compat` 不要で動作し、ブラウザからの通常アクセスや `POST /_contact` は `context.next()` へそのまま透過します。
+
 ## ドメイン構成
 
 | ホスト | 用途 |

@@ -9,6 +9,16 @@ site:
   license_page: license.html
   copyright_since: 2023
   copyright_holder: Masanori Kusunoki
+  usage_policy:
+    tdm: allow
+    ai_training: allow
+    ai_input: allow
+    search: allow
+    attribution: true
+    show_badge: true
+    assigner:
+      name: Masanori Kusunoki
+      url: https://sorane.dev/
   contact:
     page: contact.html
     form:
