@@ -5,27 +5,40 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 次期リリース予定（データ連携・AI 権利ガバナンス）
-
-- **DCAT-AP 3.0.1 / HVD / Turtle 1.1** — `catalog-dcat.ttl`（RDF/Turtle）、`dcat:DatasetSeries`、`dcat:DataService`、`dcat:CatalogRecord`、EU HVD（`dcatap:applicableLegislation` / `dcatap:hvdCategory`）、多言語 `@language` リテラルに対応。
-- **AI 時代のコンテンツ権利・利用ポリシー（Usage Policy IR）** — 単一設定 `site.usage_policy` から ODRL 2.2（`policy.odrl.jsonld`、学術研究例外・期間/地域制約対応）、W3C TDMRep（`.well-known/tdmrep.json` + HTTP ヘッダ）、`Content-Signal`、可視フッター、`sorane policy` CLI、静的画像の C2PA (`c2pa.training-mining`) / IPTC (`XMP-plus:DataMining`) マッピングまでを一貫生成。
-- **表形式データの自動補完・スキーマ出力** — Frictionless Data Package v2（`datapackage.json`）および W3C CSVW（`csvw/*-metadata.json`）。
-- **Workers 連携・発見性** — RFC 9110 `Accept` Content Negotiation、読み取り専用 Remote MCP（`POST /<site>/_mcp`、`search_content` 対応）、公開承認時の HMAC Webhook / WebSub ハブ通知・テスト送信・再送 UI。
-
-## 公開済み v0.5.0
+## 公開済み v0.8.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.5.x** | バージョン固定・SLSA 成果物 |
-| Homebrew | **利用可能** | `masanork/sorane` formula |
-| Docker / GHCR | 次の version tag から | `ghcr.io/masanork/sorane`（amd64 / arm64） |
+| GitHub Release タグ | **v0.8.x** | バージョン固定・SLSA 成果物 |
+| Homebrew | **利用可能** | `sorane-dev/sites` formula |
+| Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sorane`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
-npm パッケージ（次版）: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
 
-v0.5.0 の変更履歴は公開当時の内容です。次版では Astro 統合と専用バックエンドを削除し、旧統合との互換性や移行手順は提供しません。
+### v0.8.0 の主な変更
+
+- **DCAT-AP 3.0.1 / HVD / Turtle 1.1** — `catalog-dcat.ttl`（RDF/Turtle）、`dcat:DatasetSeries`、`dcat:DataService`、`dcat:CatalogRecord`、EU HVD（`dcatap:applicableLegislation` / `dcatap:hvdCategory`）、多言語 `@language` リテラルに対応。
+- **AI 時代のコンテンツ権利・利用ポリシー（Usage Policy IR）** — 単一設定 `site.usage_policy` から ODRL 2.2（`policy.odrl.jsonld`、学術研究例外・期間/地域制約対応）、W3C TDMRep（`.well-known/tdmrep.json` + HTTP ヘッダ）、`Content-Signal`、可視フッター、`sorane policy` CLI、静的画像の C2PA (`c2pa.training-mining`) / IPTC (`XMP-plus:DataMining`) マッピングまでを一貫生成。公式サイト `sorane.dev` でもドッグフーディングを有効化。
+- **表形式データの自動補完・スキーマ出力** — Frictionless Data Package v2（`datapackage.json`）および W3C CSVW（`csvw/*-metadata.json`）。
+- **Workers・Pages Functions 連携・発見性** — RFC 9110 `Accept` Content Negotiation、読み取り専用 Remote MCP（`/_mcp`、`search_content` 対応）、Pages Functions 向け `@sorane/core/pages-adapter`、公開承認時の HMAC Webhook / WebSub ハブ通知・テスト送信・再送 UI。
+
+### v0.7.0 の主な変更
+
+- **PWA 静的サイトとテーマ非依存 WebMCP** — 静的 PWA manifest / Service Worker、`list_pages` / `read_page` ツール、WebMCP 状態バッジ・デバッグインスペクタ。
+- **Native `soraneMark` フェンス・共有トピック・Contact / GA** — `sorane-render` 統合、用語集リンク、ブラウザ側オンデバイス要約 `@sorane/search/assets/ai-answer.mjs`。
+
+### v0.6.0 の主な変更
+
+- **Design Systems 共有・FAQ スターター** — `DesignSystems/<name>/tokens.yaml` と CSV/JSON/OKFC 出力。
+- **WebMCP・統一ナレッジインデックス（U0–U4）・OKFC マルチユニット** — `okf/site.okfc` / `okf/units/*.okfc` のオフライン検索と OKF v0.2 トラストシグナル。
+- **Homebrew + GHCR 配布** — マルチアーキテクチャコンテナと provenance に対応（Astro 統合・専用バックエンドは削除）。
+
+## 公開済みアーカイブ（v0.5.0 以前）
+
+v0.5.0 以前の変更履歴は公開当時の内容です。v0.6.0 以降では Astro 統合と専用バックエンドを削除し、CLI・Core・OKF・Search・Font・Cloudflare Workers に一本化しています。
 
 ### 使い方
 

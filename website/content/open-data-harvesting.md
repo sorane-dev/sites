@@ -75,12 +75,12 @@ site:
 
 **運用上の注意**
 
-- 全国ポータルは通常 **組織の DCAT-AP フィード URL** を登録します。空音サイトの `catalog-dcat.jsonld` / `catalog-dcat.ttl` を登録するか、Workers の Content Negotiation（`Accept: text/turtle` 等）と公開承認時 Webhook / WebSub 通知を組み合わせて連携できます。
+- 全国ポータルは通常 **組織の DCAT-AP フィード URL** を登録します。空音サイトの `catalog-dcat.jsonld` / `catalog-dcat.ttl` を登録するか、Workers または Cloudflare Pages Functions（`@sorane/core/pages-adapter`）の Content Negotiation（`Accept: text/turtle` 等）と公開承認時 Webhook / WebSub 通知を組み合わせて連携できます。
 - SHACL 検証の完全自動保証はスコープ外です（[OKF 0.3 設計](https://github.com/masanork/sorane/blob/main/design/okf-profile-0.3-draft.md)）。
 
-## Workers 移行・運用チェックリスト
+## Workers / Pages 連携チェックリスト
 
-既存の Cloudflare Workers 版管理サイトを更新する場合は、デプロイ前に D1 マイグレーションを順番に適用してください。
+既存の Cloudflare Workers 版管理サイトを更新する場合は、デプロイ前に D1 マイグレーションを順番に適用してください。静的な Cloudflare Pages 単体で Content Negotiation と読み取り専用 `POST /_mcp` を使う場合は、`templates/cloudflare/functions/_middleware.ts` を配置します。
 
 1. `0012_publish_webhooks.sql` — 公開 Webhook / WebSub ポリシーおよび配信アウトボックス（`publish_webhook_policy` / `publish_webhook_delivery`）を追加。
 2. `0013_governance_summary.sql` — `build_job.governance_summary` 列を追加し、承認レビュー画面でプロトコル差分を表示。

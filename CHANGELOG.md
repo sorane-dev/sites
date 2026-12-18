@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+### Added
+
+- **DCAT-AP 3.0.1 / EU HVD / RDF Turtle 1.1** — `catalog-dcat.ttl` serializer (`dcat:DatasetSeries`, `dcat:DataService`, `dcat:CatalogRecord`), EU HVD metadata (`dcatap:applicableLegislation`, `dcatap:hvdCategory`), `@language` literals via `i18n`, `spdx:checksum` (`sha256`/`sha384`/`sha512`), and HVD validation checks.
+- **Usage Policy IR (`site.usage_policy`)** — single configuration compiled to ODRL 2.2 (`policy.odrl.jsonld`, academic `research_exception`, temporal/spatial constraints), W3C TDMRep (`.well-known/tdmrep.json` + HTTP/HTML headers), `Content-Signal` (`robots.txt` + `_headers`), optional visible footer badge, `sorane policy` CLI diagnostic, and static image mapping to C2PA (`c2pa.training-mining`) and IPTC (`XMP-plus:DataMining`).
+- **Tabular open-data packages** — Frictionless Data Package v2 (`datapackage.json`) and W3C CSVW (`csvw/*-metadata.json`) with CSV header/byte-size/SHA-256 enrichment from `static/`.
+- **Workers Content Negotiation, Remote MCP & Publish Webhooks** — RFC 9110 `Accept` negotiation, RFC 8288 `Link` discovery headers, read-only JSON-RPC 2.0 MCP endpoint (`POST /<site>/_mcp` with `search_content`), and publication-approval HMAC-SHA256 webhooks / W3C WebSub notifications (SSRF guard, D1 migrations `0012`–`0014`, test ping & retry UI).
+- **Cloudflare Pages Functions adapter (`@sorane/core/pages-adapter`)** — zero-`node:*` Web Standards middleware (`createPagesMiddleware` / `handlePagesRequest`, `templates/cloudflare/functions/_middleware.ts`) enabling RFC 9110 Content Negotiation, discovery `Link` headers, and read-only `POST /_mcp` on static Cloudflare Pages.
+- **Dogfooding on `sorane.dev`** — enabled `site.usage_policy` in `website/sorane.yaml` so the product site emits `policy.odrl.jsonld`, `.well-known/tdmrep.json`, `Content-Signal`, headers, and footer attribution.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

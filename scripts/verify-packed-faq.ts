@@ -44,6 +44,15 @@ try {
     assert.equal(typeof webmcp.registerSearchTool, "function");
     const aiAnswer = await import("@sorane/search/assets/ai-answer.mjs");
     assert.equal(typeof aiAnswer.setupAiAnswer, "function");
+    const resolvedAdapter = realpathSync(fileURLToPath(import.meta.resolve("@sorane/core/pages-adapter")));
+    assert.equal(existsSync(resolvedAdapter), true, \`missing adapter: \${resolvedAdapter}\`);
+  `], { cwd: fixture, encoding: "utf8" });
+
+  execFileSync(process.execPath, ["--import", "tsx/esm", "--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    const pagesAdapter = await import("@sorane/core/pages-adapter");
+    assert.equal(typeof pagesAdapter.createPagesMiddleware, "function");
+    assert.equal(typeof pagesAdapter.handlePagesRequest, "function");
   `], { cwd: fixture, encoding: "utf8" });
 
   const cliPath = join(fixture, "node_modules/@sorane/cli/bin/sorane.mjs");
