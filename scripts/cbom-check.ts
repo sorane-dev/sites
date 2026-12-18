@@ -38,7 +38,6 @@ const SCAN_REL_DIRS = [
   "packages/ssg-worker/src",
   "packages/ssg-worker/scripts",
   "packages/public-worker/src",
-  "faq",
   "scripts",
 ] as const;
 
