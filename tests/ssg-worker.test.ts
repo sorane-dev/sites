@@ -13,6 +13,7 @@ import { fixture, now, ORIGIN } from "./helpers/admin-fixture.ts";
 
 const PUBLIC = "https://public.sorane.example";
 const sha = (kind: string, data: Buffer) => createHash("sha1").update(`${kind} ${data.length}\0`).update(data).digest("hex");
+const sha256Hex = (data: string) => createHash("sha256").update(data).digest("hex");
 type Entry = {name:string;mode:string;hash:string;type:string};
 type Repo = {tree:string;trees:Record<string,Entry[]>;blobs:Record<string,string>};
 function repository(files: Record<string,string>, modes: Record<string,string> = {}): Repo {
@@ -83,6 +84,13 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     "DesignSystems/guide/tokens.yaml":"colors:\n  link: '#164a8a'\n",
     "content/contact.md":markdown('0.1','Native inquiry')});
   const cmsBase=add({...files,"content/search.md":"---\ntype: article\nprofile: sorane-okf/0.1\nview: search\ntitle: Search\n---\n"});
+  const policyCatalog=add({
+    "sorane.yaml":"site:\n  title: Policy Open Data\n  organization:\n    name: Example Agency\n    url: https://public.sorane.example\n  open_data:\n    dcat_catalog: true\n  mcp:\n    enabled: true\n  websub_hub: https://hub.sorane.example/\n  usage_policy:\n    tdm: deny\n    ai_training: deny\n    ai_input: allow\n    search: allow\n    rules:\n      - location: /public-*\n        tdm: allow\n        ai_training: allow\nbuild:\n  outputs:\n    md_alternate: true\n    catalog: true\n    llms_txt: true\n    feed: true\n",
+    "content/index.md":"---\ntype: index\ntitle: Policy Open Data\nprofile: sorane-okf/0.3\n---\n\nWelcome.\n",
+    "content/open-data/public-note.md":"---\ntype: article\ntitle: Open Note\nprofile: sorane-okf/0.3\n---\n\nAllowed for TDM.\n",
+    "content/city-data.md":"---\ntype: dataset\ntitle: City Data\ndescription: Metrics\nresource: https://public.sorane.example/data/city\nlicense: CC-BY-4.0\nprofile: sorane-okf/0.3\npublisher:\n  name: Example Agency\ndistributions:\n  - title: CSV\n    format: csv\n    accessURL: /static/city.csv\n    checksum: sha256:0123456789abcdef\n---\n\nCity metrics.\n",
+    "static/city.csv":"id,val\n1,42\n",
+  });
   const sourceScript=`import {WorkerEntrypoint,RpcTarget} from 'cloudflare:workers';
     const commits=${JSON.stringify(commits)};
     class Repo extends RpcTarget {
@@ -539,6 +547,108 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     await post("/policy",{since:"2026-12-02"},200);
     assert.ok((await items()).some(item=>item.id===id),
       "a more recent observation keeps the same candidate visible after moving the date cutoff");
+  });
+
+  await t.test('Workers pipeline emits and serves DCAT Turtle, ODRL, TDMRep and policy response headers',async()=>{
+    const sha256Hex=(value:string)=>createHash('sha256').update(value).digest('hex');
+    const proposal=randomUUID();
+    const submitted=await owner.post('/api/sites/alpha/proposals',{operationId:proposal,revision:await revision(),commit:policyCatalog,message:'Enable DCAT & usage policy'});
+    assert.equal(submitted.status,201,await submitted.clone().text());
+    const built=await completed(proposal);assert.equal(built.status,'ready',JSON.stringify(built));
+    const digest=String(built.candidate_digest),manifest=JSON.parse(await (await bucket.get(`manifests/${digest}`))!.text());
+    assert.equal(manifest.usagePolicy.schema,1);
+    assert.equal(manifest.usagePolicy.tdmReservation,1);
+    assert.equal(manifest.usagePolicy.contentSignal,'ai-train=no, search=yes, ai-input=yes');
+    assert.equal(manifest.usagePolicy.odrlPath,'policy.odrl.jsonld');
+    assert.ok(manifest.usagePolicy.pathPolicies.some((p:{location:string;tdmReservation:number})=>p.location==='/public-*'&&p.tdmReservation===0));
+    assert.ok(manifest.usagePolicy.pathPolicies.some((p:{location:string;tdmReservation:number})=>p.location==='/public-note.html'&&p.tdmReservation===0));
+    assert.ok(built.governance_summary && String(built.governance_summary).includes('"mcpEnabled":true'));
+    const reviewHtml=await (await owner.get('/sites/alpha?view=review')).text();
+    assert.match(reviewHtml,/データ連携・ポリシー/);
+    assert.match(reviewHtml,/Remote MCP/);
+    const preview=await owner.post(`/api/sites/alpha/proposals/${proposal}/preview`,{}),ticket=await preview.json() as {url:string};
+    const previewRes=await publicWorker.fetch(ticket.url+'city-data.html');
+    assert.equal(previewRes.status,200);
+    assert.equal(previewRes.headers.get('TDM-Reservation'),null,'preview never emits live usage policy headers');
+    assert.equal((await publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{operationId:randomUUID(),revision:await revision(),commit:policyCatalog,candidate:digest})).status,201);
+    const live=await fetchPublic('/alpha/city-data.html');
+    assert.equal(live.status,200);
+    assert.equal(live.headers.get('TDM-Reservation'),'1');
+    assert.equal(live.headers.get('TDM-Policy'),`${PUBLIC}/alpha/policy.odrl.jsonld#site-policy`);
+    assert.equal(live.headers.get('Content-Signal'),'ai-train=no, search=yes, ai-input=yes');
+    const openNote=await fetchPublic('/alpha/public-note.html');
+    assert.equal(openNote.status,200);
+    assert.equal(openNote.headers.get('TDM-Reservation'),'0');
+    assert.equal(openNote.headers.get('TDM-Policy'),null,'tdmReservation=0 omits TDM-Policy header');
+    assert.equal(openNote.headers.get('Content-Signal'),'ai-train=yes, search=yes, ai-input=yes');
+    assert.match(live.headers.get('Link')!,/<https:\/\/public\.sorane\.example\/alpha\/city-data\.md>; rel="alternate"; type="text\/markdown"/);
+    assert.match(live.headers.get('Link')!,/<https:\/\/public\.sorane\.example\/alpha\/policy\.odrl\.jsonld>; rel="describedby"; type="application\/ld\+json"/);
+    assert.match(live.headers.get('Link')!,/<https:\/\/public\.sorane\.example\/alpha\/_mcp>; rel="service-desc"; type="application\/json"; title="MCP"/);
+    assert.equal(live.headers.get('Vary'),'Accept');
+    const llmsRes=await fetchPublic('/alpha/llms.txt');
+    assert.equal(llmsRes.status,200);
+    assert.match(await llmsRes.text(),/_mcp/);
+
+    // Content Negotiation: browser Accept stays HTML; explicit Accept: text/markdown / text/turtle negotiates
+    const browserRes=await fetchPublic('/alpha/city-data.html',{headers:{Accept:'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'}});
+    assert.equal(browserRes.headers.get('Content-Type'),'text/html; charset=utf-8');
+    const mdNeg=await fetchPublic('/alpha/city-data.html',{headers:{Accept:'text/markdown, text/html;q=0.5'}});
+    assert.equal(mdNeg.headers.get('Content-Type'),'text/markdown; charset=utf-8');
+    assert.match(await mdNeg.text(),/type: dataset/);
+    const rootTtl=await fetchPublic('/alpha/',{headers:{Accept:'text/turtle, text/html;q=0.5'}});
+    assert.equal(rootTtl.headers.get('Content-Type'),'text/turtle; charset=utf-8');
+    assert.match(await rootTtl.text(),/a dcat:Catalog/);
+
+    // Remote MCP (read-only)
+    assert.equal((await publicWorker.fetch(ticket.url+'_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize'})})).status,405,'preview rejects POST /_mcp');
+    const mcpOpt=await fetchPublic('/alpha/_mcp',{method:'OPTIONS'});
+    assert.equal(mcpOpt.status,204);
+    assert.equal(mcpOpt.headers.get('Access-Control-Allow-Origin'),'*');
+    assert.match(mcpOpt.headers.get('Access-Control-Allow-Headers')!,/MCP-Protocol-Version/);
+    const mcpInit=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize'})});
+    assert.equal(mcpInit.status,200);
+    assert.equal(mcpInit.headers.get('MCP-Protocol-Version'),'2025-03-26');
+    assert.equal(mcpInit.headers.get('Access-Control-Allow-Origin'),'*');
+    assert.equal(((await mcpInit.json()) as {result:{serverInfo:{name:string}}}).result.serverInfo.name,'sorane-public-mcp');
+    const mcpList=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:10,method:'tools/list'})});
+    assert.ok(((await mcpList.json()) as {result:{tools:{name:string}[]}}).result.tools.some((tool)=>tool.name==='search_content'));
+    const mcpCall=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'get_page',arguments:{path:'city-data.html'}}})});
+    assert.equal(mcpCall.status,200);
+    assert.match(((await mcpCall.json()) as {result:{content:{text:string}[]}}).result.content[0]!.text,/City metrics/);
+    const mcpSearch=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:11,method:'tools/call',params:{name:'search_content',arguments:{query:'City'}}})});
+    assert.equal(mcpSearch.status,200);
+    const searchPayload=JSON.parse(((await mcpSearch.json()) as {result:{content:{text:string}[]}}).result.content[0]!.text) as {hits:{title:string}[]};
+    assert.ok(searchPayload.hits.some((h)=>h.title==='City Data'));
+    const mcpPolicy=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'get_usage_policy',arguments:{}}})});
+    assert.match(((await mcpPolicy.json()) as {result:{content:{text:string}[]}}).result.content[0]!.text,/tdm:mine/);
+    const mcpRead=await fetchPublic('/alpha/_mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:4,method:'resources/read',params:{uri:'sorane://alpha/catalog-dcat.ttl'}})});
+    assert.match(((await mcpRead.json()) as {result:{contents:{text:string}[]}}).result.contents[0]!.text,/a dcat:Dataset/);
+    const ttl=await fetchPublic('/alpha/catalog-dcat.ttl');
+    assert.equal(ttl.status,200);
+    assert.equal(ttl.headers.get('Content-Type'),'text/turtle; charset=utf-8');
+    assert.match(await ttl.text(),/a dcat:Dataset/);
+    const odrl=await fetchPublic('/alpha/policy.odrl.jsonld');
+    assert.equal(odrl.status,200);
+    assert.equal(odrl.headers.get('Content-Type'),'application/ld+json; charset=utf-8');
+    const tdmrep=await fetchPublic('/alpha/.well-known/tdmrep.json');
+    assert.equal(tdmrep.status,200);
+    assert.equal(tdmrep.headers.get('Content-Type'),'application/json; charset=utf-8');
+    const feedRes=await fetchPublic('/alpha/feed.xml');
+    assert.equal(feedRes.status,200);
+    assert.match(feedRes.headers.get('Link')!,/<https:\/\/hub\.sorane\.example\/>; rel="hub"/);
+    assert.match(await feedRes.text(),/<link href="https:\/\/hub\.sorane\.example\/" rel="hub" \/>/);
+    const tamperedHub=JSON.parse(await (await bucket.get(`manifests/${digest}`))!.text());
+    tamperedHub.websubHub='http://evil.example/hub';
+    const tamperedHubBody=JSON.stringify(tamperedHub), tamperedHubDigest=sha256Hex(tamperedHubBody);
+    await bucket.put(`manifests/${tamperedHubDigest}`,tamperedHubBody,{httpMetadata:{contentType:'application/json'}});
+    await f.db.prepare("UPDATE site_publication SET candidate_digest=? WHERE site_id='alpha'").bind(tamperedHubDigest).run();
+    assert.equal((await fetchPublic('/alpha/feed.xml')).status,503,'non-https websubHub fails closed');
+    const tampered=JSON.parse(await (await bucket.get(`manifests/${digest}`))!.text());
+    tampered.usagePolicy={...tampered.usagePolicy,tdmPolicy:'https://evil.example\r\nX-Injected: 1'};
+    const tamperedBody=JSON.stringify(tampered), tamperedDigest=sha256Hex(tamperedBody);
+    await bucket.put(`manifests/${tamperedDigest}`,tamperedBody,{httpMetadata:{contentType:'application/json'}});
+    await f.db.prepare("UPDATE site_publication SET candidate_digest=? WHERE site_id='alpha'").bind(tamperedDigest).run();
+    assert.equal((await fetchPublic('/alpha/city-data.html')).status,503,'tampered manifest usagePolicy fails closed');
   });
 
 });

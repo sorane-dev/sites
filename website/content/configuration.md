@@ -275,18 +275,78 @@ draft: true
 
 ## オープンデータ（DCAT カタログ）
 
-`type: dataset` ページ向けに、ポータル連携用の DCAT-AP JSON-LD を追加出力できます（schema.org の `catalog.jsonld` とは別ファイル）。
+`type: dataset` ページ向けに、ポータル連携用の DCAT-AP 3.0 JSON-LD と W3C Turtle 1.1 を追加出力できます（schema.org の `catalog.jsonld` とは別ファイル）。
 
 ```yaml
 site:
   open_data:
-    dcat_catalog: true          # dist/catalog-dcat.jsonld を生成
+    dcat_catalog: true          # dist/catalog-dcat.jsonld（+ 既定で catalog-dcat.ttl）を生成
+    dcat_turtle: true           # false にすると Turtle 出力のみ抑止
     default_license: CC-BY-4.0  # 任意。dataset に license が無いときのフォールバック
+    auto_distribution_meta: true # static/ 実ファイルから byteSize / sha256 を自動補完（既定: true）
+    datapackage: true           # dist/datapackage.json（Frictionless Data Package v2）を生成
+    csvw: true                  # dist/csvw/*-metadata.json（W3C CSVW）を生成
+    catalog_records: true       # dcat:CatalogRecord を出力
+    series:                     # dcat:DatasetSeries（各 dataset は frontmatter の inSeries で参照）
+      - id: annual-budget
+        title: 年度別予算シリーズ
+    data_services:              # dcat:DataService（distributions[].accessService で参照）
+      - id: budget-api
+        title: 予算 API
+        endpointURL: https://api.example.gov/budget
+        servesDataset: [budget-2026]
 ```
 
-- 有効時、`type: dataset` が 1 件以上あるビルドだけ `catalog-dcat.jsonld` を書き出します
-- `llms.txt` に DCAT カタログへのリンクが追加されます
+- 有効時、`type: dataset` が 1 件以上あるビルドだけ `catalog-dcat.jsonld` と `catalog-dcat.ttl` を書き出します
+- `distributions[].checksum` は `spdx:checksum`（`spdx:Checksum`）、`contactPoint` は `dcat:contactPoint`（`vcard:Kind`）、`tags` は `dcat:keyword`、`accrualPeriodicity` は `dct:accrualPeriodicity` に変換されます
+- `site.i18n` で翻訳された `dataset` は `translation_key` 単位で統合し、`dct:title` / `dct:description` を `@language` 付き多言語リテラルとして出力します
+- `sorane validate` は `# Schema` 表（または frontmatter `schema`）と `static/` 内 CSV ヘッダ列の不一致を warning として報告します
+- HTML `<head>` の `<link rel="alternate">` と `llms.txt` に DCAT / Data Package / CSVW へのリンクが追加されます
 - 実例: [examples/open-data/](https://github.com/masanork/sorane/tree/main/examples/open-data)
+
+## Workers 公開連携（Content Negotiation / Remote MCP / Publish Webhooks）
+
+```yaml
+site:
+  mcp:
+    enabled: true               # public-worker で /<site>/_mcp（読み取り専用 JSON-RPC 2.0）を有効化
+  websub_hub: https://hub.example.org/   # 任意（https://）。feed.xml と HTTP Link に rel="hub" を出力
+```
+
+- **Content Negotiation（`public-worker`）**: ブラウザの通常 `Accept: text/html,...` には HTML を返し、`Accept: text/markdown` / `text/turtle` / `application/ld+json` を優先指定したクライアントには対応する代替表現（`.md` / `catalog-dcat.ttl` / `catalog-dcat.jsonld` / `llms.txt`）と `Vary: Accept`・RFC 8288 `Link` ヘッダ（`site.mcp.enabled: true` 時は `rel="service-desc"`、`feed.xml` で `websub_hub` 指定時は `rel="hub"`）を返します
+- **Remote MCP（`POST / OPTIONS /<site>/_mcp`）**: `site.mcp.enabled: true` のとき、`list_pages`, `get_page`, `list_datasets`, `get_usage_policy`, `search_content` ツールと `resources/list` / `resources/read` を提供する読み取り専用 MCP エンドポイント（`MCP-Protocol-Version: 2025-03-26`・CORS プリフライト対応、`llms.txt` にも記載）を公開します（プレビュー URL では無効）。`search_content` は `assets/search-index.json`（1 MiB 上限）を優先し、未存在時は `catalog.jsonld` へフォールバックします。Worker 本体にレート制限は設けていないため、公開運用時は Cloudflare WAF / Rate Limiting での保護を推奨します
+- **Publish Webhooks / WebSub（`admin-worker`）**: 管理画面の「設定」または owner 限定 API（`/api/sites/<site>/webhooks`・`/webhooks/ping`・`/webhooks/retry`）から登録した HTTPS エンドポイント（プライベート IP / localhost 拒否、任意で `X-Sorane-Signature-256` HMAC 署名または WebSub 形式）に対し、公開承認と同一トランザクションで通知をキューイングし配信します。設定画面からテスト送信・失敗配信の手動再送も行え、公開確認画面では候補のガバナンス構成（TDM / Content-Signal / ODRL / DCAT / MCP）と現行公開版との差分を確認できます
+
+## 利用ポリシー（ODRL / TDMRep / Content-Signal）
+
+サイト全体およびパス単位・ページ単位の機械利用条件（TDM・AI 学習・RAG 推論入力・検索インデックス・商用利用・帰属表示）を一箇所で宣言し、複数プロトコルへ同時出力できます。
+
+```yaml
+site:
+  usage_policy:
+    tdm: deny                    # allow | deny（W3C TDMRep / ODRL tdm:mine）
+    ai_training: deny            # allow | deny（ODRL dpv-ai:Training / Content-Signal ai-train）
+    ai_input: allow              # allow | deny（ODRL dpv-ai:Inference / Content-Signal ai-input）
+    search: allow                # allow | deny（ODRL odrl:index / Content-Signal search）
+    commercial: allow            # allow | deny（ODRL odrl:commercialize）
+    research_exception: allow    # allow | deny（ODRL dpv:AcademicResearch）
+    attribution: true            # ODRL odrl:attribute
+    share_alike: false           # ODRL odrl:shareAlike
+    valid_from: 2026-01-01       # ODRL odrl:dateTime >=
+    valid_until: 2027-12-31      # ODRL odrl:dateTime <=
+    spatial: JP                  # ODRL odrl:spatial（国コードまたは URI）
+    show_badge: true             # 全ページフッターに人間向け利用条件リンクを表示
+    policy_url: https://example.gov/tdm-policy.html  # 任意（https:// または / 相対）
+    frontmatter_override: restrict-only              # restrict-only（既定）| allow-override | disabled
+    rules:
+      - location: /datasets/*
+        tdm: allow
+        ai_training: allow
+```
+
+- **出力先**: `policy.odrl.jsonld`（W3C ODRL 2.2 Offer）、`.well-known/tdmrep.json`（W3C TDMRep）、`robots.txt` の `Content-Signal`、HTML `<head>`（`<meta name="tdm-reservation">` / `<meta name="tdm-policy">` / `<link rel="describedby">`）、`catalog.jsonld` の `usageInfo`、`catalog-dcat.*` の `odrl:hasPolicy`、`llms.txt`。さらに `build.c2pa.enabled` / `build.image_metadata.enabled` 利用時は C2PA (`c2pa.training-mining`) および IPTC/PLUS (`XMP-plus:DataMining`) へも自動反映します（記事内インライン画像は当該記事の実効ポリシーを優先）。事前確認は `sorane policy`（[CLI](cli.html#sorane-policy)）で行えます
+- **HTTP ヘッダ**: `build.security.emit_security_headers: true`（`preset: gov` で既定有効）時は `_headers` にパス単位ルールを含む `TDM-Reservation` / `TDM-Policy` / `Content-Signal` / `Link` を出力します。Workers 公開パス（`public-worker`）でも承認済みマニフェストから同じパス別レスポンスヘッダを返します
+- **信頼境界（P0-1）**: 既定 `frontmatter_override: restrict-only` では、ページ frontmatter の `usage_policy` でサイト既定・パスルールより厳格化（`allow` → `deny` 等）できますが、緩和（`deny` → `allow`）は `sorane validate` が warning を出し無視します
 
 ## OKF サイト既定（`okf`）
 

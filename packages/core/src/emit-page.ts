@@ -74,6 +74,13 @@ export interface EmitPageOptions {
   readonly localeId?: string;
   readonly previewMode?: boolean;
   readonly pwa?: PwaConfig;
+  readonly dcatCatalogLinks?: { readonly jsonld?: boolean; readonly turtle?: boolean };
+  readonly usagePolicyMeta?: {
+    readonly tdmReservation?: 0 | 1;
+    readonly tdmPolicy?: string;
+    readonly odrlHref?: string;
+  };
+  readonly usagePolicyFooterHtml?: string;
 }
 
 export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalUrl?: string } {
@@ -144,6 +151,9 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
     faviconUrl: resolveFaviconUrl(rootPrefix, opts.config.site.favicon),
     siteFooterInfoHtml: renderSiteFooterInfo(opts.config.site, rootPrefix, pageLang),
     siteLicense,
+    dcatCatalogLinks: opts.dcatCatalogLinks,
+    usagePolicyMeta: opts.usagePolicyMeta,
+    usagePolicyFooterHtml: opts.usagePolicyFooterHtml,
   });
   writeFileSync(outAbs, html, "utf8");
 

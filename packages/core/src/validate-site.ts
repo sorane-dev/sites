@@ -37,6 +37,11 @@ import {
 import { validateConfigSecurity } from "./validate-config-security.ts";
 import { readDesignSystemCss } from "./design-system.ts";
 import {
+  resolveEffectivePagePolicy,
+  resolveSiteUsagePolicy,
+  validateUsagePolicyConfig,
+} from "./usage-policy.ts";
+import {
   linkSchemeGateEnabled,
   linkSchemeGateSeverity,
   validateUnsafeLinkFindings,
@@ -61,7 +66,8 @@ export type ValidateFindingCategory =
   | "design_system"
   | "i18n"
   | "lang"
-  | "redirect";
+  | "redirect"
+  | "policy";
 
 export interface ValidateFinding {
   readonly severity: ValidateFindingSeverity;
@@ -165,6 +171,7 @@ export function validateSiteContent(
   let errorCount = 0;
   let warningCount = 0;
   const i18n = resolveI18nContext(config.site);
+  const siteUsagePolicy = resolveSiteUsagePolicy(config.site);
   const redirectOpts = redirectValidationOptions(config);
   const linkSchemeEnabled = linkSchemeGateEnabled(config);
   const linkSchemeSeverity = linkSchemeGateSeverity(config);
@@ -262,8 +269,12 @@ export function validateSiteContent(
         }
       }
       if (result.type === "dataset") {
+        const configuredStatic = config.build.static_dir ?? "static";
+        const staticAbs = resolve(cwd, configuredStatic);
         for (const w of validateDatasetWarnings(fm, {
-          staticDir: config.build.static_dir ? resolve(cwd, config.build.static_dir) : undefined,
+          staticDir: existsSync(staticAbs) ? staticAbs : undefined,
+          body,
+          openData: config.site.open_data,
         })) {
           findings.push(warningToFinding("dataset", w));
           warningCount++;
@@ -296,6 +307,13 @@ export function validateSiteContent(
         findings.push(findingWithSeverity(f.severity, "redirect", f.message));
         if (f.severity === "error") errorCount++;
         else warningCount++;
+      }
+      if (siteUsagePolicy.enabled && fm.usage_policy !== undefined) {
+        const eff = resolveEffectivePagePolicy(siteUsagePolicy, rel, fm.usage_policy);
+        for (const w of eff.warnings) {
+          findings.push(warningToFinding("policy", w));
+          warningCount++;
+        }
       }
     }
 
@@ -340,7 +358,12 @@ export function validateSiteContent(
     warningCount++;
   }
 
-  const configSecurityFindings = validateConfigSecurity(config);
+  const configSecurityFindings = [
+    ...validateConfigSecurity(config),
+    ...validateUsagePolicyConfig(config.site).map((f) =>
+      findingWithSeverity(f.severity, "policy", f.message),
+    ),
+  ];
   if (configSecurityFindings.length > 0) {
     const findings: ValidateFinding[] = [];
     for (const f of configSecurityFindings) {

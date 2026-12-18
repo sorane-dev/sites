@@ -13,6 +13,24 @@ export interface DistributionRef {
   readonly downloadURL?: string;
   readonly byteSize?: number;
   readonly checksum?: string;
+  readonly description?: string;
+  readonly license?: string;
+  readonly rights?: string;
+  readonly conformsTo?: string;
+  readonly accessService?: string;
+  readonly applicableLegislation?: readonly string[];
+}
+
+export interface ContactPointRef {
+  readonly name?: string;
+  readonly email?: string;
+  readonly url?: string;
+}
+
+export interface ParsedChecksum {
+  readonly algorithmUri: string;
+  readonly algorithmTerm: string;
+  readonly value: string;
 }
 
 const SPDX_LICENSE_URL: Record<string, string> = {
@@ -69,6 +87,162 @@ export function parseEuDataThemeCode(theme: string): string | undefined {
 export function isKnownEuDataTheme(theme: string): boolean {
   const code = parseEuDataThemeCode(theme);
   return code !== undefined && EU_DATA_THEME_CODES.has(code);
+}
+
+/** Resolve EU Publications Office data-theme URI when code is known. */
+export function resolveEuDataThemeUri(theme: string): string | undefined {
+  if (!isKnownEuDataTheme(theme)) return undefined;
+  const code = parseEuDataThemeCode(theme)!;
+  return `http://publications.europa.eu/resource/authority/data-theme/${code}`;
+}
+
+/** EU Publications Office frequency authority codes (DCAT-AP). */
+export const EU_FREQUENCY_CODES = new Set([
+  "ANNUAL",
+  "BIENNIAL",
+  "DAILY",
+  "MONTHLY",
+  "QUARTERLY",
+  "WEEKLY",
+  "IRREG",
+  "CONT",
+  "UPDATE_CONT",
+]);
+
+/** Resolve accrualPeriodicity code or URI to EU frequency authority URI when known. */
+export function resolveAccrualPeriodicity(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const upper = trimmed.toUpperCase();
+  if (EU_FREQUENCY_CODES.has(upper)) {
+    return `http://publications.europa.eu/resource/authority/frequency/${upper}`;
+  }
+  return trimmed;
+}
+
+const CHECKSUM_ALGORITHMS: Record<string, string> = {
+  sha256: "checksumAlgorithm_sha256",
+  sha384: "checksumAlgorithm_sha384",
+  sha512: "checksumAlgorithm_sha512",
+  sha1: "checksumAlgorithm_sha1",
+  md5: "checksumAlgorithm_md5",
+};
+
+/** Parse `<alg>:<hex>` checksum string into SPDX Checksum metadata. */
+export function parseChecksum(raw: string): ParsedChecksum | undefined {
+  const m = /^(sha256|sha384|sha512|sha1|md5):([0-9a-f]+)$/i.exec(raw.trim());
+  if (!m) return undefined;
+  const suffix = CHECKSUM_ALGORITHMS[m[1]!.toLowerCase()];
+  if (!suffix) return undefined;
+  return {
+    algorithmUri: `http://spdx.org/rdf/terms#${suffix}`,
+    algorithmTerm: `spdx:${suffix}`,
+    value: m[2]!.toLowerCase(),
+  };
+}
+
+function optionalNonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** Parse DCAT `contactPoint` (`vcard:Kind`) from `{ name|fn, email, url }`. */
+export function parseContactPoint(raw: unknown): ContactPointRef | undefined {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return undefined;
+  }
+  const obj = raw as { name?: unknown; fn?: unknown; email?: unknown; url?: unknown };
+  const name = optionalNonEmptyString(obj.name) ?? optionalNonEmptyString(obj.fn);
+  const email = optionalNonEmptyString(obj.email);
+  const url = optionalNonEmptyString(obj.url);
+  if (!name && !email && !url) return undefined;
+  return { name, email, url };
+}
+
+/** EU Implementing Regulation (EU) 2023/138 (High-Value Datasets). */
+export const EU_HVD_LEGISLATION_URI = "http://data.europa.eu/eli/reg_impl/2023/138/oj";
+
+/** EU Publications Office HVD High-Value Dataset Category vocabulary (`bna`). */
+export const EU_HVD_CATEGORY_URIS: Record<string, string> = {
+  geospatial: "http://data.europa.eu/bna/c_ac64a52d",
+  "earth-observation": "http://data.europa.eu/bna/c_dd313021",
+  meteorological: "http://data.europa.eu/bna/c_164e0bf5",
+  statistics: "http://data.europa.eu/bna/c_e1da4e07",
+  companies: "http://data.europa.eu/bna/c_a9135398",
+  mobility: "http://data.europa.eu/bna/c_b79e35eb",
+  c_ac64a52d: "http://data.europa.eu/bna/c_ac64a52d",
+  c_dd313021: "http://data.europa.eu/bna/c_dd313021",
+  c_164e0bf5: "http://data.europa.eu/bna/c_164e0bf5",
+  c_e1da4e07: "http://data.europa.eu/bna/c_e1da4e07",
+  c_a9135398: "http://data.europa.eu/bna/c_a9135398",
+  c_b79e35eb: "http://data.europa.eu/bna/c_b79e35eb",
+};
+
+export function parseStringOrArray(raw: unknown): readonly string[] {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === "string" && item.trim().length > 0) {
+      out.push(item.trim());
+    }
+  }
+  return out;
+}
+
+export function resolveHvdCategoryUri(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return EU_HVD_CATEGORY_URIS[trimmed.toLowerCase()];
+}
+
+export function resolveApplicableLegislationUri(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const upper = trimmed.toUpperCase();
+  if (upper === "EU-HVD" || upper === "HVD") return EU_HVD_LEGISLATION_URI;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return undefined;
+}
+
+/** Validate DCAT-AP 3.0 HVD fields (`applicableLegislation` and `hvdCategory`). */
+export function validateHvdWarnings(
+  frontmatter: Record<string, unknown>,
+  context = "dataset",
+): readonly string[] {
+  const warnings: string[] = [];
+  const legList = parseStringOrArray(frontmatter.applicableLegislation);
+  const catList = parseStringOrArray(frontmatter.hvdCategory);
+
+  let hasEuHvd = false;
+  for (const raw of legList) {
+    const resolved = resolveApplicableLegislationUri(raw);
+    if (!resolved) {
+      warnings.push(
+        `${context}: applicableLegislation "${raw}" should be "EU-HVD" or an http(s):// ELI URI`,
+      );
+    } else if (resolved === EU_HVD_LEGISLATION_URI) {
+      hasEuHvd = true;
+    }
+  }
+  for (const raw of catList) {
+    if (!resolveHvdCategoryUri(raw)) {
+      warnings.push(
+        `${context}: unknown hvdCategory "${raw}"; expected geospatial | earth-observation | meteorological | statistics | companies | mobility or http(s):// URI`,
+      );
+    }
+  }
+  if (hasEuHvd && catList.length === 0) {
+    warnings.push(
+      `${context}: applicableLegislation references EU-HVD without hvdCategory`,
+    );
+  }
+  return warnings;
 }
 
 /** Warn on unknown EU codes; free-form tags (non-code strings) are allowed. */
@@ -145,20 +319,30 @@ export function parseDistributions(
     const downloadURL = (item as { downloadURL?: unknown }).downloadURL;
     const byteSize = (item as { byteSize?: unknown }).byteSize;
     const checksum = (item as { checksum?: unknown }).checksum;
+    const description = (item as { description?: unknown }).description;
+    const license = (item as { license?: unknown }).license;
+    const rights = (item as { rights?: unknown }).rights;
+    const conformsTo = (item as { conformsTo?: unknown }).conformsTo;
+    const accessService = (item as { accessService?: unknown }).accessService;
+    const applicableLegislation = parseStringOrArray(
+      (item as { applicableLegislation?: unknown }).applicableLegislation,
+    );
     out.push({
       title,
       format,
       accessURL,
-      downloadURL:
-        typeof downloadURL === "string" && downloadURL.length > 0
-          ? downloadURL
-          : undefined,
+      downloadURL: optionalNonEmptyString(downloadURL),
       byteSize:
         typeof byteSize === "number" && Number.isFinite(byteSize) && byteSize >= 0
           ? byteSize
           : undefined,
-      checksum:
-        typeof checksum === "string" && checksum.length > 0 ? checksum : undefined,
+      checksum: optionalNonEmptyString(checksum),
+      description: optionalNonEmptyString(description),
+      license: optionalNonEmptyString(license),
+      rights: optionalNonEmptyString(rights),
+      conformsTo: optionalNonEmptyString(conformsTo),
+      accessService: optionalNonEmptyString(accessService),
+      ...(applicableLegislation.length > 0 ? { applicableLegislation } : {}),
     });
   }
   return out;

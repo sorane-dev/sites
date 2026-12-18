@@ -4,13 +4,17 @@ import { resolve } from "node:path";
 import type { OkfConcept } from "@sorane/okf";
 import {
   isKnownLicenseId,
+  parseChecksum,
   parseDistributions,
   parsePublisher,
   resolveDistributionUrl,
   resolveLicenseUrl,
   validateEuThemeWarnings,
+  validateHvdWarnings,
   type DistributionRef,
 } from "./open-data.ts";
+import type { SiteOpenDataConfig } from "./config.ts";
+import { validateCsvSchemaWarnings } from "./open-data-package.ts";
 import { escapeHtml } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
 
@@ -64,7 +68,11 @@ function resolveLocalStaticFile(
 /** `type: dataset` 向けの warning（schema エラー以外）。 */
 export function validateDatasetWarnings(
   frontmatter: Record<string, unknown>,
-  opts?: { readonly staticDir?: string },
+  opts?: {
+    readonly staticDir?: string;
+    readonly body?: string;
+    readonly openData?: SiteOpenDataConfig;
+  },
 ): readonly string[] {
   const warnings: string[] = [];
   const licenseRaw = frontmatter.license;
@@ -73,10 +81,30 @@ export function validateDatasetWarnings(
       `dataset: unknown license "${licenseRaw}"; use SPDX id (e.g. CC-BY-4.0) or HTTPS URI`,
     );
   }
-  for (const dist of parseDistributions(frontmatter.distributions)) {
+  const distributions = parseDistributions(frontmatter.distributions);
+  for (const dist of distributions) {
     if (/^http:\/\//i.test(dist.accessURL.trim())) {
       warnings.push(
         `dataset: distribution "${dist.title}" uses http:// accessURL; prefer https://`,
+      );
+    }
+    if (dist.conformsTo && !isSafeUrl(dist.conformsTo) && !dist.conformsTo.startsWith("urn:")) {
+      warnings.push(
+        `dataset: distribution "${dist.title}" has unsafe conformsTo reference "${dist.conformsTo}"`,
+      );
+    }
+    if (dist.checksum && !parseChecksum(dist.checksum)) {
+      warnings.push(
+        `dataset: distribution "${dist.title}" checksum "${dist.checksum}" does not match <sha256|sha384|sha512|sha1|md5>:<hex>`,
+      );
+    }
+    if (
+      dist.accessService &&
+      !/^https?:\/\//i.test(dist.accessService) &&
+      !(opts?.openData?.data_services ?? []).some((s) => s.id === dist.accessService)
+    ) {
+      warnings.push(
+        `dataset: distribution "${dist.title}" accessService "${dist.accessService}" is not defined in site.open_data.data_services`,
       );
     }
     if (opts?.staticDir && (dist.byteSize !== undefined || dist.checksum !== undefined)) {
@@ -112,14 +140,41 @@ export function validateDatasetWarnings(
     }
   }
   warnings.push(...validateEuThemeWarnings(frontmatter.theme, "dataset"));
+  warnings.push(...validateHvdWarnings(frontmatter, "dataset"));
+  const inSeries = frontmatter.inSeries;
+  if (
+    typeof inSeries === "string" &&
+    inSeries.trim().length > 0 &&
+    !/^https?:\/\//i.test(inSeries.trim()) &&
+    !(opts?.openData?.series ?? []).some((s) => s.id === inSeries.trim())
+  ) {
+    warnings.push(
+      `dataset: inSeries "${inSeries.trim()}" is not defined in site.open_data.series`,
+    );
+  }
   const publisher = parsePublisher(frontmatter.publisher);
   if (
     (typeof licenseRaw === "string" && licenseRaw.length > 0) ||
-    parseDistributions(frontmatter.distributions).length > 0
+    distributions.length > 0
   ) {
     if (!publisher) {
       warnings.push("dataset: publisher.name is recommended when license or distributions are set");
     }
+  }
+  if (opts?.staticDir && opts.body !== undefined) {
+    warnings.push(
+      ...validateCsvSchemaWarnings(
+        {
+          type: "dataset",
+          title: typeof frontmatter.title === "string" ? frontmatter.title : "",
+          body: opts.body,
+          frontmatter,
+          warnings: [],
+        },
+        distributions,
+        opts.staticDir,
+      ),
+    );
   }
   return warnings;
 }

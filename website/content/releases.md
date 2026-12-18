@@ -5,6 +5,13 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
+## 次期リリース予定（データ連携・AI 権利ガバナンス）
+
+- **DCAT-AP 3.0.1 / HVD / Turtle 1.1** — `catalog-dcat.ttl`（RDF/Turtle）、`dcat:DatasetSeries`、`dcat:DataService`、`dcat:CatalogRecord`、EU HVD（`dcatap:applicableLegislation` / `dcatap:hvdCategory`）、多言語 `@language` リテラルに対応。
+- **AI 時代のコンテンツ権利・利用ポリシー（Usage Policy IR）** — 単一設定 `site.usage_policy` から ODRL 2.2（`policy.odrl.jsonld`、学術研究例外・期間/地域制約対応）、W3C TDMRep（`.well-known/tdmrep.json` + HTTP ヘッダ）、`Content-Signal`、可視フッター、`sorane policy` CLI、静的画像の C2PA (`c2pa.training-mining`) / IPTC (`XMP-plus:DataMining`) マッピングまでを一貫生成。
+- **表形式データの自動補完・スキーマ出力** — Frictionless Data Package v2（`datapackage.json`）および W3C CSVW（`csvw/*-metadata.json`）。
+- **Workers 連携・発見性** — RFC 9110 `Accept` Content Negotiation、読み取り専用 Remote MCP（`POST /<site>/_mcp`、`search_content` 対応）、公開承認時の HMAC Webhook / WebSub ハブ通知・テスト送信・再送 UI。
+
 ## 公開済み v0.5.0
 
 | 手段 | 状態 | 用途 |

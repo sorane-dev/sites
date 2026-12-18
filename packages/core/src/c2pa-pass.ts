@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { C2paAlgorithm, C2paConfig } from "./config.ts";
+import type { UsagePolicyDirectives } from "./usage-policy.ts";
 
 export interface C2paCredentials {
   readonly signCert: string;
@@ -17,6 +18,7 @@ export interface SignRasterOptions {
   readonly embed?: boolean;
   readonly createIntent: string;
   readonly credentials: C2paCredentials;
+  readonly usagePolicy?: UsagePolicyDirectives;
 }
 
 const RASTER_RE = /\.(jpe?g|png)$/i;
@@ -101,6 +103,31 @@ function prepareSigningEnv(creds: C2paCredentials): {
   };
 }
 
+/** Build `-c` manifest JSON with optional `c2pa.training-mining` assertion from `UsagePolicyDirectives`. */
+export function buildC2paManifestConfig(usagePolicy?: UsagePolicyDirectives): string {
+  if (!usagePolicy) return '{"assertions":[]}';
+  const entries: Record<string, { use: "allowed" | "notAllowed" }> = {};
+  if (usagePolicy.ai_training !== undefined) {
+    const use = usagePolicy.ai_training === "allow" ? "allowed" : "notAllowed";
+    entries["c2pa.ai_training"] = { use };
+    entries["c2pa.ai_generative_training"] = { use };
+  }
+  if (usagePolicy.tdm !== undefined) {
+    entries["c2pa.data_mining"] = {
+      use: usagePolicy.tdm === "allow" ? "allowed" : "notAllowed",
+    };
+  }
+  if (usagePolicy.ai_input !== undefined) {
+    entries["c2pa.ai_inference"] = {
+      use: usagePolicy.ai_input === "allow" ? "allowed" : "notAllowed",
+    };
+  }
+  if (Object.keys(entries).length === 0) return '{"assertions":[]}';
+  return JSON.stringify({
+    assertions: [{ label: "c2pa.training-mining", data: { entries } }],
+  });
+}
+
 /** c2patool でラスタ画像に C2PA manifest を埋め込む。失敗時は false。 */
 export function signRasterWithC2pa(
   inputPath: string,
@@ -119,7 +146,7 @@ export function signRasterWithC2pa(
     const args = [
       resolvedInput,
       "-c",
-      '{"assertions":[]}',
+      buildC2paManifestConfig(opts.usagePolicy),
       "--create",
       opts.createIntent,
       "-o",

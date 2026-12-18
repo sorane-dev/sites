@@ -12,8 +12,13 @@ excludeFromList: true
 | ファイル | 用途 |
 |----------|------|
 | `catalog.jsonld` | schema.org カタログ（全ページ） |
-| `catalog-dcat.jsonld` | DCAT-AP 形状の JSON-LD（`type: dataset` のみ、opt-in） |
-| `*.html` / `*.md` | 人間・エージェント向けランディング |
+| `catalog-dcat.jsonld` | DCAT-AP 3.0 形状の JSON-LD（`type: dataset` のみ、opt-in） |
+| `catalog-dcat.ttl` | DCAT-AP 3.0 W3C Turtle 1.1（`dcat_catalog: true` 時に既定で併設、`dcat_turtle: false` で抑止可） |
+| `datapackage.json` | Frictionless Data Package v2（`datapackage: true` 時） |
+| `csvw/*-metadata.json` | W3C CSV on the Web テーブルスキーマ（`csvw: true` 時） |
+| `policy.odrl.jsonld` | W3C ODRL 2.2 利用条件オファー（`site.usage_policy` 設定時） |
+| `.well-known/tdmrep.json` | W3C TDM Reservation Protocol（`site.usage_policy` 設定時） |
+| `*.html` / `*.md` | 人間・エージェント向けランディング（`<link rel="alternate">` で DCAT / ODRL へ誘導） |
 | `llms.txt` | サイト全体の機械可読ガイド |
 
 DCAT カタログを有効にする:
@@ -55,21 +60,38 @@ site:
 
 | 品質観点 | 空音での対応 |
 |----------|-----------------|
-| データセットの発見可能性 | `catalog-dcat.jsonld` + `llms.txt` + サイト内検索 |
-| タイトル・説明 | OKF `title` / `description` → DCAT `dct:title` / `dct:description` |
-| ライセンス | `license` → `dct:license`（URI 推奨） |
-| 配布形式の明示 | `distributions[].format` → `dcat:mediaType` |
-| ダウンロード URL | `distributions[].accessURL` → `dcat:downloadURL` |
-| 発行・更新日 | `timestamp` / `updated` → `dct:issued` / `dct:modified` |
-| テーマ分類 | `theme` → `dct:subject` |
-| 機械可読メタデータ | DCAT-AP JSON-LD（ハーベスターが RDF に変換） |
-| 複数言語 | `site.i18n` + `translation_key`（ランディングはロケール別 HTML） |
-| API エンドポイント | 空音範囲外（リンクのみ `accessURL` で記載可） |
+| データセットの発見可能性 | `catalog-dcat.jsonld` / `catalog-dcat.ttl` + HTML `<link rel="alternate">` + `llms.txt` |
+| タイトル・説明 | OKF `title` / `description` → DCAT `dct:title` / `dct:description`、`dcat:landingPage` |
+| ライセンス・権利・利用方針 | `license` → `dct:license`（URI 推奨）、`rights` → `dct:rights`、`site.usage_policy` → `odrl:hasPolicy` |
+| 連絡窓口 | `contactPoint` / `publisher.email` / `site.contact` → `dcat:contactPoint`（`vcard:Kind`） |
+| 配布形式の明示 | `distributions[].format` → `dcat:mediaType`、`conformsTo` → `dct:conformsTo` |
+| ダウンロード URL・検証 | `distributions[].accessURL` → `dcat:downloadURL`、`checksum` → `spdx:checksum`（`spdx:Checksum`） |
+| 発行・更新日・更新頻度 | `timestamp` / `updated` → `dct:issued` / `dct:modified`、`accrualPeriodicity` → `dct:accrualPeriodicity` |
+| テーマ・キーワード分類 | `theme` → `dcat:theme`（EU `data-theme` URI）、`tags` → `dcat:keyword` |
+| 機械可読メタデータ | DCAT-AP 3.0 JSON-LD & W3C Turtle 1.1（`catalog-dcat.ttl`）、`datapackage.json`、CSVW |
+| 系列・API・レコード・HVD | `series` → `dcat:DatasetSeries`、`data_services` → `dcat:DataService`、`catalog_records` → `dcat:CatalogRecord`、`applicableLegislation` / `hvdCategory` → DCAT-AP HVD |
+| 複数言語 | `site.i18n` + `translation_key`（DCAT では `@language` 配列 / `@lang` リテラルへ統合） |
+| API エンドポイント | `data_services` 宣言および `distributions[].accessService`（実行自体は外部） |
 
 **運用上の注意**
 
-- 全国ポータルは通常 **組織の DCAT-AP フィード URL** を登録します。空音サイトの `catalog-dcat.jsonld` を組織の既存カタログにマージするか、中継パイプラインで RDF カタログに変換してください。
-- SHACL 完全準拠や Dataset Series は [OKF 0.3 設計](https://github.com/masanork/sorane/blob/main/design/okf-profile-0.3-draft.md) の explicit non-goals です。
+- 全国ポータルは通常 **組織の DCAT-AP フィード URL** を登録します。空音サイトの `catalog-dcat.jsonld` / `catalog-dcat.ttl` を登録するか、Workers の Content Negotiation（`Accept: text/turtle` 等）と公開承認時 Webhook / WebSub 通知を組み合わせて連携できます。
+- SHACL 検証の完全自動保証はスコープ外です（[OKF 0.3 設計](https://github.com/masanork/sorane/blob/main/design/okf-profile-0.3-draft.md)）。
+
+## Workers 移行・運用チェックリスト
+
+既存の Cloudflare Workers 版管理サイトを更新する場合は、デプロイ前に D1 マイグレーションを順番に適用してください。
+
+1. `0012_publish_webhooks.sql` — 公開 Webhook / WebSub ポリシーおよび配信アウトボックス（`publish_webhook_policy` / `publish_webhook_delivery`）を追加。
+2. `0013_governance_summary.sql` — `build_job.governance_summary` 列を追加し、承認レビュー画面でプロトコル差分を表示。
+3. `0014_webhook_audit_actions.sql` — `admin_operation.action` 制約に `webhook.set` / `webhook.remove` を許可。
+
+設定項目と CLI 補助:
+
+- `site.usage_policy` — サイト既定・パス別ルール・`research_exception`・`valid_from` / `valid_until`・`spatial`・`show_badge`。
+- `site.mcp.enabled: true` — 公開 Workers 上で読み取り専用 MCP（`/_mcp`）と `Link: rel="service-desc"` / `llms.txt` 記載を有効化。
+- `site.websub_hub` — `feed.xml` と `_headers` へ W3C WebSub `rel="hub"` リンクを出力。
+- `sorane policy --cwd <dir> [--path <url>] [--json]` — 実効ポリシー・P0-1 クランプ状態・C2PA / IPTC マッピングを事前点検。
 
 ## 関連ドキュメント
 

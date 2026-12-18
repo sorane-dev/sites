@@ -129,12 +129,18 @@ export {
 } from "./validate-site.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
+  buildC2paManifestConfig,
   signRasterWithC2pa,
   probeC2paManifest,
   c2patoolAvailable,
   resolveC2paCredentials,
   isC2paRasterPath,
 } from "./c2pa-pass.ts";
+export {
+  buildIptcXmpExiftoolArgs,
+  hasImageMetadataFields,
+  resolveIptcDataMiningUri,
+} from "./iptc-xmp-pass.ts";
 export {
   loadAssetProvenance,
   resolveC2paCreateIntent,
@@ -166,7 +172,82 @@ export {
 } from "./render.ts";
 export { isSafeUrl } from "./safe-url.ts";
 export { buildCatalogJsonLd, type CatalogEntry } from "./catalog.ts";
-export { buildCatalogDcatJsonLd, hasDcatCatalogDatasets } from "./catalog-dcat.ts";
+export {
+  buildCsvwFiles,
+  buildFrictionlessDataPackage,
+  enrichDistributionsFromStaticDir,
+  normalizeTableFieldType,
+  parseCsvHeaderColumns,
+  parseFrontmatterTableSchema,
+  parseMarkdownSchemaTable,
+  resolveDatasetTableSchema,
+  resolveStaticDistributionPath,
+  validateCsvSchemaWarnings,
+  type BuildCsvwOptions,
+  type BuildDataPackageOptions,
+  type CsvwOutputFile,
+  type TableFieldType,
+  type TableSchemaField,
+} from "./open-data-package.ts";
+export type {
+  OpenDataSeriesConfig,
+  OpenDataServiceConfig,
+  SiteMcpConfig,
+  SiteOpenDataConfig,
+} from "./config.ts";
+export {
+  buildCatalogDcatJsonLd,
+  buildCatalogDcatTurtle,
+  hasDcatCatalogDatasets,
+  type BuildCatalogDcatOptions,
+} from "./catalog-dcat.ts";
+export {
+  EU_HVD_CATEGORY_URIS,
+  EU_HVD_LEGISLATION_URI,
+  parseChecksum,
+  parseContactPoint,
+  parseDistributions,
+  parsePublisher,
+  parseStringOrArray,
+  resolveAccrualPeriodicity,
+  resolveApplicableLegislationUri,
+  resolveEuDataThemeUri,
+  resolveHvdCategoryUri,
+  resolveLicenseUrl,
+  resolveMediaType,
+  validateHvdWarnings,
+  type ContactPointRef,
+  type DistributionRef,
+  type ParsedChecksum,
+  type PublisherRef,
+} from "./open-data.ts";
+export {
+  ODRL_POLICY_FILENAME,
+  TDMREP_WELL_KNOWN_PATH,
+  buildOdrlPolicyJsonLd,
+  buildTdmRepJson,
+  formatContentSignal,
+  llmsUsagePolicySection,
+  parseFrontmatterUsagePolicy,
+  policyUriForPage,
+  policyUriForSite,
+  resolveEffectivePagePolicy,
+  resolveExplicitPolicyUrl,
+  resolveSiteUsagePolicy,
+  resolveTdmPolicyUrl,
+  resolveTdmReservation,
+  usagePolicyFooterHtml,
+  validateUsagePolicyConfig,
+  type EffectivePagePolicy,
+  type FrontmatterPolicyOverrideMode,
+  type PagePolicyEntry,
+  type PolicyDecision,
+  type ResolvedUsagePolicy,
+  type SiteUsagePolicyConfig,
+  type TdmRepEntry,
+  type UsagePolicyDirectives,
+  type UsagePolicyRuleConfig,
+} from "./usage-policy.ts";
 export {
   buildRobotsTxt,
   buildSitemapXml,

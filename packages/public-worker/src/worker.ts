@@ -1,10 +1,65 @@
 import { createHash } from "node:crypto";
-import { POLICY, type Manifest } from "../../ssg-worker/src/manifest.ts";
+import { POLICY, type Manifest, type ManifestUsagePolicy } from "../../ssg-worker/src/manifest.ts";
 import { safePath, sha256 } from "../../ssg-worker/src/artifacts.ts";
 import { receiveContact } from "./contact.ts";
+import { handleMcpRequest } from "./mcp.ts";
+import { buildDiscoveryLinks, negotiateFilePath } from "./negotiate.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/, SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const UNSAFE_HDR = /[\r\n\x00-\x1f\x7f]/;
+function isBoundedHeaderValue(v: unknown): v is string {
+  return typeof v === "string" && v.length > 0 && v.length <= 512 && !UNSAFE_HDR.test(v);
+}
+function validUsagePolicy(p: ManifestUsagePolicy | undefined): boolean {
+  if (p === undefined) return true;
+  if (typeof p !== "object" || p === null || Array.isArray(p) || p.schema !== 1) return false;
+  if (p.tdmReservation !== undefined && p.tdmReservation !== 0 && p.tdmReservation !== 1) return false;
+  if (p.tdmPolicy !== undefined && !isBoundedHeaderValue(p.tdmPolicy)) return false;
+  if (p.contentSignal !== undefined && !isBoundedHeaderValue(p.contentSignal)) return false;
+  if (p.odrlPath !== undefined && (!isBoundedHeaderValue(p.odrlPath) || !safePath(p.odrlPath))) return false;
+  if (p.pathPolicies !== undefined) {
+    if (!Array.isArray(p.pathPolicies) || p.pathPolicies.length > 64) return false;
+    for (const rule of p.pathPolicies) {
+      if (typeof rule !== "object" || rule === null || Array.isArray(rule)) return false;
+      if (!isBoundedHeaderValue(rule.location) || rule.location.length > 256 || !rule.location.startsWith("/") || rule.location.includes("..")) return false;
+      if (rule.tdmReservation !== undefined && rule.tdmReservation !== 0 && rule.tdmReservation !== 1) return false;
+      if (rule.tdmPolicy !== undefined && !isBoundedHeaderValue(rule.tdmPolicy)) return false;
+      if (rule.contentSignal !== undefined && !isBoundedHeaderValue(rule.contentSignal)) return false;
+    }
+  }
+  return true;
+}
+function matchPolicyLocation(pattern: string, normPath: string): boolean {
+  if (pattern === "/*") return true;
+  if (pattern.endsWith("*")) return normPath.startsWith(pattern.slice(0, -1));
+  return normPath === pattern;
+}
+function resolveManifestPolicyForPath(up: ManifestUsagePolicy, requestedPath: string) {
+  const normPath = `/${requestedPath.replace(/^\/+/, "")}`;
+  const matched = up.pathPolicies?.find((rule) => matchPolicyLocation(rule.location, normPath));
+  if (!matched) {
+    return { tdmReservation: up.tdmReservation, tdmPolicy: up.tdmPolicy, contentSignal: up.contentSignal };
+  }
+  const tdmReservation = matched.tdmReservation ?? up.tdmReservation;
+  const tdmPolicy = tdmReservation === 0 ? undefined : (matched.tdmPolicy ?? up.tdmPolicy);
+  const contentSignal = matched.contentSignal ?? up.contentSignal;
+  return { tdmReservation, tdmPolicy, contentSignal };
+}
+function validMcpConfig(m: Manifest["mcp"]): boolean {
+  if (m === undefined) return true;
+  return typeof m === "object" && m !== null && !Array.isArray(m) && m.schema === 1 && m.enabled === true;
+}
+function validWebsubHub(hub: string | undefined): boolean {
+  if (hub === undefined) return true;
+  if (!isBoundedHeaderValue(hub)) return false;
+  try {
+    const u = new URL(hub);
+    return u.protocol === "https:" && !u.username && !u.password && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
 function notModified(value:string|null,digest:string):boolean {
   let rest=value?.trim()??"", matched=false;
   if (rest==="*") return true;
@@ -45,8 +100,14 @@ export default {
       const parts = url.pathname.slice(1).split("/");
       const preview = parts[0] === "preview";
       const contactRequest = !preview && parts.length === 2 && parts[1] === "_contact";
-      if (!['GET','HEAD'].includes(request.method) && !(contactRequest && request.method === "POST"))
-        return methodNotAllowed(contactRequest?"POST":"GET, HEAD");
+      const mcpRequest = !preview && parts.length === 2 && parts[1] === "_mcp";
+      const allowedMethod =
+        ["GET", "HEAD"].includes(request.method) ||
+        (contactRequest && request.method === "POST") ||
+        (mcpRequest && (request.method === "POST" || request.method === "OPTIONS"));
+      if (!allowedMethod) {
+        return methodNotAllowed(mcpRequest ? "POST, OPTIONS" : contactRequest ? "POST" : "GET, HEAD");
+      }
       let digest: string|null, siteId: string, path: string;
       if (preview) {
         const [,proposal,token,...rest] = parts;
@@ -77,6 +138,7 @@ export default {
       const manifest=JSON.parse(text) as Manifest;
       if (manifest.schema!==1 || manifest.policy!==POLICY || !SHA256.test(manifest.engine) ||
         (manifest.draft!==undefined && (manifest.draft?.schema!==1 || !SHA256.test(manifest.draft.digest))) ||
+        !validUsagePolicy(manifest.usagePolicy) || !validMcpConfig(manifest.mcp) || !validWebsubHub(manifest.websubHub) ||
         manifest.baseUrl!==`${env.PUBLIC_ORIGIN}/${siteId}/` || !Array.isArray(manifest.files) || manifest.files.length>256) return error(503);
       const contactEnabled = manifest.contact?.schema === 1 && typeof manifest.contact.page === "string" &&
         safePath(manifest.contact.page) && manifest.files.some((f)=>f.path===manifest.contact!.page && f.type==="text/html; charset=utf-8");
@@ -85,7 +147,16 @@ export default {
         if (!contactEnabled) return error(404);
         return await receiveContact(request,env,siteId,digest);
       }
-      const file=manifest.files.find((f)=>f.path===path);
+      if (mcpRequest) {
+        if (request.method !== "POST" && request.method !== "OPTIONS")
+          return new Response("Method not allowed",{status:405,headers:{Allow:"POST, OPTIONS","Cache-Control":"no-store"}});
+        if (manifest.mcp?.enabled !== true) return error(404);
+        return await handleMcpRequest(request,env,siteId,manifest);
+      }
+      const negotiated = !preview
+        ? negotiateFilePath(request.headers.get("Accept"), path, manifest.files)
+        : { path, varyAccept: false };
+      const file=manifest.files.find((f)=>f.path===negotiated.path);
       if (!file) return error(404);
       if (!SHA256.test(file.digest) || !Number.isSafeInteger(file.bytes) || file.bytes<0 || file.bytes>1048576 ||
         typeof file.type!=="string" || /[\r\n]/.test(file.type)) return error(503);
@@ -96,6 +167,21 @@ export default {
       const responseHeaders=headers(preview,contactEnabled);
       responseHeaders.set("Content-Type",file.type);responseHeaders.set("ETag",`"${file.digest}"`);
       responseHeaders.set("X-Sorane-Candidate",digest);
+      if (negotiated.varyAccept) responseHeaders.set("Vary", "Accept");
+      if (!preview) {
+        if (manifest.usagePolicy) {
+          const effectivePolicy = resolveManifestPolicyForPath(manifest.usagePolicy, negotiated.path);
+          if (effectivePolicy.tdmReservation === 0 || effectivePolicy.tdmReservation === 1) {
+            responseHeaders.set("TDM-Reservation", String(effectivePolicy.tdmReservation));
+          }
+          if (effectivePolicy.tdmPolicy) responseHeaders.set("TDM-Policy", effectivePolicy.tdmPolicy);
+          if (effectivePolicy.contentSignal) responseHeaders.set("Content-Signal", effectivePolicy.contentSignal);
+        }
+        const discoveryLinks = buildDiscoveryLinks(path, manifest);
+        if (discoveryLinks.length > 0) {
+          responseHeaders.set("Link", discoveryLinks.join(", "));
+        }
+      }
       if (file.type==="application/octet-stream") responseHeaders.set("Content-Disposition","attachment");
       if (notModified(request.headers.get("If-None-Match"),file.digest)) return new Response(null,{status:304,headers:responseHeaders});
       return new Response(request.method==="HEAD"?null:bytes,{headers:responseHeaders});

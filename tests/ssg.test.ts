@@ -534,7 +534,12 @@ describe("runBuild", () => {
       const dcatParsed = JSON.parse(dcatCatalog) as Record<string, unknown>;
       expect(dcatParsed["@type"]).toBe("dcat:Catalog");
       expect(Array.isArray(dcatParsed["dcat:dataset"])).toBe(true);
-      expect((dcatParsed["dcat:dataset"] as unknown[]).length).toBe(1);
+      const entries = dcatParsed["dcat:dataset"] as Array<Record<string, unknown>>;
+      expect(entries.filter((entry) => entry["@type"] === "dcat:Dataset").length).toBe(1);
+      expect(entries.filter((entry) => entry["@type"] === "dcat:DatasetSeries").length).toBe(1);
+      expect(existsSync(join(tmp, "dist/catalog-dcat.ttl"))).toBe(true);
+      expect(existsSync(join(tmp, "dist/datapackage.json"))).toBe(true);
+      expect(existsSync(join(tmp, "dist/policy.odrl.jsonld"))).toBe(true);
 
       const llms = readFileSync(join(tmp, "dist/llms.txt"), "utf8");
       expect(llms).toContain("catalog-dcat.jsonld");

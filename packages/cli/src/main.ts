@@ -23,6 +23,11 @@ async function main(): Promise<void> {
     case "validate":
       await runValidateCmd(rest);
       break;
+    case "policy": {
+      const { runPolicyCmd } = await import("./policy-cmd.ts");
+      await runPolicyCmd(rest);
+      break;
+    }
     case "index": {
       const { runIndexCmd } = await import("./index-cmd.ts");
       await runIndexCmd(rest);
@@ -51,11 +56,12 @@ async function main(): Promise<void> {
     }
     default:
       process.stderr.write(
-        "usage: sorane <build|validate|index|search|export|import|okfc|office-render|watch|preview> [options]\n" +
+        "usage: sorane <build|validate|policy|index|search|export|import|okfc|office-render|watch|preview> [options]\n" +
           "  build     --cwd <dir> [--clean] [--skip-c2pa] [--drafts] [--preview]\n" +
           "  watch     --cwd <dir> [--clean] [--drafts] [--preview]\n" +
           "  preview   --cwd <dir> [--port 4321] [--watch]\n" +
           "  validate  --cwd <dir> [--json]\n" +
+          "  policy    --cwd <dir> [--path <url-or-file>] [--json]\n" +
           "  index     --cwd <dir> [--index <path>] [--force] [--drafts] [--yes]\n" +
           "  search    <query> [--cwd <dir>] [--okfc <path>] [--prefer-index] [--index <path>] [--type …] [--tag <slug>] [--k 10] [--json]\n" +
           "            (prefers dist/okf/site.okfc when present; else .sorane/index.db)\n" +
