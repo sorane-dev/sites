@@ -15,6 +15,7 @@ import {
   resolveMediaType,
 } from "./open-data.ts";
 import { serializeJsonLdScript } from "./render.ts";
+import { enrichDistributionsFromStaticDir } from "./open-data-package.ts";
 
 export interface CatalogEntry {
   readonly slug: string;
@@ -36,6 +37,10 @@ export interface BuildCatalogOptions {
   readonly docsMode?: boolean;
   readonly publisher?: CatalogPublisher;
   readonly translationMap?: ReadonlyMap<string, ReadonlyMap<string, TranslationEntry>>;
+  readonly usageInfoUrl?: string;
+  readonly pageUsageInfoUrl?: (entry: CatalogEntry) => string | undefined;
+  readonly staticDir?: string;
+  readonly autoDistributionMeta?: boolean;
 }
 
 function markdownDistribution(pageUrl: string): Record<string, unknown> {
@@ -100,6 +105,7 @@ function buildDatasetNode(
   machineReadable: boolean,
   baseUrl: string,
   translationMap?: ReadonlyMap<string, ReadonlyMap<string, TranslationEntry>>,
+  opts?: { readonly staticDir?: string; readonly autoDistributionMeta?: boolean },
 ): Record<string, unknown> {
   const concept = e.concept;
   const dataset: Record<string, unknown> = {
@@ -141,7 +147,11 @@ function buildDatasetNode(
     dataset.publisher = org;
   }
 
-  const distributions = parseDistributions(concept.frontmatter.distributions);
+  const rawDistributions = parseDistributions(concept.frontmatter.distributions);
+  const distributions =
+    opts?.staticDir && opts.autoDistributionMeta !== false
+      ? enrichDistributionsFromStaticDir(rawDistributions, opts.staticDir)
+      : rawDistributions;
   const downloads: Record<string, unknown>[] = distributions.map((d) => {
     const contentUrl = resolveDistributionUrl(d.accessURL, "", e.url);
     const node: Record<string, unknown> = {
@@ -233,14 +243,20 @@ export function buildCatalogJsonLd(
 
   const translationMap = opts?.translationMap;
   for (const e of entries) {
+    const entryUsageInfo = opts?.pageUsageInfoUrl?.(e) ?? opts?.usageInfoUrl;
     if (isDatasetCatalogEntry(e.concept)) {
-      datasets.push(buildDatasetNode(e, machineReadable, baseUrl, translationMap));
+      const node = buildDatasetNode(e, machineReadable, baseUrl, translationMap, {
+        staticDir: opts?.staticDir,
+        autoDistributionMeta: opts?.autoDistributionMeta,
+      });
+      if (entryUsageInfo) node.usageInfo = entryUsageInfo;
+      datasets.push(node);
     } else {
       const effective = resolveEffectiveType(e.concept.type, e.concept.profile);
       if (effective === "index") continue;
-      hasPart.push(
-        buildCreativeWorkNode(e, docsMode, machineReadable, baseUrl, translationMap),
-      );
+      const node = buildCreativeWorkNode(e, docsMode, machineReadable, baseUrl, translationMap);
+      if (entryUsageInfo) node.usageInfo = entryUsageInfo;
+      hasPart.push(node);
     }
   }
 
@@ -253,6 +269,7 @@ export function buildCatalogJsonLd(
     name: siteTitle,
     url: baseUrl.length > 0 ? baseUrl : undefined,
   };
+  if (opts?.usageInfoUrl) catalog.usageInfo = opts.usageInfoUrl;
 
   if (opts?.publisher) {
     const org: Record<string, unknown> = {

@@ -81,6 +81,17 @@ npx @sorane/cli validate [--cwd <dir>] [--json]
 
 `template/site/AGENTS.md` と `.grok/skills/sorane-content/SKILL.md` がこの JSON 契約を前提にしています。
 
+## sorane policy
+
+サイト全体および各ページの `site.usage_policy`（ODRL 2.2 / W3C TDMRep / Content-Signal）、P0-1 上書きクランプ状態、静的画像向け C2PA (`c2pa.training-mining`) / IPTC (`XMP-plus:DataMining`) マッピングを事前確認します。
+
+```bash
+npx @sorane/cli policy [--cwd <dir>] [--path <url-or-file>] [--json]
+```
+
+- `--path` を省略するとサイト全体の設定・ルール・プロトコル有効状態・ページ単位上書き一覧を表示します。
+- `--path /articles/hello.html`（またはコンテンツ相対パス）を指定すると、該当パスの実効ディレクティブ・HTTP レスポンスヘッダ値・C2PA/IPTC マッピングを確認できます。
+
 ## sorane index
 
 `.sorane/index.db` にローカル作業用の SQLite FTS5 検索インデックスを構築・更新します。`sorane search` のローカル検索に使い、ビルド時にはヘッダー検索を有効にする目印にもなります。公開用ブラウザー検索データはこの DB からではなく、ビルド時の現在のコンテンツから生成します。

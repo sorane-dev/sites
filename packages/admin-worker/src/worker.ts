@@ -10,8 +10,14 @@ import { contentDraft, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST 
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
 import { ibisOfficeOrigin, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
-import { reviewPage, settingsPage } from './site-views.ts';
+import { reviewPage, settingsPage, type WebhookNotice } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
+import {
+  drainPublishWebhooks,
+  retryWebhookDelivery,
+  sendTestWebhookPing,
+  validateWebhookEndpointUrl,
+} from "./publish-webhooks.ts";
 
 import { addSource, cmsConflicts, cmsRuns, cmsSources, collectDueSources, manualCollection, setSourceEnabled } from "./cms-collect.ts";
 import { cmsDocumentHistory, cmsDocuments, cmsPolicy, saveDocuments, setNewsSince } from "./cms-documents.ts";
@@ -22,6 +28,7 @@ import { cmsPage } from "./cms-ui.ts";
 const SITE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
+const WEBHOOK_NOTICES = new Set<WebhookNotice>(["ping_ok", "ping_failed", "retry_ok", "retry_queued", "retry_none"]);
 
 function json(env: SoraneAdminEnv, value: unknown, status = 200): Response {
   const headers = baseHeaders(env);
@@ -114,7 +121,9 @@ async function body(request: Request, env: SoraneAdminEnv, limit=8192): Promise<
 }
 function input(value: Record<string, unknown>, action: Action, proposalId?: string) {
   const keys = ["operationId", "revision", ...(action === "member.set" ? ["sub", "role"] :
-    action === "member.remove" ? ["sub"] : action === "proposal.submit" ? ["commit", "message"] : ["commit", "candidate"])];
+    action === "member.remove" ? ["sub"] : action === "webhook.set" ? ["policyId", "endpointUrl", "format", "enabled", "secretHmac"] :
+    action === "webhook.remove" ? ["policyId"] :
+    action === "proposal.submit" ? ["commit", "message"] : ["commit", "candidate"])];
   if (Object.keys(value).some((key) => !keys.includes(key))) fail(400, "unknown_field");
   if (typeof value.operationId !== "string" || !UUID.test(value.operationId) ||
     typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 1 || value.revision >= Number.MAX_SAFE_INTEGER)
@@ -126,6 +135,27 @@ function input(value: Record<string, unknown>, action: Action, proposalId?: stri
     if (action === "member.set") {
       if (!ROLES.includes(value.role as Role)) fail(400, "invalid_role");
       result.role = value.role as Role;
+    }
+  } else if (action.startsWith("webhook.")) {
+    if (typeof value.policyId !== "string" || !UUID.test(value.policyId)) fail(400, "invalid_policy_id");
+    result.policyId = value.policyId;
+    if (action === "webhook.set") {
+      if (typeof value.endpointUrl !== "string") fail(400, "invalid_webhook_url");
+      try { result.endpointUrl = validateWebhookEndpointUrl(value.endpointUrl.trim()); }
+      catch (err) { fail(400, err instanceof Error ? err.message : "invalid_webhook_url"); }
+      if (value.format !== "webhook" && value.format !== "websub") fail(400, "invalid_webhook_format");
+      result.format = value.format;
+      const enabledRaw = value.enabled;
+      const enabled = enabledRaw === true || enabledRaw === 1 || enabledRaw === "1" || enabledRaw === "true" ? 1 :
+        enabledRaw === false || enabledRaw === 0 || enabledRaw === "0" || enabledRaw === "false" ? 0 :
+        enabledRaw === undefined ? 1 : fail(400, "invalid_webhook_enabled");
+      result.enabled = enabled;
+      if (value.secretHmac !== undefined && value.secretHmac !== null) {
+        if (typeof value.secretHmac !== "string" || value.secretHmac.length > 256 || /[\r\n\x00-\x1f\x7f]/.test(value.secretHmac)) {
+          fail(400, "invalid_webhook_secret");
+        }
+        if (value.secretHmac.length > 0) result.secretHmac = value.secretHmac;
+      }
     }
   } else {
     if (typeof value.commit !== "string" || !COMMIT.test(value.commit)) fail(400, "invalid_commit");
@@ -166,7 +196,7 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
     const headers = baseHeaders(env); headers.set("Location",`/sites/${site.id}/inquiries`);
     return new Response(null,{status:303,headers});
   }
-  const { members, proposals, publication } = await siteDetails(env, site);
+  const { members, proposals, publication, webhooks = [], webhook_deliveries = [] } = await siteDetails(env, site);
   const browser = cookie(request, BROWSER) || random(), token = await hash(browser);
   const hidden = () => fields(token, site.revision), url = new URL(request.url);
   const editor=url.pathname.endsWith('/editor'), office=url.pathname.endsWith('/office');
@@ -177,7 +207,11 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
   let content:string, extraCsp='';
   if(view==='review') content=reviewPage(env,site,proposals,publication,token,hidden);
   else if(view==='cms') content=await cmsPage(env,site,token,url.searchParams);
-  else if(view==='settings') content=settingsPage(site,members,token,hidden);
+  else if(view==='settings') {
+    const rawNotice = url.searchParams.get('webhook_notice');
+    const webhookNotice = rawNotice && WEBHOOK_NOTICES.has(rawNotice as WebhookNotice) ? (rawNotice as WebhookNotice) : undefined;
+    content=settingsPage(site,members,token,hidden,webhooks,webhook_deliveries,webhookNotice);
+  }
   else {
     const selected=url.searchParams.get('proposal')??proposals[0]?.id;
     if(selected&&!proposals.some(proposal=>proposal.id===selected)) fail(404,'proposal_not_found');
@@ -489,8 +523,52 @@ export default {
         }
         return json(env,ticket,201);
       }
+      if (tail === "/webhooks/ping" || tail === "/webhooks/retry") {
+        if (site.role !== "owner") fail(403, "permission_denied");
+        const value = await body(request, env);
+        const fresh = await requireSession(request, env, true);
+        const freshSite = await getSite(env, siteId, fresh.sub);
+        if (freshSite.role !== "owner") fail(403, "permission_denied");
+        const isForm = request.headers.get("Content-Type")?.split(";")[0] === "application/x-www-form-urlencoded";
+        if (tail === "/webhooks/ping") {
+          if (Object.keys(value).some((k) => k !== "policyId") || typeof value.policyId !== "string" || !UUID.test(value.policyId)) {
+            fail(400, "invalid_input");
+          }
+          const res = await sendTestWebhookPing(env, siteId, value.policyId);
+          if (isForm) {
+            const headers = baseHeaders(env);
+            const notice: WebhookNotice = res.ok ? "ping_ok" : "ping_failed";
+            headers.set("Location", `/sites/${siteId}?view=settings&webhook_notice=${notice}`);
+            return new Response(null, { status: 303, headers });
+          }
+          return json(env, res, res.error_code === "webhook_not_found" ? 404 : 200);
+        } else {
+          if (
+            Object.keys(value).some((k) => k !== "deliveryId") ||
+            typeof value.deliveryId !== "string" ||
+            value.deliveryId.length === 0 ||
+            value.deliveryId.length > 128
+          ) {
+            fail(400, "invalid_input");
+          }
+          const res = await retryWebhookDelivery(env, siteId, value.deliveryId);
+          if (isForm) {
+            const headers = baseHeaders(env);
+            const notice: WebhookNotice = res.retried
+              ? (res.drain?.sent ?? 0) > 0
+                ? "retry_ok"
+                : "retry_queued"
+              : "retry_none";
+            headers.set("Location", `/sites/${siteId}?view=settings&webhook_notice=${notice}`);
+            return new Response(null, { status: 303, headers });
+          }
+          return json(env, res, 200);
+        }
+      }
       const approve = /^\/proposals\/([0-9a-f-]+)\/approve$/.exec(tail);
-      const action: Action = tail === "/members" ? "member.set" : tail === "/members/remove" ? "member.remove" : (tail === "/proposals" || tail === "/drafts") ? "proposal.submit" : approve && UUID.test(approve[1]) ? "proposal.approve" : fail(404, "not_found");
+      const action: Action = tail === "/members" ? "member.set" : tail === "/members/remove" ? "member.remove" :
+        tail === "/webhooks" ? "webhook.set" : tail === "/webhooks/remove" ? "webhook.remove" :
+        (tail === "/proposals" || tail === "/drafts") ? "proposal.submit" : approve && UUID.test(approve[1]) ? "proposal.approve" : fail(404, "not_found");
       const value = tail==="/drafts" ? draftInput(await body(request,env,MAX_DRAFT_REQUEST),request.headers.get('Content-Type')?.split(';')[0]==='application/x-www-form-urlencoded') : input(await body(request, env), action, approve?.[1]);
       // A fresh managed Mikaki status check is required for every new or retried
       // privileged operation. Cookie/JWT validation alone never grants site rights.
@@ -499,10 +577,15 @@ export default {
       if (action === "proposal.submit") ctx.waitUntil(enqueueBuilds(env).catch(() => {
         console.error(JSON.stringify({event:"build_outbox_send_failed"}));
       }));
+      if (action === "proposal.approve" && !result.replay) {
+        ctx.waitUntil(drainPublishWebhooks(env, { siteId }).catch(() => {
+          console.error(JSON.stringify({event:"publish_webhook_drain_failed"}));
+        }));
+      }
       const activeApproval = action === "proposal.approve" ? await env.DB.withSession("first-primary")
         .prepare("SELECT approval_id FROM site_publication WHERE site_id=?").bind(siteId).first<string>("approval_id") : null;
       if (request.headers.get("Content-Type")?.split(";")[0] === "application/x-www-form-urlencoded") {
-        const headers = baseHeaders(env); headers.set("Location", `/sites/${siteId}?view=${action.startsWith("member.")?"settings":"review"}`);
+        const headers = baseHeaders(env); headers.set("Location", `/sites/${siteId}?view=${action.startsWith("member.") || action.startsWith("webhook.")?"settings":"review"}`);
         return new Response(null, { status: 303, headers });
       }
       return json(env, { operation_id: result.operation.id, replay: result.replay,
@@ -533,6 +616,7 @@ export default {
     if (String(env.ADMIN_MODE) !== "inquiries") {
       await enqueueBuilds(env);
       await collectDueSources(env);
+      await drainPublishWebhooks(env);
     }
   },
 } satisfies ExportedHandler<SoraneAdminEnv>;

@@ -11,6 +11,20 @@ site:
     type: GovernmentOrganization
   open_data:
     dcat_catalog: true
+    datapackage: true
+    csvw: true
+    catalog_records: true
+    series:
+      - id: transit-network
+        title: Transit Network Datasets
+  usage_policy:
+    tdm: allow
+    ai_training: allow
+    ai_input: allow
+    search: allow
+    research_exception: allow
+    attribution: true
+    show_badge: true
 
 okf:
   default_profile: sorane-okf/0.3

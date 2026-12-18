@@ -6,8 +6,16 @@ import { validateSiteContent } from "../../core/src/validate-site.ts";
 import { extract, parseYaml } from "@sorane/okf";
 import { safePath, sha256, type Source } from "./artifacts.ts";
 import { isolated } from "./safe-fs.ts";
-import { POLICY, type Manifest } from "./manifest.ts";
+import { POLICY, type Manifest, type ManifestPathPolicy, type ManifestUsagePolicy } from "./manifest.ts";
 import { resolveContact } from "../../core/src/contact.ts";
+import {
+  ODRL_POLICY_FILENAME,
+  formatContentSignal,
+  resolveExplicitPolicyUrl,
+  resolveSiteUsagePolicy,
+  resolveTdmPolicyUrl,
+  resolveTdmReservation,
+} from "../../core/src/usage-policy.ts";
 import { contentType } from "./content-type.ts";
 export { contentType } from "./content-type.ts";
 import { applyDraft } from './draft.ts';
@@ -87,7 +95,7 @@ export async function buildSource(source: Source, commit: string, proposalId: st
       try { report = validateSiteContent(cwd,config); }
       catch { throw new Error("invalid_source_content"); }
       if (!report.ok) return {ok:false as const, error:"validation_failed", report};
-      await runBuild({cwd,config,clean:true,skipC2pa:true,offlineSearch:false});
+      const buildResult = await runBuild({cwd,config,clean:true,skipC2pa:true,offlineSearch:false});
       const outputs: {path:string; data:Uint8Array}[] = [];
       let total = 0;
       function visit(path: string, prefix="") {
@@ -105,9 +113,78 @@ export async function buildSource(source: Source, commit: string, proposalId: st
       visit(join(cwd,"dist"));
       if (!outputs.some((f) => f.path === "index.html")) throw new Error("missing_site_index");
       const contact = resolveContact(config);
+      const siteUsagePolicy = resolveSiteUsagePolicy(config.site);
+      let usagePolicy: ManifestUsagePolicy | undefined;
+      if (siteUsagePolicy.enabled) {
+        const normalizedBase = baseUrl.replace(/\/$/, "");
+        const tdmReservation = siteUsagePolicy.emitTdmrep
+          ? resolveTdmReservation(siteUsagePolicy.site)
+          : undefined;
+        const tdmPolicy = siteUsagePolicy.emitTdmrep
+          ? resolveTdmPolicyUrl(normalizedBase, siteUsagePolicy, {
+              directives: siteUsagePolicy.site,
+              overridden: false,
+              warnings: [],
+            })
+          : undefined;
+        const contentSignal = siteUsagePolicy.emitContentSignal
+          ? formatContentSignal(siteUsagePolicy.site)
+          : undefined;
+        const odrlPath =
+          siteUsagePolicy.emitOdrl && outputs.some((f) => f.path === ODRL_POLICY_FILENAME)
+            ? ODRL_POLICY_FILENAME
+            : undefined;
+        const explicitPolicy = !odrlPath
+          ? resolveExplicitPolicyUrl(normalizedBase, siteUsagePolicy.policyUrl)
+          : undefined;
+        const pathPolicies: ManifestPathPolicy[] = (buildResult.pathPolicies ?? [])
+          .slice(0, 64)
+          .map((p) => ({
+            location: p.location,
+            ...(p.tdmReservation !== undefined ? { tdmReservation: p.tdmReservation } : {}),
+            ...(p.tdmPolicy ? { tdmPolicy: p.tdmPolicy } : {}),
+            ...(p.contentSignal ? { contentSignal: p.contentSignal } : {}),
+          }));
+        if (
+          tdmReservation !== undefined ||
+          tdmPolicy !== undefined ||
+          contentSignal !== undefined ||
+          odrlPath !== undefined ||
+          explicitPolicy !== undefined ||
+          pathPolicies.length > 0
+        ) {
+          usagePolicy = {
+            schema: 1 as const,
+            ...(tdmReservation !== undefined ? { tdmReservation } : {}),
+            ...(tdmPolicy ? { tdmPolicy } : {}),
+            ...(contentSignal ? { contentSignal } : {}),
+            ...(odrlPath ? { odrlPath } : {}),
+            ...(pathPolicies.length > 0 ? { pathPolicies } : {}),
+          };
+        }
+      }
+      const mcp = config.site.mcp?.enabled === true ? { schema: 1 as const, enabled: true as const } : undefined;
+      let websubHub: string | undefined;
+      if (
+        typeof config.site.websub_hub === "string" &&
+        config.site.websub_hub.length <= 512 &&
+        !/[\r\n\x00-\x1f\x7f]/.test(config.site.websub_hub)
+      ) {
+        try {
+          const u = new URL(config.site.websub_hub);
+          if (u.protocol === "https:" && !u.username && !u.password && u.hostname) {
+            websubHub = u.href;
+          }
+        } catch {
+          // Ignore invalid hub URL in worker manifest emission (validate rejects it).
+        }
+      }
       const manifest: Manifest = {schema:1,policy:POLICY,engine:ENGINE_ID,repository:source.repositoryId,
         commit,tree:source.treeHash,baseUrl,...(draft?{draft:{schema:1 as const,digest:await draftDigest(draft)}}:{}),
         ...(contact ? {contact:{schema:1 as const,page:contact.page}} : {}),
+        ...(usagePolicy ? {usagePolicy} : {}),
+        ...(mcp ? {mcp} : {}),
+        ...(websubHub ? {websubHub} : {}),
         files:outputs.map((f)=>({path:f.path,digest:sha256(f.data),bytes:f.data.length,type:contentType(f.path)}))};
       const manifestBytes = JSON.stringify(manifest), digest = sha256(manifestBytes);
       // Content-addressed objects and the final manifest are immutable app writes.

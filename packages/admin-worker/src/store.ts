@@ -3,10 +3,17 @@ import { draftDigest, type ContentDraft } from '../../ssg-worker/src/draft-input
 
 export const ROLES = ["viewer", "editor", "publisher", "owner"] as const;
 export type Role = typeof ROLES[number];
-export type Action = "member.set" | "member.remove" | "proposal.submit" | "proposal.approve";
+export type Action =
+  | "member.set"
+  | "member.remove"
+  | "proposal.submit"
+  | "proposal.approve"
+  | "webhook.set"
+  | "webhook.remove";
 const allowed: Record<Action, readonly Role[]> = {
   "member.set": ["owner"], "member.remove": ["owner"],
   "proposal.submit": ["owner", "editor"], "proposal.approve": ["owner", "publisher"],
+  "webhook.set": ["owner"], "webhook.remove": ["owner"],
 };
 export interface Site {
   id: string; title: string; artifact_namespace: string; artifact_repository: string;
@@ -21,7 +28,25 @@ export interface Proposal {
   candidate_digest: string | null; engine_id: string | null; build_error: string | null;
   file_count: number | null; total_bytes: number | null;
   validation_report: string | null;
+  governance_summary: string | null;
   draft_digest: string | null;
+}
+export interface WebhookPolicySummary {
+  policy_id: string;
+  endpoint_url: string;
+  format: "webhook" | "websub";
+  enabled: number;
+  has_secret: number;
+  updated_at: number;
+}
+export interface WebhookDeliverySummary {
+  id: string;
+  approval_id: string;
+  policy_id: string;
+  state: "pending" | "sending" | "sent" | "failed" | "cancelled";
+  attempts: number;
+  error_code: string | null;
+  delivered_at: number | null;
 }
 interface Operation {
   id: string; site_id: string; actor_sub: string; action: Action; payload: string;
@@ -53,28 +78,41 @@ export async function siteDetails(env: SoraneAdminEnv, site: Site) {
   const members = site.role === "owner" ? (await db.prepare(
     "SELECT sub,role FROM site_member WHERE site_id=? ORDER BY sub",
   ).bind(site.id).all<{ sub: string; role: Role }>()).results : [];
+  const webhooks = site.role === "owner" ? (await db.prepare(
+    "SELECT policy_id,endpoint_url,format,enabled,(secret_hmac IS NOT NULL AND secret_hmac<>'') AS has_secret,updated_at FROM publish_webhook_policy WHERE site_id=? ORDER BY updated_at DESC,policy_id",
+  ).bind(site.id).all<WebhookPolicySummary>()).results : [];
+  const webhook_deliveries = site.role === "owner" ? (await db.prepare(
+    "SELECT id,approval_id,policy_id,state,attempts,error_code,delivered_at FROM publish_webhook_delivery WHERE site_id=? ORDER BY next_at DESC,id LIMIT 20",
+  ).bind(site.id).all<WebhookDeliverySummary>()).results : [];
   const proposals = (await db.prepare(
-    "SELECT p.*,o.actor_kind AS source,d.digest AS draft_digest,a.approved_by,a.approved_at,b.status AS build_status,b.candidate_digest,b.engine_id,b.error AS build_error,b.file_count,b.total_bytes,b.report AS validation_report FROM proposal p JOIN admin_operation o ON o.id=p.id LEFT JOIN publication_approval a ON a.proposal_id=p.id LEFT JOIN build_job b ON b.proposal_id=p.id LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.site_id=? AND NOT EXISTS(SELECT 1 FROM proposal_redaction r WHERE r.proposal_id=p.id) ORDER BY p.created_at DESC,p.id LIMIT 100",
+    "SELECT p.*,o.actor_kind AS source,d.digest AS draft_digest,a.approved_by,a.approved_at,b.status AS build_status,b.candidate_digest,b.engine_id,b.error AS build_error,b.file_count,b.total_bytes,b.report AS validation_report,b.governance_summary FROM proposal p JOIN admin_operation o ON o.id=p.id LEFT JOIN publication_approval a ON a.proposal_id=p.id LEFT JOIN build_job b ON b.proposal_id=p.id LEFT JOIN proposal_draft d ON d.proposal_id=p.id WHERE p.site_id=? AND NOT EXISTS(SELECT 1 FROM proposal_redaction r WHERE r.proposal_id=p.id) ORDER BY p.created_at DESC,p.id LIMIT 100",
   ).bind(site.id).all<Proposal>()).results;
   const publication = await db.prepare("SELECT * FROM site_publication WHERE site_id=?").bind(site.id).first();
-  return { site, members, proposals, publication };
+  return { site, members, proposals, publication, ...(site.role === "owner" ? { webhooks, webhook_deliveries } : {}) };
 }
 export function can(role: Role, action: Action): boolean { return allowed[action].includes(role); }
 
 /** Guard permissions, the RP lease, the site revision, state and audit in one D1 batch. */
 export async function mutate(
   env: SoraneAdminEnv, session: Session, site: Site, action: Action,
-  input: { operationId: string; revision: number; sub?: string; role?: Role; commit?: string; message?: string; proposalId?: string; candidate?: string; draft?:ContentDraft;
-    cms?: {itemId:string|null;newsRevision:number|null;baseApprovalId:string|null} },
+  input: {
+    operationId: string; revision: number; sub?: string; role?: Role;
+    commit?: string; message?: string; proposalId?: string; candidate?: string; draft?: ContentDraft;
+    cms?: { itemId: string | null; newsRevision: number | null; baseApprovalId: string | null };
+    policyId?: string; endpointUrl?: string; format?: "webhook" | "websub"; enabled?: number; secretHmac?: string | null;
+  },
 ): Promise<{ operation: Operation; replay: boolean }> {
   if (!can(site.role, action)) fail(403, "permission_denied");
   const db = env.DB.withSession("first-primary");
-  const {draft,...fields}=input;
-  if (draft && action!=='proposal.submit') fail(400,'invalid_content_draft');
-  // Keep the audit compact; the separately retained immutable data is bound by
-  // its digest. Reordering changes is an exact canonical retry.
-  const digest=draft?await draftDigest(draft):undefined;
-  const payload = JSON.stringify({...fields,...(draft?{draft:{digest,repository:draft.repository}}:{})});
+  const { draft, secretHmac, ...fields } = input;
+  if (draft && action !== "proposal.submit") fail(400, "invalid_content_draft");
+  // Keep the audit compact and never persist webhook secrets into admin_operation.
+  const digest = draft ? await draftDigest(draft) : undefined;
+  const payload = JSON.stringify({
+    ...fields,
+    ...(draft ? { draft: { digest, repository: draft.repository } } : {}),
+    ...(action === "webhook.set" ? { has_secret: Boolean(secretHmac) } : {}),
+  });
   const find = () => db.prepare("SELECT * FROM admin_operation WHERE id=?")
     .bind(input.operationId).first<Operation>();
   const same = (operation: Operation) => {
@@ -110,6 +148,34 @@ export async function mutate(
       changes.push(db.prepare(`DELETE FROM site_member WHERE site_id=? AND sub=? AND ${admitted}`)
         .bind(site.id, input.sub!, ...proof));
     }
+  } else if (action === "webhook.set") {
+    guard = " AND NOT EXISTS(SELECT 1 FROM publish_webhook_policy wp WHERE wp.policy_id=? AND wp.site_id<>s.id)";
+    parameters.push(input.policyId!);
+    changes.push(db.prepare(
+      `INSERT INTO publish_webhook_policy(site_id,policy_id,owner_sub,endpoint_url,secret_hmac,format,enabled,updated_at)
+       SELECT ?,?,?,?,?,?,?,? WHERE ${admitted}
+       ON CONFLICT(policy_id) DO UPDATE SET
+         owner_sub=excluded.owner_sub,endpoint_url=excluded.endpoint_url,
+         secret_hmac=CASE WHEN excluded.secret_hmac IS NOT NULL THEN excluded.secret_hmac ELSE publish_webhook_policy.secret_hmac END,
+         format=excluded.format,enabled=excluded.enabled,updated_at=excluded.updated_at
+       WHERE publish_webhook_policy.site_id=excluded.site_id`,
+    ).bind(
+      site.id,
+      input.policyId!,
+      session.sub,
+      input.endpointUrl!,
+      secretHmac ?? null,
+      input.format!,
+      input.enabled!,
+      timestamp,
+      ...proof,
+    ));
+  } else if (action === "webhook.remove") {
+    guard = " AND EXISTS(SELECT 1 FROM publish_webhook_policy wp WHERE wp.policy_id=? AND wp.site_id=s.id)";
+    parameters.push(input.policyId!);
+    changes.push(db.prepare(
+      `DELETE FROM publish_webhook_policy WHERE site_id=? AND policy_id=? AND ${admitted}`,
+    ).bind(site.id, input.policyId!, ...proof));
   } else if (action === "proposal.submit") {
     changes.push(db.prepare(
       `INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,draft_digest) SELECT ?,?,?,?,?,?,?,? WHERE ${admitted}`,

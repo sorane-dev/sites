@@ -125,6 +125,13 @@ export interface PageShellOptions {
   readonly emergencyBannerHtml?: string;
   readonly siteFooterInfoHtml?: string;
   readonly siteLicense?: ResolvedSiteLicense;
+  readonly dcatCatalogLinks?: { readonly jsonld?: boolean; readonly turtle?: boolean };
+  readonly usagePolicyMeta?: {
+    readonly tdmReservation?: 0 | 1;
+    readonly tdmPolicy?: string;
+    readonly odrlHref?: string;
+  };
+  readonly usagePolicyFooterHtml?: string;
 }
 
 export interface ArticleListEntry {
@@ -208,6 +215,41 @@ export function buildPage(opts: PageShellOptions): string {
     `<link rel="alternate" type="application/ld+json" href="${opts.rootPrefix}catalog.jsonld">`,
     `<link rel="help" type="text/plain" href="${opts.rootPrefix}llms.txt">`,
   );
+  if (opts.dcatCatalogLinks?.jsonld) {
+    head.push(
+      `<link rel="alternate" type="application/ld+json" title="DCAT Catalog" href="${opts.rootPrefix}catalog-dcat.jsonld">`,
+    );
+  }
+  if (opts.dcatCatalogLinks?.turtle) {
+    head.push(
+      `<link rel="alternate" type="text/turtle" title="DCAT Catalog (Turtle)" href="${opts.rootPrefix}catalog-dcat.ttl">`,
+    );
+  }
+  if (opts.usagePolicyMeta) {
+    if (
+      opts.usagePolicyMeta.tdmReservation === 0 ||
+      opts.usagePolicyMeta.tdmReservation === 1
+    ) {
+      head.push(
+        `<meta name="tdm-reservation" content="${opts.usagePolicyMeta.tdmReservation}">`,
+      );
+    }
+    if (opts.usagePolicyMeta.tdmPolicy) {
+      head.push(
+        `<meta name="tdm-policy" content="${escapeHtml(opts.usagePolicyMeta.tdmPolicy)}">`,
+      );
+    }
+    if (opts.usagePolicyMeta.odrlHref) {
+      const rawHref = opts.usagePolicyMeta.odrlHref;
+      const odrlHref =
+        /^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(rawHref)
+          ? rawHref
+          : `${opts.rootPrefix}${rawHref}`;
+      head.push(
+        `<link rel="describedby" type="application/ld+json" href="${escapeHtml(odrlHref)}">`,
+      );
+    }
+  }
   if (opts.canonicalUrl) {
     const u = escapeHtml(opts.canonicalUrl);
     head.push(`<link rel="canonical" href="${u}">`);
@@ -298,6 +340,9 @@ export function buildPage(opts: PageShellOptions): string {
   const licenseFooter = opts.siteLicense
     ? `${siteLicenseFooterMeta(opts.siteLicense, opts.rootPrefix)}\n`
     : "";
+  const policyFooter = opts.usagePolicyFooterHtml
+    ? `${opts.usagePolicyFooterHtml}\n`
+    : "";
   return (
     "<!doctype html>\n" +
     `<html lang="${escapeHtml(lang)}">\n` +
@@ -310,7 +355,7 @@ export function buildPage(opts: PageShellOptions): string {
     `${headerEnd}` +
     `</header>\n` +
     `${mainBlock}` +
-    `<footer class="site-footer"><p><a href="${escapeHtml(home)}">${escapeHtml(opts.siteTitle)}</a></p>\n${opts.siteFooterInfoHtml ?? ""}${licenseFooter}</footer>\n` +
+    `<footer class="site-footer"><p><a href="${escapeHtml(home)}">${escapeHtml(opts.siteTitle)}</a></p>\n${opts.siteFooterInfoHtml ?? ""}${licenseFooter}${policyFooter}</footer>\n` +
     "</body>\n</html>\n"
   );
 }

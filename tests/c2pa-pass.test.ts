@@ -1,5 +1,6 @@
 import { describe, expect, test } from "./_expect.ts";
 import {
+  buildC2paManifestConfig,
   c2patoolAvailable,
   isC2paRasterPath,
   probeC2paManifest,
@@ -15,6 +16,29 @@ const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+
+describe("buildC2paManifestConfig", () => {
+  test("usagePolicy 未指定時は空 assertions を返す", () => {
+    expect(buildC2paManifestConfig(undefined)).toBe('{"assertions":[]}');
+    expect(buildC2paManifestConfig({ search: "allow" })).toBe('{"assertions":[]}');
+  });
+
+  test("usagePolicy から c2pa.training-mining assertion を生成する", () => {
+    const parsed = JSON.parse(
+      buildC2paManifestConfig({
+        ai_training: "deny",
+        tdm: "deny",
+        ai_input: "allow",
+      }),
+    ) as { assertions: Array<{ label: string; data: { entries: Record<string, { use: string }> } }> };
+    expect(parsed.assertions.length).toBe(1);
+    expect(parsed.assertions[0]!.label).toBe("c2pa.training-mining");
+    expect(parsed.assertions[0]!.data.entries["c2pa.ai_training"]!.use).toBe("notAllowed");
+    expect(parsed.assertions[0]!.data.entries["c2pa.ai_generative_training"]!.use).toBe("notAllowed");
+    expect(parsed.assertions[0]!.data.entries["c2pa.data_mining"]!.use).toBe("notAllowed");
+    expect(parsed.assertions[0]!.data.entries["c2pa.ai_inference"]!.use).toBe("allowed");
+  });
+});
 
 describe("isC2paRasterPath", () => {
   test("jpg/png のみ", () => {
@@ -97,6 +121,16 @@ describe("c2patool integration", () => {
       expect(signed.ok).toBe(true);
       expect(existsSync(output)).toBe(true);
       expect(probeC2paManifest(output)).toBe(true);
+
+      const outputPolicy = join(root, "out-policy.png");
+      const signedWithPolicy = signRasterWithC2pa(input, outputPolicy, {
+        createIntent: "digitalCapture",
+        credentials: { signCert: C2PA_TEST_CERT, privateKey: C2PA_TEST_KEY },
+        usagePolicy: { ai_training: "deny", tdm: "deny", ai_input: "allow" },
+      });
+      expect(signedWithPolicy.ok).toBe(true);
+      expect(existsSync(outputPolicy)).toBe(true);
+      expect(probeC2paManifest(outputPolicy)).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

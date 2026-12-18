@@ -32,6 +32,7 @@ import type { C2paConfig, ImageMetadataConfig, SecurityConfig } from "./config.t
 import { resolveSecurityConfig } from "./config.ts";
 import { assertBinaryAllowed } from "./validate-config-security.ts";
 import { isPathInside } from "./safe-path.ts";
+import type { UsagePolicyDirectives } from "./usage-policy.ts";
 
 export interface StaticAssetPassOptions {
   readonly cwd: string;
@@ -44,6 +45,8 @@ export interface StaticAssetPassOptions {
   readonly security?: SecurityConfig;
   readonly skipC2pa?: boolean;
   readonly inlineImages?: readonly MarkdownImageRef[];
+  readonly usagePolicy?: UsagePolicyDirectives;
+  readonly usagePolicyBySource?: ReadonlyMap<string, UsagePolicyDirectives>;
   readonly onWarning?: (message: string) => void;
   readonly onProgress?: (message: string) => void;
 }
@@ -133,13 +136,26 @@ export async function processStaticAssets(
 
   async function tagRaster(outAbs: string, hints: Parameters<typeof lookupAssetProvenance>[1]) {
     const entry = lookupAssetProvenance(provenance, hints);
+    const sourceMdKey =
+      typeof hints === "object" && hints.sourceMdRel
+        ? hints.sourceMdRel.replace(/\\/g, "/")
+        : undefined;
+    const effectiveUsagePolicy =
+      (sourceMdKey ? opts.usagePolicyBySource?.get(sourceMdKey) : undefined) ?? opts.usagePolicy;
     const relForLog =
       typeof hints === "string"
         ? hints
         : (hints.publicPath ?? hints.staticRel ?? hints.markdownPath ?? "image");
 
-    if (exiftoolReady && isImageMetadataPath(outAbs) && hasImageMetadataFields(entry)) {
-      const embedded = embedIptcXmp(outAbs, entry!, { binary: exiftoolBinary });
+    if (
+      exiftoolReady &&
+      isImageMetadataPath(outAbs) &&
+      hasImageMetadataFields(entry, effectiveUsagePolicy)
+    ) {
+      const embedded = embedIptcXmp(outAbs, entry, {
+        binary: exiftoolBinary,
+        usagePolicy: effectiveUsagePolicy,
+      });
       if (embedded.ok) {
         metadataEmbedded += 1;
         log(`iptc-xmp: embedded metadata in ${relForLog}`);
@@ -162,6 +178,7 @@ export async function processStaticAssets(
         embed: c2paConfig?.embed !== false,
         createIntent,
         credentials,
+        usagePolicy: effectiveUsagePolicy,
       },
     );
     if (signed.ok) {

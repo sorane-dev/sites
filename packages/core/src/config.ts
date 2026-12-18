@@ -274,14 +274,62 @@ export type {
 } from "./hosting-cloudflare.ts";
 
 import type { OkfConfig } from "./okf-config.ts";
+import type { ContactPointRef } from "./open-data.ts";
+import type { SiteUsagePolicyConfig } from "./usage-policy.ts";
 
 export type { OkfConfig, UnknownTypePolicy } from "./okf-config.ts";
+export type {
+  FrontmatterPolicyOverrideMode,
+  PolicyDecision,
+  SiteUsagePolicyConfig,
+  UsagePolicyDirectives,
+  UsagePolicyRuleConfig,
+} from "./usage-policy.ts";
+
+export interface OpenDataSeriesConfig {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly url?: string;
+  readonly contactPoint?: ContactPointRef;
+}
+
+export interface OpenDataServiceConfig {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly endpointURL: string;
+  readonly endpointDescription?: string;
+  readonly license?: string;
+  readonly servesDataset?: readonly string[];
+  readonly applicableLegislation?: string | readonly string[];
+  readonly hvdCategory?: string | readonly string[];
+}
 
 export interface SiteOpenDataConfig {
   /** Emit `dist/catalog-dcat.jsonld` (DCAT-AP JSON-LD for `type: dataset` only). */
   readonly dcat_catalog?: boolean;
+  /** Emit `dist/catalog-dcat.ttl` alongside `catalog-dcat.jsonld` (default: true when `dcat_catalog: true`). */
+  readonly dcat_turtle?: boolean;
   /** Fallback `dct:license` when a dataset omits `license`. */
   readonly default_license?: string;
+  /** Auto-fill missing local distribution `byteSize` and `sha256` checksum from `static/` (default: true). */
+  readonly auto_distribution_meta?: boolean;
+  /** Emit Frictionless Data Package v2 (`dist/datapackage.json`). */
+  readonly datapackage?: boolean;
+  /** Emit W3C CSVW metadata (`dist/csvw/*-metadata.json`). */
+  readonly csvw?: boolean;
+  /** Emit `dcat:CatalogRecord` entries in DCAT catalog output. */
+  readonly catalog_records?: boolean;
+  /** DCAT 3 `dcat:DatasetSeries` definitions. */
+  readonly series?: readonly OpenDataSeriesConfig[];
+  /** DCAT 3 `dcat:DataService` definitions. */
+  readonly data_services?: readonly OpenDataServiceConfig[];
+}
+
+export interface SiteMcpConfig {
+  /** Enable read-only Remote MCP endpoint (`/_mcp`) on Workers public site. */
+  readonly enabled?: boolean;
 }
 
 export interface RedirectRuleConfig {
@@ -320,6 +368,12 @@ export interface SoraneConfig {
     readonly hosting?: SiteHostingConfig;
     /** オープンデータ出力（DCAT-AP カタログ等） */
     readonly open_data?: SiteOpenDataConfig;
+    /** サイト利用ポリシー（ODRL 2.2 / W3C TDMRep / Content-Signal） */
+    readonly usage_policy?: SiteUsagePolicyConfig;
+    /** 公開 Workers サイトでの読み取り専用 Remote MCP (`/_mcp`) */
+    readonly mcp?: SiteMcpConfig;
+    /** W3C WebSub Hub URL（https://）。feed.xml と _headers に rel="hub" を出力 */
+    readonly websub_hub?: string;
     /** サイト全体のコンテンツライセンス（SPDX id または HTTPS URI）。フッター・JSON-LD・llms.txt に反映。 */
     readonly license?: string;
     /** ライセンス説明ページ（dist 相対、例: `license.html`）。未設定時は `license` の URI へリンク。 */

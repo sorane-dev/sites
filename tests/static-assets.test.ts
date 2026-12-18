@@ -1,4 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
+import { spawnSync } from "node:child_process";
 import { processStaticAssets } from "../packages/core/src/static-assets.ts";
 import {
   c2patoolAvailable,
@@ -388,6 +389,56 @@ describe("processStaticAssets", () => {
       const outPath = join(outDir, "static/pixel.png");
       expect(existsSync(outPath)).toBe(true);
       expect(probeC2paManifest(outPath)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("usagePolicyBySource はインライン画像の sourceMdRel に応じたポリシーを優先する（exiftool がある場合）", async () => {
+    if (!exiftoolAvailable()) return;
+
+    const root = mkdtempSync(join(tmpdir(), "sorane-static-policy-"));
+    const staticSrc = join(root, "static");
+    const contentDir = join(root, "content");
+    const assetsDir = join(contentDir, "open");
+    const outDir = join(root, "dist");
+    mkdirSync(staticSrc, { recursive: true });
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(join(assetsDir, "photo.png"), TINY_PNG);
+
+    try {
+      const result = await processStaticAssets({
+        cwd: root,
+        staticSrc,
+        outDir,
+        staticDirName: "static",
+        contentDir,
+        imageMetadata: { enabled: true },
+        c2pa: { enabled: false },
+        usagePolicy: { ai_training: "deny", tdm: "deny" },
+        usagePolicyBySource: new Map([
+          ["open/note.md", { tdm: "allow", ai_training: "allow" }],
+        ]),
+        inlineImages: [
+          {
+            kind: "content",
+            srcAbs: join(assetsDir, "photo.png"),
+            outRel: "open/photo.png",
+            publicPath: "open/photo.png",
+            markdownPath: "./photo.png",
+            sourceMdRel: "open/note.md",
+            alt: "sample",
+          },
+        ],
+      });
+      expect(result.inlineImagesCopied).toBe(1);
+      expect(result.metadataEmbedded).toBe(1);
+      const rawXmp = spawnSync("exiftool", ["-b", "-XMP", join(outDir, "open/photo.png")], {
+        encoding: "utf8",
+      }).stdout;
+      expect(rawXmp).toContain(
+        "<plus:DataMining>http://ns.useplus.org/ldf/vocab/DMI-ALLOWED</plus:DataMining>",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

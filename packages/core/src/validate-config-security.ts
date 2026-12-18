@@ -47,6 +47,26 @@ export function validateConfigSecurity(config: SoraneConfig): readonly ValidateF
     findings.push({ severity: "error", category: "link", message: f.message });
   }
 
+  if (config.site.websub_hub !== undefined) {
+    const raw = config.site.websub_hub;
+    let validHub = false;
+    if (typeof raw === "string" && !/[\r\n\x00-\x1f\x7f]/.test(raw)) {
+      try {
+        const u = new URL(raw);
+        validHub = u.protocol === "https:" && !u.username && !u.password && Boolean(u.hostname);
+      } catch {
+        validHub = false;
+      }
+    }
+    if (!validHub) {
+      findings.push({
+        severity: "error",
+        category: "link",
+        message: "site.websub_hub must be a valid https:// URL",
+      });
+    }
+  }
+
   if (!security.allow_custom_binaries) {
     const checks: Array<[string, string | undefined, readonly string[]]> = [
       ["build.diagrams.mermaid.mmdc", config.build.diagrams?.mermaid?.mmdc, KNOWN_BINARIES.mmdc!],

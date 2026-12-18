@@ -70,7 +70,57 @@
         "accessURL": { "type": "string", "minLength": 1 },
         "downloadURL": { "type": "string", "minLength": 1 },
         "byteSize": { "type": "integer", "minimum": 0 },
-        "checksum": { "type": "string", "minLength": 1 }
+        "checksum": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "license": { "type": "string", "minLength": 1 },
+        "rights": { "type": "string", "minLength": 1 },
+        "conformsTo": { "type": "string", "minLength": 1 },
+        "accessService": { "type": "string", "minLength": 1 },
+        "applicableLegislation": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "tableSchemaField": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" },
+        "description": { "type": "string" },
+        "format": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "contactPoint": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "fn": { "type": "string", "minLength": 1 },
+        "email": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "usagePolicy": {
+      "type": "object",
+      "properties": {
+        "tdm": { "type": "string", "enum": ["allow", "deny"] },
+        "ai_training": { "type": "string", "enum": ["allow", "deny"] },
+        "ai_input": { "type": "string", "enum": ["allow", "deny"] },
+        "search": { "type": "string", "enum": ["allow", "deny"] },
+        "commercial": { "type": "string", "enum": ["allow", "deny"] },
+        "research_exception": { "type": "string", "enum": ["allow", "deny"] },
+        "attribution": { "type": "boolean" },
+        "share_alike": { "type": "boolean" },
+        "valid_from": { "type": "string", "minLength": 1 },
+        "valid_until": { "type": "string", "minLength": 1 },
+        "spatial": { "type": "string", "minLength": 1 }
       },
       "additionalProperties": false
     },
@@ -143,7 +193,42 @@
         "language": { "type": "string", "minLength": 2 },
         "license": { "type": "string", "minLength": 1 },
         "publisher": { "$ref": "#/$defs/publisher" },
+        "contactPoint": { "$ref": "#/$defs/contactPoint" },
         "theme": { "type": "string", "minLength": 1 },
+        "accrualPeriodicity": { "type": "string", "minLength": 1 },
+        "rights": { "type": "string", "minLength": 1 },
+        "inSeries": { "type": "string", "minLength": 1 },
+        "applicableLegislation": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "hvdCategory": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "fields": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/tableSchemaField" }
+                }
+              },
+              "additionalProperties": true
+            },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/tableSchemaField" }
+            }
+          ]
+        },
+        "usage_policy": { "$ref": "#/$defs/usagePolicy" },
         "temporal": { "$ref": "#/$defs/temporal" },
         "spatial": { "type": "string", "minLength": 1 },
         "distributions": {

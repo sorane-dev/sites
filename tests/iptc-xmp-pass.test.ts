@@ -6,6 +6,7 @@ import {
   hasImageMetadataFields,
   isImageMetadataPath,
   probeIptcXmp,
+  resolveIptcDataMiningUri,
 } from "../packages/core/src/iptc-xmp-pass.ts";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,6 +49,28 @@ describe("buildIptcXmpExiftoolArgs", () => {
     ).toBe(true);
     expect(args.some((a) => a.includes("AIPromptInformation=prompt used"))).toBe(true);
     expect(args.some((a) => a.includes("AISystemUsed=Claude (Anthropic)"))).toBe(true);
+  });
+
+  test("usagePolicy から XMP-plus:DataMining を組み立てる", () => {
+    expect(
+      resolveIptcDataMiningUri({ ai_training: "deny", tdm: "deny", search: "allow" }),
+    ).toBe("http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING");
+    expect(resolveIptcDataMiningUri({ ai_training: "deny", tdm: "deny" })).toBe(
+      "http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED",
+    );
+    expect(resolveIptcDataMiningUri({ ai_training: "deny" })).toBe(
+      "http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED-AIMLTRAINING",
+    );
+    expect(resolveIptcDataMiningUri({ tdm: "allow", ai_training: "allow" })).toBe(
+      "http://ns.useplus.org/ldf/vocab/DMI-ALLOWED",
+    );
+
+    const policy = { ai_training: "deny", tdm: "deny", search: "allow" } as const;
+    expect(hasImageMetadataFields(undefined, policy)).toBe(true);
+    const args = buildIptcXmpExiftoolArgs(undefined, policy);
+    expect(args).toContain(
+      "-XMP-plus:DataMining#=DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING",
+    );
   });
 });
 

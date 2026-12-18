@@ -57,7 +57,34 @@ import {
   parseAiDisclosure,
   resolveAiDisclosureFlags,
 } from "./ai-disclosure.ts";
-import { buildCatalogDcatJsonLd } from "./catalog-dcat.ts";
+import {
+  buildCatalogDcatJsonLd,
+  buildCatalogDcatTurtle,
+  hasDcatCatalogDatasets,
+} from "./catalog-dcat.ts";
+import {
+  buildCsvwFiles,
+  buildFrictionlessDataPackage,
+} from "./open-data-package.ts";
+import {
+  ODRL_POLICY_FILENAME,
+  TDMREP_WELL_KNOWN_PATH,
+  buildOdrlPolicyJsonLd,
+  buildTdmRepJson,
+  formatContentSignal,
+  llmsUsagePolicySection,
+  policyUriForPage,
+  policyUriForSite,
+  resolveEffectivePagePolicy,
+  resolveExplicitPolicyUrl,
+  resolveSiteUsagePolicy,
+  resolveTdmPolicyUrl,
+  resolveTdmReservation,
+  usagePolicyFooterHtml,
+  type EffectivePagePolicy,
+  type PagePolicyEntry,
+  type UsagePolicyDirectives,
+} from "./usage-policy.ts";
 import { buildCatalogJsonLd, buildDatasetPageJsonLd } from "./catalog.ts";
 import { resolveCatalogCreativeWorkType } from "./creative-work-type.ts";
 import { renderDatasetPageBody } from "./dataset-page.ts";
@@ -106,7 +133,10 @@ import { webMcpGeneratedList, type WebMcpListSection } from "./webmcp-lists.ts";
 import { loadMarkPassages } from "./webmcp-passages.ts";
 import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
-import { buildSecurityHeadersFile } from "./security-headers.ts";
+import {
+  buildSecurityHeadersFile,
+  type PathPolicyHeaders,
+} from "./security-headers.ts";
 import {
   breadcrumbItemsForPage,
   buildBreadcrumbJsonLd,
@@ -235,6 +265,7 @@ export interface BuildResult {
   readonly pages: number;
   readonly errors: number;
   readonly durationMs: number;
+  readonly pathPolicies?: readonly PathPolicyHeaders[];
 }
 
 function walkMarkdown(root: string): string[] {
@@ -477,7 +508,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const analytics = previewMode || includeDrafts
     ? undefined
     : buildGoogleAnalyticsTag(config.site.google_analytics_id);
-  const pageEmitBase = { previewMode, designSystemStylesheet, pwa, analytics };
   const faqData: FaqDataEntry[] | undefined = buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
   const okfOpts = okfValidateOptions(config);
   const contentDir = resolve(cwd, config.build.content_dir);
@@ -541,6 +571,75 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const siteOrganization = organizationFromSite(config.site);
   const siteLicense = resolveSiteLicense(config.site);
   const siteLicenseUrl = siteLicense?.url;
+  const siteUsagePolicy = resolveSiteUsagePolicy(config.site);
+  const dcatCatalogEnabled = config.site.open_data?.dcat_catalog === true;
+  const dcatTurtleEnabled =
+    dcatCatalogEnabled && config.site.open_data?.dcat_turtle !== false;
+  const hasDcatDatasets =
+    dcatCatalogEnabled &&
+    buildOutputs.catalog &&
+    parsed.some(
+      (p) =>
+        isBuildableContentType(p.concept.type, p.concept.profile) &&
+        !isSystemPage(p.concept) &&
+        !isNotFoundSource(p.relPath) &&
+        includePageInBuild(p.concept, includeDrafts) &&
+        p.concept.type === "dataset",
+    );
+  const dcatCatalogLinks = hasDcatDatasets
+    ? { jsonld: true, turtle: dcatTurtleEnabled }
+    : undefined;
+  const siteOdrlHref =
+    siteUsagePolicy.enabled && siteUsagePolicy.emitOdrl
+      ? ODRL_POLICY_FILENAME
+      : resolveExplicitPolicyUrl(baseUrl, siteUsagePolicy.policyUrl);
+  const staticDirName = config.build.static_dir ?? "static";
+  const staticSrc = resolve(cwd, staticDirName);
+  const staticDirForMeta = existsSync(staticSrc) ? staticSrc : undefined;
+  const autoDistributionMeta = config.site.open_data?.auto_distribution_meta !== false;
+  const datapackageEnabled = config.site.open_data?.datapackage === true;
+  const csvwEnabled = config.site.open_data?.csvw === true;
+  const sitePolicyUri = siteUsagePolicy.enabled
+    ? policyUriForSite(baseUrl, siteUsagePolicy)
+    : undefined;
+  const siteTdmReservation = siteUsagePolicy.enabled
+    ? resolveTdmReservation(siteUsagePolicy.site)
+    : undefined;
+  const siteTdmPolicy = siteUsagePolicy.enabled
+    ? resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, {
+        directives: siteUsagePolicy.site,
+        overridden: false,
+        warnings: [],
+      })
+    : undefined;
+  const siteContentSignal = siteUsagePolicy.enabled
+    ? formatContentSignal(siteUsagePolicy.site)
+    : undefined;
+  const defaultUsagePolicyMeta = siteUsagePolicy.enabled
+    ? {
+        tdmReservation: siteTdmReservation,
+        tdmPolicy: siteTdmPolicy,
+        odrlHref: siteOdrlHref,
+      }
+    : undefined;
+  const defaultUsagePolicyFooterHtml =
+    siteUsagePolicy.enabled && siteUsagePolicy.showBadge
+      ? usagePolicyFooterHtml({
+          directives: siteUsagePolicy.site,
+          lang: config.site.lang,
+          odrlHref: siteOdrlHref,
+          rootPrefix: "./",
+        })
+      : undefined;
+  const pageEmitBase = {
+    previewMode,
+    designSystemStylesheet,
+    pwa,
+    analytics,
+    dcatCatalogLinks,
+    usagePolicyMeta: defaultUsagePolicyMeta,
+    usagePolicyFooterHtml: defaultUsagePolicyFooterHtml,
+  };
   const siteFindability = findabilityFlags(config.site);
   const diagramConfig = config.build.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const mermaidOutDir = join(outDir, "assets", "diagrams", "mermaid");
@@ -755,6 +854,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     groupKey: string;
     lang: string;
   }> = [];
+  const pagePolicyEntries: PagePolicyEntry[] = [];
+  const pagePolicyByUrl = new Map<string, { slug: string; effective: EffectivePagePolicy }>();
+  const usagePolicyBySource = new Map<string, UsagePolicyDirectives>();
   let builtPages = 0;
 
   async function fontCssFor(
@@ -791,7 +893,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     contentDir,
     config.build.image_metadata?.manifest,
   );
-  const staticDirName = config.build.static_dir ?? "static";
 
   const topics = config.build.topics === undefined ? undefined : new TopicIndex(config.build.topics);
   const glossaryTermEntries: GlossaryTermIndexEntry[] = [];
@@ -1211,6 +1312,45 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(diagramHead ? [diagramHead] : []),
         ];
     if (contact && outRel === contact.page) extraHead.push(contactStyleHead(rootPrefix));
+    const pagePolicy = siteUsagePolicy.enabled
+      ? resolveEffectivePagePolicy(siteUsagePolicy, outRel, p.concept.frontmatter.usage_policy)
+      : undefined;
+    if (pagePolicy) {
+      for (const w of pagePolicy.warnings) {
+        process.stderr.write(`[sorane] ${p.relPath}: warning: ${w}\n`);
+      }
+      pagePolicyEntries.push({
+        slug,
+        outRel,
+        pageUrl: canonicalUrl ?? outRel,
+        effective: pagePolicy,
+      });
+      pagePolicyByUrl.set(canonicalUrl ?? outRel, { slug, effective: pagePolicy });
+      if (pagePolicy.overridden) {
+        usagePolicyBySource.set(p.relPath.replace(/\\/g, "/"), pagePolicy.directives);
+      }
+    }
+    const pageUsagePolicyMeta =
+      siteUsagePolicy.enabled && pagePolicy
+        ? {
+            tdmReservation: resolveTdmReservation(pagePolicy.directives),
+            tdmPolicy: resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, pagePolicy, slug),
+            odrlHref: siteUsagePolicy.emitOdrl
+              ? `${rootPrefix}${ODRL_POLICY_FILENAME}`
+              : siteOdrlHref,
+          }
+        : undefined;
+    const pageUsagePolicyFooterHtml =
+      siteUsagePolicy.enabled && siteUsagePolicy.showBadge && pagePolicy
+        ? usagePolicyFooterHtml({
+            directives: pagePolicy.directives,
+            lang: pageLang,
+            odrlHref: siteUsagePolicy.emitOdrl
+              ? `${rootPrefix}${ODRL_POLICY_FILENAME}`
+              : siteOdrlHref,
+            rootPrefix,
+          })
+        : undefined;
     emitPage({
       ...pageEmitBase,
       cwd,
@@ -1232,6 +1372,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       docsLayout: isDocsPage,
       docsSidebarHtml: isDocsPage ? docsSidebarHtml(docsNav, outRel, outRel) : undefined,
       headerSearchHtml: headerSearch.headerSearchHtml,
+      dcatCatalogLinks,
+      usagePolicyMeta: pageUsagePolicyMeta,
+      usagePolicyFooterHtml: pageUsagePolicyFooterHtml,
     });
     builtPages += 1;
 
@@ -1960,6 +2103,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         siteTitle: config.site.title,
         siteDescription: config.site.description,
         baseUrl,
+        websubHub: config.site.websub_hub,
       }),
       "utf8",
     );
@@ -1968,7 +2112,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   if (buildOutputs.robots) {
     writeFileSync(
       join(outDir, "robots.txt"),
-      buildRobotsTxt(baseUrl, { disallow: siteFindability.disallow }),
+      buildRobotsTxt(baseUrl, {
+        disallow: siteFindability.disallow,
+        contentSignal:
+          siteUsagePolicy.enabled && siteUsagePolicy.emitContentSignal
+            ? siteContentSignal
+            : undefined,
+      }),
       "utf8",
     );
   }
@@ -1979,9 +2129,74 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       "utf8",
     );
   }
-  const dcatCatalogEnabled = config.site.open_data?.dcat_catalog === true;
+  if (siteUsagePolicy.enabled && siteUsagePolicy.emitOdrl) {
+    writeFileSync(
+      join(outDir, ODRL_POLICY_FILENAME),
+      buildOdrlPolicyJsonLd({
+        baseUrl,
+        sitePolicy: siteUsagePolicy,
+        pageEntries: pagePolicyEntries,
+      }),
+      "utf8",
+    );
+  }
+  if (siteUsagePolicy.enabled && siteUsagePolicy.emitTdmrep) {
+    const tdmrepPath = join(outDir, TDMREP_WELL_KNOWN_PATH);
+    mkdirSync(dirname(tdmrepPath), { recursive: true });
+    writeFileSync(
+      tdmrepPath,
+      buildTdmRepJson({
+        baseUrl,
+        sitePolicy: siteUsagePolicy,
+        pageEntries: pagePolicyEntries,
+      }),
+      "utf8",
+    );
+  }
+  const csvwOutputs =
+    csvwEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)
+      ? buildCsvwFiles(catalogInputs, {
+          baseUrl,
+          defaultLicense: config.site.open_data?.default_license,
+          defaultLang: config.site.lang,
+          staticDir: staticDirForMeta,
+        })
+      : [];
+  const csvwRelPaths = csvwOutputs.map((c) => c.relPath);
+  for (const csvwOut of csvwOutputs) {
+    const absPath = join(outDir, csvwOut.relPath);
+    mkdirSync(dirname(absPath), { recursive: true });
+    writeFileSync(absPath, csvwOut.content, "utf8");
+  }
+
+  let datapackageWritten = false;
+  if (datapackageEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)) {
+    const dpJson = buildFrictionlessDataPackage(catalogInputs, {
+      siteTitle: config.site.title,
+      siteDescription: config.site.description,
+      baseUrl,
+      defaultLicense: config.site.open_data?.default_license,
+      publisher: siteOrganization
+        ? {
+            name: siteOrganization.name,
+            url: siteOrganization.url,
+            type: siteOrganization.type,
+          }
+        : undefined,
+      staticDir: staticDirForMeta,
+      autoDistributionMeta,
+    });
+    if (dpJson) {
+      writeFileSync(join(outDir, "datapackage.json"), dpJson, "utf8");
+      datapackageWritten = true;
+    }
+  }
+
   const llmsExtraSections = [
     siteLicense ? llmsLicenseSection(siteLicense, baseUrl).join("\n") : "",
+    siteUsagePolicy.enabled
+      ? llmsUsagePolicySection({ baseUrl, sitePolicy: siteUsagePolicy }).join("\n")
+      : "",
     llmsContactSection({
       contact: config.site.contact,
       organization: siteOrganization,
@@ -1999,6 +2214,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
         diagramsEnabled: diagramConfig.enabled !== false,
         dcatCatalog: dcatCatalogEnabled,
+        dcatTurtle: dcatTurtleEnabled,
+        datapackage: datapackageWritten,
+        csvwFiles: csvwRelPaths,
+        mcpEnabled: config.site.mcp?.enabled === true,
         okfc: buildOutputs.okfc,
         extraSections: llmsExtraSections,
       }),
@@ -2016,6 +2235,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       "utf8",
     );
   }
+  const catalogPageUsageInfoUrl = siteUsagePolicy.enabled
+    ? (entry: { readonly slug: string; readonly url: string }) => {
+        const info = pagePolicyByUrl.get(entry.url);
+        if (info && info.effective.overridden) {
+          return policyUriForPage(baseUrl, info.slug, info.effective, siteUsagePolicy);
+        }
+        return sitePolicyUri;
+      }
+    : undefined;
   if (buildOutputs.catalog) {
     writeFileSync(
       join(outDir, "catalog.jsonld"),
@@ -2030,29 +2258,62 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
               type: siteOrganization.type,
             }
           : undefined,
+        usageInfoUrl: sitePolicyUri,
+        pageUsageInfoUrl: catalogPageUsageInfoUrl,
+        staticDir: staticDirForMeta,
+        autoDistributionMeta,
       }),
       "utf8",
     );
   }
-  if (dcatCatalogEnabled && buildOutputs.catalog) {
+  if (dcatCatalogEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)) {
+    const siteContactPoint =
+      config.site.contact?.email || siteOrganization
+        ? {
+            name: siteOrganization?.name,
+            email: config.site.contact?.email,
+            url: siteOrganization?.url,
+          }
+        : undefined;
+    const dcatOpts = {
+      siteDescription: config.site.description,
+      defaultLicense: config.site.open_data?.default_license,
+      publisher: siteOrganization
+        ? {
+            name: siteOrganization.name,
+            url: siteOrganization.url,
+            type: siteOrganization.type,
+          }
+        : undefined,
+      contactPoint: siteContactPoint,
+      catalogPolicyUri: sitePolicyUri,
+      datasetPolicyUri: catalogPageUsageInfoUrl,
+      staticDir: staticDirForMeta,
+      autoDistributionMeta,
+      catalogRecords: config.site.open_data?.catalog_records === true,
+      series: config.site.open_data?.series,
+      dataServices: config.site.open_data?.data_services,
+      translationMap,
+    };
     const dcatJson = buildCatalogDcatJsonLd(
       catalogInputs,
       config.site.title,
       baseUrl,
-      {
-        siteDescription: config.site.description,
-        defaultLicense: config.site.open_data?.default_license,
-        publisher: siteOrganization
-          ? {
-              name: siteOrganization.name,
-              url: siteOrganization.url,
-              type: siteOrganization.type,
-            }
-          : undefined,
-      },
+      dcatOpts,
     );
     if (dcatJson) {
       writeFileSync(join(outDir, "catalog-dcat.jsonld"), dcatJson, "utf8");
+    }
+    if (dcatTurtleEnabled) {
+      const dcatTtl = buildCatalogDcatTurtle(
+        catalogInputs,
+        config.site.title,
+        baseUrl,
+        dcatOpts,
+      );
+      if (dcatTtl) {
+        writeFileSync(join(outDir, "catalog-dcat.ttl"), dcatTtl, "utf8");
+      }
     }
   }
   if (aiLabeledCount > 0) {
@@ -2200,6 +2461,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
           diagramsEnabled: diagramConfig.enabled !== false,
           dcatCatalog: dcatCatalogEnabled,
+          dcatTurtle: dcatTurtleEnabled,
+          datapackage: datapackageWritten,
+          csvwFiles: csvwRelPaths,
+          mcpEnabled: config.site.mcp?.enabled === true,
           okfc: true,
           okfcBundles: okfcPackPlans,
           extraSections: llmsExtraSections,
@@ -2240,7 +2505,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   // --- 404.html（Cloudflare Pages 等のエラーページ）---
   const notFoundParsed = parsed.find((p) => isNotFoundSource(p.relPath));
-  const staticSrc = resolve(cwd, staticDirName);
   const staticNotFoundHtml = join(staticSrc, "404.html");
 
   if (notFoundParsed) {
@@ -2329,6 +2593,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     security,
     skipC2pa: opts.skipC2pa,
     inlineImages,
+    usagePolicy: siteUsagePolicy.enabled ? siteUsagePolicy.site : undefined,
+    usagePolicyBySource: usagePolicyBySource.size > 0 ? usagePolicyBySource : undefined,
     onWarning: (message) => process.stderr.write(`[sorane] ${message}\n`),
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
@@ -2350,9 +2616,74 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     process.stdout.write(`[sorane] redirects: ${redirectRules.length} rule(s) → _redirects\n`);
   }
 
+  const computedPathPolicies: PathPolicyHeaders[] = [];
+  if (siteUsagePolicy.enabled) {
+    const seenLocations = new Set<string>();
+    const addPolicy = (item: PathPolicyHeaders) => {
+      if (seenLocations.has(item.location)) return;
+      if (
+        item.tdmReservation === undefined &&
+        !item.tdmPolicy &&
+        !item.contentSignal
+      ) {
+        return;
+      }
+      seenLocations.add(item.location);
+      computedPathPolicies.push(item);
+    };
+    for (const p of pagePolicyEntries) {
+      if (!p.effective.overridden) continue;
+      addPolicy({
+        location: p.outRel.startsWith("/") ? p.outRel : `/${p.outRel}`,
+        tdmReservation: siteUsagePolicy.emitTdmrep
+          ? resolveTdmReservation(p.effective.directives)
+          : undefined,
+        tdmPolicy: siteUsagePolicy.emitTdmrep
+          ? resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, p.effective, p.slug)
+          : undefined,
+        contentSignal: siteUsagePolicy.emitContentSignal
+          ? formatContentSignal(p.effective.directives)
+          : undefined,
+      });
+    }
+    for (const r of siteUsagePolicy.rules) {
+      const eff = resolveEffectivePagePolicy(siteUsagePolicy, r.location, undefined);
+      addPolicy({
+        location: r.location,
+        tdmReservation: siteUsagePolicy.emitTdmrep
+          ? resolveTdmReservation(eff.directives)
+          : undefined,
+        tdmPolicy: siteUsagePolicy.emitTdmrep
+          ? resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, eff)
+          : undefined,
+        contentSignal: siteUsagePolicy.emitContentSignal
+          ? formatContentSignal(eff.directives)
+          : undefined,
+      });
+    }
+  }
+
   if (security.emit_security_headers) {
     const headersPath = join(outDir, "_headers");
-    const headers = buildSecurityHeadersFile(security, { googleAnalyticsScriptHash: analytics?.scriptHash });
+    const policyHeaderOpts = siteUsagePolicy.enabled
+      ? {
+          googleAnalyticsScriptHash: analytics?.scriptHash,
+          tdmReservation: siteUsagePolicy.emitTdmrep ? siteTdmReservation : undefined,
+          tdmPolicy: siteUsagePolicy.emitTdmrep ? siteTdmPolicy : undefined,
+          contentSignal: siteUsagePolicy.emitContentSignal ? siteContentSignal : undefined,
+          odrlPolicyUrl: siteUsagePolicy.emitOdrl
+            ? baseUrl.length > 0
+              ? `${baseUrl}/${ODRL_POLICY_FILENAME}`
+              : `/${ODRL_POLICY_FILENAME}`
+            : resolveExplicitPolicyUrl(baseUrl, siteUsagePolicy.policyUrl),
+          websubHub: config.site.websub_hub,
+          pathPolicies: computedPathPolicies,
+        }
+      : {
+          googleAnalyticsScriptHash: analytics?.scriptHash,
+          ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
+        };
+    const headers = buildSecurityHeadersFile(security, policyHeaderOpts);
     writeFileSync(headersPath, headers, "utf8");
     process.stdout.write("[sorane] security headers → _headers\n");
   }
@@ -2434,5 +2765,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   }
 
   if (pwa) emitPwaAssets(outDir, config, searchPageRel ? [searchPageRel] : []);
-  return { pages: builtPages, errors: 0, durationMs: performance.now() - startedAt };
+  return {
+    pages: builtPages,
+    errors: 0,
+    durationMs: performance.now() - startedAt,
+    ...(computedPathPolicies.length > 0 ? { pathPolicies: computedPathPolicies } : {}),
+  };
 }

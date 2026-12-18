@@ -1,10 +1,33 @@
 import { collectBuildObjects } from "./garbage-collect.ts";
 import { readSource } from "./artifacts.ts";
 import { buildSource, ENGINE_ID } from "./build.ts";
+import { type Manifest } from "./manifest.ts";
 import { admitPush } from "./push.ts";
 import { contentDraft, draftDigest } from './draft-input.ts';
 export { ContentSource } from './source-reader.ts';
 type MaintenanceEnv = SoraneBuildEnv & { BUILD_GC_MODE?: "report" | "delete" };
+
+function governanceSummaryJson(manifest: Manifest): string {
+  return JSON.stringify({
+    schema: 1,
+    usagePolicy: manifest.usagePolicy
+      ? {
+          tdmReservation: manifest.usagePolicy.tdmReservation ?? null,
+          contentSignal: manifest.usagePolicy.contentSignal ?? null,
+          odrlPath: manifest.usagePolicy.odrlPath ?? null,
+          pathPolicyCount: manifest.usagePolicy.pathPolicies?.length ?? 0,
+        }
+      : null,
+    mcpEnabled: manifest.mcp?.enabled === true,
+    outputs: {
+      dcatJsonld: manifest.files.some((f) => f.path === "catalog-dcat.jsonld"),
+      dcatTurtle: manifest.files.some((f) => f.path === "catalog-dcat.ttl"),
+      datapackage: manifest.files.some((f) => f.path === "datapackage.json"),
+      odrl: manifest.files.some((f) => f.path === "policy.odrl.jsonld"),
+      tdmrep: manifest.files.some((f) => f.path === ".well-known/tdmrep.json"),
+    },
+  });
+}
 const now = () => Math.floor(Date.now()/1000);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const reasons = new Set(["artifacts_requires_sha1_commit","repository_identity_mismatch","commit_not_found","source_depth_limit",
@@ -72,9 +95,10 @@ export default {
         }
         const result = await buildSource(source,candidate.commit_id,id,`${env.PUBLIC_ORIGIN}/${candidate.site_id}/`,env.BUILDS,draft);
         await db.prepare(`UPDATE build_job SET status=?,repository_id=?,tree_hash=?,engine_id=?,candidate_digest=?,
-          file_count=?,total_bytes=?,report=?,error=?,completed_at=?,lease_until=0 WHERE proposal_id=? AND attempt=? AND status='building'`)
+          file_count=?,total_bytes=?,report=?,governance_summary=?,error=?,completed_at=?,lease_until=0 WHERE proposal_id=? AND attempt=? AND status='building'`)
           .bind(result.ok?"ready":"failed",source.repositoryId,source.treeHash,ENGINE_ID,result.ok?result.digest:null,
             result.ok?result.manifest.files.length:null,result.ok?result.totalBytes:null,reportJson(result.report),
+            result.ok?governanceSummaryJson(result.manifest):null,
             result.ok?null:result.error,now(),id,attempt).run();
         message.ack();
       } catch (error) {

@@ -6,12 +6,19 @@ export interface SiteEntry {
 
 export function buildRobotsTxt(
   baseUrl: string,
-  opts: { readonly disallow?: readonly string[] } = {},
+  opts: {
+    readonly disallow?: readonly string[];
+    readonly contentSignal?: string;
+  } = {},
 ): string {
   const lines = ["User-agent: *", "Allow: /"];
   for (const path of opts.disallow ?? []) {
     const p = path.startsWith("/") ? path : `/${path}`;
     lines.push(`Disallow: ${p}`);
+  }
+  const signal = opts.contentSignal?.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
+  if (signal) {
+    lines.push(`Content-Signal: ${signal}`);
   }
   if (baseUrl.length > 0) lines.push(`Sitemap: ${baseUrl}/sitemap.xml`);
   return lines.join("\n") + "\n";
@@ -50,6 +57,10 @@ export interface LlmsTxtOptions {
   readonly aiLabeledCount?: number;
   readonly diagramsEnabled?: boolean;
   readonly dcatCatalog?: boolean;
+  readonly dcatTurtle?: boolean;
+  readonly datapackage?: boolean;
+  readonly csvwFiles?: readonly string[];
+  readonly mcpEnabled?: boolean;
   /** When true, link `okf/site.okfc` (OKF Container Format). */
   readonly okfc?: boolean;
   /**
@@ -75,7 +86,13 @@ export interface FeedEntry {
 
 export function buildAtomFeed(
   entries: readonly FeedEntry[],
-  opts: { siteTitle: string; siteDescription: string; baseUrl: string; feedPath?: string },
+  opts: {
+    siteTitle: string;
+    siteDescription: string;
+    baseUrl: string;
+    feedPath?: string;
+    websubHub?: string;
+  },
 ): string {
   const feedUrl =
     opts.baseUrl.length > 0
@@ -105,12 +122,18 @@ export function buildAtomFeed(
       );
     })
     .join("\n");
+  const hubUrl = opts.websubHub?.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
+  const validHub =
+    hubUrl && /^https:\/\/[^\s<>"]+$/i.test(hubUrl)
+      ? `  <link href="${escapeXml(hubUrl)}" rel="hub" />\n`
+      : "";
   return (
     '<?xml version="1.0" encoding="utf-8"?>\n' +
     '<feed xmlns="http://www.w3.org/2005/Atom">\n' +
     `  <title>${escapeXml(opts.siteTitle)}</title>\n` +
     `  <subtitle>${escapeXml(opts.siteDescription)}</subtitle>\n` +
     `  <link href="${escapeXml(feedUrl)}" rel="self" />\n` +
+    validHub +
     `  <link href="${escapeXml(opts.baseUrl.length > 0 ? opts.baseUrl + "/" : "")}" />\n` +
     `  <updated>${escapeXml(updated)}</updated>\n` +
     `  <id>${escapeXml(feedUrl)}</id>\n` +
@@ -152,6 +175,26 @@ export function buildLlmsTxt(opts: LlmsTxtOptions): string {
   if (opts.dcatCatalog) {
     lines.push(
       `- [DCAT catalog](${abs("catalog-dcat.jsonld")}): DCAT-AP JSON-LD for \`type: dataset\` pages only (portal harvest)`,
+    );
+    if (opts.dcatTurtle !== false) {
+      lines.push(
+        `- [DCAT catalog (Turtle)](${abs("catalog-dcat.ttl")}): DCAT-AP RDF/Turtle for \`type: dataset\` pages`,
+      );
+    }
+  }
+  if (opts.datapackage) {
+    lines.push(
+      `- [Frictionless Data Package](${abs("datapackage.json")}): Frictionless Data Package v2 manifest`,
+    );
+  }
+  if (opts.csvwFiles && opts.csvwFiles.length > 0) {
+    for (const p of opts.csvwFiles) {
+      lines.push(`- [CSVW metadata](${abs(p)}): W3C CSV on the Web table schema`);
+    }
+  }
+  if (opts.mcpEnabled) {
+    lines.push(
+      `- [Remote MCP endpoint](${abs("_mcp")}): read-only JSON-RPC 2.0 MCP server (Workers deployment)`,
     );
   }
   lines.push(`- [Sitemap](${abs("sitemap.xml")})`);
