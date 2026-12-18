@@ -6,34 +6,33 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-18T01:50:47.739Z |
-| Commit | `3b42fcd` |
-| Version | `0.7.0` |
-| Packages LOC | 33,186 |
-| Test functions | 723 |
-| Total LOC | 60,452 |
+| Timestamp | 2026-12-18T03:47:30.472Z |
+| Commit | `0680b66` |
+| Version | `0.8.0` |
+| Packages LOC | 34,179 |
+| Test functions | 732 |
+| Total LOC | 62,116 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +5,239 |
-| Test functions | +23 |
-| Total LOC | +7,562 |
+| Packages LOC | +993 |
+| Test functions | +9 |
+| Total LOC | +1,664 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 24,491 | 33,186 | +8,695 |
-| Test functions | 664 | 723 | +59 |
-| Total LOC | 46,907 | 60,452 | +13,545 |
+| Packages LOC | 24,491 | 34,179 | +9,688 |
+| Test functions | 664 | 732 | +68 |
+| Total LOC | 46,907 | 62,116 | +15,209 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-09 07:39 | `5a3701e` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-09 09:46 | `7470e7c` | 0.6.0 | 24,491 | 664 | 46,907 | — | — |
 | 2026-12-12 08:24 | `437acc6` | 0.6.0 | 25,438 | 677 | 48,415 | — | +947 |
 | 2026-12-12 08:32 | `36f4dcc` | 0.6.0 | 26,525 | 678 | 49,728 | — | +1,087 |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-17 23:52 | `84c27cb` | 0.7.0 | 27,947 | 700 | 52,891 | — | +9 |
 | 2026-12-18 00:09 | `ee6a7c7` | 0.7.0 | 27,947 | 700 | 52,890 | — | — |
 | 2026-12-18 01:50 | `3b42fcd` | 0.7.0 | 33,186 | 723 | 60,452 | — | +5,239 |
+| 2026-12-18 03:47 | `0680b66` | 0.8.0 | 34,179 | 732 | 62,116 | — | +993 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 22,006 |
+| `@sorane/core` | 22,999 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,980 |
 | `@sorane/cli` | 1,278 |
