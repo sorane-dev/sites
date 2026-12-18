@@ -22,5 +22,4 @@ blob-report/
 .tools/
 out/
 stats/latest.json
-faq/aws/build/
-faq/aws/.aws-sam/
+
