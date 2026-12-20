@@ -5,18 +5,25 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.8.0
+## 公開済み v0.9.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.8.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.9.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sorane`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.9.0 の主な変更
+
+- **`soraneMark` v0.7.0 配線・スタイル統合** — `sorane-render` の既定 `--no-config` 化と単一テーマ／トークンファイル指定、`assets/sorane-mark.css` 同梱と `--sm-*` トークンマッピング、`diagrams.native: true` 時のクライアント Mermaid アセット抑止。
+- **Pure Rust `sorane-typeset` PDF バックエンド** — `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard ...]` によるブラウザ不要の PDF 出力（ローカル CSS 境界抽出対応）。
+- **オプトイン Lint / AI-Ready Markdown / WebMCP 拡張** — `sorane validate --mark-lint [--mark-lint-profile ...]`、`build.outputs.ai_markdown: true` による `*.ai.md` 併設出力、`mark_chunks_dir` の `policy_refs` / `entity_refs` 引き継ぎ。
+- **リリース修正** — `release.yml` のコンテナ provenance 生成を `actions/attest-build-provenance@v4.2.2` に更新。
 
 ### v0.8.0 の主な変更
 
