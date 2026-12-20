@@ -108,6 +108,14 @@ export type MermaidMode = "client" | "build" | "off";
 export interface DiagramsConfig {
   readonly enabled?: boolean;
   readonly native?: boolean;
+  /** Built-in single theme (`"light"` | `"dark"`) or project-relative YAML path for `sorane-render --fences-json`. */
+  readonly theme?: string;
+  /** Project-relative CSS tokens file (`--theme-tokens-css`, requires a YAML theme file). */
+  readonly theme_tokens_css?: string;
+  /** Project-relative JSON tokens file (`--theme-tokens-json`, requires a YAML theme file). */
+  readonly theme_tokens_json?: string;
+  /** Pass `--no-config` to `sorane-render` to prevent ancestor `sorane-mark.toml` (e.g. `theme = "auto"`) from breaking `--fences-json` (default: true). */
+  readonly no_config?: boolean;
   readonly mermaid?: {
     readonly mode?: MermaidMode;
     readonly version?: string;
@@ -115,9 +123,14 @@ export interface DiagramsConfig {
   };
 }
 
-export const DEFAULT_DIAGRAMS_CONFIG: Required<DiagramsConfig> = {
+export const DEFAULT_DIAGRAMS_CONFIG: DiagramsConfig & {
+  readonly enabled: boolean;
+  readonly native: boolean;
+  readonly mermaid: Required<NonNullable<DiagramsConfig["mermaid"]>>;
+} = {
   enabled: false,
   native: false,
+  no_config: true,
   mermaid: { mode: "client", version: "~12.4.1", mmdc: "mmdc" },
 };
 
@@ -210,6 +223,18 @@ export function resolveSecurityConfig(
   };
 }
 
+export type MarkLintProfile = "gov-accessible" | "agent-skill" | "madr";
+
+export interface MarkLintConfig {
+  readonly enabled?: boolean;
+  readonly profile?: MarkLintProfile;
+  readonly config?: string;
+  /** Escalate soraneMark `error` issues to validate errors (default: false -> warnings). */
+  readonly fail_on_errors?: boolean;
+  /** Also run `--verify-decisions-json` on files containing decision-table/feel/dmn fences. */
+  readonly verify_decisions?: boolean;
+}
+
 export interface QualityGateConfig {
   /** 本文画像の alt 欠落（既定: true） */
   readonly image_alt?: boolean;
@@ -223,6 +248,8 @@ export interface QualityGateConfig {
   readonly heading?: boolean | QualityGateSeverity;
   /** 本文の言語混在・`lang` 属性（既定: true） */
   readonly lang_mixing?: boolean;
+  /** soraneMark (`sorane-render --lint-json`) のオプトイン連携 */
+  readonly mark_lint?: boolean | MarkLintConfig;
 }
 
 export interface AiDisclosureConfig {

@@ -86,6 +86,7 @@ function rehypeCollectOutline(outline: TocEntry[]) {
 }
 
 export interface AsyncRenderOptions extends RenderOptions {
+  readonly cwd?: string;
   readonly rootPrefix?: string;
   readonly mermaidOutDir?: string;
   readonly onDiagramWarning?: (message: string) => void;
@@ -142,7 +143,12 @@ export async function renderMarkdownDocumentAsync(
       diagrams: diagramConfig,
       glossaryIndex: opts?.glossaryIndex,
     });
-    const nativeFences = await compileNativeFences(tree, diagramConfig, opts?.onDiagramWarning);
+    const nativeFences = await compileNativeFences(
+      tree,
+      diagramConfig,
+      opts?.onDiagramWarning,
+      opts?.cwd,
+    );
     return {
       html: renderMdastToHtml(tree, outline, opts?.sanitize, nativeFences),
       outline,

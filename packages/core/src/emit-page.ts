@@ -15,6 +15,7 @@ import {
   resolveEmergencyBanner,
 } from "./emergency-banner.ts";
 import { resolveBuildOutputs } from "./presets.ts";
+import { exportAiMarkdownSync } from "./diagrams/ai-markdown.ts";
 import { resolveSiteLicense } from "./site-license.ts";
 import { renderSiteFooterInfo } from "./site-footer.ts";
 import { buildPwaHead, type PwaConfig } from "./pwa.ts";
@@ -58,6 +59,7 @@ export interface EmitPageOptions {
   readonly bodyHtml: string;
   readonly baseUrl: string;
   readonly fontCss?: string;
+  readonly markStylesheet?: string;
   readonly designSystemStylesheet?: string;
   readonly extraHead?: string[];
   readonly analytics?: GoogleAnalyticsTag;
@@ -83,7 +85,11 @@ export interface EmitPageOptions {
   readonly usagePolicyFooterHtml?: string;
 }
 
-export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalUrl?: string } {
+export function emitPage(opts: EmitPageOptions): {
+  mdOutRel?: string;
+  aiMdOutRel?: string;
+  canonicalUrl?: string;
+} {
   const outAbs = join(opts.outDir, opts.outRel);
   mkdirSync(dirname(outAbs), { recursive: true });
 
@@ -97,14 +103,24 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
   const canonicalUrl =
     opts.baseUrl.length > 0 ? `${opts.baseUrl.replace(/\/$/, "")}/${opts.outRel}` : undefined;
 
-  const writeMd = resolveBuildOutputs(opts.config.build.outputs).md_alternate;
+  const outputs = resolveBuildOutputs(opts.config.build.outputs);
+  const writeMd = outputs.md_alternate;
+  const writeAiMd = outputs.ai_markdown;
+  const okfMarkdown = writeMd || writeAiMd ? conceptToOkfMarkdown(opts.concept) : undefined;
   const mdOutRel = writeMd ? opts.outRel.replace(/\.html$/, ".md") : undefined;
-  if (writeMd && mdOutRel) {
-    writeFileSync(join(opts.outDir, mdOutRel), conceptToOkfMarkdown(opts.concept), "utf8");
+  if (writeMd && mdOutRel && okfMarkdown !== undefined) {
+    writeFileSync(join(opts.outDir, mdOutRel), okfMarkdown, "utf8");
+  }
+  const aiMdOutRel = writeAiMd ? opts.outRel.replace(/\.html$/, ".ai.md") : undefined;
+  if (writeAiMd && aiMdOutRel && okfMarkdown !== undefined) {
+    writeFileSync(join(opts.outDir, aiMdOutRel), exportAiMarkdownSync(okfMarkdown), "utf8");
   }
 
   const extraHead = [
     ...(opts.analytics ? [opts.analytics.html] : []),
+    ...(opts.markStylesheet
+      ? [`<link rel="stylesheet" href="${escapeHtml(rootPrefix + opts.markStylesheet)}">`]
+      : []),
     ...(opts.designSystemStylesheet
       ? [`<link rel="stylesheet" href="${escapeHtml(rootPrefix + opts.designSystemStylesheet)}">`]
       : []),
@@ -137,7 +153,7 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
       bannerParts.length > 0 ? bannerParts.join("") : undefined,
     hreflangAlternates: opts.hreflangAlternates,
     ogLocaleAlternates: opts.ogLocaleAlternates,
-    feedPath: resolveBuildOutputs(opts.config.build.outputs).feed ? "feed.xml" : undefined,
+    feedPath: outputs.feed ? "feed.xml" : undefined,
     showArchiveNav: opts.showArchiveNav,
     searchPath: opts.searchPath,
     pageKind: opts.pageKind ?? (opts.isIndex ? "website" : "article"),
@@ -157,5 +173,5 @@ export function emitPage(opts: EmitPageOptions): { mdOutRel?: string; canonicalU
   });
   writeFileSync(outAbs, html, "utf8");
 
-  return { mdOutRel, canonicalUrl };
+  return { mdOutRel, aiMdOutRel, canonicalUrl };
 }

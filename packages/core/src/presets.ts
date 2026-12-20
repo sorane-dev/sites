@@ -1,6 +1,8 @@
 /** ビルド成果物の出力制御（未指定は軽量既定）。 */
 export interface BuildOutputsConfig {
   readonly md_alternate?: boolean;
+  /** Emit AI-ready Markdown (`*.ai.md`) via `sorane-render --ai-markdown`. Explicit opt-in. */
+  readonly ai_markdown?: boolean;
   readonly okf_bundle?: boolean;
   /** OKFC container (`okf/site.okfc`) — SQLite + FTS for agent consumption. */
   readonly okfc?: boolean;
@@ -20,6 +22,7 @@ export type SoranePreset = "blog" | "okf-site" | "gov";
 
 export interface ResolvedBuildOutputs {
   readonly md_alternate: boolean;
+  readonly ai_markdown: boolean;
   readonly okf_bundle: boolean;
   readonly okfc: boolean;
   readonly catalog: boolean;
@@ -33,6 +36,7 @@ export interface ResolvedBuildOutputs {
 
 export const LITE_OUTPUTS: ResolvedBuildOutputs = {
   md_alternate: false,
+  ai_markdown: false,
   okf_bundle: false,
   okfc: false,
   catalog: false,
@@ -46,6 +50,7 @@ export const LITE_OUTPUTS: ResolvedBuildOutputs = {
 
 export const OKF_SITE_OUTPUTS: ResolvedBuildOutputs = {
   md_alternate: true,
+  ai_markdown: false,
   okf_bundle: true,
   okfc: true,
   catalog: true,
@@ -128,6 +133,7 @@ export function resolveBuildOutputs(outputs?: BuildOutputsConfig): ResolvedBuild
   if (!outputs) return base;
   return {
     md_alternate: outputs.md_alternate ?? base.md_alternate,
+    ai_markdown: outputs.ai_markdown ?? base.ai_markdown,
     okf_bundle: outputs.okf_bundle ?? base.okf_bundle,
     okfc: outputs.okfc ?? base.okfc,
     catalog: outputs.catalog ?? base.catalog,

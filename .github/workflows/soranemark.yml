@@ -5,13 +5,23 @@ on:
     paths:
       - ".github/workflows/soranemark.yml"
       - "packages/core/**"
+      - "packages/cli/**"
+      - "templates/default/assets/sorane-mark.css"
       - "tests/native-soranemark-build.test.ts"
+      - "tests/export-pdf-typeset.test.ts"
+      - "tests/mark-lint.test.ts"
+      - "tests/ai-markdown.test.ts"
   push:
     branches: [main]
     paths:
       - ".github/workflows/soranemark.yml"
       - "packages/core/**"
+      - "packages/cli/**"
+      - "templates/default/assets/sorane-mark.css"
       - "tests/native-soranemark-build.test.ts"
+      - "tests/export-pdf-typeset.test.ts"
+      - "tests/mark-lint.test.ts"
+      - "tests/ai-markdown.test.ts"
 
 permissions:
   contents: read
@@ -30,7 +40,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/mark
-          ref: 3a90fbb76f4e518648a915894ec478c1f0c9c0d2
+          ref: d087b3300c3bf20414458abfa02316404f701ca4
           path: .deps/mark
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -43,8 +53,15 @@ jobs:
         run: |
           rustup toolchain install 1.96.0 --profile minimal
           cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
-            --no-default-features --features diagrams,specifications --bin sorane-render
-      - name: Test the native renderer through Sites
+            --no-default-features --features standard-fences --bin sorane-render
+      - name: Build sorane-typeset
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/mark-target
+        run: |
+          cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
+            -p sorane-typeset --features cli --bin sorane-typeset
+      - name: Test the native renderer and typesetter through Sites
         env:
           SORANE_MARKUP_BIN: ${{ runner.temp }}/mark-target/debug/sorane-render
-        run: node --test tests/native-soranemark-build.test.ts
+          SORANE_TYPESET_BIN: ${{ runner.temp }}/mark-target/debug/sorane-typeset
+        run: node --test tests/native-soranemark-build.test.ts tests/export-pdf-typeset.test.ts tests/mark-lint.test.ts tests/ai-markdown.test.ts

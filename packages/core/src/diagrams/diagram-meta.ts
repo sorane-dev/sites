@@ -41,7 +41,9 @@ export function diagramHeadForPage(
   rootPrefix: string,
   config: DiagramsConfig,
 ): string | undefined {
-  if (meta.mermaid === 0 || resolveMermaidMode(config) !== "client") return undefined;
+  if (meta.mermaid === 0 || config.native === true || resolveMermaidMode(config) !== "client") {
+    return undefined;
+  }
   return buildMermaidHead(rootPrefix);
 }
 
@@ -49,5 +51,5 @@ export function contentNeedsMermaidClient(
   hasMermaidFences: boolean,
   config: DiagramsConfig,
 ): boolean {
-  return hasMermaidFences && resolveMermaidMode(config) === "client";
+  return hasMermaidFences && config.native !== true && resolveMermaidMode(config) === "client";
 }

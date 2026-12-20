@@ -65,12 +65,20 @@ export function readDesignSystemCss(cwd: string, name: unknown): string {
   const vars: string[] = [];
   const rules: string[] = [];
   const colorVars = {
-    primary: "focus-ring", secondary: "sorane-secondary", surface: "sorane-surface",
-    surface_subtle: "sorane-surface-subtle", text: "text", text_muted: "muted",
-    link: "link", visited_link: "sorane-visited",
+    primary: ["focus-ring", "sm-primary", "sm-accent"],
+    secondary: ["sorane-secondary"],
+    surface: ["sorane-surface", "sm-surface"],
+    surface_subtle: ["sorane-surface-subtle", "sm-surface-subtle"],
+    text: ["text", "sm-text"],
+    text_muted: ["muted", "sm-text-muted"],
+    link: ["link"],
+    visited_link: ["sorane-visited"],
   } as const;
-  for (const [key, css] of Object.entries(colorVars)) {
-    if (colors[key] !== undefined) vars.push(`--${css}: ${color(colors[key], "colors." + key)};`);
+  for (const [key, cssNames] of Object.entries(colorVars)) {
+    if (colors[key] !== undefined) {
+      const hex = color(colors[key], "colors." + key);
+      for (const css of cssNames) vars.push(`--${css}: ${hex};`);
+    }
   }
   const textFamilies = ["font_family", "east_asian_font"]
     .filter((key) => typography[key] !== undefined)
@@ -84,7 +92,9 @@ export function readDesignSystemCss(cwd: string, name: unknown): string {
     rules.push(":is(h1,h2,h3,h4,h5,h6) { font-family: var(--font-heading); }");
   }
   if (typography.mono_font_family !== undefined) {
-    vars.push(`--font-mono: ${font(typography.mono_font_family, "typography.mono_font_family")}, monospace;`);
+    const monoValue = `${font(typography.mono_font_family, "typography.mono_font_family")}, monospace`;
+    vars.push(`--font-mono: ${monoValue};`);
+    vars.push(`--sm-font-mono: ${monoValue};`);
     rules.push(":is(code,pre) { font-family: var(--font-mono); }");
   }
   for (const heading of ["body", "h1", "h2", "h3", "h4", "h5", "h6"]) {

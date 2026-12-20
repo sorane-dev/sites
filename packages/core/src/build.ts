@@ -205,6 +205,7 @@ import {
   type BodySectionOptions,
 } from "./diagrams/render-body-section.ts";
 import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
+import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
 import { resolveThemeAssetDir } from "./theme-assets.ts";
 import {
   docsNavFor,
@@ -631,8 +632,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           rootPrefix: "./",
         })
       : undefined;
+  const diagramConfig = config.build.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
+  const markStylesheet = isNativeFenceCompileEnabled(diagramConfig)
+    ? "assets/sorane-mark.css"
+    : undefined;
   const pageEmitBase = {
     previewMode,
+    markStylesheet,
     designSystemStylesheet,
     pwa,
     analytics,
@@ -641,7 +647,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     usagePolicyFooterHtml: defaultUsagePolicyFooterHtml,
   };
   const siteFindability = findabilityFlags(config.site);
-  const diagramConfig = config.build.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const mermaidOutDir = join(outDir, "assets", "diagrams", "mermaid");
   if (isMermaidBuildEnabled(diagramConfig)) {
     assertBinaryAllowed(
@@ -674,6 +679,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const security = resolveSecurityConfig(config);
   const sanitizeOpts = { strictHtml: security.strict_html || !security.allow_embeds };
   const bodySectionOpts = (rootPrefix: string): BodySectionOptions => ({
+    cwd,
     diagrams: diagramConfig,
     glossaryIndex: glossaryIndexFor(rootPrefix),
     sanitize: sanitizeOpts,
@@ -2479,6 +2485,19 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     copyFileSync(templateCss, join(outDir, "assets/main.css"));
   } else {
     writeFileSync(join(outDir, "assets/main.css"), DEFAULT_CSS, "utf8");
+  }
+  if (markStylesheet) {
+    const templateMarkCss = resolveThemeAssetFile(cwd, "sorane-mark.css");
+    const markCssDest = join(outDir, markStylesheet);
+    if (templateMarkCss) {
+      copyFileSync(templateMarkCss, markCssDest);
+    } else {
+      const bundledMarkCss = readFileSync(
+        new URL("./diagrams/sorane-mark.css", import.meta.url),
+        "utf8",
+      );
+      writeFileSync(markCssDest, bundledMarkCss, "utf8");
+    }
   }
   if (designSystemStylesheet) {
     writeFileSync(join(outDir, designSystemStylesheet), designSystemCss + "\n", "utf8");

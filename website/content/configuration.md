@@ -593,12 +593,15 @@ WebMCP は変更のあるドラフト仕様です。現在は `document.modelCon
 
 Markdown のコードフェンスで図を書けます。ソースは `.md` 代替ファイルと OKF バンドルにそのまま残ります。
 
-既定は `build.diagrams.enabled: false`（`preset: okf-site` で `true`）。有効化時は `mermaid` パッケージが必要です（client モード）。
+既定は `build.diagrams.enabled: false`（`preset: okf-site` で `true`）。有効化時は `mermaid` パッケージが必要です（client モード）。`native: true` を有効にすると `sorane-render`（`SORANE_MARKUP_BIN`）でネイティブフェンスを描画し、`assets/sorane-mark.css` を同梱してクライアント側 Mermaid アセットのコピーを抑止します。
 
 ```yaml
 build:
   diagrams:
     enabled: true
+    # native: true
+    # theme: light             # "light" / "dark" / プロジェクト内 YAML パス
+    # no_config: true          # 既定 true（親ディレクトリの sorane-mark.toml を無視）
     mermaid:
       mode: client    # client | build | off
       mmdc: mmdc      # mermaid.mode: build 時の CLI（既定は @mermaid-js/mermaid-cli）
