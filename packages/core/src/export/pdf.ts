@@ -19,11 +19,18 @@ import { resolveI18nContext, resolvePageLocaleInfo } from "../i18n.ts";
 import { okfValidateOptions } from "../okf-config.ts";
 import { prepareHtmlForPdfAsync } from "./pdf-html.ts";
 import {
+  typesetCliAvailable,
+  typesetHtmlToPdf,
+  type PdfStandard,
+} from "./typeset-cli.ts";
+import {
   resolveVivliostyleInvocation,
   vivliostyleCliAvailable,
   vivliostyleHtmlToPdf,
   type VivliostyleInvocation,
 } from "./vivliostyle-cli.ts";
+
+export type PdfEngine = "auto" | "typeset" | "vivliostyle";
 
 export interface RunPdfExportOptions {
   readonly cwd: string;
@@ -34,11 +41,65 @@ export interface RunPdfExportOptions {
   readonly file?: string;
   /** `out_dir` からの相対 `.html` パス（単一ページ export）。 */
   readonly html?: string;
+  /** PDF レンダリングエンジン（既定: `"auto"`）。 */
+  readonly engine?: PdfEngine;
+  /** `sorane-typeset` バイナリパス上書き。 */
+  readonly typesetBinary?: string;
+  /** `sorane-typeset` 出力 PDF 規格（`default` | `pdf-a2b` | `pdf-ua1` | `pdf-a2b-ua1`）。 */
+  readonly pdfStandard?: PdfStandard;
   readonly vivliostyleInvocation?: VivliostyleInvocation;
 }
 
 export interface RunPdfExportResult {
   readonly files: readonly string[];
+}
+
+type ResolvedPdfEngine =
+  | { readonly kind: "typeset"; readonly binary?: string; readonly pdfStandard?: PdfStandard }
+  | { readonly kind: "vivliostyle"; readonly invocation: VivliostyleInvocation };
+
+function resolvePdfEngine(opts: RunPdfExportOptions): ResolvedPdfEngine {
+  const mode = opts.engine ?? "auto";
+  if (mode === "typeset") {
+    if (!typesetCliAvailable(opts.typesetBinary)) {
+      throw new Error(
+        "sorane-typeset CLI not found; install sorane-typeset, add it to PATH, or set SORANE_TYPESET_BIN",
+      );
+    }
+    return { kind: "typeset", binary: opts.typesetBinary, pdfStandard: opts.pdfStandard };
+  }
+  if (mode === "vivliostyle") {
+    if (!opts.vivliostyleInvocation && !vivliostyleCliAvailable()) {
+      throw new Error(
+        "vivliostyle CLI not found; install @vivliostyle/cli, add vivliostyle to PATH, or set VIVLIOSTYLE",
+      );
+    }
+    return {
+      kind: "vivliostyle",
+      invocation: opts.vivliostyleInvocation ?? resolveVivliostyleInvocation(),
+    };
+  }
+  if (opts.vivliostyleInvocation) {
+    return { kind: "vivliostyle", invocation: opts.vivliostyleInvocation };
+  }
+  if (
+    (opts.typesetBinary || process.env.SORANE_TYPESET_BIN?.trim()) &&
+    typesetCliAvailable(opts.typesetBinary)
+  ) {
+    return { kind: "typeset", binary: opts.typesetBinary, pdfStandard: opts.pdfStandard };
+  }
+  if (process.env.VIVLIOSTYLE?.trim() && vivliostyleCliAvailable()) {
+    return { kind: "vivliostyle", invocation: resolveVivliostyleInvocation() };
+  }
+  if (typesetCliAvailable()) {
+    return { kind: "typeset", binary: opts.typesetBinary, pdfStandard: opts.pdfStandard };
+  }
+  if (vivliostyleCliAvailable()) {
+    return { kind: "vivliostyle", invocation: resolveVivliostyleInvocation() };
+  }
+  throw new Error(
+    "no PDF engine found; install sorane-typeset (or set SORANE_TYPESET_BIN) or @vivliostyle/cli (or set VIVLIOSTYLE)",
+  );
 }
 
 function walkMarkdown(root: string): string[] {
@@ -88,7 +149,7 @@ async function exportHtmlToPdf(
   distDir: string,
   htmlAbs: string,
   outPath: string,
-  invocation: VivliostyleInvocation,
+  engine: ResolvedPdfEngine,
   diagrams: SoraneConfig["build"]["diagrams"],
 ): Promise<void> {
   const realDistDir = realpathSync(distDir);
@@ -102,19 +163,27 @@ async function exportHtmlToPdf(
   writeFileSync(printHtmlAbs, prepared, "utf8");
   const printRel = relative(realDistDir, printHtmlAbs).replace(/\\/g, "/");
   try {
-    vivliostyleHtmlToPdf(printRel, outPath, { cwd: realDistDir, invocation });
+    if (engine.kind === "typeset") {
+      typesetHtmlToPdf(printHtmlAbs, outPath, {
+        cwd: realDistDir,
+        distDir: realDistDir,
+        binary: engine.binary,
+        pdfStandard: engine.pdfStandard,
+      });
+    } else {
+      vivliostyleHtmlToPdf(printRel, outPath, {
+        cwd: realDistDir,
+        invocation: engine.invocation,
+      });
+    }
   } finally {
     unlinkSync(printHtmlAbs);
   }
 }
 
-/** `dist/` のビルド済み HTML から PDF を export する（Vivliostyle CLI 必須）。 */
+/** `dist/` のビルド済み HTML から PDF を export する（sorane-typeset または Vivliostyle CLI）。 */
 export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExportResult> {
-  if (!vivliostyleCliAvailable()) {
-    throw new Error(
-      "vivliostyle CLI not found; install @vivliostyle/cli, add vivliostyle to PATH, or set VIVLIOSTYLE",
-    );
-  }
+  const engine = resolvePdfEngine(opts);
 
   if (opts.file !== undefined && opts.html !== undefined) {
     throw new Error("export pdf accepts only one of --file or --html");
@@ -128,7 +197,6 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     );
   }
 
-  const invocation = opts.vivliostyleInvocation ?? resolveVivliostyleInvocation();
   const outAbs = resolve(cwd, opts.out);
   const files: string[] = [];
 
@@ -137,7 +205,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : join(outAbs, pdfBasenameFromOutRel(relative(distDir, htmlAbs)));
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, invocation, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
     files.push(outPath);
     return { files };
   }
@@ -174,7 +242,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : join(outAbs, pdfBasenameFromOutRel(outRel));
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, invocation, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
     files.push(outPath);
     return { files };
   }
@@ -197,7 +265,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const pdfRel = pdfOutRelFromHtmlOutRel(outRel);
     const outPath = join(outAbs, pdfRel);
     mkdirSync(dirname(outPath), { recursive: true });
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, invocation, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
     files.push(outPath);
   }
 

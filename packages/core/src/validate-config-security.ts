@@ -9,6 +9,8 @@ const KNOWN_BINARIES: Record<string, readonly string[]> = {
   c2patool: ["c2patool"],
   pandoc: ["pandoc"],
   vivliostyle: ["vivliostyle"],
+  "sorane-render": ["sorane-render"],
+  "sorane-typeset": ["sorane-typeset"],
 };
 
 function validateBinaryField(

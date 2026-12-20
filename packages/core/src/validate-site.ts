@@ -10,7 +10,8 @@ import {
   validateSource,
   type ValidationIssue,
 } from "@sorane/okf";
-import type { SoraneConfig } from "./config.ts";
+import type { MarkLintConfig, SoraneConfig } from "./config.ts";
+import { resolveMarkLintConfig, runMarkLint } from "./diagrams/mark-lint.ts";
 import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
 import { validateTermLinkWarnings } from "./markup/validate-term-links.ts";
 import { resolveI18nContext } from "./i18n.ts";
@@ -67,7 +68,13 @@ export type ValidateFindingCategory =
   | "i18n"
   | "lang"
   | "redirect"
-  | "policy";
+  | "policy"
+  | "mark";
+
+export interface ValidateSiteOptions {
+  /** Override `build.quality.mark_lint` from CLI flags without mutating config. */
+  readonly markLint?: boolean | MarkLintConfig;
+}
 
 export interface ValidateFinding {
   readonly severity: ValidateFindingSeverity;
@@ -158,6 +165,7 @@ function profileFromSource(source: string): string | undefined {
 export function validateSiteContent(
   cwd: string,
   config: SoraneConfig,
+  opts?: ValidateSiteOptions,
 ): ValidateSiteReport {
   const contentDir = resolve(cwd, config.build.content_dir);
   if (!existsSync(contentDir)) {
@@ -166,7 +174,7 @@ export function validateSiteContent(
 
   const okfOpts = okfValidateOptions(config);
   const files: ValidateFileReport[] = [];
-  const i18nEntries: Array<{ rel: string; source: string }> = [];
+  const i18nEntries: Array<{ rel: string; source: string; abs: string }> = [];
   const reservedEntries: Array<{ rel: string; source: string }> = [];
   let errorCount = 0;
   let warningCount = 0;
@@ -183,7 +191,7 @@ export function validateSiteContent(
       reservedEntries.push({ rel, source });
       continue;
     }
-    i18nEntries.push({ rel, source });
+    i18nEntries.push({ rel, source, abs });
   }
 
   for (const { rel, source } of reservedEntries) {
@@ -419,6 +427,54 @@ export function validateSiteContent(
       }
       const idx = files.indexOf(file);
       files[idx] = { ...file, findings: merged };
+    }
+  }
+
+  const markLintConfig = resolveMarkLintConfig(opts?.markLint ?? config.build.quality?.mark_lint);
+  if (markLintConfig.enabled) {
+    try {
+      const markFindings = runMarkLint({
+        cwd,
+        contentDir,
+        files: i18nEntries.map(({ rel, abs }) => ({ rel, abs })),
+        config: markLintConfig,
+      });
+      for (const [rel, extra] of markFindings.entries()) {
+        if (extra.length === 0) continue;
+        for (const f of extra) {
+          if (f.severity === "error") errorCount++;
+          else warningCount++;
+        }
+        const idx = files.findIndex((file) => file.file === rel);
+        if (idx >= 0) {
+          const existing = files[idx]!;
+          const merged = [...existing.findings, ...extra];
+          files[idx] = {
+            ...existing,
+            ok: existing.ok && !extra.some((x) => x.severity === "error"),
+            findings: merged,
+          };
+        } else {
+          files.push({
+            file: rel,
+            ok: !extra.some((x) => x.severity === "error"),
+            findings: [...extra],
+          });
+        }
+      }
+    } catch (error) {
+      files.push({
+        file: "sorane.yaml",
+        ok: false,
+        findings: [
+          findingWithSeverity(
+            "error",
+            "mark",
+            error instanceof Error ? error.message : String(error),
+          ),
+        ],
+      });
+      errorCount++;
     }
   }
 

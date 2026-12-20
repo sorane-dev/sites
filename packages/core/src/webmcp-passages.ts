@@ -7,6 +7,8 @@ export interface MarkPassage {
   readonly heading: readonly string[];
   readonly text: string;
   readonly policy_ids?: readonly string[];
+  readonly policy_refs?: readonly string[];
+  readonly entity_refs?: readonly string[];
 }
 
 function inside(root: string, file: string) {
@@ -49,8 +51,17 @@ export function loadMarkPassages(project: string, directory: string, sources: It
       seen.add(chunk.id);
       if (!chunk.text.trim()) continue;
       const ids = chunk.metadata?.policy_ids;
-      passages.push({ id: chunk.id, heading_id: chunk.heading_id, heading: chunk.heading_path,
-        text: chunk.text, ...(strings(ids) ? { policy_ids: ids } : {}) });
+      const policyRefs = chunk.metadata?.policy_refs;
+      const entityRefs = chunk.metadata?.entity_refs;
+      passages.push({
+        id: chunk.id,
+        heading_id: chunk.heading_id,
+        heading: chunk.heading_path,
+        text: chunk.text,
+        ...(strings(ids) ? { policy_ids: ids } : {}),
+        ...(strings(policyRefs) && policyRefs.length > 0 ? { policy_refs: policyRefs } : {}),
+        ...(strings(entityRefs) && entityRefs.length > 0 ? { entity_refs: entityRefs } : {}),
+      });
     }
     if (passages.length) pages.set(source, passages);
   }

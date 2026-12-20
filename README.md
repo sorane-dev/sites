@@ -15,12 +15,25 @@ build:
   diagrams:
     enabled: true
     native: true
+    # Optional single theme: "light", "dark", or project-relative YAML path.
+    # theme: light
+    # theme_tokens_css: tokens/dads.css   # requires a YAML theme file
+    # no_config: true                     # default: prevents ancestor sorane-mark.toml dual-theme errors
 ```
 
 The native renderer handles its supported fences, including prompts, packet
-diagrams and structured data previews. Ordinary code remains selectable code.
-The `mermaid.mode: off` setting still leaves Mermaid source as code. The static
-build embeds the rendered markup and keeps the renderer out of the browser.
+diagrams and structured data previews, and automatically emits and links
+`assets/sorane-mark.css` (overridable via `templates/default/assets/sorane-mark.css`).
+Ordinary code remains selectable code. The `mermaid.mode: off` setting still
+leaves Mermaid source as code. When `native: true`, client-side Mermaid assets
+are skipped. The static build embeds the rendered markup and keeps the renderer
+out of the browser.
+
+Optional integrations with `soraneMark` v0.7+ / `sorane-typeset`:
+
+- `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard pdf-a2b|pdf-ua1|pdf-a2b-ua1]` uses `sorane-typeset` (`SORANE_TYPESET_BIN`) for browserless Pure Rust PDF export.
+- `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr]` (or `build.quality.mark_lint`) runs `sorane-render --lint-json`.
+- `build.outputs.ai_markdown: true` emits `*.ai.md` via `sorane-render --ai-markdown` while leaving OKF `*.md` alternates intact.
 
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 
@@ -264,19 +277,18 @@ search:
 
 With `mark_chunks_dir`, place each public soraneMark RAG export at the
 same relative path as its Markdown page, replacing `.md` with
-`.chunks.json`. For example, for `content/guides/install.md`:
+`.chunks.json`. You can export an entire directory in parallel with `--out-dir`:
 
 ```sh
-mkdir -p .work/passages/guides
-sorane-render --target rag --chunks-json --attach-footnotes --repeat-table-headers \
-  --expand-fences content/guides/install.md > .work/passages/guides/install.chunks.json
+sorane-render --no-config --target rag --chunks-json --attach-footnotes \
+  --repeat-table-headers --expand-fences --out-dir .work/passages content/
 ```
 
 Include only content intended for public retrieval in this export. Sites loads
 only files that match emitted, search-eligible pages, publishes only the passage
-text, heading, ID and policy IDs, and takes citations from the published page
-and its `section_sources`. When a heading cannot be uniquely matched, the
-tool links to the page. Preview and draft builds omit WebMCP.
+text, heading, ID, policy IDs, policy refs and entity refs, and takes citations
+from the published page and its `section_sources`. When a heading cannot be
+uniquely matched, the tool links to the page. Preview and draft builds omit WebMCP.
 
 Additional content comes from the same Knowledge IR as search/OKFC, in
 `assets/webmcp-content.json`. Full bodies are included **only** with an explicit

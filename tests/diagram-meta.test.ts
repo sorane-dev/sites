@@ -1,5 +1,6 @@
 import { describe, expect, test } from "./_expect.ts";
 import {
+  contentNeedsMermaidClient,
   countDiagramsForConfig,
   diagramHeadForPage,
   emptyDiagramMeta,
@@ -40,5 +41,10 @@ describe("diagram metadata", () => {
     expect(
       diagramHeadForPage({ mermaid: 1 }, "./", { ...DIAGRAMS_ON, mermaid: { mode: "build" } }),
     ).toBe(undefined);
+    expect(
+      diagramHeadForPage({ mermaid: 1 }, "./", { ...DIAGRAMS_ON, native: true }),
+    ).toBe(undefined);
+    expect(contentNeedsMermaidClient(true, DIAGRAMS_ON)).toBe(true);
+    expect(contentNeedsMermaidClient(true, { ...DIAGRAMS_ON, native: true })).toBe(false);
   });
 });

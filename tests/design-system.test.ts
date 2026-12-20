@@ -49,7 +49,12 @@ slide_size:
   const css = readFileSync(output, "utf8");
   assert.match(readFileSync(join(root, "dist", "assets", "main.css"), "utf8"), /body \{ max-width: 50rem;/);
   assert.match(css, /--focus-ring: #246;/);
+  assert.match(css, /--sm-primary: #246;/);
+  assert.match(css, /--sm-accent: #246;/);
+  assert.match(css, /--sm-surface: #fff;/);
+  assert.match(css, /--sm-text: #123456;/);
   assert.match(css, /--font-body: "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;/);
+  assert.match(css, /--sm-font-mono: "Noto Sans Mono", monospace;/);
   assert.match(css, /h1 \{ font-size: 2rem; \}/);
   assert.match(css, /h3 \{ font-size: 1.25rem; \}/);
   assert.match(css, /margin-block-start: 6rem/);

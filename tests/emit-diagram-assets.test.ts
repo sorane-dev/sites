@@ -99,4 +99,14 @@ describe("emitDiagramAssets", () => {
     });
     expect(result.copied).toBe(false);
   });
+
+  test("native: true ではクライアント Mermaid アセットをスキップ", () => {
+    const result = emitDiagramAssets({
+      cwd: process.cwd(),
+      outDir: join(tmpdir(), "unused"),
+      config: { ...DIAGRAMS_ON, native: true },
+      contentHasMermaid: true,
+    });
+    expect(result.copied).toBe(false);
+  });
 });

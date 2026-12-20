@@ -16,6 +16,7 @@ export {
 } from "./export/docx.ts";
 export {
   runPdfExport,
+  type PdfEngine,
   type RunPdfExportOptions,
   type RunPdfExportResult,
 } from "./export/pdf.ts";
@@ -24,6 +25,14 @@ export {
   prepareHtmlForPdfAsync,
   type PrepareHtmlForPdfOptions,
 } from "./export/pdf-html.ts";
+export {
+  extractLocalStylesheets,
+  resolveTypesetBinary,
+  typesetCliAvailable,
+  typesetHtmlToPdf,
+  type PdfStandard,
+  type TypesetHtmlToPdfOptions,
+} from "./export/typeset-cli.ts";
 export { pandocCliAvailable, resolvePandocBinary } from "./export/pandoc-cli.ts";
 export {
   exportOfficeWithIbisCli,
@@ -85,6 +94,8 @@ export {
   type OkfConfig,
   type UnknownTypePolicy,
   type DiagramsConfig,
+  type MarkLintConfig,
+  type MarkLintProfile,
   type OkfcBuildConfig,
   type OkfcUnitConfig,
   type OkfcUnitMatch,
@@ -123,10 +134,15 @@ export { validateHeadingWarnings } from "./validate-heading-structure.ts";
 export {
   validateSiteContent,
   VALIDATE_JSON_SCHEMA_VERSION,
+  type ValidateSiteOptions,
   type ValidateSiteReport,
   type ValidateFileReport,
   type ValidateFinding,
 } from "./validate-site.ts";
+export {
+  exportAiMarkdownSync,
+  type AiMarkdownExportOptions,
+} from "./diagrams/ai-markdown.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
   buildC2paManifestConfig,

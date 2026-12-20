@@ -60,12 +60,12 @@ async function main(): Promise<void> {
           "  build     --cwd <dir> [--clean] [--skip-c2pa] [--drafts] [--preview]\n" +
           "  watch     --cwd <dir> [--clean] [--drafts] [--preview]\n" +
           "  preview   --cwd <dir> [--port 4321] [--watch]\n" +
-          "  validate  --cwd <dir> [--json]\n" +
+          "  validate  --cwd <dir> [--json] [--mark-lint] [--mark-lint-profile <gov-accessible|agent-skill|madr>]\n" +
           "  policy    --cwd <dir> [--path <url-or-file>] [--json]\n" +
           "  index     --cwd <dir> [--index <path>] [--force] [--drafts] [--yes]\n" +
           "  search    <query> [--cwd <dir>] [--okfc <path>] [--prefer-index] [--index <path>] [--type …] [--tag <slug>] [--k 10] [--json]\n" +
           "            (prefers dist/okf/site.okfc when present; else .sorane/index.db)\n" +
-          "  export    --format docx|pdf --cwd <dir> --out <file|dir> [--file <rel.md>] [--html <rel.html>]\n" +
+          "  export    --format docx|pdf --cwd <dir> --out <file|dir> [--file <rel.md>] [--html <rel.html>] [--engine <auto|typeset|vivliostyle>] [--pdf-standard <default|pdf-a2b|pdf-ua1|pdf-a2b-ua1>]\n" +
           "  import    --input <file> --cwd <dir> [--format auto|mt|hatena-diary|wordpress] [--out content/article] [--encoding auto] [--dry-run] [--fetch-images] [--glyph-map <tsv>] [--no-normalize-html]\n" +
           "  okfc pack --cwd <dir> [--unit <id>] [--out <path>] [--drafts]\n" +
           "\n" +
