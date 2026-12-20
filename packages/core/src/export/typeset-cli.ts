@@ -37,7 +37,13 @@ export function extractLocalStylesheets(
   distDir: string,
 ): string[] {
   const realDist = realpathSync(resolve(distDir));
-  const baseDir = dirname(resolve(htmlAbs));
+  const rawBaseDir = dirname(resolve(htmlAbs));
+  let baseDir = rawBaseDir;
+  try {
+    baseDir = realpathSync(rawBaseDir);
+  } catch {
+    // Keep rawBaseDir if parent does not exist; confinement checks reject outside paths.
+  }
   const found: string[] = [];
   const seen = new Set<string>();
 

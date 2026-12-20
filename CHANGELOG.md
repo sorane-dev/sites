@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-20
+
+### Changed
+
+- **`soraneMark` v0.8.0追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `d087b3300c3bf20414458abfa02316404f701ca4` から `109499c9956beaacb5806c0c791407070cff78a5`（`v0.8.0`）へ更新（Pure Rust PlantUML、`sorane-typeset` 機能強化、`soraneDocs` 互換修正を含む）。
+- **Bundled `sorane-mark.css` 同期** — `packages/core/src/diagrams/sorane-mark.css` と `templates/default/assets/sorane-mark.css` を `soraneMark v0.8.0` の `assets/sorane-mark.css` と同期（`.sorane-finding-summary`、`.sorane-ioc`、`.sorane-timeline`、`.sorane-security-header` のスタイルを追加）。
+
+### Fixed
+
+- **`extractLocalStylesheets` の symlink/realpath 解決修正** — `distDir` 側と同様に HTML の親ディレクトリも `realpathSync` で解決するようにし、macOS（`/var` → `/private/var`）など symlink 経由のパスで相対スタイルシートが誤って除外される不具合を修正。
+
 ## [0.9.0] - 2026-12-20
 
 ### Added
