@@ -5,7 +5,7 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.9.0
+## 公開済み v0.9.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
@@ -17,6 +17,12 @@ excludeFromList: true
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.9.1 の主な変更
+
+- **`soraneMark` v0.8.0 追随** — CI 固定先を `v0.8.0`（`109499c`）へ更新し、Pure Rust PlantUML・`sorane-typeset` 強化・`soraneDocs` 互換修正に対応。
+- **`sorane-mark.css` 同期** — セキュリティ系ブロック（`.sorane-finding-summary`、`.sorane-ioc`、`.sorane-timeline`、`.sorane-security-header`）のスタイルを同梱 CSS に反映。
+- **`extractLocalStylesheets` 修正** — macOS 等 symlink 経由パスでも相対スタイルシートが正しく解決されるよう `realpathSync` 処理を修正。
 
 ### v0.9.0 の主な変更
 
