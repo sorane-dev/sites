@@ -4,6 +4,21 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
+### Added
+
+- **`soraneMark` v0.7.0 & `sorane-typeset` wiring** — updated `soranemark.yml` CI pin to `d087b3300c3bf20414458abfa02316404f701ca4` (`--features standard-fences` plus `sorane-typeset --features cli`), defaulted `sorane-render --fences-json` to `--no-config` with confined single-theme (`light`/`dark`/project-relative YAML) and token-file options (`build.diagrams.theme`, `theme_tokens_css`, `theme_tokens_json`, `no_config`).
+- **Bundled `sorane-mark.css` & `--sm-*` token mapping** — emits `assets/sorane-mark.css` when `diagrams.native: true` (overridable via `templates/default/assets/sorane-mark.css`, bundled fallback in `@sorane/core`) and maps `DesignSystems/<name>/tokens.yaml` tokens to `--sm-*` custom properties.
+- **Pure Rust `sorane-typeset` PDF export backend** — `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard default|pdf-a2b|pdf-ua1|pdf-a2b-ua1]` with confined local stylesheet extraction passed via `--extra-css`.
+- **Opt-in `soraneMark` lint & AI-ready Markdown** — `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr]` (or `build.quality.mark_lint`, including `--verify-decisions-json`), and `build.outputs.ai_markdown: true` emitting `*.ai.md` alongside intact OKF `*.md` alternates.
+- **WebMCP `mark_chunks_dir` metadata** — propagates optional `policy_refs` and `entity_refs` from `.chunks.json` and updates docs to batch `--out-dir` export.
+
+### Fixed
+
+- **Native-mode Mermaid asset skip** — omits client-side Mermaid loader script and asset copying when `diagrams.native: true`.
+- **Container image provenance attestation** — switched `actions/attest@v2` to `actions/attest-build-provenance@v4.2.2` in `.github/workflows/release.yml` (fixes `predicate-type must be provided` failure on `v0.8.0`).
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
