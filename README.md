@@ -446,3 +446,7 @@ See [tsx entry-point registration](https://tsx.hirok.io/dev-api/entry-point) and
 ## Roadmap
 
 - SemVer tags and GitHub Releases (fonts tarball)
+
+### 静的成果物の照合
+
+`scripts/artifact-digest.mjs` の `await artifactDigest("dist")` は、各階層でファイル名順に走査し、相対パスと内容の SHA-256 を収めた JSON 配列を1行ずつ連結して SHA-256 を計算します。空のツリーとシンボリックリンクは拒否します。時刻、権限、空ディレクトリは対象外です。結果は配信対象の外に保管してください。`npm run test:packed-faq` でも生成物の変更を検査します。
