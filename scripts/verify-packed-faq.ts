@@ -1,3 +1,4 @@
+import { artifactDigest } from "./artifact-digest.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -90,10 +91,14 @@ try {
   build();
   const original = "窓口は平日の午前9時から受付します。";
   const first = verify(original);
+  const before = await artifactDigest(join(fixture, "dist"));
   const revision = "窓口は平日の午前10時から受付します。";
   const source = join(fixture, "content/faq.md");
   writeFileSync(source, readFileSync(source, "utf8").replace(original, revision));
   build();
+  const after = await artifactDigest(join(fixture, "dist"));
+  assert.notEqual(after.sha256, before.sha256);
+  console.log(JSON.stringify(after));
   assert.notEqual(verify(revision), first, "an FAQ revision changes the data version");
   assert.ok(!output("assets/search-index.json").includes(original), "search omits the superseded answer");
   console.log("Installed workspace tarballs: design tokens, contact form, and FAQ revisions verified through HTML, search, CSV, JSON and OKFC.");
