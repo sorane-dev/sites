@@ -206,6 +206,7 @@ import {
 } from "./diagrams/render-body-section.ts";
 import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
 import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
+import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml.ts";
 import { resolveThemeAssetDir } from "./theme-assets.ts";
 import {
   docsNavFor,
@@ -633,9 +634,11 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         })
       : undefined;
   const diagramConfig = config.build.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
-  const markStylesheet = isNativeFenceCompileEnabled(diagramConfig)
-    ? "assets/sorane-mark.css"
-    : undefined;
+  const govXmlEnabled = isGovXmlEnabled(diagramConfig);
+  const markStylesheet =
+    isNativeFenceCompileEnabled(diagramConfig) || govXmlEnabled
+      ? "assets/sorane-mark.css"
+      : undefined;
   const pageEmitBase = {
     previewMode,
     markStylesheet,
@@ -656,6 +659,14 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       ["mmdc"],
     );
     mkdirSync(mermaidOutDir, { recursive: true });
+  }
+  if (govXmlEnabled) {
+    assertBinaryAllowed(
+      config,
+      "build.diagrams.gov_xml.binary",
+      resolveGovXmlConfig(diagramConfig).binary,
+      ["sorane-gov-xml"],
+    );
   }
   const contentPages = parsed.filter(({ concept, relPath }) =>
     isBuildableContentType(concept.type, concept.profile) &&

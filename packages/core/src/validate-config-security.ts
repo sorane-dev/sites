@@ -11,6 +11,7 @@ const KNOWN_BINARIES: Record<string, readonly string[]> = {
   vivliostyle: ["vivliostyle"],
   "sorane-render": ["sorane-render"],
   "sorane-typeset": ["sorane-typeset"],
+  "sorane-gov-xml": ["sorane-gov-xml"],
 };
 
 function validateBinaryField(
@@ -70,8 +71,14 @@ export function validateConfigSecurity(config: SoraneConfig): readonly ValidateF
   }
 
   if (!security.allow_custom_binaries) {
+    const rawGovXml = config.build.diagrams?.gov_xml;
+    const govXmlBinary =
+      rawGovXml && typeof rawGovXml === "object" && !Array.isArray(rawGovXml)
+        ? rawGovXml.binary
+        : undefined;
     const checks: Array<[string, string | undefined, readonly string[]]> = [
       ["build.diagrams.mermaid.mmdc", config.build.diagrams?.mermaid?.mmdc, KNOWN_BINARIES.mmdc!],
+      ["build.diagrams.gov_xml.binary", govXmlBinary, KNOWN_BINARIES["sorane-gov-xml"]!],
       ["build.image_metadata.exiftool", config.build.image_metadata?.exiftool, KNOWN_BINARIES.exiftool!],
       ["build.c2pa.binary", config.build.c2pa?.binary, KNOWN_BINARIES.c2patool!],
     ];

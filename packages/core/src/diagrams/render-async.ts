@@ -18,6 +18,8 @@ import {
 } from "./remark-inject-built-figures.ts";
 import { remarkDiagramFences } from "./parse-diagram-fence.ts";
 import { rehypeDiagramPre } from "./rehype-diagram-pre.ts";
+import { rehypeNativeFences } from "./rehype-native-fences.ts";
+import { compileGovXmlFences, isGovXmlEnabled } from "./compile-gov-xml.ts";
 import { compileNativeFences, isNativeFenceCompileEnabled } from "./compile-native-fences.ts";
 import type {
   RenderOptions,
@@ -138,19 +140,36 @@ export async function renderMarkdownDocumentAsync(
 ): Promise<RenderedMarkdown> {
   const diagramConfig = opts?.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const outline: TocEntry[] = [];
-  if (isNativeFenceCompileEnabled(diagramConfig)) {
+  const nativeEnabled = isNativeFenceCompileEnabled(diagramConfig);
+  const govXmlEnabled = isGovXmlEnabled(diagramConfig);
+  const mermaidBuildEnabled = isMermaidBuildEnabled(diagramConfig);
+  const allowFormIframe = opts?.sanitize?.strictHtml === false;
+
+  if (nativeEnabled || (govXmlEnabled && !mermaidBuildEnabled)) {
     const tree = processMarkdownToMdast(rewriteLinks(markdown), {
       diagrams: diagramConfig,
       glossaryIndex: opts?.glossaryIndex,
     });
-    const nativeFences = await compileNativeFences(
-      tree,
-      diagramConfig,
-      opts?.onDiagramWarning,
-      opts?.cwd,
-    );
+    const compiledFences = new Map<string, string>();
+    if (govXmlEnabled) {
+      const govXmlFences = await compileGovXmlFences(tree, diagramConfig, {
+        cwd: opts?.cwd,
+        warn: opts?.onDiagramWarning,
+        allowFormIframe,
+      });
+      for (const [k, v] of govXmlFences) compiledFences.set(k, v);
+    }
+    if (nativeEnabled) {
+      const nativeFences = await compileNativeFences(
+        tree,
+        diagramConfig,
+        opts?.onDiagramWarning,
+        opts?.cwd,
+      );
+      for (const [k, v] of nativeFences) compiledFences.set(k, v);
+    }
     return {
-      html: renderMdastToHtml(tree, outline, opts?.sanitize, nativeFences),
+      html: renderMdastToHtml(tree, outline, opts?.sanitize, compiledFences),
       outline,
       diagrams: countDiagramsForConfig(tree, diagramConfig),
     };
@@ -164,6 +183,13 @@ export async function renderMarkdownDocumentAsync(
     .parse(rewriteLinks(markdown)) as Root;
 
   Object.assign(diagrams, countDiagramsForConfig(tree, diagramConfig));
+  const govXmlFences = govXmlEnabled
+    ? await compileGovXmlFences(tree, diagramConfig, {
+        cwd: opts?.cwd,
+        warn: opts?.onDiagramWarning,
+        allowFormIframe,
+      })
+    : new Map<string, string>();
   const builtFigures = await compileBuiltFigures(tree, diagramConfig, opts ?? {});
 
   const schema = buildSanitizeSchema(opts?.sanitize);
@@ -185,7 +211,9 @@ export async function renderMarkdownDocumentAsync(
     })
     .use(rehypeCollectOutline(outline));
   if (allowEmbeds) processor.use(rehypeFilterEmbeds);
-  processor.use(rehypeSanitize, schema).use(rehypeStringify);
+  processor.use(rehypeSanitize, schema);
+  if (govXmlFences.size > 0) processor.use(rehypeNativeFences(govXmlFences));
+  processor.use(rehypeStringify);
 
   const html = processor
     .stringify(processor.runSync(tree))

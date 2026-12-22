@@ -94,6 +94,7 @@ export {
   type OkfConfig,
   type UnknownTypePolicy,
   type DiagramsConfig,
+  type GovXmlConfig,
   type MarkLintConfig,
   type MarkLintProfile,
   type OkfcBuildConfig,
@@ -143,6 +144,22 @@ export {
   exportAiMarkdownSync,
   type AiMarkdownExportOptions,
 } from "./diagrams/ai-markdown.ts";
+export {
+  GOV_XML_FENCE_LANGUAGES,
+  buildGovXmlFormIframe,
+  compileGovXmlFences,
+  extractXmlStylesheetHref,
+  isGovXmlEnabled,
+  parseGovXmlFenceAttr,
+  resolveConfinedProjectDir,
+  resolveGovXmlBinary,
+  resolveGovXmlConfig,
+  resolveGovXmlViews,
+  validateGovXmlViews,
+  type CompileGovXmlFencesOptions,
+  type ResolvedGovXmlConfig,
+  type ResolvedGovXmlViews,
+} from "./diagrams/compile-gov-xml.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
   buildC2paManifestConfig,

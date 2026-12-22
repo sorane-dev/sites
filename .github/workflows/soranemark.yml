@@ -11,6 +11,7 @@ on:
       - "tests/export-pdf-typeset.test.ts"
       - "tests/mark-lint.test.ts"
       - "tests/ai-markdown.test.ts"
+      - "tests/gov-xml.test.ts"
   push:
     branches: [main]
     paths:
@@ -22,6 +23,7 @@ on:
       - "tests/export-pdf-typeset.test.ts"
       - "tests/mark-lint.test.ts"
       - "tests/ai-markdown.test.ts"
+      - "tests/gov-xml.test.ts"
 
 permissions:
   contents: read
@@ -40,7 +42,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/mark
-          ref: 109499c9956beaacb5806c0c791407070cff78a5
+          ref: 8363f6f4704430d94fbe2a0c49918fa1b71ef709
           path: .deps/mark
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -60,8 +62,15 @@ jobs:
         run: |
           cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
             -p sorane-typeset --features cli --bin sorane-typeset
-      - name: Test the native renderer and typesetter through Sites
+      - name: Build sorane-gov-xml
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/mark-target
+        run: |
+          cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
+            -p sorane-gov-xml --features cli --bin sorane-gov-xml
+      - name: Test the native renderer, typesetter, and gov-xml CLI through Sites
         env:
           SORANE_MARKUP_BIN: ${{ runner.temp }}/mark-target/debug/sorane-render
           SORANE_TYPESET_BIN: ${{ runner.temp }}/mark-target/debug/sorane-typeset
-        run: node --test tests/native-soranemark-build.test.ts tests/export-pdf-typeset.test.ts tests/mark-lint.test.ts tests/ai-markdown.test.ts
+          SORANE_GOV_XML_BIN: ${{ runner.temp }}/mark-target/debug/sorane-gov-xml
+        run: node --test tests/native-soranemark-build.test.ts tests/export-pdf-typeset.test.ts tests/mark-lint.test.ts tests/ai-markdown.test.ts tests/gov-xml.test.ts

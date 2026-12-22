@@ -105,6 +105,17 @@ export interface DocsConfig {
 
 export type MermaidMode = "client" | "build" | "off";
 
+export interface GovXmlConfig {
+  /** Enable `sorane-gov-xml` fence compilation (default: true when object is provided). */
+  readonly enabled?: boolean;
+  /** Override `sorane-gov-xml` CLI binary path (subject to `build.security.allow_custom_binaries`). */
+  readonly binary?: string;
+  /** Project-relative directory of custom `xml_view` JSON definitions (`--views-dir`). */
+  readonly views_dir?: string;
+  /** Project-relative custom `xml_view` JSON file paths (`--view`). */
+  readonly views?: readonly string[];
+}
+
 export interface DiagramsConfig {
   readonly enabled?: boolean;
   readonly native?: boolean;
@@ -116,6 +127,8 @@ export interface DiagramsConfig {
   readonly theme_tokens_json?: string;
   /** Pass `--no-config` to `sorane-render` to prevent ancestor `sorane-mark.toml` (e.g. `theme = "auto"`) from breaking `--fences-json` (default: true). */
   readonly no_config?: boolean;
+  /** Japanese official XML (`sorane-gov-xml`) fence rendering & view validation. */
+  readonly gov_xml?: boolean | GovXmlConfig;
   readonly mermaid?: {
     readonly mode?: MermaidMode;
     readonly version?: string;
