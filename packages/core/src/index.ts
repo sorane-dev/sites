@@ -183,6 +183,25 @@ export {
   buildViewerContentSecurityPolicy,
   type BuildSecurityHeadersOptions,
 } from "./security-headers.ts";
+export {
+  SORANE_SEND_WEBFINGER_REL,
+  SORANE_SEND_WELL_KNOWN_PATH,
+  SORANE_SEND_WELL_KNOWN_SCHEMA,
+  WEBFINGER_WELL_KNOWN_PATH,
+  buildSoraneSendWebFinger,
+  computeDidJwkKeyHash,
+  loadAndValidateSiteSend,
+  resolveSiteSendConfig,
+  validateSoraneSendDescriptor,
+  type LoadedSiteSendBundle,
+  type ResolvedSiteSendConfig,
+  type SiteSendConfig,
+  type SiteSendValidationFinding,
+  type SoraneSendDepartmentEndpoint,
+  type SoraneSendRelayEndpoint,
+  type SoraneSendWebFingerDocument,
+  type SoraneSendWellKnownDescriptor,
+} from "./sorane-send.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
   buildC2paManifestConfig,

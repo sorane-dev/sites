@@ -44,6 +44,7 @@ import {
   resolveSiteUsagePolicy,
   validateUsagePolicyConfig,
 } from "./usage-policy.ts";
+import { loadAndValidateSiteSend } from "./sorane-send.ts";
 import {
   linkSchemeGateEnabled,
   linkSchemeGateSeverity,
@@ -373,6 +374,9 @@ export function validateSiteContent(
     ...validateConfigSecurity(config),
     ...validateUsagePolicyConfig(config.site).map((f) =>
       findingWithSeverity(f.severity, "policy", f.message),
+    ),
+    ...loadAndValidateSiteSend(cwd, config).findings.map((f) =>
+      findingWithSeverity(f.severity, "okf", f.message),
     ),
   ];
   if (configSecurityFindings.length > 0) {
