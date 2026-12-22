@@ -294,6 +294,38 @@
   gap: .4rem;
 }
 
+.gxv-root .sorane-gov-sig-verified {
+  border-color: color-mix(in srgb, #15803d 45%, transparent);
+  background: color-mix(in srgb, #15803d 12%, transparent);
+  color: #166534;
+}
+
+.gxv-root .sorane-gov-sig-mismatch {
+  border-color: color-mix(in srgb, #b91c1c 50%, transparent);
+  background: color-mix(in srgb, #b91c1c 12%, transparent);
+  color: #991b1b;
+}
+
+.gxv-sig-report {
+  padding: .65rem 1rem;
+  border-block-end: 1px solid var(--gxv-border);
+  background: var(--gxv-surface);
+  font-size: .83rem;
+}
+
+.gxv-sig-report-list {
+  margin: .35rem 0 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: .25rem;
+}
+
+.gxv-sig-report-note {
+  margin: .35rem 0 0;
+  color: var(--gxv-muted);
+  font-size: .78rem;
+}
+
 .gxv-tablist {
   display: flex;
   flex-wrap: nowrap;

@@ -4,6 +4,20 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
+### Added
+
+- **クライアント完結型 公文書 XML / ZIP ビューア（`view: gov-xml-viewer`）** — フロントマターに `view: gov-xml-viewer` を指定するだけで、同梱の `@sorane/gov-xml` v0.4.0 WebAssembly（`packages/core/assets/gov-xml-viewer/`）による完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューアページを生成。構造化ビュー、法務局地図 XML の北上 SVG 筆界図描画、EDINET XBRL 対応、オフライン XMLDSig 署名整合性検証（`verifyXmlSignaturesJson`、信頼チェーン未評価時は `signer_trust: not_evaluated` を明示）、印刷用単体 HTML エクスポート（`inspectXmlPrintableHtml` / `inspectXmlWithViewsPrintableHtml`）、純 Rust XSLT 1.0 サニタイズ済み様式プレビュー（`sandbox=""` iframe）、SVG / Markdown / JSON IR タブ、カスタム `xml_view` v2 JSON（`build.viewer.gov_xml` による事前同梱およびブラウザ内追加）、Office 形式ドロップ時の `soraneDocs` 案内を搭載。
+- **ビューアパス限定 CSP オーバーライド** — `buildViewerContentSecurityPolicy` と `dist/_headers` のパス別 `! Content-Security-Policy` により、ビューアページ（`.html` および Cloudflare Pretty URL）にのみ `'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:` を付与し、他ページの厳格な `/*` CSP（`script-src 'self'`・`frame-src 'none'`）を維持。
+- **`sorane-gov-xml` v0.4.0 CLI 統合（`build.diagrams.gov_xml`）** — `SORANE_GOV_XML_BIN` により 25 の組み込みフェンス言語（`gov-xml` / `egov-xml` / `egov-law-xml` / `etax` / `eltax` / `tax-deduction` / `moj-touki` / `moj-map` / `chizu-xml` / `edinet-xbrl` / `xbrl-xml` / `myna-xml` / `fhir-xml` / `jp-pint` / `jma-xml` / `jpo-xml` / `iso20022` / `cals-xml` 等）とカスタム `xml_view` の `fence_languages` をビルド時に静的 HTML・SVG へ変換（`layout=table|svg|markdown|source`・`source=full`、XSLT `layout=form` は `strict_html: false && allow_embeds: true` 時のみ有効）。`sorane validate` で `views_dir` / `views` JSON を `sorane-gov-xml validate-view` 検証。
+- **公式サイトに公文書 XML ビューアを追加** — `website/content/xml-viewer.md` を追加し、`website/sorane.yaml` のナビゲーションへ掲載。
+
+### Changed
+
+- **`soraneMark` v0.10.2 / `sorane-gov-xml` v0.4.0 追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `1c0292672cc14420856d48bdc190e5207d217c06`（`v0.10.2`）へ更新し、`sorane-gov-xml` CLI のビルド・統合テストを追加。
+- **Bundled `sorane-mark.css` 同期** — `packages/core/src/diagrams/sorane-mark.css` と `templates/default/assets/sorane-mark.css` を `soraneMark v0.10.2`（`.sorane-gov-*` スタイル含む）と同期。
+
 ## [0.9.1] - 2026-12-20
 
 ### Changed

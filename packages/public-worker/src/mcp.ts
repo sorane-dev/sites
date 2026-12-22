@@ -224,7 +224,7 @@ export async function handleMcpRequest(
     return rpcResult(req.id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {}, resources: {} },
-      serverInfo: { name: "sorane-public-mcp", version: "0.9.1" },
+      serverInfo: { name: "sorane-public-mcp", version: "0.10.0" },
     });
   }
   if (req.method === "tools/list") {

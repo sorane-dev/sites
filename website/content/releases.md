@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.9.1
+## 公開済み v0.10.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.9.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.10.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sorane`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.10.0 の主な変更
+
+- **公文書 XML / ZIP ビューア（`view: gov-xml-viewer`）** — 同梱 `@sorane/gov-xml` v0.4.0 WebAssembly による完全ローカル処理のブラウザビューアを追加（[公文書 XML ビューア](xml-viewer.html)）。構造化表示、法務局地図 XML の北上 SVG 描画、EDINET XBRL、オフライン XMLDSig 署名整合性検証、印刷用単体 HTML 出力、純 Rust XSLT 1.0 様式プレビュー（`sandbox=""` iframe）、カスタム `xml_view` v2 JSON、パス限定 CSP オーバーライドに対応。
+- **`soraneMark` v0.10.2・`sorane-gov-xml` v0.4.0 統合** — CI 固定先を `v0.10.2`（`1c02926`）へ更新し、`build.diagrams.gov_xml` で 25 の公文書 XML フェンス言語およびカスタム `xml_view` 定義のビルド時描画・`validate-view` 検証に対応。`sorane-mark.css` も `.sorane-gov-*` スタイルを含め同期。
 
 ### v0.9.1 の主な変更
 

@@ -7,6 +7,7 @@ import { runBuild } from "../packages/core/src/build.ts";
 import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
 import {
   extractXmlStylesheetHref,
+  GOV_XML_FENCE_LANGUAGES,
   parseGovXmlFenceAttr,
   resolveGovXmlViews,
 } from "../packages/core/src/diagrams/compile-gov-xml.ts";
@@ -192,6 +193,10 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 25);
+  for (const lang of ["moj-map", "chizu-xml", "edinet-xbrl", "xbrl-xml"]) {
+    assert.equal(GOV_XML_FENCE_LANGUAGES.includes(lang), true, `missing ${lang}`);
+  }
   assert.equal(parseGovXmlFenceAttr('gov-xml layout=svg source="full"', "layout"), "svg");
   assert.equal(parseGovXmlFenceAttr('gov-xml layout=svg source="full"', "source"), "full");
   assert.equal(
