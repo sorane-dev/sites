@@ -95,6 +95,8 @@ export {
   type UnknownTypePolicy,
   type DiagramsConfig,
   type GovXmlConfig,
+  type GovXmlViewerConfig,
+  type ViewerConfig,
   type MarkLintConfig,
   type MarkLintProfile,
   type OkfcBuildConfig,
@@ -160,6 +162,27 @@ export {
   type ResolvedGovXmlConfig,
   type ResolvedGovXmlViews,
 } from "./diagrams/compile-gov-xml.ts";
+export {
+  DEFAULT_VIEWER_DOCS_URL,
+  GOV_XML_VIEWER_ASSETS_SUBDIR,
+  buildGovXmlViewerHead,
+  buildGovXmlViewerMount,
+  emitGovXmlViewerAssets,
+  isGovXmlViewerView,
+  isValidViewerDocsUrl,
+  resolveGovXmlViewerConfig,
+  validateGovXmlViewerConfig,
+  type BuildGovXmlViewerMountOptions,
+  type EmitGovXmlViewerAssetsOptions,
+  type EmitGovXmlViewerAssetsResult,
+  type ResolvedGovXmlViewerConfig,
+} from "./viewer/gov-xml-viewer.ts";
+export {
+  buildContentSecurityPolicy,
+  buildSecurityHeadersFile,
+  buildViewerContentSecurityPolicy,
+  type BuildSecurityHeadersOptions,
+} from "./security-headers.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
   buildC2paManifestConfig,

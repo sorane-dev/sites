@@ -618,6 +618,32 @@ build:
 
 詳細と例は [図表](diagrams.html) を参照してください。`sorane validate` は alt 欠落の図表フェンスを warning で報告し、`gov_xml.views_dir` / `views` 指定時は `sorane-gov-xml validate-view` でビュー定義を検証します。
 
+## 公文書 XML / ZIP ビューア（WebAssembly）
+
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します。
+
+```yaml
+---
+type: article
+title: 公文書 XML ビューア
+description: e-Gov・e-Tax・マイナポータル・インボイス等の公文書 XML / ZIP をブラウザ内だけで閲覧できます。
+view: gov-xml-viewer
+---
+```
+
+任意で `sorane.yaml` に `build.viewer.gov_xml` を指定すると、サイト独自の `xml_view` v2 JSON 定義を `assets/gov-xml-viewer/views.json` として事前同梱したり、Office 文書ドロップ時の案内先 URL（既定 `https://docs.sorane.dev/`、`false` で非表示）を調整できます。
+
+```yaml
+build:
+  viewer:
+    gov_xml:
+      views_dir: views                  # 任意の xml_view v2 JSON ディレクトリを事前同梱
+      # docs_url: https://docs.sorane.dev/  # Office 形式ドロップ時の案内先（false で無効）
+      # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き
+```
+
+ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。他ページの厳格な CSP には影響しません。
+
 ## AI 開示
 
 `profile: sorane-okf/0.2` と frontmatter で IPTC / schema.org 準拠の開示ができます。詳細は [AI 開示](ai-disclosure.html) を参照してください。

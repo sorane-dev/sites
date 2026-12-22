@@ -12,7 +12,8 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src"
+    "src",
+    "assets"
   ],
   "exports": {
     ".": "./src/index.ts",

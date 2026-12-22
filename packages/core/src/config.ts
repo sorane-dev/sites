@@ -136,6 +136,24 @@ export interface DiagramsConfig {
   };
 }
 
+export interface GovXmlViewerConfig {
+  /** Enable the client-side `@sorane/gov-xml` WebAssembly viewer (auto-enabled when any page sets `view: gov-xml-viewer`). */
+  readonly enabled?: boolean;
+  /** Project-relative directory of custom `xml_view` JSON definitions pre-bundled into `assets/gov-xml-viewer/views.json`. */
+  readonly views_dir?: string;
+  /** Project-relative custom `xml_view` JSON file paths pre-bundled into `assets/gov-xml-viewer/views.json`. */
+  readonly views?: readonly string[];
+  /** Optional project-relative directory overriding the bundled `@sorane/gov-xml` Wasm (`loader.mjs` + `full/`). */
+  readonly wasm_dir?: string;
+  /** Optional Office viewer URL shown when a user drops DOCX/XLSX/PPTX/JTD/VSDX (default: `"https://docs.sorane.dev/"`, or `false` to hide). */
+  readonly docs_url?: string | false;
+}
+
+export interface ViewerConfig {
+  /** Client-side Japanese official XML / ZIP viewer powered by `@sorane/gov-xml` WebAssembly. */
+  readonly gov_xml?: boolean | GovXmlViewerConfig;
+}
+
 export const DEFAULT_DIAGRAMS_CONFIG: DiagramsConfig & {
   readonly enabled: boolean;
   readonly native: boolean;
@@ -438,6 +456,7 @@ export interface SoraneConfig {
     readonly topics?: import("./topics.ts").TopicRegistry;
     readonly ai_disclosure?: AiDisclosureConfig;
     readonly diagrams?: DiagramsConfig;
+    readonly viewer?: ViewerConfig;
     readonly image_metadata?: ImageMetadataConfig;
     readonly c2pa?: C2paConfig;
     /** `validate` の公的品質ゲート（warning のみ、ビルドは継続） */

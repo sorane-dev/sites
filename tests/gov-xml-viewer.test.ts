@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { runBuild } from "../packages/core/src/build.ts";
+import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
+import {
+  buildSecurityHeadersFile,
+  buildViewerContentSecurityPolicy,
+} from "../packages/core/src/security-headers.ts";
+import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import {
+  buildGovXmlViewerHead,
+  buildGovXmlViewerMount,
+  isGovXmlViewerView,
+} from "../packages/core/src/viewer/gov-xml-viewer.ts";
+
+const SAMPLE_ALLOWANCE_VIEW = {
+  version: 2,
+  id: "site-allowance-view",
+  label: "自治体 児童手当・給付金通知 XML",
+  title: "給付金支給決定通知書",
+  priority: 40,
+  fence_languages: ["allowance-xml"],
+  title_path: ["Header", "NoticeTitle"],
+  root: {
+    namespace_prefix: "https://example.lg.jp/schema/allowance",
+    names: ["AllowanceNotice"],
+  },
+  entries: [
+    { kind: "field", path: ["Header", "Recipient"], label: "支給対象者", metadata: true },
+    { kind: "field", path: ["Summary", "TotalAmount"], label: "支給合計額", format: "jpy", metadata: true },
+  ],
+};
+
+const SAMPLE_ALLOWANCE_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<AllowanceNotice xmlns="https://example.lg.jp/schema/allowance/v2">
+  <Header>
+    <NoticeTitle>令和8年度 児童手当支給決定通知書</NoticeTitle>
+    <Recipient>そらね 花子</Recipient>
+  </Header>
+  <Summary>
+    <TotalAmount>120000</TotalAmount>
+  </Summary>
+</AllowanceNotice>`;
+
+const SAMPLE_XSL = `<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:a="https://example.lg.jp/schema/allowance/v2">
+  <xsl:output method="html" encoding="UTF-8"/>
+  <xsl:template match="/">
+    <html>
+      <body>
+        <h1><xsl:value-of select="//a:NoticeTitle"/></h1>
+        <p><xsl:value-of select="//a:Recipient"/></p>
+        <script>alert("xss")</script>
+      </body>
+    </html>
+  </xsl:template>
+</xsl:stylesheet>`;
+
+test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewer CSP per path", () => {
+  assert.equal(isGovXmlViewerView({ view: "gov-xml-viewer" }), true);
+  assert.equal(isGovXmlViewerView({ view: "search" }), false);
+
+  const jaMount = buildGovXmlViewerMount("./", { lang: "ja", hasBundledViews: true });
+  assert.match(jaMount, /data-sorane-gov-xml-viewer="true"/);
+  assert.match(jaMount, /data-lang="ja"/);
+  assert.match(jaMount, /data-loader-url="\.\/assets\/gov-xml-viewer\/wasm\/loader\.mjs"/);
+  assert.match(jaMount, /data-views-url="\.\/assets\/gov-xml-viewer\/views\.json"/);
+  assert.match(jaMount, /完全ローカル処理/);
+
+  const enMount = buildGovXmlViewerMount("../", { lang: "en", docsUrl: false });
+  assert.match(enMount, /data-lang="en"/);
+  assert.match(enMount, /100% local in-browser processing/);
+  assert.doesNotMatch(enMount, /data-docs-url=/);
+  assert.doesNotMatch(enMount, /data-views-url=/);
+
+  const head = buildGovXmlViewerHead("./");
+  assert.equal(head.length, 2);
+  assert.match(head[0]!, /assets\/gov-xml-viewer\/gov-xml-viewer\.css/);
+  assert.match(head[1]!, /assets\/gov-xml-viewer\/gov-xml-viewer\.mjs/);
+
+  const viewerCsp = buildViewerContentSecurityPolicy("strict");
+  assert.match(viewerCsp, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.match(viewerCsp, /connect-src 'self'/);
+  assert.match(viewerCsp, /frame-src 'self' blob:/);
+  assert.doesNotMatch(viewerCsp, /'unsafe-eval'/);
+
+  const headers = buildSecurityHeadersFile(
+    { csp_profile: "strict" },
+    { viewerPaths: ["/xml-viewer.html"] },
+  );
+  // Global /* keeps strict script-src 'self' and frame-src 'none'.
+  const [globalBlock, ...restBlocks] = headers.split("\n\n");
+  assert.match(globalBlock!, /script-src 'self';/);
+  assert.match(globalBlock!, /frame-src 'none'/);
+  assert.doesNotMatch(globalBlock!, /wasm-unsafe-eval/);
+
+  // Viewer path blocks detach and override CSP for both .html and Cloudflare Pretty URL.
+  const restText = restBlocks.join("\n\n");
+  assert.match(restText, /\/xml-viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
+  assert.match(restText, /\/xml-viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
+});
+
+test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json, and scoped _headers", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-viewer-build-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    mkdirSync(join(cwd, "views"), { recursive: true });
+    writeFileSync(
+      join(cwd, "views", "allowance.json"),
+      JSON.stringify(SAMPLE_ALLOWANCE_VIEW, null, 2),
+    );
+    writeFileSync(
+      join(cwd, "content", "index.md"),
+      "---\ntype: article\ntitle: Home\ntimestamp: '2026-12-22'\n---\n\nWelcome.\n",
+    );
+    writeFileSync(
+      join(cwd, "content", "xml-viewer.md"),
+      [
+        "---",
+        "type: article",
+        "title: Official XML Viewer",
+        "description: Inspect official XML and ZIP files locally in your browser.",
+        "timestamp: '2026-12-22'",
+        "view: gov-xml-viewer",
+        "---",
+        "",
+        "## Usage Notes",
+        "",
+        "Files never leave your device.",
+      ].join("\n"),
+    );
+
+    const config = mergeConfig({
+      site: { ...DEFAULT_CONFIG.site, lang: "en", title: "Sorane" },
+      build: {
+        ...DEFAULT_CONFIG.build,
+        diagrams: { enabled: false },
+        viewer: {
+          gov_xml: {
+            views_dir: "views",
+          },
+        },
+      },
+      docs: {
+        index_layout: "landing",
+        nav: ["xml-viewer.html"],
+      },
+    });
+
+    await runBuild({ cwd, config });
+
+    const html = readFileSync(join(cwd, "dist", "xml-viewer.html"), "utf8");
+    assert.match(html, /data-sorane-gov-xml-viewer="true"/);
+    assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.css/);
+    assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.mjs/);
+    assert.match(html, /assets\/sorane-mark\.css/);
+    assert.match(html, /Files never leave your device\./);
+
+    // Emitted Wasm, UI, licenses, and bundled views.json.
+    for (const rel of [
+      "assets/sorane-mark.css",
+      "assets/gov-xml-viewer/gov-xml-viewer.mjs",
+      "assets/gov-xml-viewer/gov-xml-viewer.css",
+      "assets/gov-xml-viewer/views.json",
+      "assets/gov-xml-viewer/wasm/loader.mjs",
+      "assets/gov-xml-viewer/wasm/full/sorane_gov_xml.js",
+      "assets/gov-xml-viewer/wasm/full/sorane_gov_xml_bg.wasm",
+      "assets/gov-xml-viewer/wasm/LICENSE-MIT",
+      "assets/gov-xml-viewer/wasm/LICENSE-APACHE",
+    ]) {
+      assert.equal(existsSync(join(cwd, "dist", rel)), true, `Expected emitted asset: ${rel}`);
+    }
+
+    // Scoped CSP only for /xml-viewer.html & /xml-viewer.
+    const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
+    assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
+    assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
+
+    // Verify the actual emitted @sorane/gov-xml v0.3.0 Wasm bundle executes cleanly end-to-end!
+    const wasmBytes = readFileSync(
+      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
+    );
+    const loaderHref = new URL(
+      "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
+      import.meta.url,
+    ).href;
+    const wasmApi = await import(loaderHref);
+    const wasmOpts = { wasmBytes };
+    const bundledViews = JSON.parse(
+      readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "views.json"), "utf8"),
+    );
+    const valid = JSON.parse(await wasmApi.validateViewJson(bundledViews, wasmOpts));
+    assert.equal(valid.valid, true);
+    assert.equal(valid.count, 1);
+
+    const inspectedHtml = await wasmApi.inspectXmlWithViewsHtml(
+      SAMPLE_ALLOWANCE_XML,
+      bundledViews,
+      wasmOpts,
+    );
+    assert.match(inspectedHtml, /令和8年度 児童手当支給決定通知書/);
+    assert.match(inspectedHtml, /そらね 花子/);
+    assert.match(inspectedHtml, /120,000円/);
+
+    const inspectedSvg = await wasmApi.inspectXmlSvg(SAMPLE_ALLOWANCE_XML, wasmOpts);
+    assert.match(inspectedSvg, /<svg\b/);
+
+    const renderedXsl = JSON.parse(
+      await wasmApi.renderXmlWithXslWithViewsJson(
+        SAMPLE_ALLOWANCE_XML,
+        SAMPLE_XSL,
+        bundledViews,
+        wasmOpts,
+      ),
+    );
+    assert.match(renderedXsl.html, /令和8年度 児童手当支給決定通知書/);
+    assert.doesNotMatch(renderedXsl.html, /<script/i);
+    assert.equal(renderedXsl.stripped_elements >= 1, true);
+    assert.equal(renderedXsl.rendered_via_xslt, true);
+
+    const formats = JSON.parse(
+      await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
+    );
+    assert.equal(Array.isArray(formats), true);
+    assert.equal(formats.some((f: { id?: string }) => f.id === "site-allowance-view"), true);
+
+    // Sites without any viewer page emit zero viewer assets and untouched _headers.
+    rmSync(join(cwd, "content", "xml-viewer.md"));
+    await runBuild({ cwd, clean: true, config: mergeConfig({ build: { ...DEFAULT_CONFIG.build } }) });
+    assert.equal(existsSync(join(cwd, "dist", "assets", "gov-xml-viewer")), false);
+    const plainHeaders = readFileSync(join(cwd, "dist", "_headers"), "utf8");
+    assert.doesNotMatch(plainHeaders, /wasm-unsafe-eval/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("validateSiteContent validates build.viewer.gov_xml docs_url and path confinement", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-viewer-validate-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    writeFileSync(
+      join(cwd, "content", "index.md"),
+      "---\ntype: article\ntitle: Home\ntimestamp: '2026-12-22'\n---\n\nHi.\n",
+    );
+
+    const badDocsUrl = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: { gov_xml: { docs_url: "javascript:alert(1)" } },
+      },
+    });
+    const r1 = validateSiteContent(cwd, badDocsUrl);
+    assert.equal(r1.ok, false);
+    assert.ok(
+      r1.files.flatMap((f) => f.findings).some((f) => /docs_url must be a valid https/.test(f.message)),
+    );
+
+    const badWasmDir = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: { gov_xml: { wasm_dir: "../escape" } },
+      },
+    });
+    const r2 = validateSiteContent(cwd, badWasmDir);
+    assert.equal(r2.ok, false);
+    assert.ok(
+      r2.files.flatMap((f) => f.findings).some((f) => /inside the project/i.test(f.message)),
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

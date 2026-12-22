@@ -12,6 +12,7 @@ import {
 } from "@sorane/okf";
 import type { MarkLintConfig, SoraneConfig } from "./config.ts";
 import { validateGovXmlViews } from "./diagrams/compile-gov-xml.ts";
+import { validateGovXmlViewerConfig } from "./viewer/gov-xml-viewer.ts";
 import { resolveMarkLintConfig, runMarkLint } from "./diagrams/mark-lint.ts";
 import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
 import { validateTermLinkWarnings } from "./markup/validate-term-links.ts";
@@ -480,11 +481,17 @@ export function validateSiteContent(
     }
   }
 
-  const govXmlViewFindings = validateGovXmlViews({
-    cwd,
-    diagrams: config.build.diagrams,
-    security: config.build.security,
-  });
+  const govXmlViewFindings = [
+    ...validateGovXmlViews({
+      cwd,
+      diagrams: config.build.diagrams,
+      security: config.build.security,
+    }),
+    ...validateGovXmlViewerConfig({
+      cwd,
+      config,
+    }),
+  ];
   if (govXmlViewFindings.length > 0) {
     for (const f of govXmlViewFindings) {
       if (f.severity === "error") errorCount++;
