@@ -31,7 +31,12 @@
   .sorane-requirement,
   .sorane-finding-summary,
   .sorane-ioc,
-  .sorane-timeline
+  .sorane-timeline,
+  .sorane-gov-doc,
+  .sorane-gov-svg,
+  .sorane-gov-source,
+  .sorane-gov-source-disclosure,
+  .sorane-gov-form
 ) {
   --sorane-rule: color-mix(in srgb, var(--sm-text, currentColor) 22%, transparent);
   --sorane-wash: var(--sm-surface-subtle, color-mix(in srgb, currentColor 5%, transparent));
@@ -339,6 +344,8 @@ del.critic { background: color-mix(in srgb, var(--sorane-removed) 18%, transpare
 .cyclonedx-source pre code,
 .spec-source pre code,
 .grammar-source pre code { white-space: inherit; overflow-wrap: inherit; }
+
+.sorane-stix-print { display: none; }
 
 .amendment-preview {
   box-sizing: border-box;
@@ -1139,4 +1146,152 @@ html.sorane-vertical .sorane-code-block {
   font-weight: 600;
   font-family: var(--sm-font-mono, ui-monospace, monospace);
   margin-inline-end: .5rem;
+}
+.sorane-gov-doc {
+  box-sizing: border-box;
+  margin-block: 1rem;
+  border: 1px solid var(--sorane-rule);
+  border-radius: var(--sorane-radius);
+  padding: 1rem;
+  background: var(--sorane-wash);
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+.sorane-gov-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .6rem;
+  padding-block-end: .6rem;
+  margin-block-end: .75rem;
+  border-block-end: 1px solid var(--sorane-rule);
+}
+.sorane-gov-header h3 {
+  flex: 1 0 100%;
+  margin: .2rem 0 0;
+  font-size: 1.05em;
+}
+.sorane-gov-kind,
+.sorane-gov-sig {
+  display: inline-block;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  font-size: .78em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.sorane-gov-kind {
+  background: var(--sm-primary, #0f172a);
+  color: #fff;
+}
+.sorane-gov-sig-none {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--sorane-muted);
+}
+.sorane-gov-sig-present {
+  background: color-mix(in srgb, var(--sm-warning, #b45309) 18%, transparent);
+  color: var(--sm-warning, #92400e);
+  border: 1px solid color-mix(in srgb, var(--sm-warning, #b45309) 40%, transparent);
+}
+.sorane-gov-meta {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: .3rem .9rem;
+  margin: 0 0 .75rem;
+  font-size: .92em;
+}
+.sorane-gov-meta dt {
+  font-weight: 600;
+  color: var(--sorane-muted);
+}
+.sorane-gov-meta dd {
+  margin: 0;
+}
+.sorane-gov-section {
+  margin-block-start: .85rem;
+}
+.sorane-gov-section h4 {
+  margin: 0 0 .4rem;
+  font-size: .95em;
+}
+.sorane-gov-section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9em;
+}
+.sorane-gov-section th,
+.sorane-gov-section td {
+  border: 1px solid var(--sorane-rule);
+  padding: .3rem .5rem;
+  text-align: start;
+  vertical-align: top;
+}
+.sorane-gov-section th {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  font-weight: 600;
+}
+.sorane-gov-section code {
+  font-family: var(--sm-font-mono, ui-monospace, monospace);
+  font-size: .92em;
+}
+.sorane-gov-signatures dl {
+  display: grid;
+  grid-template-columns: minmax(10rem, max-content) 1fr;
+  gap: .25rem .75rem;
+  margin: .35rem 0 .65rem;
+  font-size: .88em;
+}
+.sorane-gov-signatures dt {
+  font-weight: 600;
+  color: var(--sorane-muted);
+}
+.sorane-gov-signatures dd {
+  margin: 0;
+}
+.sorane-gov-diagnostics {
+  margin: .75rem 0 0;
+  padding-inline-start: 1.25rem;
+  font-size: .88em;
+  color: var(--sorane-muted);
+}
+.sorane-gov-svg {
+  margin-block: 1rem;
+  overflow-x: auto;
+}
+.sorane-gov-svg svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.sorane-gov-source {
+  margin-block: 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--sorane-rule);
+  border-radius: var(--sorane-radius);
+  overflow-x: auto;
+  font-family: var(--sm-font-mono, ui-monospace, monospace);
+}
+.sorane-gov-source-disclosure {
+  margin-block: .5rem 1rem;
+  border: 1px solid var(--sorane-rule);
+  border-radius: var(--sorane-radius);
+  padding: .5rem .75rem;
+}
+.sorane-gov-source-disclosure > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: .9em;
+}
+.sorane-gov-source-disclosure pre {
+  margin: .5rem 0 0;
+  overflow-x: auto;
+}
+.sorane-gov-form {
+  display: block;
+  width: 100%;
+  min-height: 28rem;
+  margin-block: 1rem;
+  border: 1px solid var(--sorane-rule);
+  border-radius: var(--sorane-radius);
+  background: #fff;
 }

@@ -602,6 +602,9 @@ build:
     # native: true
     # theme: light             # "light" / "dark" / プロジェクト内 YAML パス
     # no_config: true          # 既定 true（親ディレクトリの sorane-mark.toml を無視）
+    # gov_xml:                 # sorane-gov-xml（SORANE_GOV_XML_BIN）による公文書 XML フェンス描画
+    #   enabled: true
+    #   views_dir: views       # 任意の xml_view v2 JSON 定義ディレクトリ（sorane validate で検証）
     mermaid:
       mode: client    # client | build | off
       mmdc: mmdc      # mermaid.mode: build 時の CLI（既定は @mermaid-js/mermaid-cli）
@@ -609,10 +612,11 @@ build:
 
 - ` ```mermaid ` … `mode: client`（既定）ではクライアント描画（`sorane-mermaid-loader.mjs` を条件付き読み込み）
 - `mermaid.mode: build` … `@mermaid-js/mermaid-cli`（mmdc + Chromium）でビルド時 SVG（`assets/diagrams/mermaid/{hash}.svg`）。クライアント loader は不要
+- `gov_xml` … `gov-xml` / `egov-xml` / `egov-law-xml` / `etax` / `jp-pint` / `moj-touki` / `jma-xml` 等の 21 言語と `views_dir` で定義した独自 `fence_languages` をビルド時に静的 HTML・SVG へ変換し、`assets/sorane-mark.css` を同梱します（`layout=table|svg|markdown|source`、`source=full` 対応。XSLT `layout=form` の sandbox `<iframe>` 出力は `build.security.strict_html: false` かつ `allow_embeds: true` 時のみ有効、それ以外は `layout=table` へフォールバック）
 - `alt="..."` を info string に付けるか、`%% alt: 説明` コメントで代替テキストを指定
 - client モードではブラウザー描画、build モードでは mmdc による静的 SVG
 
-詳細と例は [図表](diagrams.html) を参照してください。`sorane validate` は alt 欠落の図表フェンスを warning で報告します。
+詳細と例は [図表](diagrams.html) を参照してください。`sorane validate` は alt 欠落の図表フェンスを warning で報告し、`gov_xml.views_dir` / `views` 指定時は `sorane-gov-xml validate-view` でビュー定義を検証します。
 
 ## AI 開示
 

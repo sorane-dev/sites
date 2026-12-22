@@ -11,6 +11,7 @@ import {
   type ValidationIssue,
 } from "@sorane/okf";
 import type { MarkLintConfig, SoraneConfig } from "./config.ts";
+import { validateGovXmlViews } from "./diagrams/compile-gov-xml.ts";
 import { resolveMarkLintConfig, runMarkLint } from "./diagrams/mark-lint.ts";
 import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
 import { validateTermLinkWarnings } from "./markup/validate-term-links.ts";
@@ -69,7 +70,8 @@ export type ValidateFindingCategory =
   | "lang"
   | "redirect"
   | "policy"
-  | "mark";
+  | "mark"
+  | "gov_xml";
 
 export interface ValidateSiteOptions {
   /** Override `build.quality.mark_lint` from CLI flags without mutating config. */
@@ -475,6 +477,33 @@ export function validateSiteContent(
         ],
       });
       errorCount++;
+    }
+  }
+
+  const govXmlViewFindings = validateGovXmlViews({
+    cwd,
+    diagrams: config.build.diagrams,
+    security: config.build.security,
+  });
+  if (govXmlViewFindings.length > 0) {
+    for (const f of govXmlViewFindings) {
+      if (f.severity === "error") errorCount++;
+      else warningCount++;
+    }
+    const existingIdx = files.findIndex((file) => file.file === "sorane.yaml");
+    if (existingIdx >= 0) {
+      const existing = files[existingIdx]!;
+      files[existingIdx] = {
+        ...existing,
+        ok: existing.ok && !govXmlViewFindings.some((x) => x.severity === "error"),
+        findings: [...existing.findings, ...govXmlViewFindings],
+      };
+    } else {
+      files.push({
+        file: "sorane.yaml",
+        ok: !govXmlViewFindings.some((x) => x.severity === "error"),
+        findings: [...govXmlViewFindings],
+      });
     }
   }
 

@@ -29,11 +29,12 @@ leaves Mermaid source as code. When `native: true`, client-side Mermaid assets
 are skipped. The static build embeds the rendered markup and keeps the renderer
 out of the browser.
 
-Optional integrations with `soraneMark` v0.7+ / `sorane-typeset`:
+Optional integrations with `soraneMark` v0.10+ / `sorane-typeset` / `sorane-gov-xml`:
 
 - `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard pdf-a2b|pdf-ua1|pdf-a2b-ua1]` uses `sorane-typeset` (`SORANE_TYPESET_BIN`) for browserless Pure Rust PDF export.
 - `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr]` (or `build.quality.mark_lint`) runs `sorane-render --lint-json`.
 - `build.outputs.ai_markdown: true` emits `*.ai.md` via `sorane-render --ai-markdown` while leaving OKF `*.md` alternates intact.
+- `build.diagrams.gov_xml` (`true` or `{ views_dir, views, binary }`) integrates `sorane-gov-xml` (`SORANE_GOV_XML_BIN`) to render Japanese official XML fences (`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-deduction`, `moj-touki`, `myna-xml`, `fhir-xml`, `jp-pint`, `iso20022`, `jma-xml`, `jpo-xml`, `cals-xml`, plus custom `xml_view` `fence_languages`) with `layout=table|svg|markdown|source` (`layout=form` requires `build.security.strict_html: false` and `allow_embeds: true`) and `source=full`, and validates configured `views_dir`/`views` JSON definitions during `sorane validate`.
 
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 

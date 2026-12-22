@@ -119,6 +119,7 @@ export async function compileNativeFences(
 ): Promise<ReadonlyMap<string, string>> {
   const fences: Code[] = [];
   visit(tree, "code", (node) => {
+    if (node.lang === "sorane-native") return;
     if (node.lang === "mermaid" && config.mermaid?.mode === "off") return;
     if (node.lang) fences.push(node);
   });
