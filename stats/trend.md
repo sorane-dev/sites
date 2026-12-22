@@ -6,35 +6,34 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-22T18:42:59.633Z |
-| Commit | `42d404f` |
-| Version | `0.9.1` |
-| Packages LOC | 36,143 |
+| Timestamp | 2026-12-22T21:47:32.302Z |
+| Commit | `02c6886` |
+| Version | `0.10.0` |
+| Packages LOC | 36,147 |
 | Test functions | 748 |
-| Total LOC | 65,349 |
+| Total LOC | 65,438 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +566 |
-| Test functions | +3 |
-| Total LOC | +869 |
+| Packages LOC | +4 |
+| Test functions | — |
+| Total LOC | +89 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 26,729 | 36,143 | +9,414 |
-| Test functions | 679 | 748 | +69 |
-| Total LOC | 50,132 | 65,349 | +15,217 |
+| Packages LOC | 26,843 | 36,147 | +9,304 |
+| Test functions | 680 | 748 | +68 |
+| Total LOC | 50,332 | 65,438 | +15,106 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-13 07:59 | `493d44c` | 0.6.0 | 26,729 | 679 | 50,132 | — | — |
-| 2026-12-13 08:51 | `5f0429c` | 0.6.0 | 26,843 | 680 | 50,332 | — | +114 |
+| 2026-12-13 08:51 | `5f0429c` | 0.6.0 | 26,843 | 680 | 50,332 | — | — |
 | 2026-12-13 09:42 | `2aaf86d` | 0.6.0 | 26,994 | 682 | 50,595 | — | +151 |
 | 2026-12-13 11:10 | `76ff272` | 0.6.0 | 27,117 | 684 | 50,788 | — | +123 |
 | 2026-12-13 12:46 | `7f7c838` | 0.6.0 | 27,358 | 686 | 51,175 | — | +241 |
@@ -63,12 +62,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-21 05:46 | `98c1b64` | 0.9.1 | 34,981 | 741 | 63,434 | — | — |
 | 2026-12-22 13:47 | `baf121a` | 0.9.1 | 35,577 | 745 | 64,480 | — | +596 |
 | 2026-12-22 18:42 | `42d404f` | 0.9.1 | 36,143 | 748 | 65,349 | — | +566 |
+| 2026-12-22 21:47 | `02c6886` | 0.10.0 | 36,147 | 748 | 65,438 | — | +4 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 24,915 |
+| `@sorane/core` | 24,919 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,980 |
 | `@sorane/cli` | 1,326 |
