@@ -22,7 +22,7 @@ export const DEFAULT_VIEWER_DOCS_URL = "https://docs.sorane.dev/";
 export const GOV_XML_VIEWER_ASSETS_SUBDIR = "assets/gov-xml-viewer";
 
 const BUNDLED_ASSETS_DIR = fileURLToPath(
-  new URL("../../assets/gov-xml-viewer", import.meta.url),
+  new URL("../../assets/gov-xml-viewer", import.meta.url).href,
 );
 
 const MAX_VIEW_JSON_BYTES = 2 * 1024 * 1024;
