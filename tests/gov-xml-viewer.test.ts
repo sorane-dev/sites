@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
 import { runBuild } from "../packages/core/src/build.ts";
 import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
 import {
@@ -181,34 +180,50 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
     // Verify the actual emitted @sorane/gov-xml v0.3.0 Wasm bundle executes cleanly end-to-end!
-    const loaderHref = pathToFileURL(
-      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "loader.mjs"),
+    const wasmBytes = readFileSync(
+      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
+    );
+    const loaderHref = new URL(
+      "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
+      import.meta.url,
     ).href;
     const wasmApi = await import(loaderHref);
+    const wasmOpts = { wasmBytes };
     const bundledViews = JSON.parse(
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "views.json"), "utf8"),
     );
-    const valid = JSON.parse(await wasmApi.validateViewJson(bundledViews));
+    const valid = JSON.parse(await wasmApi.validateViewJson(bundledViews, wasmOpts));
     assert.equal(valid.valid, true);
     assert.equal(valid.count, 1);
 
-    const inspectedHtml = await wasmApi.inspectXmlWithViewsHtml(SAMPLE_ALLOWANCE_XML, bundledViews);
+    const inspectedHtml = await wasmApi.inspectXmlWithViewsHtml(
+      SAMPLE_ALLOWANCE_XML,
+      bundledViews,
+      wasmOpts,
+    );
     assert.match(inspectedHtml, /令和8年度 児童手当支給決定通知書/);
     assert.match(inspectedHtml, /そらね 花子/);
     assert.match(inspectedHtml, /120,000円/);
 
-    const inspectedSvg = await wasmApi.inspectXmlSvg(SAMPLE_ALLOWANCE_XML);
+    const inspectedSvg = await wasmApi.inspectXmlSvg(SAMPLE_ALLOWANCE_XML, wasmOpts);
     assert.match(inspectedSvg, /<svg\b/);
 
     const renderedXsl = JSON.parse(
-      await wasmApi.renderXmlWithXslWithViewsJson(SAMPLE_ALLOWANCE_XML, SAMPLE_XSL, bundledViews),
+      await wasmApi.renderXmlWithXslWithViewsJson(
+        SAMPLE_ALLOWANCE_XML,
+        SAMPLE_XSL,
+        bundledViews,
+        wasmOpts,
+      ),
     );
     assert.match(renderedXsl.html, /令和8年度 児童手当支給決定通知書/);
     assert.doesNotMatch(renderedXsl.html, /<script/i);
     assert.equal(renderedXsl.stripped_elements >= 1, true);
     assert.equal(renderedXsl.rendered_via_xslt, true);
 
-    const formats = JSON.parse(await wasmApi.listFormatsJson({ views: bundledViews }));
+    const formats = JSON.parse(
+      await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
+    );
     assert.equal(Array.isArray(formats), true);
     assert.equal(formats.some((f: { id?: string }) => f.id === "site-allowance-view"), true);
 
