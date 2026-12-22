@@ -21,9 +21,11 @@ import type { ValidateFinding } from "../validate-site.ts";
 export const DEFAULT_VIEWER_DOCS_URL = "https://docs.sorane.dev/";
 export const GOV_XML_VIEWER_ASSETS_SUBDIR = "assets/gov-xml-viewer";
 
-const BUNDLED_ASSETS_DIR = fileURLToPath(
-  new URL("../../assets/gov-xml-viewer", import.meta.url).href,
-);
+function bundledAssetsDir(): string {
+  return fileURLToPath(
+    new URL("../../assets/gov-xml-viewer", import.meta.url).href,
+  );
+}
 
 const MAX_VIEW_JSON_BYTES = 2 * 1024 * 1024;
 
@@ -251,9 +253,11 @@ export function emitGovXmlViewerAssets(
   const destWasmFull = join(destWasm, "full");
   mkdirSync(destWasmFull, { recursive: true });
 
+  const bundledDir = bundledAssetsDir();
+
   // Copy UI assets from bundled package directory.
   for (const file of ["gov-xml-viewer.mjs", "gov-xml-viewer.css"]) {
-    copyFileSync(join(BUNDLED_ASSETS_DIR, file), join(destRoot, file));
+    copyFileSync(join(bundledDir, file), join(destRoot, file));
   }
 
   // Copy Wasm runtime (bundled by default, or from project-confined `wasm_dir`).
@@ -263,7 +267,7 @@ export function emitGovXmlViewerAssets(
         opts.config.wasm_dir,
         "build.viewer.gov_xml.wasm_dir",
       )
-    : join(BUNDLED_ASSETS_DIR, "wasm");
+    : join(bundledDir, "wasm");
 
   const requiredWasmFiles: readonly [string, string][] = [
     ["loader.mjs", join(destWasm, "loader.mjs")],
