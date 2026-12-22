@@ -19,6 +19,11 @@ export interface BuildSecurityHeadersOptions {
   readonly pathPolicies?: readonly PathPolicyHeaders[];
   /** Site-root paths (e.g. `"/xml-viewer.html"`) that host the client-side `@sorane/gov-xml` Wasm viewer. */
   readonly viewerPaths?: readonly string[];
+  /** Emit scoped CORS/CORP/Content-Type rules for soraneSend discovery endpoints under `/.well-known/`. */
+  readonly sendWellKnown?: {
+    readonly descriptor?: boolean;
+    readonly webfinger?: boolean;
+  };
 }
 
 function sanitizeHeaderValue(value: string): string {
@@ -201,6 +206,25 @@ export function buildSecurityHeadersFile(
         `  Content-Security-Policy: ${viewerCsp}`,
       );
     }
+  }
+
+  if (opts.sendWellKnown?.descriptor) {
+    ensurePathLines("/.well-known/sorane-send.json").push(
+      "  Content-Type: application/json; charset=utf-8",
+      "  Access-Control-Allow-Origin: *",
+      "  ! Cross-Origin-Resource-Policy",
+      "  Cross-Origin-Resource-Policy: cross-origin",
+      "  Cache-Control: public, max-age=300",
+    );
+  }
+  if (opts.sendWellKnown?.webfinger) {
+    ensurePathLines("/.well-known/webfinger").push(
+      "  Content-Type: application/jrd+json; charset=utf-8",
+      "  Access-Control-Allow-Origin: *",
+      "  ! Cross-Origin-Resource-Policy",
+      "  Cross-Origin-Resource-Policy: cross-origin",
+      "  Cache-Control: public, max-age=300",
+    );
   }
 
   for (const [loc, lines] of pathHeaders.entries()) {

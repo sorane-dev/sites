@@ -85,6 +85,11 @@ import {
   type PagePolicyEntry,
   type UsagePolicyDirectives,
 } from "./usage-policy.ts";
+import {
+  SORANE_SEND_WELL_KNOWN_PATH,
+  WEBFINGER_WELL_KNOWN_PATH,
+  loadAndValidateSiteSend,
+} from "./sorane-send.ts";
 import { buildCatalogJsonLd, buildDatasetPageJsonLd } from "./catalog.ts";
 import { resolveCatalogCreativeWorkType } from "./creative-work-type.ts";
 import { renderDatasetPageBody } from "./dataset-page.ts";
@@ -2225,6 +2230,25 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       "utf8",
     );
   }
+  const siteSend = loadAndValidateSiteSend(cwd, config);
+  if (siteSend.enabled) {
+    const sendErrors = siteSend.findings.filter((f) => f.severity === "error");
+    if (sendErrors.length > 0) {
+      throw new Error(sendErrors.map((e) => e.message).join("; "));
+    }
+    if (siteSend.descriptorJson) {
+      const sendDescPath = join(outDir, SORANE_SEND_WELL_KNOWN_PATH);
+      mkdirSync(dirname(sendDescPath), { recursive: true });
+      writeFileSync(sendDescPath, siteSend.descriptorJson, "utf8");
+      process.stdout.write(`[sorane] send descriptor → ${SORANE_SEND_WELL_KNOWN_PATH}\n`);
+    }
+    if (siteSend.webfingerJson) {
+      const wfPath = join(outDir, WEBFINGER_WELL_KNOWN_PATH);
+      mkdirSync(dirname(wfPath), { recursive: true });
+      writeFileSync(wfPath, siteSend.webfingerJson, "utf8");
+      process.stdout.write(`[sorane] webfinger → ${WEBFINGER_WELL_KNOWN_PATH}\n`);
+    }
+  }
   const csvwOutputs =
     csvwEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)
       ? buildCsvwFiles(catalogInputs, {
@@ -2752,6 +2776,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   if (security.emit_security_headers) {
     const headersPath = join(outDir, "_headers");
+    const hasSendDescriptor = existsSync(join(outDir, SORANE_SEND_WELL_KNOWN_PATH));
+    const hasSendWebFinger = existsSync(join(outDir, WEBFINGER_WELL_KNOWN_PATH));
+    const sendWellKnown =
+      hasSendDescriptor || hasSendWebFinger
+        ? { descriptor: hasSendDescriptor, webfinger: hasSendWebFinger }
+        : undefined;
     const policyHeaderOpts = siteUsagePolicy.enabled
       ? {
           googleAnalyticsScriptHash: analytics?.scriptHash,
@@ -2766,11 +2796,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           websubHub: config.site.websub_hub,
           pathPolicies: computedPathPolicies,
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
+          ...(sendWellKnown ? { sendWellKnown } : {}),
         }
       : {
           googleAnalyticsScriptHash: analytics?.scriptHash,
           ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
+          ...(sendWellKnown ? { sendWellKnown } : {}),
         };
     const headers = buildSecurityHeadersFile(security, policyHeaderOpts);
     writeFileSync(headersPath, headers, "utf8");

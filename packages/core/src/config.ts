@@ -428,6 +428,8 @@ export interface SoraneConfig {
     readonly open_data?: SiteOpenDataConfig;
     /** サイト利用ポリシー（ODRL 2.2 / W3C TDMRep / Content-Signal） */
     readonly usage_policy?: SiteUsagePolicyConfig;
+    /** soraneSend 組織宛先発見（`.well-known/sorane-send.json` / `.well-known/webfinger`） */
+    readonly send?: import("./sorane-send.ts").SiteSendConfig;
     /** 公開 Workers サイトでの読み取り専用 Remote MCP (`/_mcp`) */
     readonly mcp?: SiteMcpConfig;
     /** W3C WebSub Hub URL（https://）。feed.xml と _headers に rel="hub" を出力 */
