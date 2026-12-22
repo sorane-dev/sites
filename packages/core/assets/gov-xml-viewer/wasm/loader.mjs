@@ -72,6 +72,52 @@ export async function inspectXmlJson(input, options = {}) {
 }
 
 /**
+ * Verify XMLDSig signature values and same-document reference digests.
+ * Pass the original file bytes. Requires the full variant.
+ */
+export async function verifyXmlSignaturesJson(input, options = {}) {
+  if (typeof input === "string") {
+    throw new TypeError("XMLDSig verification requires the original file bytes");
+  }
+  const mod = await initGovXml(options);
+  if (typeof mod.verify_xml_signatures_json !== "function") {
+    throw new Error('verifyXmlSignaturesJson requires the @sorane/gov-xml "full" variant');
+  }
+  const bytes = toBytes(input);
+  if (options.trust === undefined) {
+    return mod.verify_xml_signatures_json(bytes);
+  }
+  const {
+    trustAnchors,
+    intermediates = [],
+    crls = [],
+    ocspResponses = [],
+    verificationTimeUnixSeconds = Math.floor(Date.now() / 1000),
+    requireRevocation = false,
+  } = options.trust;
+  if (!Number.isSafeInteger(verificationTimeUnixSeconds) || verificationTimeUnixSeconds <= 0) {
+    throw new TypeError("verificationTimeUnixSeconds must be a positive safe integer");
+  }
+  return mod.verify_xml_signatures_with_trust_json(
+    bytes,
+    toDerArray(trustAnchors),
+    toDerArray(intermediates),
+    toDerArray(crls),
+    toDerArray(ocspResponses),
+    BigInt(verificationTimeUnixSeconds),
+    requireRevocation,
+  );
+}
+
+function toDerArray(input) {
+  if (!Array.isArray(input)) throw new TypeError("expected an array of DER byte buffers");
+  return input.map((item) => {
+    if (typeof item === "string") throw new TypeError("trust inputs require DER bytes");
+    return toBytes(item);
+  });
+}
+
+/**
  * Inspect raw XML or ZIP bytes and return rendered Markdown.
  */
 export async function inspectXmlMarkdown(input, options = {}) {
@@ -85,6 +131,14 @@ export async function inspectXmlMarkdown(input, options = {}) {
 export async function inspectXmlHtml(input, options = {}) {
   const mod = await initGovXml(options);
   return mod.inspect_xml_html(toBytes(input));
+}
+
+/**
+ * Inspect raw XML or ZIP bytes and return a standalone printable HTML document with print CSS.
+ */
+export async function inspectXmlPrintableHtml(input, options = {}) {
+  const mod = await initGovXml(options);
+  return mod.inspect_xml_printable_html(toBytes(input));
 }
 
 /**
@@ -124,6 +178,14 @@ export async function inspectXmlWithViewsMarkdown(input, views, options = {}) {
 export async function inspectXmlWithViewsHtml(input, views, options = {}) {
   const mod = await initGovXml(options);
   return mod.inspect_xml_with_views_html(toBytes(input), serializeViews(views));
+}
+
+/**
+ * Inspect raw XML or ZIP bytes with custom JSON view definitions and return a standalone printable HTML document.
+ */
+export async function inspectXmlWithViewsPrintableHtml(input, views, options = {}) {
+  const mod = await initGovXml(options);
+  return mod.inspect_xml_with_views_printable_html(toBytes(input), serializeViews(views));
 }
 
 /**

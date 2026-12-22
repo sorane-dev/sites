@@ -55,6 +55,7 @@ docs:
     - cli.html
     - configuration.html
     - diagrams.html
+    - xml-viewer.html
     - section: OKF・オープンデータ
     - okf-profile.html
     - open-data-harvesting.html

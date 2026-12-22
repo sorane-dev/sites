@@ -179,7 +179,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/gov-xml v0.3.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/gov-xml v0.4.0 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
       join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
     );
@@ -205,6 +205,60 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(inspectedHtml, /そらね 花子/);
     assert.match(inspectedHtml, /120,000円/);
 
+    const printableHtml = await wasmApi.inspectXmlWithViewsPrintableHtml(
+      SAMPLE_ALLOWANCE_XML,
+      bundledViews,
+      wasmOpts,
+    );
+    assert.match(printableHtml, /<!DOCTYPE html>/i);
+    assert.match(printableHtml, /@page/);
+    assert.match(printableHtml, /令和8年度 児童手当支給決定通知書/);
+
+    const sigResultsUnsigned = JSON.parse(
+      await wasmApi.verifyXmlSignaturesJson(
+        new TextEncoder().encode(SAMPLE_ALLOWANCE_XML),
+        wasmOpts,
+      ),
+    );
+    assert.deepEqual(sigResultsUnsigned, []);
+
+    const SAMPLE_MOJ_MAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<地図 xmlns="http://www.moj.go.jp/MINJI/tizu/v1">
+  <地図名>千代田区霞が関一丁目</地図名>
+  <市区町村名>千代田区</市区町村名>
+  <座標系>公共座標9系</座標系>
+  <空間属性>
+    <GM_Point id="P1"><GM_Point.position><DirectPosition><X>100.0</X><Y>200.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P2"><GM_Point.position><DirectPosition><X>100.0</X><Y>220.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P3"><GM_Point.position><DirectPosition><X>110.0</X><Y>220.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P4"><GM_Point.position><DirectPosition><X>110.0</X><Y>200.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Curve id="C1"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P1"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P2"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P3"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P4"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P1"/></GM_Position.indirect></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Surface id="S1"><GM_Surface.patch><GM_Polygon><GM_Polygon.boundary><GM_SurfaceBoundary><GM_SurfaceBoundary.exterior><GM_Ring><GM_CompositeCurve.generator idref="C1"/></GM_Ring></GM_SurfaceBoundary.exterior></GM_SurfaceBoundary></GM_Polygon.boundary></GM_Polygon></GM_Surface.patch></GM_Surface>
+  </空間属性>
+  <主題属性>
+    <筆 id="H1"><大字名>霞が関</大字名><地番>1-1</地番><形状 idref="S1"/></筆>
+  </主題属性>
+</地図>`;
+    const mojDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_MOJ_MAP_XML, wasmOpts));
+    assert.equal(mojDoc.kind, "moj-cadastral-map");
+    assert.match(mojDoc.preview_svg ?? "", /<svg\b/);
+    assert.match(mojDoc.preview_svg ?? "", /<polygon\b/);
+    const mojSvg = await wasmApi.inspectXmlSvg(SAMPLE_MOJ_MAP_XML, wasmOpts);
+    assert.match(mojSvg, /<polygon\b/);
+
+    const SAMPLE_EDINET_XBRL = `<?xml version="1.0" encoding="UTF-8"?>
+<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:jpdei_cor="http://disclosure.edinet-fsa.go.jp/taxonomy/jpdei/2023-11-01/jpdei_cor" xmlns:jppfs_cor="http://disclosure.edinet-fsa.go.jp/taxonomy/jppfs/2023-11-01/jppfs_cor">
+  <xbrli:context id="C1"><xbrli:entity><xbrli:identifier scheme="http://disclosure.edinet-fsa.go.jp">E99999-000</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:startDate>2025-04-01</xbrli:startDate><xbrli:endDate>2026-03-31</xbrli:endDate></xbrli:period></xbrli:context>
+  <xbrli:unit id="JPY"><xbrli:measure>iso4217:JPY</xbrli:measure></xbrli:unit>
+  <jpdei_cor:DocumentTypeDEI contextRef="C1">有価証券報告書</jpdei_cor:DocumentTypeDEI>
+  <jpdei_cor:FilerNameInJapaneseDEI contextRef="C1">株式会社そらねホールディングス</jpdei_cor:FilerNameInJapaneseDEI>
+  <jppfs_cor:NetSales contextRef="C1" unitRef="JPY">1250000000</jppfs_cor:NetSales>
+</xbrli:xbrl>`;
+    const edinetDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_EDINET_XBRL, wasmOpts));
+    assert.equal(edinetDoc.kind, "edinet-xbrl");
+    const edinetPrintable = await wasmApi.inspectXmlPrintableHtml(SAMPLE_EDINET_XBRL, wasmOpts);
+    assert.match(edinetPrintable, /株式会社そらねホールディングス/);
+
     const inspectedSvg = await wasmApi.inspectXmlSvg(SAMPLE_ALLOWANCE_XML, wasmOpts);
     assert.match(inspectedSvg, /<svg\b/);
 
@@ -226,6 +280,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     );
     assert.equal(Array.isArray(formats), true);
     assert.equal(formats.some((f: { id?: string }) => f.id === "site-allowance-view"), true);
+    assert.equal(formats.some((f: { id?: string }) => f.id === "moj-cadastral-map"), true);
+    assert.equal(formats.some((f: { id?: string }) => f.id === "edinet-xbrl"), true);
 
     // Sites without any viewer page emit zero viewer assets and untouched _headers.
     rmSync(join(cwd, "content", "xml-viewer.md"));

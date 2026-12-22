@@ -28,17 +28,22 @@ const STRINGS = {
     loadingWasm: "@sorane/gov-xml WebAssembly を読み込み中…",
     readyWasm: "@sorane/gov-xml WebAssembly 準備完了（ローカル処理）",
     parsing: "ローカルで解析中…",
-    loadedSummary: (name, kind, sigCount) =>
-      `${name} を解析しました（${kind}${sigCount > 0 ? ` / XML署名 ${sigCount}件・未検証` : ""}）`,
+    loadedSummary: (name, kind, sigSummary) =>
+      `${name} を解析しました（${kind}${sigSummary ? ` / ${sigSummary}` : ""}）`,
     sigNone: "XML署名なし",
-    sigPresent: (n) => `XML署名 ${n}件（未検証・PKI暗号検証なし）`,
+    sigPresent: (n) => `XML署名 ${n}件（メタデータ検出・一部未検証）`,
+    sigVerified: (n) => `XML署名 ${n}件（整合性OK・信頼チェーン未評価）`,
+    sigMismatch: (n) => `XML署名 ${n}件（署名不一致を検出）`,
+    sigReportTitle: "オフライン XMLDSig 署名整合性検証",
+    sigReportNote: "暗号学的ダイジェスト・署名値の整合性のみ検証しています（信頼アンカー未指定のため signer_trust: not_evaluated）。",
     tabStructured: "構造化ビュー",
     tabForm: "様式プレビュー (XSLT)",
-    tabSvg: "サマリー SVG",
+    tabSvg: "サマリー / 地図 SVG",
     tabMarkdown: "Markdown",
     tabJson: "JSON IR",
     tabSource: "原文 / 内容",
     btnPrint: "印刷",
+    btnPrintableHtml: "印刷用 HTML",
     btnCopy: "コピー",
     btnCopied: "コピーしました",
     btnDownload: "ダウンロード",
@@ -84,17 +89,22 @@ const STRINGS = {
     loadingWasm: "Loading @sorane/gov-xml WebAssembly…",
     readyWasm: "@sorane/gov-xml WebAssembly ready (local processing)",
     parsing: "Inspecting locally…",
-    loadedSummary: (name, kind, sigCount) =>
-      `Inspected ${name} (${kind}${sigCount > 0 ? ` / ${sigCount} XML signature(s), unverified` : ""})`,
+    loadedSummary: (name, kind, sigSummary) =>
+      `Inspected ${name} (${kind}${sigSummary ? ` / ${sigSummary}` : ""})`,
     sigNone: "No XML signature",
-    sigPresent: (n) => `${n} XML signature(s) (metadata only, unverified)`,
+    sigPresent: (n) => `${n} XML signature(s) (unverified / unsupported)`,
+    sigVerified: (n) => `${n} XML signature(s) (integrity OK, trust not evaluated)`,
+    sigMismatch: (n) => `${n} XML signature(s) (mismatch detected)`,
+    sigReportTitle: "Offline XMLDSig integrity verification",
+    sigReportNote: "Verifies cryptographic digest and signature value integrity locally without evaluating CA trust chains (signer_trust: not_evaluated).",
     tabStructured: "Structured",
     tabForm: "Form (XSLT)",
-    tabSvg: "Summary SVG",
+    tabSvg: "Summary / Map SVG",
     tabMarkdown: "Markdown",
     tabJson: "JSON IR",
     tabSource: "Source",
     btnPrint: "Print",
+    btnPrintableHtml: "Printable HTML",
     btnCopy: "Copy",
     btnCopied: "Copied",
     btnDownload: "Download",
@@ -222,6 +232,99 @@ const SAMPLES = [
         },
       ],
     },
+  },
+  {
+    id: "moj-map",
+    labelJa: "法務局 地図 XML (SVG描画)",
+    labelEn: "MOJ Cadastral Map XML (SVG)",
+    filename: "kasumigaseki-map.xml",
+    xml: `<?xml version="1.0" encoding="UTF-8"?>
+<地図 xmlns="http://www.moj.go.jp/MINJI/tizu/v1">
+  <地図名>千代田区霞が関一丁目</地図名>
+  <市区町村コード>13101</市区町村コード>
+  <市区町村名>千代田区</市区町村名>
+  <座標系>公共座標9系</座標系>
+  <測地系判別>変換</測地系判別>
+  <縮尺分母>500</縮尺分母>
+  <空間属性>
+    <GM_Point id="P1"><GM_Point.position><DirectPosition><X>100.0</X><Y>200.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P2"><GM_Point.position><DirectPosition><X>100.0</X><Y>220.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P3"><GM_Point.position><DirectPosition><X>110.0</X><Y>220.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P4"><GM_Point.position><DirectPosition><X>110.0</X><Y>200.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Curve id="C1"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.interpolation>linear</GM_LineStringSegment.interpolation><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P1"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P2"/></GM_Position.indirect></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Curve id="C2"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P3"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P2"/></GM_Position.indirect></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Curve id="C3"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P3"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.direct><X>110.0</X><Y>200.0</Y></GM_Position.direct></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Curve id="C4"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P4"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P1"/></GM_Position.indirect></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Surface id="S1">
+      <GM_Surface.patch><GM_Polygon><GM_Polygon.boundary><GM_SurfaceBoundary><GM_SurfaceBoundary.exterior><GM_Ring><GM_CompositeCurve.generator idref="C1"/><GM_CompositeCurve.generator idref="C2"/><GM_CompositeCurve.generator idref="C3"/><GM_CompositeCurve.generator idref="C4"/></GM_Ring></GM_SurfaceBoundary.exterior></GM_SurfaceBoundary></GM_Polygon.boundary></GM_Polygon></GM_Surface.patch>
+    </GM_Surface>
+    <GM_Point id="P5"><GM_Point.position><DirectPosition><X>100.0</X><Y>235.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Point id="P6"><GM_Point.position><DirectPosition><X>110.0</X><Y>235.0</Y></DirectPosition></GM_Point.position></GM_Point>
+    <GM_Curve id="C5"><GM_Curve.segment><GM_LineStringSegment><GM_LineStringSegment.controlPoint><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P2"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P5"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P6"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P3"/></GM_Position.indirect></GM_PointArray.column><GM_PointArray.column><GM_Position.indirect><GM_PointRef idref="P2"/></GM_Position.indirect></GM_PointArray.column></GM_LineStringSegment.controlPoint></GM_LineStringSegment></GM_Curve.segment></GM_Curve>
+    <GM_Surface id="S2">
+      <GM_Surface.patch><GM_Polygon><GM_Polygon.boundary><GM_SurfaceBoundary><GM_SurfaceBoundary.exterior><GM_Ring><GM_CompositeCurve.generator idref="C5"/></GM_Ring></GM_SurfaceBoundary.exterior></GM_SurfaceBoundary></GM_Polygon.boundary></GM_Polygon></GM_Surface.patch>
+    </GM_Surface>
+  </空間属性>
+  <主題属性>
+    <筆 id="H1">
+      <大字名>霞が関</大字名>
+      <丁目名>一丁目</丁目名>
+      <地番>1-1</地番>
+      <精度区分>甲一</精度区分>
+      <座標値種別>図上測定</座標値種別>
+      <形状 idref="S1"/>
+    </筆>
+    <筆 id="H2">
+      <大字名>霞が関</大字名>
+      <丁目名>一丁目</丁目名>
+      <地番>1-2</地番>
+      <精度区分>甲一</精度区分>
+      <座標値種別>図上測定</座標値種別>
+      <形状 idref="S2"/>
+    </筆>
+  </主題属性>
+</地図>`,
+  },
+  {
+    id: "edinet-xbrl",
+    labelJa: "EDINET 有価証券報告書 XBRL",
+    labelEn: "EDINET XBRL Report",
+    filename: "edinet-sample.xbrl",
+    xml: `<?xml version="1.0" encoding="UTF-8"?>
+<xbrli:xbrl
+  xmlns:xbrli="http://www.xbrl.org/2003/instance"
+  xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+  xmlns:jpdei_cor="http://disclosure.edinet-fsa.go.jp/taxonomy/jpdei/2023-11-01/jpdei_cor"
+  xmlns:jppfs_cor="http://disclosure.edinet-fsa.go.jp/taxonomy/jppfs/2023-11-01/jppfs_cor"
+  xmlns:jpcrp_cor="http://disclosure.edinet-fsa.go.jp/taxonomy/jpcrp/2023-11-01/jpcrp_cor">
+  <xbrli:context id="CurrentYearDuration">
+    <xbrli:entity><xbrli:identifier scheme="http://disclosure.edinet-fsa.go.jp">E99999-000</xbrli:identifier></xbrli:entity>
+    <xbrli:period><xbrli:startDate>2025-04-01</xbrli:startDate><xbrli:endDate>2026-03-31</xbrli:endDate></xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="CurrentYearInstant">
+    <xbrli:entity><xbrli:identifier scheme="http://disclosure.edinet-fsa.go.jp">E99999-000</xbrli:identifier></xbrli:entity>
+    <xbrli:period><xbrli:instant>2026-03-31</xbrli:instant></xbrli:period>
+    <xbrli:scenario><xbrldi:explicitMember dimension="jpcrp_cor:ConsolidatedOrNonConsolidatedAxis">jpcrp_cor:ConsolidatedMember</xbrldi:explicitMember></xbrli:scenario>
+  </xbrli:context>
+  <xbrli:unit id="JPY"><xbrli:measure>iso4217:JPY</xbrli:measure></xbrli:unit>
+  <xbrli:unit id="Shares"><xbrli:measure>xbrli:shares</xbrli:measure></xbrli:unit>
+  <xbrli:unit id="JPYPerShare">
+    <xbrli:divide>
+      <xbrli:unitNumerator><xbrli:measure>iso4217:JPY</xbrli:measure></xbrli:unitNumerator>
+      <xbrli:unitDenominator><xbrli:measure>xbrli:shares</xbrli:measure></xbrli:unitDenominator>
+    </xbrli:divide>
+  </xbrli:unit>
+  <jpdei_cor:DocumentTypeDEI contextRef="FilingDateInstant">有価証券報告書</jpdei_cor:DocumentTypeDEI>
+  <jpdei_cor:EDINETCodeDEI contextRef="FilingDateInstant">E99999</jpdei_cor:EDINETCodeDEI>
+  <jpdei_cor:FilerNameInJapaneseDEI contextRef="FilingDateInstant">株式会社そらねホールディングス</jpdei_cor:FilerNameInJapaneseDEI>
+  <jpdei_cor:SecurityCodeDEI contextRef="FilingDateInstant">99990</jpdei_cor:SecurityCodeDEI>
+  <jppfs_cor:NetSales contextRef="CurrentYearDuration" unitRef="JPY">1250000000</jppfs_cor:NetSales>
+  <jppfs_cor:OperatingIncome contextRef="CurrentYearDuration" unitRef="JPY" sign="-">45000000</jppfs_cor:OperatingIncome>
+  <jppfs_cor:TotalAssets contextRef="CurrentYearInstant" unitRef="JPY">3800000000</jppfs_cor:TotalAssets>
+  <jpcrp_cor:BasicEarningsLossPerShareSummaryOfBusinessResults contextRef="CurrentYearDuration" unitRef="JPYPerShare">142.50</jpcrp_cor:BasicEarningsLossPerShareSummaryOfBusinessResults>
+</xbrli:xbrl>`,
   },
   {
     id: "jp-pint",
@@ -665,6 +768,44 @@ async function mountViewer(root) {
 
   drawersHost.append(pasteDetails, viewsDetails, formatsDetails);
 
+  function summarizeSignatures(sigCount, verifications) {
+    if (sigCount === 0) {
+      return { badgeClass: "sorane-gov-sig-none", badgeText: t.sigNone, statusNote: "" };
+    }
+    if (Array.isArray(verifications) && verifications.length > 0) {
+      const hasMismatch = verifications.some(
+        (v) =>
+          v?.signature_value?.status === "mismatch" ||
+          (Array.isArray(v?.references) && v.references.some((r) => r?.digest?.status === "mismatch")),
+      );
+      if (hasMismatch) {
+        return {
+          badgeClass: "sorane-gov-sig-mismatch",
+          badgeText: t.sigMismatch(sigCount),
+          statusNote: t.sigMismatch(sigCount),
+        };
+      }
+      const allMatched = verifications.every(
+        (v) =>
+          v?.signature_value?.status === "match" &&
+          (!Array.isArray(v?.references) ||
+            v.references.every((r) => r?.digest?.status === "match")),
+      );
+      if (allMatched) {
+        return {
+          badgeClass: "sorane-gov-sig-verified",
+          badgeText: t.sigVerified(sigCount),
+          statusNote: t.sigVerified(sigCount),
+        };
+      }
+    }
+    return {
+      badgeClass: "sorane-gov-sig-present",
+      badgeText: t.sigPresent(sigCount),
+      statusNote: t.sigPresent(sigCount),
+    };
+  }
+
   // --- Core inspection & rendering ---
   async function inspectPayload({ name, bytes, xslBytes, xslName }) {
     setStatus(t.parsing);
@@ -688,6 +829,19 @@ async function mountViewer(root) {
           matchInfo = JSON.parse(await api.matchViewsJson(bytes, views));
         } catch {
           matchInfo = null;
+        }
+      }
+
+      const sigCount = Array.isArray(doc.signatures) ? doc.signatures.length : 0;
+      let sigVerifications = [];
+      if (!zip && sigCount > 0 && typeof api.verifyXmlSignaturesJson === "function") {
+        try {
+          const verified = JSON.parse(await api.verifyXmlSignaturesJson(bytes));
+          if (Array.isArray(verified)) {
+            sigVerifications = verified;
+          }
+        } catch {
+          sigVerifications = [];
         }
       }
 
@@ -731,12 +885,13 @@ async function mountViewer(root) {
         jsonText: JSON.stringify(doc, null, 2),
         formDocs,
         matchInfo,
+        sigVerifications,
       };
       state.selectedFormIndex = 0;
 
-      const sigCount = Array.isArray(doc.signatures) ? doc.signatures.length : 0;
+      const sigInfo = summarizeSignatures(sigCount, sigVerifications);
       const matchMsg = matchInfo ? t.viewMatched(matchInfo) : "";
-      const summaryLine = t.loadedSummary(name, doc.kind || "xml", sigCount);
+      const summaryLine = t.loadedSummary(name, doc.kind || "xml", sigInfo.statusNote);
       setStatus(matchMsg ? `${summaryLine} — ${matchMsg}` : summaryLine);
       renderWorkspace();
     } catch (err) {
@@ -790,9 +945,10 @@ async function mountViewer(root) {
     kindBadge.className = "sorane-gov-kind";
     kindBadge.textContent = cur.doc.kind || "gov_xml";
     const sigCount = Array.isArray(cur.doc.signatures) ? cur.doc.signatures.length : 0;
+    const sigInfo = summarizeSignatures(sigCount, cur.sigVerifications);
     const sigBadge = document.createElement("span");
-    sigBadge.className = `sorane-gov-sig ${sigCount > 0 ? "sorane-gov-sig-present" : "sorane-gov-sig-none"}`;
-    sigBadge.textContent = sigCount > 0 ? t.sigPresent(sigCount) : t.sigNone;
+    sigBadge.className = `sorane-gov-sig ${sigInfo.badgeClass}`;
+    sigBadge.textContent = sigInfo.badgeText;
     const fileLabel = document.createElement("span");
     fileLabel.className = "gxv-summary-file";
     fileLabel.textContent = `${cur.name} (${formatBytes(cur.bytes.byteLength)})`;
@@ -809,6 +965,28 @@ async function mountViewer(root) {
     printBtn.className = "gxv-btn gxv-btn-sm";
     printBtn.textContent = t.btnPrint;
     printBtn.addEventListener("click", () => window.print());
+
+    const printableBtn = document.createElement("button");
+    printableBtn.type = "button";
+    printableBtn.className = "gxv-btn gxv-btn-sm";
+    printableBtn.dataset.gxvPrintableHtml = "true";
+    printableBtn.textContent = t.btnPrintableHtml;
+    printableBtn.addEventListener("click", async () => {
+      try {
+        const api = await ensureApi();
+        const views = activeViews();
+        const hasViews = views.length > 0;
+        let printableHtml = cur.html;
+        if (hasViews && typeof api.inspectXmlWithViewsPrintableHtml === "function") {
+          printableHtml = await api.inspectXmlWithViewsPrintableHtml(cur.bytes, views);
+        } else if (typeof api.inspectXmlPrintableHtml === "function") {
+          printableHtml = await api.inspectXmlPrintableHtml(cur.bytes);
+        }
+        triggerDownload(`${baseStem(cur.name)}-printable.html`, printableHtml, "text/html;charset=utf-8");
+      } catch (err) {
+        setStatus(`${t.errorPrefix}${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    });
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
@@ -849,9 +1027,37 @@ async function mountViewer(root) {
       setStatus(t.readyWasm);
     });
 
-    actions.append(printBtn, copyBtn, dlBtn, clearBtn);
+    actions.append(printBtn, printableBtn, copyBtn, dlBtn, clearBtn);
     summary.append(meta, actions);
     workspaceEl.appendChild(summary);
+
+    if (Array.isArray(cur.sigVerifications) && cur.sigVerifications.length > 0) {
+      const sigReport = document.createElement("div");
+      sigReport.className = "gxv-sig-report";
+      sigReport.dataset.gxvSigReport = "true";
+      const reportHeading = document.createElement("strong");
+      reportHeading.textContent = t.sigReportTitle;
+      const list = document.createElement("ul");
+      list.className = "gxv-sig-report-list";
+      cur.sigVerifications.forEach((v, i) => {
+        const li = document.createElement("li");
+        const refs = Array.isArray(v?.references) ? v.references : [];
+        const matchedRefs = refs.filter((r) => r?.digest?.status === "match").length;
+        const svStatus = v?.signature_value?.status || "unavailable";
+        const svReason = v?.signature_value?.reason ? ` (${v.signature_value.reason})` : "";
+        const trust = v?.signer_trust || "not_evaluated";
+        li.textContent =
+          `${v?.id || `Signature #${i + 1}`}: SignatureValue=${svStatus}${svReason}` +
+          ` / References=${matchedRefs}/${refs.length}` +
+          ` / signer_trust=${trust}`;
+        list.appendChild(li);
+      });
+      const note = document.createElement("p");
+      note.className = "gxv-sig-report-note";
+      note.textContent = t.sigReportNote;
+      sigReport.append(reportHeading, list, note);
+      workspaceEl.appendChild(sigReport);
+    }
 
     // Tab list
     const tabs = [

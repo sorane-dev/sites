@@ -1,0 +1,18 @@
+---
+type: article
+title: 公文書 XML ビューア
+description: e-Gov・e-Tax・法務局地図 XML・EDINET XBRL・JP PINT 等の公文書 XML / ZIP をブラウザ内だけで安全に閲覧できます。
+profile: sorane-okf/0.1
+view: gov-xml-viewer
+---
+
+`@sorane/gov-xml` v0.4.0 の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融系の XML / ZIP ファイルを外部送信せずに閲覧・変換・印刷できます。
+
+## 主な機能
+
+- **完全ローカル処理**: ドロップまたは選択したファイルはブラウザ内の WebAssembly だけで解析され、ネットワーク送信は行われません（ページ専用 CSP で `connect-src 'self'` を維持）。
+- **日本の公文書フォーマットに対応**: e-Gov 公文書 ZIP/XML、e-Tax (`.xtx`)・控除証明書、登記・法務局地図 XML（北上 SVG 筆界図描画）、マイナポータル CDA / JP Core FHIR、JP PINT インボイス、EDINET XBRL、e-Gov 法令 XML、気象庁 XML、ISO 20022、CALS/EC 等。
+- **オフライン XMLDSig 署名整合性検証**: XML 署名を含む文書では、ブラウザ内でダイジェスト値・署名値の整合性をオフライン検証して表示します（信頼アンカー未指定時は `signer_trust: not_evaluated` として明示）。
+- **純 Rust XSLT 1.0 様式プレビュー**: `.xsl` を同時ドロップまたは追加選択すると、`sandbox=""` で隔離された iframe 内にサニタイズ済み様式プレビューを生成します。
+- **印刷用 HTML / SVG / Markdown / JSON IR 出力**: 単体で印刷できる `@page` 付き HTML、サマリー／地図 SVG、Markdown、構造化 JSON IR をその場でコピー・ダウンロードできます。
+- **独自 `xml_view` v2 JSON 対応**: 自治体・組織独自の XML フォーマット定義 JSON を貼り付けまたはドロップして即時適用できます。設定方法は [設定リファレンス](configuration.html) を参照してください。

@@ -29,13 +29,13 @@ leaves Mermaid source as code. When `native: true`, client-side Mermaid assets
 are skipped. The static build embeds the rendered markup and keeps the renderer
 out of the browser.
 
-Optional integrations with `soraneMark` v0.10+ / `sorane-typeset` / `sorane-gov-xml`:
+Optional integrations with `soraneMark` v0.10.2+ / `sorane-typeset` / `sorane-gov-xml` v0.4.0+:
 
 - `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard pdf-a2b|pdf-ua1|pdf-a2b-ua1]` uses `sorane-typeset` (`SORANE_TYPESET_BIN`) for browserless Pure Rust PDF export.
 - `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr]` (or `build.quality.mark_lint`) runs `sorane-render --lint-json`.
 - `build.outputs.ai_markdown: true` emits `*.ai.md` via `sorane-render --ai-markdown` while leaving OKF `*.md` alternates intact.
-- `build.diagrams.gov_xml` (`true` or `{ views_dir, views, binary }`) integrates `sorane-gov-xml` (`SORANE_GOV_XML_BIN`) to render Japanese official XML fences (`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-deduction`, `moj-touki`, `myna-xml`, `fhir-xml`, `jp-pint`, `iso20022`, `jma-xml`, `jpo-xml`, `cals-xml`, plus custom `xml_view` `fence_languages`) with `layout=table|svg|markdown|source` (`layout=form` requires `build.security.strict_html: false` and `allow_embeds: true`) and `source=full`, and validates configured `views_dir`/`views` JSON definitions during `sorane validate`.
-- `view: gov-xml-viewer` in page frontmatter (plus optional `build.viewer.gov_xml` config) emits a 100% local, privacy-first Japanese official XML / ZIP browser viewer powered by bundled `@sorane/gov-xml` WebAssembly (`assets/gov-xml-viewer/`), complete with structured inspection, pure-Rust XSLT 1.0 sandboxed form preview, SVG/Markdown/JSON IR tabs, custom `xml_view` v2 JSON support, and scoped per-path CSP overrides in `_headers`.
+- `build.diagrams.gov_xml` (`true` or `{ views_dir, views, binary }`) integrates `sorane-gov-xml` (`SORANE_GOV_XML_BIN`) to render Japanese official XML fences (25 built-in languages including `gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-deduction`, `moj-touki`, `moj-map`, `edinet-xbrl`, `myna-xml`, `fhir-xml`, `jp-pint`, `iso20022`, `jma-xml`, `jpo-xml`, `cals-xml`, plus custom `xml_view` `fence_languages`) with `layout=table|svg|markdown|source` (`layout=form` requires `build.security.strict_html: false` and `allow_embeds: true`) and `source=full`, and validates configured `views_dir`/`views` JSON definitions during `sorane validate`.
+- `view: gov-xml-viewer` in page frontmatter (plus optional `build.viewer.gov_xml` config) emits a 100% local, privacy-first Japanese official XML / ZIP browser viewer powered by bundled `@sorane/gov-xml` v0.4.0 WebAssembly (`assets/gov-xml-viewer/`), complete with structured inspection, MOJ cadastral map SVG rendering, EDINET XBRL support, offline XMLDSig signature integrity verification, standalone printable HTML export, pure-Rust XSLT 1.0 sandboxed form preview, SVG/Markdown/JSON IR tabs, custom `xml_view` v2 JSON support, and scoped per-path CSP overrides in `_headers`.
 
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 

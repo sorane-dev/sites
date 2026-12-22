@@ -19,7 +19,7 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-gov-xml` (v0.3.0). */
+/** Built-in fence languages recognized by `sorane-gov-xml` (v0.4.0). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",
@@ -30,6 +30,8 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "kojo-xml",
   "moj-touki",
   "touki-xml",
+  "moj-map",
+  "chizu-xml",
   "myna-xml",
   "fhir-xml",
   "jp-fhir",
@@ -41,6 +43,8 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "jpo-xml",
   "iso20022",
   "zengin-xml",
+  "edinet-xbrl",
+  "xbrl-xml",
   "cals-xml",
 ];
 

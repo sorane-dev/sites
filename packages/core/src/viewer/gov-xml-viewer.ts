@@ -139,8 +139,8 @@ export function buildGovXmlViewerMount(
     ? "XML / ZIP / XSL ファイルをここにドロップ、または選択"
     : "Drop XML, ZIP, or XSL files here, or choose files";
   const dropHint = ja
-    ? "対応例: e-Gov 公文書 ZIP/XML、e-Tax (.xtx)・控除証明書、登記 XML、マイナポータル CDA、JP PINT インボイス、法令 XML、気象庁 XML、カスタム xml_view JSON"
-    : "Supports e-Gov ZIP/XML, e-Tax (.xtx), tax deduction certs, MOJ registration XML, MynaPortal CDA, JP PINT invoices, Law XML, JMA XML, and custom xml_view JSON";
+    ? "対応例: e-Gov 公文書 ZIP/XML、e-Tax (.xtx)・控除証明書、登記・法務局地図 XML、マイナポータル CDA、JP PINT インボイス、EDINET XBRL、法令 XML、気象庁 XML、カスタム xml_view JSON"
+    : "Supports e-Gov ZIP/XML, e-Tax (.xtx), tax deduction certs, MOJ registration & cadastral map XML, MynaPortal CDA, JP PINT invoices, EDINET XBRL, Law XML, JMA XML, and custom xml_view JSON";
   const pickBtn = ja ? "ファイルを選択" : "Choose files";
   const noscriptMsg = ja
     ? "このビューアはブラウザ内の WebAssembly を使用するため JavaScript を有効にしてください。"
@@ -166,7 +166,7 @@ export function buildGovXmlViewerMount(
     `<div class="gxv-drop-actions">` +
     `<label class="gxv-btn gxv-btn-primary">` +
     `<span>${escapeHtml(pickBtn)}</span>` +
-    `<input type="file" data-gxv-file-input multiple accept=".xml,.xtx,.zip,.xsl,.xslt,.json,application/xml,text/xml,application/zip,application/json" hidden>` +
+    `<input type="file" data-gxv-file-input multiple accept=".xml,.xtx,.xbrl,.zip,.xsl,.xslt,.json,application/xml,text/xml,application/zip,application/json" hidden>` +
     `</label>` +
     `</div>` +
     `</div>` +
