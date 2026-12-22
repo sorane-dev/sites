@@ -1196,11 +1196,13 @@ html.sorane-vertical .sorane-code-block {
 .sorane-gov-meta {
   display: grid;
   grid-template-columns: minmax(8rem, max-content) 1fr;
+  align-items: baseline;
   gap: .3rem .9rem;
   margin: 0 0 .75rem;
   font-size: .92em;
 }
 .sorane-gov-meta dt {
+  margin: 0;
   font-weight: 600;
   color: var(--sorane-muted);
 }

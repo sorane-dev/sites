@@ -17,6 +17,8 @@ export interface BuildSecurityHeadersOptions {
   readonly odrlPolicyUrl?: string;
   readonly websubHub?: string;
   readonly pathPolicies?: readonly PathPolicyHeaders[];
+  /** Site-root paths (e.g. `"/xml-viewer.html"`) that host the client-side `@sorane/gov-xml` Wasm viewer. */
+  readonly viewerPaths?: readonly string[];
 }
 
 function sanitizeHeaderValue(value: string): string {
@@ -53,6 +55,67 @@ export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsS
     "frame-ancestors 'none'",
   ];
   return directives.join("; ");
+}
+
+/**
+ * Build a scoped Content-Security-Policy for client-side `@sorane/gov-xml` Wasm viewer pages:
+ * - Allows `'wasm-unsafe-eval'` for WebAssembly instantiation (never JS `'unsafe-eval'`).
+ * - Allows `'unsafe-inline'` styles and `frame-src 'self' blob:` so XSLT-transformed HTML forms
+ *   render inside `sandbox=""` iframes with scripts blocked.
+ * - Restricts `connect-src` to `'self'` (plus GA if configured) so local documents cannot be
+ *   exfiltrated to third-party origins.
+ */
+export function buildViewerContentSecurityPolicy(
+  profile: CspProfile,
+  googleAnalyticsScriptHash?: string,
+): string {
+  const scriptSrc =
+    profile === "strict"
+      ? ["'self'", "'wasm-unsafe-eval'"]
+      : ["'self'", "'wasm-unsafe-eval'", "https://static.cloudflareinsights.com"];
+  const connectSrc = ["'self'"];
+  if (googleAnalyticsScriptHash) {
+    scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
+    connectSrc.push(
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+    );
+  }
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSrc.join(" ")}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src ${connectSrc.join(" ")}`,
+    "frame-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  return directives.join("; ");
+}
+
+function expandViewerLocations(rawPaths: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (loc: string) => {
+    if (!loc.startsWith("/") || seen.has(loc)) return;
+    seen.add(loc);
+    out.push(loc);
+  };
+  for (const raw of rawPaths) {
+    const loc = sanitizeHeaderValue(raw);
+    if (!loc.startsWith("/")) continue;
+    push(loc);
+    // Cloudflare Pages Pretty URLs also serve `/foo.html` at `/foo`.
+    if (loc.endsWith(".html") && loc !== "/index.html" && !loc.endsWith("/index.html")) {
+      push(loc.slice(0, -".html".length));
+    }
+  }
+  return out;
 }
 
 export function buildSecurityHeadersFile(
@@ -99,6 +162,16 @@ export function buildSecurityHeadersFile(
     blocks.push(`/feed.xml\n  Link: <${websubHub}>; rel="hub"`);
   }
 
+  const pathHeaders = new Map<string, string[]>();
+  const ensurePathLines = (loc: string): string[] => {
+    let lines = pathHeaders.get(loc);
+    if (!lines) {
+      lines = [];
+      pathHeaders.set(loc, lines);
+    }
+    return lines;
+  };
+
   for (const p of opts.pathPolicies ?? []) {
     const loc = sanitizeHeaderValue(p.location);
     if (!loc.startsWith("/")) continue;
@@ -115,8 +188,23 @@ export function buildSecurityHeadersFile(
       pathLines.push(`  Content-Signal: ${pSignal}`);
     }
     if (pathLines.length > 0) {
-      blocks.push(`${loc}\n${pathLines.join("\n")}`);
+      ensurePathLines(loc).push(...pathLines);
     }
+  }
+
+  const viewerLocations = expandViewerLocations(opts.viewerPaths ?? []);
+  if (viewerLocations.length > 0) {
+    const viewerCsp = buildViewerContentSecurityPolicy(profile, opts.googleAnalyticsScriptHash);
+    for (const loc of viewerLocations) {
+      ensurePathLines(loc).push(
+        "  ! Content-Security-Policy",
+        `  Content-Security-Policy: ${viewerCsp}`,
+      );
+    }
+  }
+
+  for (const [loc, lines] of pathHeaders.entries()) {
+    blocks.push(`${loc}\n${lines.join("\n")}`);
   }
 
   return `${blocks.join("\n\n")}\n`;

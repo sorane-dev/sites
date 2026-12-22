@@ -207,6 +207,13 @@ import {
 import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
 import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
 import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml.ts";
+import {
+  buildGovXmlViewerHead,
+  buildGovXmlViewerMount,
+  emitGovXmlViewerAssets,
+  isGovXmlViewerView,
+  resolveGovXmlViewerConfig,
+} from "./viewer/gov-xml-viewer.ts";
 import { resolveThemeAssetDir } from "./theme-assets.ts";
 import {
   docsNavFor,
@@ -672,6 +679,17 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     isBuildableContentType(concept.type, concept.profile) &&
     !isSystemPage(concept) && !isNotFoundSource(relPath) &&
     !isRedirectPage(concept.frontmatter));
+  const govXmlViewerConfig = resolveGovXmlViewerConfig(config.build);
+  const hasGovXmlViewerPages = contentPages.some(
+    (p) =>
+      resolveEffectiveType(p.concept.type, p.concept.profile) === "article" &&
+      isGovXmlViewerView(p.concept.frontmatter),
+  );
+  const govXmlViewerEmitted =
+    hasGovXmlViewerPages || govXmlViewerConfig.enabled
+      ? emitGovXmlViewerAssets({ cwd, outDir, config: govXmlViewerConfig })
+      : undefined;
+  const viewerPagePaths: string[] = [];
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
   const glossary = collectGlossaryReferences(contentPages.map((source) => ({
     source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
@@ -940,6 +958,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     const rootPrefix = depth > 0 ? "../".repeat(depth) : "./";
     const isSearch =
       effectiveType === "article" && isSearchView(p.concept.frontmatter);
+    const isGovXmlViewer =
+      effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
     const isDocsPage = docsMode && docsHrefSet.has(outRel);
     const nav = isSearch
       ? undefined
@@ -1117,6 +1137,37 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         (searchIntro
           ? `<div class="search-intro">${searchIntro.html}</div>`
           : "");
+    } else if (isGovXmlViewer) {
+      const introSection = p.concept.body.trim()
+        ? await renderBodySectionForConfig(
+            stripDuplicateTitleHeading(p.concept.body, p.concept.title),
+            bodySectionOpts(rootPrefix),
+          )
+        : undefined;
+      pageDiagrams = introSection?.diagrams ?? emptyDiagramMeta();
+      const rawPageDocsUrl = p.concept.frontmatter.viewer_docs_url;
+      const pageDocsUrl =
+        rawPageDocsUrl === false
+          ? false
+          : typeof rawPageDocsUrl === "string"
+            ? rawPageDocsUrl
+            : govXmlViewerConfig.docs_url;
+      const mountHtml = buildGovXmlViewerMount(rootPrefix, {
+        lang: pageLang,
+        hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
+        docsUrl: pageDocsUrl,
+      });
+      bodyHtml =
+        `<article class="article">` +
+        `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
+        (p.concept.description
+          ? `<p class="article-description">${escapeHtml(p.concept.description)}</p>`
+          : "") +
+        `</header>` +
+        mountHtml +
+        (introSection ? `<div class="gov-xml-viewer-guide">${introSection.html}</div>` : "") +
+        `</article>`;
+      viewerPagePaths.push(`/${outRel.replace(/^\/+/, "")}`);
     } else if (isDocsPage) {
       const doc = await renderDocsArticleFromConceptWithMetaForConfig(
         p.concept,
@@ -1328,6 +1379,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(headerSearch.extraHead ?? []),
           ...(diagramHead ? [diagramHead] : []),
         ];
+    if (isGovXmlViewer) extraHead.push(...buildGovXmlViewerHead(rootPrefix));
     if (contact && outRel === contact.page) extraHead.push(contactStyleHead(rootPrefix));
     const pagePolicy = siteUsagePolicy.enabled
       ? resolveEffectivePagePolicy(siteUsagePolicy, outRel, p.concept.frontmatter.usage_policy)
@@ -1370,6 +1422,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         : undefined;
     emitPage({
       ...pageEmitBase,
+      ...(isGovXmlViewer && !pageEmitBase.markStylesheet
+        ? { markStylesheet: "assets/sorane-mark.css" }
+        : {}),
       cwd,
       config,
       outDir,
@@ -2497,9 +2552,11 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   } else {
     writeFileSync(join(outDir, "assets/main.css"), DEFAULT_CSS, "utf8");
   }
-  if (markStylesheet) {
+  const emittedMarkStylesheet =
+    markStylesheet ?? (hasGovXmlViewerPages ? "assets/sorane-mark.css" : undefined);
+  if (emittedMarkStylesheet) {
     const templateMarkCss = resolveThemeAssetFile(cwd, "sorane-mark.css");
-    const markCssDest = join(outDir, markStylesheet);
+    const markCssDest = join(outDir, emittedMarkStylesheet);
     if (templateMarkCss) {
       copyFileSync(templateMarkCss, markCssDest);
     } else {
@@ -2708,10 +2765,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
             : resolveExplicitPolicyUrl(baseUrl, siteUsagePolicy.policyUrl),
           websubHub: config.site.websub_hub,
           pathPolicies: computedPathPolicies,
+          ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
         }
       : {
           googleAnalyticsScriptHash: analytics?.scriptHash,
           ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
+          ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
         };
     const headers = buildSecurityHeadersFile(security, policyHeaderOpts);
     writeFileSync(headersPath, headers, "utf8");
