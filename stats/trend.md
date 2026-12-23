@@ -6,35 +6,34 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-23T07:19:17.035Z |
-| Commit | `cdff776` |
+| Timestamp | 2026-12-23T19:54:32.818Z |
+| Commit | `16b67d8` |
 | Version | `0.10.1` |
-| Packages LOC | 37,354 |
+| Packages LOC | 37,374 |
 | Test functions | 756 |
-| Total LOC | 67,384 |
+| Total LOC | 67,460 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +271 |
-| Test functions | +2 |
-| Total LOC | +528 |
+| Packages LOC | +20 |
+| Test functions | — |
+| Total LOC | +76 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 27,358 | 37,354 | +9,996 |
-| Test functions | 686 | 756 | +70 |
-| Total LOC | 51,175 | 67,384 | +16,209 |
+| Packages LOC | 27,392 | 37,374 | +9,982 |
+| Test functions | 687 | 756 | +69 |
+| Total LOC | 51,242 | 67,460 | +16,218 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-13 12:46 | `7f7c838` | 0.6.0 | 27,358 | 686 | 51,175 | — | — |
-| 2026-12-14 05:34 | `d7ce43f` | 0.6.0 | 27,392 | 687 | 51,242 | — | +34 |
+| 2026-12-14 05:34 | `d7ce43f` | 0.6.0 | 27,392 | 687 | 51,242 | — | — |
 | 2026-12-14 12:54 | `76a9c7c` | 0.6.0 | 27,505 | 688 | 51,373 | — | +113 |
 | 2026-12-14 14:39 | `a4f562b` | 0.6.0 | 27,557 | 688 | 51,447 | — | +52 |
 | 2026-12-15 00:15 | `35a9944` | 0.6.0 | 27,557 | 688 | 51,447 | — | — |
@@ -63,15 +62,16 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-22 22:13 | `d674ff9` | 0.10.0 | 36,741 | 753 | 66,350 | — | +594 |
 | 2026-12-23 04:23 | `7793177` | 0.10.0 | 37,083 | 754 | 66,856 | — | +342 |
 | 2026-12-23 07:19 | `cdff776` | 0.10.1 | 37,354 | 756 | 67,384 | — | +271 |
+| 2026-12-23 19:54 | `16b67d8` | 0.10.1 | 37,374 | 756 | 67,460 | — | +20 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 26,122 |
+| `@sorane/core` | 26,140 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,980 |
-| `@sorane/cli` | 1,326 |
+| `@sorane/cli` | 1,328 |
 | `@sorane/search` | 1,172 |
 | `@sorane/public-worker` | 1,139 |
 | `@sorane/ssg-worker` | 900 |
