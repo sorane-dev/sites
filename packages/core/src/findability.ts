@@ -10,17 +10,25 @@ export interface SiteOrganizationConfig {
   readonly same_as?: readonly string[];
 }
 
+export type ContactFormTransport = "native" | "sorane-send";
+
 export interface SiteContactConfig {
   /** dist 基準の問い合わせページ（例: contact.html） */
   readonly page?: string;
   /** 公開 GitHub Issues や外部フォームの HTTPS URL。 */
   readonly url?: string;
   readonly email?: string;
-  /** Sorane の同一オリジン受付 API を使うフォーム（既定: 無効）。 */
+  /** 問い合わせフォーム（既定: 無効）。`transport: "sorane-send"` でブラウザ内耐量子 E2EE 送信へ切替可能。 */
   readonly form?: {
     readonly enabled?: boolean;
     /** 利用目的・保存期間を説明するテキスト。HTML は解釈しない。 */
     readonly privacy_notice?: string;
+    /** 送信トランスポート: `"native"`（既定: 同一オリジン D1 受付）または `"sorane-send"`（耐量子 E2EE 送信）。 */
+    readonly transport?: ContactFormTransport;
+    /** `transport: "sorane-send"` 時に宛先とする部門コード（`site.send` descriptor の `departments[].department`）。 */
+    readonly department?: string;
+    /** `transport: "sorane-send"` 時に最大 512 KiB のファイル添付入力を有効化（既定: false）。 */
+    readonly allow_attachments?: boolean;
   };
 }
 

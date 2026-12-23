@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runBuild } from "../packages/core/src/build.ts";
 import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
+import { CONTACT_SCRIPT_FILE, loadContactSendScript, resolveContact } from "../packages/core/src/contact.ts";
 import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
 import {
   SORANE_SEND_WEBFINGER_REL,
@@ -310,6 +311,169 @@ describe("soraneSend .well-known publication & validation", () => {
       // Disabled config is a no-op
       assert.equal(resolveSiteSendConfig(undefined).enabled, false);
       assert.equal(resolveSiteSendConfig({ enabled: false, descriptor: "send/sorane-send.json" }).enabled, false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("site.contact.form.transport='sorane-send' builds E2EE contact page, hashed bundle, and scoped relay CSP", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sorane-send-contact-"));
+    try {
+      mkdirSync(join(root, "content"), { recursive: true });
+      mkdirSync(join(root, "send"), { recursive: true });
+      writeFileSync(
+        join(root, "content", "index.md"),
+        "---\ntype: index\ntitle: Org B Portal\ndescription: Official organization portal\n---\n\n## 概要\n\nOfficial portal.\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(root, "content", "contact.md"),
+        "---\ntype: article\ntitle: お問い合わせ\ndescription: 暗号化お問い合わせ窓口\ntimestamp: 2026-12-23T00:00:00Z\n---\n\n## お問い合わせ\n\n以下のフォームから暗号化して送信できます。\n",
+        "utf8",
+      );
+      const { descriptor, orgDid, orgKeyHash, deptDid, deptKeyHash } = makeSampleDescriptor({ includeDept: true });
+      writeFileSync(join(root, "send", "sorane-send.json"), JSON.stringify(descriptor, null, 2), "utf8");
+
+      const deptConfig = mergeConfig({
+        preset: "gov",
+        site: {
+          title: "Org B Portal",
+          description: "Official portal",
+          base_url: "https://org-b.example.jp",
+          lang: "ja",
+          send: {
+            descriptor: "send/sorane-send.json",
+          },
+          contact: {
+            page: "contact.html",
+            form: {
+              enabled: true,
+              transport: "sorane-send",
+              department: "intake",
+              allow_attachments: true,
+            },
+          },
+        },
+        build: {
+          content_dir: "content",
+          out_dir: "dist",
+          permalink: "{{slug}}.html",
+        },
+      } as MergeConfigInput);
+
+      const validation = validateSiteContent(root, deptConfig);
+      assert.equal(validation.ok, true, JSON.stringify(validation.files));
+
+      await runBuild({ cwd: root, config: deptConfig, clean: true });
+
+      const contactHtml = readFileSync(join(root, "dist", "contact.html"), "utf8");
+      const { fileName: expectedBundleFile } = loadContactSendScript();
+      assert.match(contactHtml, /data-sorane-contact-transport="sorane-send"/);
+      assert.match(contactHtml, /data-send-domain="org-b\.example\.jp"/);
+      assert.ok(contactHtml.includes(`data-send-key-hash="${deptKeyHash}"`));
+      assert.ok(contactHtml.includes(`data-send-did="${deptDid}"`));
+      assert.ok(contactHtml.includes('data-send-relay="https://intake.org-b.example.jp/api/delivery/v1"'));
+      assert.match(contactHtml, /data-send-department="intake"/);
+      assert.match(contactHtml, /総務受付/);
+      assert.match(contactHtml, /<input name="attachment" type="file"/);
+      assert.match(contactHtml, /data-sorane-contact-receipt/);
+      assert.ok(contactHtml.includes(`<script type="module" src="./assets/${expectedBundleFile}"></script>`));
+      assert.equal(existsSync(join(root, "dist", "assets", expectedBundleFile)), true);
+      assert.equal(existsSync(join(root, "dist", "assets", CONTACT_SCRIPT_FILE)), false);
+
+      const bundleCode = readFileSync(join(root, "dist", "assets", expectedBundleFile), "utf8");
+      assert.match(bundleCode, /attachSoraneSendContactForms/);
+
+      const headers = readFileSync(join(root, "dist", "_headers"), "utf8");
+      // Global CSP stays strict connect-src 'self'
+      assert.match(headers, /\/\*\n[\s\S]*?Content-Security-Policy:[^\n]*connect-src 'self';/);
+      // Scoped /contact.html and /contact CSP pin only the department relay origin, with zero unsafe-inline / unsafe-eval
+      assert.match(
+        headers,
+        /\/contact\.html\n  ! Content-Security-Policy\n  Content-Security-Policy:[^\n]*script-src 'self';[^\n]*connect-src 'self' https:\/\/intake\.org-b\.example\.jp;/,
+      );
+      assert.match(
+        headers,
+        /\/contact\n  ! Content-Security-Policy\n  Content-Security-Policy:[^\n]*connect-src 'self' https:\/\/intake\.org-b\.example\.jp;/,
+      );
+      assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval/);
+
+      // Org-level target (without department or attachments)
+      const orgConfig = mergeConfig({
+        preset: "gov",
+        site: {
+          title: "Org B Portal",
+          description: "Official portal",
+          base_url: "https://org-b.example.jp",
+          lang: "ja",
+          send: { descriptor: "send/sorane-send.json" },
+          contact: {
+            page: "contact.html",
+            form: {
+              enabled: true,
+              transport: "sorane-send",
+            },
+          },
+        },
+        build: { content_dir: "content", out_dir: "dist-org", permalink: "{{slug}}.html" },
+      } as MergeConfigInput);
+      await runBuild({ cwd: root, config: orgConfig, clean: true });
+      const orgHtml = readFileSync(join(root, "dist-org", "contact.html"), "utf8");
+      assert.ok(orgHtml.includes(`data-send-key-hash="${orgKeyHash}"`));
+      assert.ok(orgHtml.includes(`data-send-did="${orgDid}"`));
+      assert.ok(orgHtml.includes('data-send-relay="https://relay.org-b.example.jp/api/delivery/v1"'));
+      assert.doesNotMatch(orgHtml, /data-send-department=/);
+      assert.doesNotMatch(orgHtml, /name="attachment"/);
+
+      // Fail-closed validation: sorane-send without site.send
+      const missingSendCfg = mergeConfig({
+        site: {
+          title: "Org B",
+          description: "Portal",
+          base_url: "https://org-b.example.jp",
+          lang: "ja",
+          contact: {
+            page: "contact.html",
+            form: { enabled: true, transport: "sorane-send" },
+          },
+        },
+        build: { content_dir: "content", out_dir: "dist-err", permalink: "{{slug}}.html" },
+      } as MergeConfigInput);
+      const missingSendReport = validateSiteContent(root, missingSendCfg);
+      assert.equal(missingSendReport.ok, false);
+      assert.match(JSON.stringify(missingSendReport.files), /requires site\.send/);
+
+      // Fail-closed validation: unknown department
+      const badDeptCfg = mergeConfig({
+        site: {
+          title: "Org B",
+          description: "Portal",
+          base_url: "https://org-b.example.jp",
+          lang: "ja",
+          send: { descriptor: "send/sorane-send.json" },
+          contact: {
+            page: "contact.html",
+            form: { enabled: true, transport: "sorane-send", department: "unknown-dept" },
+          },
+        },
+        build: { content_dir: "content", out_dir: "dist-err", permalink: "{{slug}}.html" },
+      } as MergeConfigInput);
+      const badDeptReport = validateSiteContent(root, badDeptCfg);
+      assert.equal(badDeptReport.ok, false);
+      assert.match(JSON.stringify(badDeptReport.files), /contact_send_unknown_department/);
+
+      // Native transport remains default and backwards-compatible
+      const nativeContact = resolveContact({
+        site: {
+          title: "Org B",
+          description: "Portal",
+          base_url: "https://org-b.example.jp",
+          lang: "ja",
+          contact: { page: "contact.html", form: { enabled: true } },
+        },
+      });
+      assert.equal(nativeContact?.transport, "native");
+      assert.equal(nativeContact?.endpoint, "/_contact");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

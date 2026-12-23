@@ -5,7 +5,7 @@ import { plainTextFromHtml } from "./plain-text.ts";
 import { createHash } from "node:crypto";
 import { readDesignSystemCss } from "./design-system.ts";
 import { emitFaqData, type FaqDataEntry } from "./faq-data.ts";
-import { resolveContact, renderContactForm, contactStyleHead, CONTACT_SCRIPT, CONTACT_SCRIPT_FILE, CONTACT_CSS, CONTACT_CSS_FILE } from "./contact.ts";
+import { resolveContact, renderContactForm, contactStyleHead, loadContactSendScript, CONTACT_SCRIPT, CONTACT_SCRIPT_FILE, CONTACT_CSS, CONTACT_CSS_FILE } from "./contact.ts";
 import { renderSiteFooterInfo } from "./site-footer.ts";
 import {
   collectAllRedirectRules,
@@ -494,7 +494,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const startedAt = performance.now();
   const { cwd } = opts;
   const config = mergeConfig(opts.config);
-  const contact = resolveContact(config);
+  const siteSend = loadAndValidateSiteSend(cwd, config);
+  const contact = resolveContact(config, siteSend);
   let contactRendered = false;
   const includeDrafts = opts.includeDrafts === true;
   const previewMode = opts.preview === true;
@@ -2230,7 +2231,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       "utf8",
     );
   }
-  const siteSend = loadAndValidateSiteSend(cwd, config);
   if (siteSend.enabled) {
     const sendErrors = siteSend.findings.filter((f) => f.severity === "error");
     if (sendErrors.length > 0) {
@@ -2461,7 +2461,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   }[] = [];
   if (contact) {
     if (!contactRendered) throw new Error("contact_page_not_built");
-    writeFileSync(join(outDir, "assets", CONTACT_SCRIPT_FILE), CONTACT_SCRIPT, "utf8");
+    if (contact.transport === "sorane-send") {
+      const { script, fileName } = loadContactSendScript();
+      writeFileSync(join(outDir, "assets", fileName), script, "utf8");
+    } else {
+      writeFileSync(join(outDir, "assets", CONTACT_SCRIPT_FILE), CONTACT_SCRIPT, "utf8");
+    }
     writeFileSync(join(outDir, "assets", CONTACT_CSS_FILE), CONTACT_CSS, "utf8");
   }
   const webmcpPacks: WebMcpPack[] = [];
@@ -2782,6 +2787,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       hasSendDescriptor || hasSendWebFinger
         ? { descriptor: hasSendDescriptor, webfinger: hasSendWebFinger }
         : undefined;
+    const contactSendPage =
+      contact?.transport === "sorane-send"
+        ? {
+            path: `/${contact.page.replace(/^\/+/, "")}`,
+            relayOrigins: contact.send.relayOrigins,
+          }
+        : undefined;
     const policyHeaderOpts = siteUsagePolicy.enabled
       ? {
           googleAnalyticsScriptHash: analytics?.scriptHash,
@@ -2797,12 +2809,14 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           pathPolicies: computedPathPolicies,
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
+          ...(contactSendPage ? { contactSendPage } : {}),
         }
       : {
           googleAnalyticsScriptHash: analytics?.scriptHash,
           ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
+          ...(contactSendPage ? { contactSendPage } : {}),
         };
     const headers = buildSecurityHeadersFile(security, policyHeaderOpts);
     writeFileSync(headersPath, headers, "utf8");
