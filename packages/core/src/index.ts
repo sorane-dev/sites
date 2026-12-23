@@ -178,6 +178,15 @@ export {
   type ResolvedGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
 export {
+  SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR,
+  buildSendReceiptVerifierHead,
+  buildSendReceiptVerifierMount,
+  emitSendReceiptVerifierAssets,
+  isSendReceiptVerifierView,
+  type BuildSendReceiptVerifierMountOptions,
+} from "./viewer/send-receipt-verifier.ts";
+export {
+  buildContactSendContentSecurityPolicy,
   buildContentSecurityPolicy,
   buildSecurityHeadersFile,
   buildStandaloneOfflineViewerContentSecurityPolicy,
