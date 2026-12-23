@@ -140,6 +140,7 @@ import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-con
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import {
   buildSecurityHeadersFile,
+  isStandaloneOfflineViewerHtmlHead,
   type PathPolicyHeaders,
 } from "./security-headers.ts";
 import {
@@ -2780,6 +2781,21 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   }
 
   if (security.emit_security_headers) {
+    const standaloneViewerPaths: string[] = [];
+    for (const rel of ["viewer.html", `${staticDirName}/viewer.html`]) {
+      const candidate = join(outDir, rel);
+      if (!existsSync(candidate)) continue;
+      try {
+        if (!statSync(candidate).isFile()) continue;
+        const head = readFileSync(candidate, "utf8").slice(0, 2048);
+        if (isStandaloneOfflineViewerHtmlHead(head)) {
+          standaloneViewerPaths.push(`/${rel.replaceAll("\\", "/")}`);
+        }
+      } catch {
+        // Ignore unreadable candidates; standard CSP remains in effect.
+      }
+    }
+
     const headersPath = join(outDir, "_headers");
     const hasSendDescriptor = existsSync(join(outDir, SORANE_SEND_WELL_KNOWN_PATH));
     const hasSendWebFinger = existsSync(join(outDir, WEBFINGER_WELL_KNOWN_PATH));
@@ -2808,6 +2824,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           websubHub: config.site.websub_hub,
           pathPolicies: computedPathPolicies,
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
+          ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         }
@@ -2815,6 +2832,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           googleAnalyticsScriptHash: analytics?.scriptHash,
           ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
+          ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         };

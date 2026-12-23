@@ -620,7 +620,7 @@ build:
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 
-ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.4.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html)）。
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.5.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
 
 ```yaml
 ---
@@ -642,7 +642,7 @@ build:
       # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き
 ```
 
-ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。他ページの厳格な CSP には影響しません。
+ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。また `static/viewer.html` またはルート `viewer.html` に公式の単体オフライン `viewer.html` を配置した場合も、該当パス限定で厳格なオフライン CSP（`default-src 'none'; connect-src 'none'; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'`）が自動付与され、他ページの厳格な CSP には影響しません。
 
 ## AI 開示
 

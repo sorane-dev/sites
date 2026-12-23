@@ -32,10 +32,13 @@ const STRINGS = {
       `${name} を解析しました（${kind}${sigSummary ? ` / ${sigSummary}` : ""}）`,
     sigNone: "XML署名なし",
     sigPresent: (n) => `XML署名 ${n}件（メタデータ検出・一部未検証）`,
-    sigVerified: (n) => `XML署名 ${n}件（整合性OK・信頼チェーン未評価）`,
-    sigMismatch: (n) => `XML署名 ${n}件（署名不一致を検出）`,
-    sigReportTitle: "オフライン XMLDSig 署名整合性検証",
-    sigReportNote: "暗号学的ダイジェスト・署名値の整合性のみ検証しています（信頼アンカー未指定のため signer_trust: not_evaluated）。",
+    sigVerified: (n, tsCount) =>
+      tsCount > 0
+        ? `XML署名 ${n}件・タイムスタンプ ${tsCount}件（整合性OK・信頼チェーン未評価）`
+        : `XML署名 ${n}件（整合性OK・信頼チェーン未評価）`,
+    sigMismatch: (n) => `XML署名 ${n}件（署名またはタイムスタンプ不一致を検出）`,
+    sigReportTitle: "オフライン XMLDSig 署名・RFC 3161 タイムスタンプ検証",
+    sigReportNote: "暗号学的ダイジェスト・署名値・タイムスタンプインプリントの整合性のみ検証しています（信頼アンカー未指定のため signer_trust: not_evaluated）。",
     tabStructured: "構造化ビュー",
     tabForm: "様式プレビュー (XSLT)",
     tabSvg: "サマリー / 地図 SVG",
@@ -93,10 +96,13 @@ const STRINGS = {
       `Inspected ${name} (${kind}${sigSummary ? ` / ${sigSummary}` : ""})`,
     sigNone: "No XML signature",
     sigPresent: (n) => `${n} XML signature(s) (unverified / unsupported)`,
-    sigVerified: (n) => `${n} XML signature(s) (integrity OK, trust not evaluated)`,
-    sigMismatch: (n) => `${n} XML signature(s) (mismatch detected)`,
-    sigReportTitle: "Offline XMLDSig integrity verification",
-    sigReportNote: "Verifies cryptographic digest and signature value integrity locally without evaluating CA trust chains (signer_trust: not_evaluated).",
+    sigVerified: (n, tsCount) =>
+      tsCount > 0
+        ? `${n} XML signature(s) · ${tsCount} timestamp(s) (integrity OK, trust not evaluated)`
+        : `${n} XML signature(s) (integrity OK, trust not evaluated)`,
+    sigMismatch: (n) => `${n} XML signature(s) (signature or timestamp mismatch detected)`,
+    sigReportTitle: "Offline XMLDSig & RFC 3161 timestamp verification",
+    sigReportNote: "Verifies cryptographic digest, signature value, and RFC 3161 timestamp imprint integrity locally without evaluating CA trust chains (signer_trust: not_evaluated).",
     tabStructured: "Structured",
     tabForm: "Form (XSLT)",
     tabSvg: "Summary / Map SVG",
@@ -768,15 +774,33 @@ async function mountViewer(root) {
 
   drawersHost.append(pasteDetails, viewsDetails, formatsDetails);
 
+  function formatUnixIso(sec) {
+    if (typeof sec !== "number" || !Number.isFinite(sec)) return "";
+    return new Date(sec * 1000).toISOString().replace(".000Z", "Z");
+  }
+
+  function matchingCertSummary(certs) {
+    if (!Array.isArray(certs) || certs.length === 0) return "";
+    const cert = certs.find((c) => c?.matching_key) || certs[0];
+    const id = cert?.identity;
+    if (!id) return "";
+    const subject = id.subject_cn || id.subject || "";
+    const issuer = id.issuer_cn || id.issuer || "";
+    const period = id.not_before && id.not_after ? `${id.not_before}..${id.not_after}` : "";
+    return [subject ? `Cert=${subject}` : "", issuer ? `Issuer=${issuer}` : "", period].filter(Boolean).join(" / ");
+  }
+
   function summarizeSignatures(sigCount, verifications) {
     if (sigCount === 0) {
       return { badgeClass: "sorane-gov-sig-none", badgeText: t.sigNone, statusNote: "" };
     }
     if (Array.isArray(verifications) && verifications.length > 0) {
+      const timestamps = verifications.flatMap((v) => (Array.isArray(v?.timestamps) ? v.timestamps : []));
       const hasMismatch = verifications.some(
         (v) =>
           v?.signature_value?.status === "mismatch" ||
-          (Array.isArray(v?.references) && v.references.some((r) => r?.digest?.status === "mismatch")),
+          (Array.isArray(v?.references) && v.references.some((r) => r?.digest?.status === "mismatch")) ||
+          (Array.isArray(v?.timestamps) && v.timestamps.some((ts) => ts?.check?.status === "mismatch")),
       );
       if (hasMismatch) {
         return {
@@ -789,13 +813,16 @@ async function mountViewer(root) {
         (v) =>
           v?.signature_value?.status === "match" &&
           (!Array.isArray(v?.references) ||
-            v.references.every((r) => r?.digest?.status === "match")),
+            v.references.every((r) => r?.digest?.status === "match")) &&
+          (!Array.isArray(v?.timestamps) ||
+            v.timestamps.every((ts) => ts?.check?.status === "match")),
       );
       if (allMatched) {
+        const label = t.sigVerified(sigCount, timestamps.length);
         return {
           badgeClass: "sorane-gov-sig-verified",
-          badgeText: t.sigVerified(sigCount),
-          statusNote: t.sigVerified(sigCount),
+          badgeText: label,
+          statusNote: label,
         };
       }
     }
@@ -1046,11 +1073,47 @@ async function mountViewer(root) {
         const svStatus = v?.signature_value?.status || "unavailable";
         const svReason = v?.signature_value?.reason ? ` (${v.signature_value.reason})` : "";
         const trust = v?.signer_trust || "not_evaluated";
-        li.textContent =
-          `${v?.id || `Signature #${i + 1}`}: SignatureValue=${svStatus}${svReason}` +
-          ` / References=${matchedRefs}/${refs.length}` +
-          ` / signer_trust=${trust}`;
+        const parts = [
+          `${v?.id || `Signature #${i + 1}`}: SignatureValue=${svStatus}${svReason}`,
+          `References=${matchedRefs}/${refs.length}`,
+        ];
+        if (v?.xades_signer_certificate?.status) {
+          parts.push(`XAdES-Cert=${v.xades_signer_certificate.status}`);
+        }
+        parts.push(`signer_trust=${trust}`);
+        const signerCert = matchingCertSummary(v?.embedded_certificates);
+        if (signerCert) {
+          parts.push(signerCert);
+        }
+        li.textContent = parts.join(" / ");
         list.appendChild(li);
+
+        const timestamps = Array.isArray(v?.timestamps) ? v.timestamps : [];
+        timestamps.forEach((ts, ti) => {
+          const tsLi = document.createElement("li");
+          const tsStatus = ts?.check?.status || "unavailable";
+          const tsReason = ts?.check?.reason ? ` (${ts.check.reason})` : "";
+          const tsParts = [`RFC 3161 Timestamp #${ti + 1}: ${tsStatus}${tsReason}`];
+          const genIso = formatUnixIso(ts?.generation_time_unix_seconds);
+          if (genIso) {
+            const earliest = formatUnixIso(ts?.earliest_unix_seconds);
+            const latest = formatUnixIso(ts?.latest_unix_seconds);
+            const bounds =
+              earliest && latest && earliest !== latest ? ` [${earliest}..${latest}]` : "";
+            tsParts.push(`Time=${genIso}${bounds}`);
+          }
+          const tsaCert = matchingCertSummary(ts?.embedded_certificates);
+          if (tsaCert) {
+            tsParts.push(`TSA ${tsaCert}`);
+          }
+          if (ts?.certificate_path?.status) {
+            tsParts.push(`tsa_trust=${ts.certificate_path.status}`);
+          } else {
+            tsParts.push("tsa_trust=not_evaluated");
+          }
+          tsLi.textContent = tsParts.join(" / ");
+          list.appendChild(tsLi);
+        });
       });
       const note = document.createElement("p");
       note.className = "gxv-sig-report-note";

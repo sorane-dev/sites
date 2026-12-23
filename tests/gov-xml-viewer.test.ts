@@ -7,7 +7,9 @@ import { runBuild } from "../packages/core/src/build.ts";
 import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
 import {
   buildSecurityHeadersFile,
+  buildStandaloneOfflineViewerContentSecurityPolicy,
   buildViewerContentSecurityPolicy,
+  isStandaloneOfflineViewerHtmlHead,
 } from "../packages/core/src/security-headers.ts";
 import { validateSiteContent } from "../packages/core/src/validate-site.ts";
 import {
@@ -89,7 +91,10 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
 
   const headers = buildSecurityHeadersFile(
     { csp_profile: "strict" },
-    { viewerPaths: ["/xml-viewer.html"] },
+    {
+      viewerPaths: ["/xml-viewer.html"],
+      standaloneViewerPaths: ["/static/viewer.html"],
+    },
   );
   // Global /* keeps strict script-src 'self' and frame-src 'none'.
   const [globalBlock, ...restBlocks] = headers.split("\n\n");
@@ -101,6 +106,27 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   const restText = restBlocks.join("\n\n");
   assert.match(restText, /\/xml-viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
   assert.match(restText, /\/xml-viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
+  assert.match(
+    restText,
+    /\/static\/viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none';.*\n  ! Referrer-Policy\n  Referrer-Policy: no-referrer\n  Cache-Control: no-transform/,
+  );
+  assert.match(
+    restText,
+    /\/static\/viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none';/,
+  );
+
+  const offlineCsp = buildStandaloneOfflineViewerContentSecurityPolicy();
+  assert.match(offlineCsp, /default-src 'none'/);
+  assert.match(offlineCsp, /connect-src 'none'/);
+  assert.match(offlineCsp, /worker-src blob:/);
+  assert.match(offlineCsp, /frame-ancestors 'none'/);
+  assert.equal(
+    isStandaloneOfflineViewerHtmlHead(
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\'; worker-src blob:; connect-src \'none\'">',
+    ),
+    true,
+  );
+  assert.equal(isStandaloneOfflineViewerHtmlHead("<html><head><title>Plain</title></head></html>"), false);
 });
 
 test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json, and scoped _headers", async () => {
@@ -221,6 +247,28 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       ),
     );
     assert.deepEqual(sigResultsUnsigned, []);
+
+    const timestampFixtureBytes = readFileSync(
+      new URL("./fixtures/gov-xml-timestamp-signed.xml", import.meta.url),
+    );
+    const sigResultsTimestamped = JSON.parse(
+      await wasmApi.verifyXmlSignaturesJson(timestampFixtureBytes, wasmOpts),
+    );
+    assert.equal(sigResultsTimestamped.length, 1);
+    assert.equal(sigResultsTimestamped[0].signature_value.status, "match");
+    assert.equal(sigResultsTimestamped[0].xades_signer_certificate?.status, "match");
+    assert.equal(sigResultsTimestamped[0].signer_trust, "not_evaluated");
+    assert.equal(
+      sigResultsTimestamped[0].embedded_certificates?.[0]?.identity?.subject_cn,
+      "Synthetic signer",
+    );
+    assert.equal(sigResultsTimestamped[0].timestamps?.length, 1);
+    assert.equal(sigResultsTimestamped[0].timestamps[0].check.status, "match");
+    assert.equal(sigResultsTimestamped[0].timestamps[0].generation_time_unix_seconds, 1797974169);
+    assert.equal(
+      sigResultsTimestamped[0].timestamps[0].embedded_certificates?.[0]?.identity?.subject_cn,
+      "Synthetic tsa",
+    );
 
     const SAMPLE_MOJ_MAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <地図 xmlns="http://www.moj.go.jp/MINJI/tizu/v1">

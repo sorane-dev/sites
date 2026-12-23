@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T21:36:24.662Z",
-  "version": "0.10.0",
+  "generated_at": "2026-12-23T06:58:43.074Z",
+  "version": "0.10.1",
   "release": {
-    "tag": "v0.10.0",
-    "url": "https://github.com/sorane-dev/sites/releases/tag/v0.10.0",
+    "tag": "v0.10.1",
+    "url": "https://github.com/sorane-dev/sites/releases/tag/v0.10.1",
     "assets_url": "https://github.com/sorane-dev/sites/releases/latest",
     "slsa_level": "Build-L3",
     "npm_publish_provenance": true
@@ -72,7 +72,7 @@
     "c2pa_note": "Optional C2PA signing is delegated to external c2patool; sorane does not hold signing keys."
   },
   "sbom": {
-    "release_asset": "sbom.json (GitHub Release v0.10.0)",
+    "release_asset": "sbom.json (GitHub Release v0.10.1)",
     "scope": "Third-party npm packages from package-lock.json"
   },
   "verification": {
