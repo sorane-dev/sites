@@ -45,6 +45,7 @@ import {
   validateUsagePolicyConfig,
 } from "./usage-policy.ts";
 import { loadAndValidateSiteSend } from "./sorane-send.ts";
+import { resolveContact } from "./contact.ts";
 import {
   linkSchemeGateEnabled,
   linkSchemeGateSeverity,
@@ -370,14 +371,50 @@ export function validateSiteContent(
     warningCount++;
   }
 
+  const siteSendBundle = loadAndValidateSiteSend(cwd, config);
+  const contactSendFindings: ValidateFinding[] = [];
+  const contactForm = config.site.contact?.form;
+  if (contactForm?.enabled === true && contactForm.transport !== undefined && contactForm.transport !== "native") {
+    if (contactForm.transport !== "sorane-send") {
+      contactSendFindings.push(
+        findingWithSeverity(
+          "error",
+          "okf",
+          `site.contact.form.transport: unsupported transport "${String(contactForm.transport)}" (expected "native" or "sorane-send")`,
+        ),
+      );
+    } else if (!siteSendBundle.enabled) {
+      contactSendFindings.push(
+        findingWithSeverity(
+          "error",
+          "okf",
+          'site.contact.form.transport="sorane-send" requires site.send to be enabled with a valid descriptor',
+        ),
+      );
+    } else if (siteSendBundle.descriptor) {
+      try {
+        resolveContact(config, siteSendBundle);
+      } catch (err) {
+        contactSendFindings.push(
+          findingWithSeverity(
+            "error",
+            "okf",
+            `site.contact.form: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+      }
+    }
+  }
+
   const configSecurityFindings = [
     ...validateConfigSecurity(config),
     ...validateUsagePolicyConfig(config.site).map((f) =>
       findingWithSeverity(f.severity, "policy", f.message),
     ),
-    ...loadAndValidateSiteSend(cwd, config).findings.map((f) =>
+    ...siteSendBundle.findings.map((f) =>
       findingWithSeverity(f.severity, "okf", f.message),
     ),
+    ...contactSendFindings,
   ];
   if (configSecurityFindings.length > 0) {
     const findings: ValidateFinding[] = [];

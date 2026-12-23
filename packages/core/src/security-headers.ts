@@ -24,10 +24,40 @@ export interface BuildSecurityHeadersOptions {
     readonly descriptor?: boolean;
     readonly webfinger?: boolean;
   };
+  /** Emit a scoped CSP override on the soraneSend E2EE contact page pinning relay origin(s) in `connect-src`. */
+  readonly contactSendPage?: {
+    readonly path: string;
+    readonly relayOrigins: readonly string[];
+  };
 }
 
 function sanitizeHeaderValue(value: string): string {
   return value.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
+}
+
+function sanitizeRelayOrigins(origins: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of origins) {
+    const cleaned = sanitizeHeaderValue(raw);
+    if (!cleaned) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(cleaned);
+    } catch {
+      continue;
+    }
+    const isLocalHttp =
+      parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    if (parsed.username || parsed.password || (parsed.protocol !== "https:" && !isLocalHttp)) {
+      continue;
+    }
+    if (!seen.has(parsed.origin)) {
+      seen.add(parsed.origin);
+      out.push(parsed.origin);
+    }
+  }
+  return out;
 }
 
 export function resolveCspProfile(security?: SecurityConfig): CspProfile {
@@ -44,6 +74,52 @@ export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsS
     scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
     if (profile === "strict") {
       connectSrc.push("https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com");
+    }
+  }
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSrc.join(" ")}`,
+    "style-src 'self'",
+    "img-src 'self' data: https:",
+    "font-src 'self'",
+    `connect-src ${connectSrc.join(" ")}`,
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  return directives.join("; ");
+}
+
+/**
+ * Build a scoped Content-Security-Policy for a `soraneSend` E2EE contact page:
+ * keeps `script-src 'self'` and `style-src 'self'` (zero `'unsafe-inline'`, zero `'unsafe-eval'`)
+ * while pinning only the organization's verified relay origin(s) in `connect-src`.
+ */
+export function buildContactSendContentSecurityPolicy(
+  profile: CspProfile,
+  relayOrigins: readonly string[],
+  googleAnalyticsScriptHash?: string,
+): string {
+  const scriptSrc =
+    profile === "strict"
+      ? ["'self'"]
+      : ["'self'", "https://static.cloudflareinsights.com"];
+  const connectSrc = profile === "strict" ? ["'self'"] : ["'self'", "https:"];
+  for (const origin of sanitizeRelayOrigins(relayOrigins)) {
+    if (!connectSrc.includes(origin)) {
+      connectSrc.push(origin);
+    }
+  }
+  if (googleAnalyticsScriptHash) {
+    scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
+    if (profile === "strict") {
+      connectSrc.push(
+        "https://*.google-analytics.com",
+        "https://*.analytics.google.com",
+        "https://*.googletagmanager.com",
+      );
     }
   }
   const directives = [
@@ -205,6 +281,24 @@ export function buildSecurityHeadersFile(
         "  ! Content-Security-Policy",
         `  Content-Security-Policy: ${viewerCsp}`,
       );
+    }
+  }
+
+  if (opts.contactSendPage) {
+    const relayOrigins = sanitizeRelayOrigins(opts.contactSendPage.relayOrigins);
+    const contactLocations = expandViewerLocations([opts.contactSendPage.path]);
+    if (relayOrigins.length > 0 && contactLocations.length > 0) {
+      const contactCsp = buildContactSendContentSecurityPolicy(
+        profile,
+        relayOrigins,
+        opts.googleAnalyticsScriptHash,
+      );
+      for (const loc of contactLocations) {
+        ensurePathLines(loc).push(
+          "  ! Content-Security-Policy",
+          `  Content-Security-Policy: ${contactCsp}`,
+        );
+      }
     }
   }
 

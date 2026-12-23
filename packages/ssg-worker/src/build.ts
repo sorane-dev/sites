@@ -112,7 +112,11 @@ export async function buildSource(source: Source, commit: string, proposalId: st
       }
       visit(join(cwd,"dist"));
       if (!outputs.some((f) => f.path === "index.html")) throw new Error("missing_site_index");
-      const contact = resolveContact(config);
+      const contact =
+        config.site.contact?.form?.enabled === true &&
+        (config.site.contact.form.transport ?? "native") === "native"
+          ? resolveContact(config)
+          : undefined;
       const siteUsagePolicy = resolveSiteUsagePolicy(config.site);
       let usagePolicy: ManifestUsagePolicy | undefined;
       if (siteUsagePolicy.enabled) {
