@@ -180,7 +180,9 @@ export {
 export {
   buildContentSecurityPolicy,
   buildSecurityHeadersFile,
+  buildStandaloneOfflineViewerContentSecurityPolicy,
   buildViewerContentSecurityPolicy,
+  isStandaloneOfflineViewerHtmlHead,
   type BuildSecurityHeadersOptions,
 } from "./security-headers.ts";
 export {

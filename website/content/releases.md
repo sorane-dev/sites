@@ -5,7 +5,7 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.10.0
+## 公開済み v0.10.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
@@ -17,6 +17,12 @@ excludeFromList: true
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.10.1 の主な変更
+
+- **`soraneMark` v0.10.3 / `sorane-gov-xml` v0.5.0 取り込み** — 同梱 Wasm を `@sorane/gov-xml` v0.5.0 へ更新し、ビューア UI で **RFC 3161 タイムスタンプ検証結果（生成時刻・インプリント整合性・TSA 証明書）** と **埋め込み署名者証明書属性** の表示に対応。
+- **単体オフライン「公文書ビューア 0.5.0」配置と専用 CSP 対応** — PDF 署名・e-Gov ZIP 署名・GPKI/LGPKI 公式トラストアンカーを同梱した単体オフライン [`viewer.html`](static/viewer.html) を配置し、`sorane build` 時に該当パス限定の厳格オフライン CSP（`default-src 'none'; connect-src 'none'`）を `_headers` へ自動出力するよう対応。
+- **soraneSend 連携（`site.send` / E2EE 問い合わせフォーム）** — `/.well-known/sorane-send.json`・WebFinger 配信とポスト量子 E2EE 問い合わせトランスポートに対応。
 
 ### v0.10.0 の主な変更
 

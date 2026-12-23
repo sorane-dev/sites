@@ -29,6 +29,11 @@ export interface BuildSecurityHeadersOptions {
     readonly path: string;
     readonly relayOrigins: readonly string[];
   };
+  /**
+   * Site-root paths (e.g. `"/static/viewer.html"`, `"/viewer.html"`) hosting the self-contained
+   * offline `@sorane/gov-xml` single-file `viewer.html` (strict `default-src 'none'; connect-src 'none'`).
+   */
+  readonly standaloneViewerPaths?: readonly string[];
 }
 
 function sanitizeHeaderValue(value: string): string {
@@ -179,6 +184,44 @@ export function buildViewerContentSecurityPolicy(
   return directives.join("; ");
 }
 
+/**
+ * Build a scoped Content-Security-Policy matching the self-contained offline `@sorane/gov-xml`
+ * single-file `viewer.html` (`default-src 'none'`, `connect-src 'none'`, `worker-src blob:`,
+ * `'wasm-unsafe-eval'`, and `frame-ancestors 'none'`).
+ */
+export function buildStandaloneOfflineViewerContentSecurityPolicy(): string {
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' 'wasm-unsafe-eval'",
+    "worker-src blob:",
+    "connect-src 'none'",
+    "style-src 'unsafe-inline'",
+    "img-src data:",
+    "frame-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+/**
+ * Return true when an HTML snippet matches the self-contained offline `@sorane/gov-xml`
+ * `viewer.html` meta CSP (`default-src 'none'`, `connect-src 'none'`, `'wasm-unsafe-eval'`,
+ * `worker-src blob:`), guarding against weakening CSP for arbitrary static HTML files.
+ */
+export function isStandaloneOfflineViewerHtmlHead(headChunk: string): boolean {
+  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(headChunk);
+  if (!metaMatch) return false;
+  const csp = metaMatch[1]!;
+  return (
+    csp.includes("default-src 'none'") &&
+    csp.includes("connect-src 'none'") &&
+    csp.includes("'wasm-unsafe-eval'") &&
+    csp.includes("worker-src blob:")
+  );
+}
+
 function expandViewerLocations(rawPaths: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -321,6 +364,19 @@ export function buildSecurityHeadersFile(
     );
   }
 
+  const standaloneLocations = expandViewerLocations(opts.standaloneViewerPaths ?? []);
+  if (standaloneLocations.length > 0) {
+    const standaloneCsp = buildStandaloneOfflineViewerContentSecurityPolicy();
+    for (const loc of standaloneLocations) {
+      ensurePathLines(loc).push(
+        "  ! Content-Security-Policy",
+        `  Content-Security-Policy: ${standaloneCsp}`,
+        "  ! Referrer-Policy",
+        "  Referrer-Policy: no-referrer",
+        "  Cache-Control: no-transform",
+      );
+    }
+  }
   for (const [loc, lines] of pathHeaders.entries()) {
     blocks.push(`${loc}\n${lines.join("\n")}`);
   }

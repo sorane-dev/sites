@@ -4,6 +4,18 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-23
+
+### Added
+
+- **RFC 3161 タイムスタンプ検証・署名者証明書属性表示（`sorane-gov-xml` v0.5.0）** — [gov-xml-viewer.mjs](packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs) で `verifyXmlSignaturesJson` が返す XAdES RFC 3161 タイムスタンプ（`timestamps`: インプリント検証状態・UTC 生成時刻／精度区間・TSA 証明書属性・`tsa_trust`）および埋め込み署名者証明書属性（`embedded_certificates`・`xades_signer_certificate`）を表示するよう強化。
+- **単体オフライン「公文書ビューア 0.5.0」配置および専用オフライン CSP 自動付与** — `sorane-gov-xml v0.5.0` 公式の単体オフライン `viewer.html`（XML / XTX / e-Gov ZIP / PDF 署名検証・GPKI/LGPKI トラストアンカー同梱）を `website/static/viewer.html` に配置。`packages/core/src/security-headers.ts` と `packages/core/src/build.ts` に `buildStandaloneOfflineViewerContentSecurityPolicy` / `isStandaloneOfflineViewerHtmlHead` / `standaloneViewerPaths` を追加し、自己完結オフライン CSP メタ宣言を持つ `viewer.html` / `static/viewer.html` に限定して `dist/_headers` へ厳格なオフライン CSP（`default-src 'none'; connect-src 'none'; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; frame-ancestors 'none'`、`Referrer-Policy: no-referrer`、`Cache-Control: no-transform`）を自動出力。
+- **soraneSend 組織ディスカバリ・PQC E2EE 問い合わせフォーム統合** — `site.send` による署名済み `/.well-known/sorane-send.json` / `/.well-known/webfinger` 出力・検証と、`site.contact.form.transport: "sorane-send"` によるブラウザ完結型ポスト量子 E2EE（`X-Wing` + `ML-DSA-65`）問い合わせ送信・受領証ダウンロード・リレーオリジン限定 CSP に対応。
+
+### Changed
+
+- **`soraneMark` v0.10.3 / `sorane-gov-xml` v0.5.0 追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `537d6ba7fcd6c1959d08809fbc8f4db4547233d9`（`v0.10.3`）へ更新し、同梱 `@sorane/gov-xml` Wasm バンドル（`packages/core/assets/gov-xml-viewer/wasm/`）を `v0.5.0` へ差し替え。
+
 ## [0.10.0] - 2026-12-22
 
 ### Added
