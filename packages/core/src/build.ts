@@ -40,15 +40,12 @@ import {
 import { resolveOkfcBuildConfig } from "./okfc-config.ts";
 import { resolveOkfcPackPlans, toOkfcEligible } from "./okfc-units.ts";
 import {
-  closeSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
-  readSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -2788,19 +2785,14 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     for (const rel of ["viewer.html", `${staticDirName}/viewer.html`]) {
       const candidate = join(outDir, rel);
       if (!existsSync(candidate)) continue;
-      let fd: number | undefined;
       try {
-        fd = openSync(candidate, "r");
-        const buf = Buffer.alloc(2048);
-        const bytesRead = readSync(fd, buf, 0, buf.length, 0);
-        const head = buf.subarray(0, bytesRead).toString("utf8");
+        if (!statSync(candidate).isFile()) continue;
+        const head = readFileSync(candidate, "utf8").slice(0, 2048);
         if (isStandaloneOfflineViewerHtmlHead(head)) {
           standaloneViewerPaths.push(`/${rel.replaceAll("\\", "/")}`);
         }
       } catch {
         // Ignore unreadable candidates; standard CSP remains in effect.
-      } finally {
-        if (fd !== undefined) closeSync(fd);
       }
     }
 
