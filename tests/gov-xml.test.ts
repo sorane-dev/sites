@@ -193,8 +193,23 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 25);
-  for (const lang of ["moj-map", "chizu-xml", "edinet-xbrl", "xbrl-xml"]) {
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 43);
+  for (const lang of [
+    "moj-map",
+    "chizu-xml",
+    "edinet-xbrl",
+    "xbrl-xml",
+    "ixbrl",
+    "pmda-xml",
+    "peppol-ubl",
+    "cap-xml",
+    "boring-xml",
+    "landxml",
+    "gsi-gml",
+    "plateau-gml",
+    "kml",
+    "gpx-xml",
+  ]) {
     assert.equal(GOV_XML_FENCE_LANGUAGES.includes(lang), true, `missing ${lang}`);
   }
   assert.equal(parseGovXmlFenceAttr('gov-xml layout=svg source="full"', "layout"), "svg");

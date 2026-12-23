@@ -19,7 +19,7 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-gov-xml` (v0.5.0). */
+/** Built-in fence languages recognized by `sorane-gov-xml` (v0.7.0). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",
@@ -35,9 +35,14 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "myna-xml",
   "fhir-xml",
   "jp-fhir",
+  "pmda-xml",
+  "packins-xml",
   "jp-pint",
+  "peppol-ubl",
+  "ubl-xml",
   "jma-xml",
   "l-alert",
+  "cap-xml",
   "egov-law-xml",
   "law-xml",
   "jpo-xml",
@@ -45,7 +50,20 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "zengin-xml",
   "edinet-xbrl",
   "xbrl-xml",
+  "ixbrl",
+  "boring-xml",
+  "kunijiban",
   "cals-xml",
+  "landxml",
+  "j-landxml",
+  "gsi-gml",
+  "fgd-gml",
+  "ksj-gml",
+  "citygml",
+  "plateau-gml",
+  "kml",
+  "kml-xml",
+  "gpx-xml",
 ];
 
 const BUILTIN_LANGUAGE_SET = new Set<string>(GOV_XML_FENCE_LANGUAGES);
