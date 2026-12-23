@@ -5,9 +5,11 @@ function parseMarkLintProfile(argv: string[]): MarkLintProfile | undefined {
   const i = argv.indexOf("--mark-lint-profile");
   if (i < 0 || !argv[i + 1]) return undefined;
   const val = argv[i + 1]!.trim();
-  if (val === "gov-accessible" || val === "agent-skill" || val === "madr") return val;
+  if (val === "gov-accessible" || val === "agent-skill" || val === "madr" || val === "standards") {
+    return val;
+  }
   throw new Error(
-    `unsupported mark lint profile: ${val} (supported: gov-accessible, agent-skill, madr)`,
+    `unsupported mark lint profile: ${val} (supported: gov-accessible, agent-skill, madr, standards)`,
   );
 }
 

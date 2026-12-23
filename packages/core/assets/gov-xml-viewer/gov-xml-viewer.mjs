@@ -861,7 +861,12 @@ async function mountViewer(root) {
 
       const sigCount = Array.isArray(doc.signatures) ? doc.signatures.length : 0;
       let sigVerifications = [];
-      if (!zip && sigCount > 0 && typeof api.verifyXmlSignaturesJson === "function") {
+      if (
+        !zip &&
+        sigCount > 0 &&
+        bytes.byteLength <= 4 * 1024 * 1024 &&
+        typeof api.verifyXmlSignaturesJson === "function"
+      ) {
         try {
           const verified = JSON.parse(await api.verifyXmlSignaturesJson(bytes));
           if (Array.isArray(verified)) {

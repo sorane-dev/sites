@@ -87,6 +87,11 @@ test("validateSiteContent integrates opt-in soraneMark --lint-json (single file,
     assert.ok(findings.length > 0);
     assert.ok(findings.every((f) => f.severity === "warning"));
 
+    const standardsReport = validateSiteContent(cwd, config, {
+      markLint: { enabled: true, profile: "standards" },
+    });
+    assert.equal(standardsReport.ok, true);
+
     if (!originalBin) {
       const errReport = validateSiteContent(cwd, config, {
         markLint: { enabled: true, profile: "gov-accessible", fail_on_errors: true },
