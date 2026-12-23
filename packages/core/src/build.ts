@@ -219,6 +219,12 @@ import {
   isGovXmlViewerView,
   resolveGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
+import {
+  buildSendReceiptVerifierHead,
+  buildSendReceiptVerifierMount,
+  emitSendReceiptVerifierAssets,
+  isSendReceiptVerifierView,
+} from "./viewer/send-receipt-verifier.ts";
 import { resolveThemeAssetDir } from "./theme-assets.ts";
 import {
   docsNavFor,
@@ -695,6 +701,17 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     hasGovXmlViewerPages || govXmlViewerConfig.enabled
       ? emitGovXmlViewerAssets({ cwd, outDir, config: govXmlViewerConfig })
       : undefined;
+  const sendReceiptVerifierPage = contentPages.find(
+    (p) =>
+      resolveEffectiveType(p.concept.type, p.concept.profile) === "article" &&
+      isSendReceiptVerifierView(p.concept.frontmatter),
+  );
+  const sendReceiptVerifierRel = sendReceiptVerifierPage
+    ? outHtmlRelForParsed(sendReceiptVerifierPage, config, i18n)
+    : undefined;
+  if (sendReceiptVerifierPage) {
+    emitSendReceiptVerifierAssets(outDir);
+  }
   const viewerPagePaths: string[] = [];
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
   const glossary = collectGlossaryReferences(contentPages.map((source) => ({
@@ -966,6 +983,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       effectiveType === "article" && isSearchView(p.concept.frontmatter);
     const isGovXmlViewer =
       effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
+    const isSendReceiptVerifier =
+      effectiveType === "article" && isSendReceiptVerifierView(p.concept.frontmatter);
     const isDocsPage = docsMode && docsHrefSet.has(outRel);
     const nav = isSearch
       ? undefined
@@ -1174,6 +1193,29 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         (introSection ? `<div class="gov-xml-viewer-guide">${introSection.html}</div>` : "") +
         `</article>`;
       viewerPagePaths.push(`/${outRel.replace(/^\/+/, "")}`);
+    } else if (isSendReceiptVerifier) {
+      const introSection = p.concept.body.trim()
+        ? await renderBodySectionForConfig(
+            stripDuplicateTitleHeading(p.concept.body, p.concept.title),
+            bodySectionOpts(rootPrefix),
+          )
+        : undefined;
+      pageDiagrams = introSection?.diagrams ?? emptyDiagramMeta();
+      const mountHtml = buildSendReceiptVerifierMount(rootPrefix, {
+        lang: pageLang,
+        siteTitle: config.site.title,
+        ...(siteSend.descriptor ? { sendDid: siteSend.descriptor.did, sendKeyHash: siteSend.descriptor.key_hash } : {}),
+      });
+      bodyHtml =
+        `<article class="article">` +
+        `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
+        (p.concept.description
+          ? `<p class="article-description">${escapeHtml(p.concept.description)}</p>`
+          : "") +
+        `</header>` +
+        mountHtml +
+        (introSection ? `<div class="srv-guide">${introSection.html}</div>` : "") +
+        `</article>`;
     } else if (isDocsPage) {
       const doc = await renderDocsArticleFromConceptWithMetaForConfig(
         p.concept,
@@ -1204,7 +1246,11 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       pageDiagrams = article.diagrams;
     }
     if (contact && outRel === contact.page) {
-      bodyHtml += renderContactForm(contact, rootPrefix);
+      const verifierHref =
+        sendReceiptVerifierRel && sendReceiptVerifierRel !== outRel
+          ? `${rootPrefix}${sendReceiptVerifierRel}`
+          : undefined;
+      bodyHtml += renderContactForm(contact, rootPrefix, { verifierHref });
       contactRendered = true;
     }
     const diagramHead = diagramHeadForPage(
@@ -1386,6 +1432,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(diagramHead ? [diagramHead] : []),
         ];
     if (isGovXmlViewer) extraHead.push(...buildGovXmlViewerHead(rootPrefix));
+    if (isSendReceiptVerifier) extraHead.push(...buildSendReceiptVerifierHead(rootPrefix));
     if (contact && outRel === contact.page) extraHead.push(contactStyleHead(rootPrefix));
     const pagePolicy = siteUsagePolicy.enabled
       ? resolveEffectivePagePolicy(siteUsagePolicy, outRel, p.concept.frontmatter.usage_policy)

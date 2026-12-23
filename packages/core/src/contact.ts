@@ -237,7 +237,11 @@ export function contactStyleHead(rootPrefix: string) {
   return `<link rel="stylesheet" href="${escape(rootPrefix)}assets/${CONTACT_CSS_FILE}">`;
 }
 
-export function renderContactForm(contact: ResolvedContact, rootPrefix: string): string {
+export function renderContactForm(
+  contact: ResolvedContact,
+  rootPrefix: string,
+  opts?: { readonly verifierHref?: string },
+): string {
   if (contact.transport === "sorane-send") {
     const { fileName } = loadContactSendScript();
     const target = contact.send;
@@ -247,6 +251,9 @@ export function renderContactForm(contact: ResolvedContact, rootPrefix: string):
       : "送信先：組織代表窓口（soraneSend 耐量子 E2EE）";
     const attachmentField = target.allowAttachments
       ? `\n<p><label>添付ファイル（任意・最大 ${CONTACT_SEND_MAX_ATTACHMENT_KIB} KiB・ブラウザ内で暗号化）<br><input name="attachment" type="file" accept="${CONTACT_SEND_ACCEPT_ATTR}"></label></p>`
+      : "";
+    const verifierHint = opts?.verifierHref
+      ? `\n<p>取得した L1 受付証明 JSON は <a href="${escape(opts.verifierHref)}">受領証オフライン検証ページ</a> で署名検証・送達証明書出力ができます。</p>`
       : "";
     return `<section class="sorane-contact"><h2>問い合わせ</h2>
 <p>${recipientNote}</p>
@@ -261,7 +268,7 @@ export function renderContactForm(contact: ResolvedContact, rootPrefix: string):
 <input type="hidden" name="request_id" value="">
 <button type="submit">暗号化して問い合わせを送信</button>
 <p data-sorane-contact-status role="status" aria-live="polite" aria-atomic="true"></p>
-<div data-sorane-contact-receipt></div>
+<div data-sorane-contact-receipt></div>${verifierHint}
 </form><script type="module" src="${escape(rootPrefix)}assets/${fileName}"></script></section>`;
   }
 
