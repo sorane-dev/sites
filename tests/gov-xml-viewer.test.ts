@@ -323,13 +323,41 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(renderedXsl.stripped_elements >= 1, true);
     assert.equal(renderedXsl.rendered_via_xslt, true);
 
+    const SAMPLE_KML = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>霞が関エリア</name>
+    <Placemark>
+      <name>官庁街</name>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>139.750,35.675,0 139.755,35.675,0 139.755,35.678,0 139.750,35.678,0 139.750,35.675,0</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+  </Document>
+</kml>`;
+    const kmlDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_KML, wasmOpts));
+    assert.equal(kmlDoc.format_id, "kml-gpx");
+    assert.match(kmlDoc.preview_svg ?? "", /<svg\b/);
+
     const formats = JSON.parse(
       await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
     );
     assert.equal(Array.isArray(formats), true);
-    assert.equal(formats.some((f: { id?: string }) => f.id === "site-allowance-view"), true);
-    assert.equal(formats.some((f: { id?: string }) => f.id === "moj-cadastral-map"), true);
-    assert.equal(formats.some((f: { id?: string }) => f.id === "edinet-xbrl"), true);
+    for (const expectedId of [
+      "site-allowance-view",
+      "moj-cadastral-map",
+      "edinet-xbrl",
+      "pmda-packins",
+      "boring-log",
+      "landxml",
+      "gsi-gml",
+      "plateau-citygml",
+      "kml-gpx",
+    ]) {
+      assert.equal(
+        formats.some((f: { id?: string }) => f.id === expectedId),
+        true,
+        `missing format ${expectedId}`,
+      );
+    }
 
     // Sites without any viewer page emit zero viewer assets and untouched _headers.
     rmSync(join(cwd, "content", "xml-viewer.md"));

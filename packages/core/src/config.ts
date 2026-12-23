@@ -254,7 +254,7 @@ export function resolveSecurityConfig(
   };
 }
 
-export type MarkLintProfile = "gov-accessible" | "agent-skill" | "madr";
+export type MarkLintProfile = "gov-accessible" | "agent-skill" | "madr" | "standards";
 
 export interface MarkLintConfig {
   readonly enabled?: boolean;
