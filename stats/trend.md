@@ -6,35 +6,34 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-22T22:13:51.396Z |
-| Commit | `d674ff9` |
+| Timestamp | 2026-12-23T04:23:55.074Z |
+| Commit | `7793177` |
 | Version | `0.10.0` |
-| Packages LOC | 36,741 |
-| Test functions | 753 |
-| Total LOC | 66,350 |
+| Packages LOC | 37,083 |
+| Test functions | 754 |
+| Total LOC | 66,856 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +594 |
-| Test functions | +5 |
-| Total LOC | +912 |
+| Packages LOC | +342 |
+| Test functions | +1 |
+| Total LOC | +506 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 26,994 | 36,741 | +9,747 |
-| Test functions | 682 | 753 | +71 |
-| Total LOC | 50,595 | 66,350 | +15,755 |
+| Packages LOC | 27,117 | 37,083 | +9,966 |
+| Test functions | 684 | 754 | +70 |
+| Total LOC | 50,788 | 66,856 | +16,068 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-13 09:42 | `2aaf86d` | 0.6.0 | 26,994 | 682 | 50,595 | — | — |
-| 2026-12-13 11:10 | `76ff272` | 0.6.0 | 27,117 | 684 | 50,788 | — | +123 |
+| 2026-12-13 11:10 | `76ff272` | 0.6.0 | 27,117 | 684 | 50,788 | — | — |
 | 2026-12-13 12:46 | `7f7c838` | 0.6.0 | 27,358 | 686 | 51,175 | — | +241 |
 | 2026-12-14 05:34 | `d7ce43f` | 0.6.0 | 27,392 | 687 | 51,242 | — | +34 |
 | 2026-12-14 12:54 | `76a9c7c` | 0.6.0 | 27,505 | 688 | 51,373 | — | +113 |
@@ -63,17 +62,18 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-22 18:42 | `42d404f` | 0.9.1 | 36,143 | 748 | 65,349 | — | +566 |
 | 2026-12-22 21:47 | `02c6886` | 0.10.0 | 36,147 | 748 | 65,438 | — | +4 |
 | 2026-12-22 22:13 | `d674ff9` | 0.10.0 | 36,741 | 753 | 66,350 | — | +594 |
+| 2026-12-23 04:23 | `7793177` | 0.10.0 | 37,083 | 754 | 66,856 | — | +342 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 25,513 |
+| `@sorane/core` | 25,851 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,980 |
 | `@sorane/cli` | 1,326 |
 | `@sorane/search` | 1,172 |
 | `@sorane/public-worker` | 1,139 |
-| `@sorane/ssg-worker` | 896 |
+| `@sorane/ssg-worker` | 900 |
 | `@sorane/font` | 347 |
 
