@@ -326,6 +326,107 @@
   font-size: .78rem;
 }
 
+.gxv-audit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem .5rem;
+  border: 1px solid var(--gxv-border);
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.gxv-audit-clean {
+  border-color: color-mix(in srgb, #15803d 45%, transparent);
+  background: color-mix(in srgb, #15803d 12%, transparent);
+  color: #166534;
+}
+
+.gxv-audit-warn {
+  border-color: color-mix(in srgb, #b45309 50%, transparent);
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: #92400e;
+}
+
+.gxv-audit-danger {
+  border-color: color-mix(in srgb, #b91c1c 50%, transparent);
+  background: color-mix(in srgb, #b91c1c 12%, transparent);
+  color: #991b1b;
+}
+
+.gxv-audit-report {
+  padding: .7rem 1rem;
+  border-block-end: 1px solid var(--gxv-border);
+  background: color-mix(in srgb, #b91c1c 5%, var(--gxv-surface));
+  font-size: .83rem;
+}
+
+.gxv-audit-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.gxv-audit-report-list {
+  margin: .45rem 0 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: .4rem;
+}
+
+.gxv-audit-finding {
+  line-height: 1.45;
+}
+
+.gxv-audit-sev {
+  display: inline-block;
+  padding: .05rem .35rem;
+  border-radius: .25rem;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.gxv-audit-sev-critical,
+.gxv-audit-sev-high {
+  background: color-mix(in srgb, #b91c1c 16%, transparent);
+  color: #991b1b;
+}
+
+.gxv-audit-sev-medium {
+  background: color-mix(in srgb, #d97706 18%, transparent);
+  color: #92400e;
+}
+
+.gxv-audit-sev-low,
+.gxv-audit-sev-info {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--gxv-muted);
+}
+
+.gxv-audit-code {
+  font-family: var(--gxv-mono);
+  font-size: .78rem;
+  padding: .05rem .28rem;
+  border-radius: .25rem;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.gxv-audit-snippet {
+  margin: .3rem 0 0;
+  padding: .4rem .6rem;
+  border: 1px solid var(--gxv-border);
+  border-radius: .3rem;
+  background: var(--gxv-surface);
+  font-family: var(--gxv-mono);
+  font-size: .76rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .gxv-tablist {
   display: flex;
   flex-wrap: nowrap;
