@@ -4,6 +4,19 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
+### Added
+
+- **オフライン PQC 受領証検証ビュー（`view: send-receipt-verifier`）** — `sorane.delivery.receipt_bundle.v1` 3 層バンドルおよび単体 L1/L2/L3 W3C 受領証クレデンシャル（`ML-DSA-65` / `gov-pqc-2027` + PQC タイムスタンプ、原文 `doc_sha256` 照合、`site.send` 組織 DID クロスチェック、Markdown / 印刷用 HTML 証明書出力）をネットワーク通信ゼロの厳格 CSP 下で検証する組み込みビューアページを追加（`transport: "sorane-send"` 問い合わせページからの自動リンク付き）。
+- **組み込み XML ビューアでのオフライン静的セキュリティ監査 UI（`auditXmlSecurityJson`）** — [gov-xml-viewer.mjs](packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs) / [gov-xml-viewer.css](packages/core/assets/gov-xml-viewer/gov-xml-viewer.css) でパース前に `auditXmlSecurityJson` をローカル実行し、安全バッジおよび XXE・内部 DTD サブセット・XInclude・危険な XSLT・エンコーディング・ZIP 異常・XML 署名ラッピング（XSW）の検出レポート（重要度・ルールコード・位置・テキスト抜粋）を表示するよう強化（厳格パーサによりブロックされた XXE 入力でも監査結果を確認可能）。
+- **`sorane-gov-xml` 61 言語フェンス拡張 & Wave A/B 31 フォーマット対応** — `GOV_XML_FENCE_LANGUAGES` を 25 → 61 言語へ拡大（地理空間・ボーリング・PMDA・セキュリティ/SBOM・学術出版・BIM/IFC・データカタログ・認証ポリシー・Office・RSS/Atom 系 36 言語を追加）し、組み込みビューアの受け入れ拡張子も拡大。
+- **`soraneMark` v0.11.0 `standards` lint プロファイル対応** — `sorane validate --mark-lint-profile standards` / `build.quality.mark_lint` に `standards` プロファイルを追加。
+
+### Changed
+
+- **`soraneMark` v0.11.0 / `sorane-gov-xml` v0.9.0（コア `sorane-xml` 0.9.0）追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `165d15d399e82d1e994b99b33e03a1ce7c3b5a17`（`gov-xml-v0.9.0`）へ更新し、同梱 `@sorane/gov-xml` Wasm バンドル（`packages/core/assets/gov-xml-viewer/wasm/`）および単体オフライン版 `website/static/viewer.html` を公式 `v0.9.0` 成果物へ更新（`印刷 / PDF`・`PDFを保存` ボタン配置改善、ZIP 内リンク遷移、XSLT フォント補正デフォルト OFF 修正を含む）。
+
 ## [0.10.1] - 2026-12-23
 
 ### Added

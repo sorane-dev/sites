@@ -5,18 +5,24 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.10.1
+## 公開済み v0.11.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.10.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.11.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sorane`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.11.0 の主な変更
+
+- **オフライン PQC 受領証検証ビュー（`view: send-receipt-verifier`）** — 3 層 `sorane.delivery.receipt_bundle.v1` JSON バンドルおよび単体 L1/L2/L3 W3C 受領証クレデンシャル（`ML-DSA-65` / `gov-pqc-2027` + PQC タイムスタンプ・原文 `doc_sha256` 照合・`site.send` 組織 DID 照合・Markdown / 印刷用 HTML 証明書出力）を厳格 CSP 下でオフライン検証する組み込みビューを追加。
+- **`soraneMark` v0.11.0 / `sorane-gov-xml` v0.9.0（`sorane-xml` 0.9.0）統合** — `standards` lint プロファイル対応、61 言語の組み込み XML フェンス対応（Wave A/B 31 フォーマット）、同梱 `@sorane/gov-xml` v0.9.0 Wasm・単体オフライン [`viewer.html`](static/viewer.html)（`印刷 / PDF`・ZIP 内リンク遷移・XSLT フォント補正デフォルト OFF）へ更新。
+- **組み込み XML ビューアでのオフライン静的セキュリティ監査表示** — [公文書 XML ビューア](xml-viewer.html) に `auditXmlSecurityJson` による XXE / XInclude / XSLT / エンコーディング / ZIP / XML 署名ラッピング（XSW）の静的セキュリティ監査バッジ・検出詳細レポート（厳格パーサによるブロック時の詳細表示含む）を追加。
 
 ### v0.10.1 の主な変更
 
