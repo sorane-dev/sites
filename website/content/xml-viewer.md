@@ -6,9 +6,9 @@ profile: sorane-okf/0.1
 view: gov-xml-viewer
 ---
 
-`@sorane/gov-xml` v0.9.0 の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP ファイルを外部送信せずに閲覧・変換・印刷できます。
+`@sorane/gov-xml` v0.10.0（コア `sorane-xml` 0.10.0）の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP ファイルを外部送信せずに閲覧・静的セキュリティ監査・変換・印刷できます。
 
-> **単体オフライン版「公文書ビューア 0.9.0」（XXE/XSLT/XSW 静的セキュリティ監査・PDF 署名・e-Gov ZIP 署名・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・`印刷 / PDF` & `PDFを保存`・ZIP 内リンク遷移・表示ズーム／XSLT フォント補正・16 MiB XML 対応）**
+> **単体オフライン版「公文書ビューア 0.10.0」（デジタル庁デザインシステム DADS v2・XXE/XSLT/XSW 静的セキュリティ監査・PDF 署名・e-Gov ZIP 署名・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・`印刷 / PDF` & `PDFを保存`・ZIP 内リンク遷移・表示ズーム／XSLT フォント補正・16 MiB XML 対応）**
 > - [単体オフラインビューアを開く (`static/viewer.html`)](static/viewer.html)（ファイルを保存すれば完全オフラインのローカル HTML としても利用できます）
 
 ## 主な機能

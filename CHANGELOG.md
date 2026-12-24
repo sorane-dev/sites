@@ -4,6 +4,13 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-24
+
+### Changed
+
+- **`soraneMark` v0.12.0 / `sorane-xml` v0.10.0 / `sorane-gov-xml` v0.10.0 追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `d02733c59d31c6c24fb98df25bfabf4badce6061`（`v0.12.0`）へ更新し、CDDL の `=` ルール定義認識修正（#117）、気象庁 XML 汎用警報の `Areas/Area` 地域名抽出修正（#118）、デフォルト名前空間を継承する `<Signature>` 検出修正（#119）、DEM / CityGML / FGD / LandXML / Marp 拡張（#120）を取り込み。
+- **同梱 `@sorane/gov-xml` Wasm および単体オフライン `viewer.html` を v0.10.0 へ更新** — `packages/core/assets/gov-xml-viewer/wasm/` と `website/static/viewer.html` を `v0.12.0` 公式リリース成果物（デジタル庁デザインシステム DADS v2 スタイル・インライン SVG ファビコン適用、`SHA256SUMS.txt` 照合済み）へ差し替え。
+
 ## [0.11.0] - 2026-12-24
 
 ### Added
