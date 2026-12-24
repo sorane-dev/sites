@@ -19,7 +19,7 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-gov-xml` (v0.7.0). */
+/** Built-in fence languages recognized by `sorane-gov-xml` (v0.8.2). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",
@@ -64,6 +64,24 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "kml",
   "kml-xml",
   "gpx-xml",
+  "cyclonedx-xml",
+  "spdx-xml",
+  "jvn-xml",
+  "scap-xml",
+  "oval-xml",
+  "xccdf-xml",
+  "jats-xml",
+  "epub-opf",
+  "tei-xml",
+  "ifc-xml",
+  "ifcxml",
+  "dcat-xml",
+  "saml-xml",
+  "xacml-xml",
+  "ooxml-xml",
+  "odf-xml",
+  "rss-xml",
+  "atom-xml",
 ];
 
 const BUILTIN_LANGUAGE_SET = new Set<string>(GOV_XML_FENCE_LANGUAGES);

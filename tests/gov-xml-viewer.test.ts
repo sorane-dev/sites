@@ -337,6 +337,24 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(kmlDoc.format_id, "kml-gpx");
     assert.match(kmlDoc.preview_svg ?? "", /<svg\b/);
 
+    const SAMPLE_CYCLONEDX = `<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.6" serialNumber="urn:uuid:11111111-1111-1111-1111-111111111111" version="1">
+  <metadata>
+    <component type="application">
+      <name>sorane-sites</name>
+      <version>0.10.1</version>
+    </component>
+  </metadata>
+  <components>
+    <component type="library">
+      <name>sorane-gov-xml</name>
+      <version>0.8.2</version>
+    </component>
+  </components>
+</bom>`;
+    const cdxDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_CYCLONEDX, wasmOpts));
+    assert.equal(cdxDoc.format_id, "security-advisory-xml");
+
     const formats = JSON.parse(
       await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
     );
@@ -351,6 +369,13 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       "gsi-gml",
       "plateau-citygml",
       "kml-gpx",
+      "security-advisory-xml",
+      "academic-publication-xml",
+      "bim-ifc-xml",
+      "data-catalog-xml",
+      "auth-policy-xml",
+      "office-xml",
+      "web-feed-xml",
     ]) {
       assert.equal(
         formats.some((f: { id?: string }) => f.id === expectedId),
