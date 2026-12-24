@@ -39,6 +39,12 @@ const STRINGS = {
     sigMismatch: (n) => `XML署名 ${n}件（署名またはタイムスタンプ不一致を検出）`,
     sigReportTitle: "オフライン XMLDSig 署名・RFC 3161 タイムスタンプ検証",
     sigReportNote: "暗号学的ダイジェスト・署名値・タイムスタンプインプリントの整合性のみ検証しています（信頼アンカー未指定のため signer_trust: not_evaluated）。",
+    auditClean: "セキュリティ監査: 問題なし",
+    auditFindings: (n) => `セキュリティ監査: ${n}件のリスクを検出`,
+    auditBlocked: "厳格パーサによりブロック",
+    auditReportTitle: "オフライン XML 静的セキュリティ監査（XXE / XInclude / XSLT / ZIP / XSW）",
+    auditReportNote: "ファイル内の DOCTYPE/外部エンティティ・XInclude・XSLT 危険関数・エンコーディング・ZIP 異常・XML 署名ラッピング（XSW）をローカルで静的検査しました。",
+    auditEncoding: (enc) => `検出エンコーディング: ${enc}`,
     tabStructured: "構造化ビュー",
     tabForm: "様式プレビュー (XSLT)",
     tabSvg: "サマリー / 地図 SVG",
@@ -103,6 +109,12 @@ const STRINGS = {
     sigMismatch: (n) => `${n} XML signature(s) (signature or timestamp mismatch detected)`,
     sigReportTitle: "Offline XMLDSig & RFC 3161 timestamp verification",
     sigReportNote: "Verifies cryptographic digest, signature value, and RFC 3161 timestamp imprint integrity locally without evaluating CA trust chains (signer_trust: not_evaluated).",
+    auditClean: "Security audit: clean",
+    auditFindings: (n) => `Security audit: ${n} finding(s)`,
+    auditBlocked: "Blocked by strict parser",
+    auditReportTitle: "Offline XML static security audit (XXE / XInclude / XSLT / ZIP / XSW)",
+    auditReportNote: "Statically scans the input locally for DOCTYPE/external entities, XInclude, dangerous XSLT calls, encoding tricks, ZIP anomalies, and XML Signature Wrapping (XSW).",
+    auditEncoding: (enc) => `Detected encoding: ${enc}`,
     tabStructured: "Structured",
     tabForm: "Form (XSLT)",
     tabSvg: "Summary / Map SVG",
@@ -833,14 +845,163 @@ async function mountViewer(root) {
     };
   }
 
+  function summarizeSecurityAudit(audit) {
+    if (!audit || typeof audit !== "object") return null;
+    const findings = Array.isArray(audit.findings) ? audit.findings : [];
+    if (audit.safe !== false && findings.length === 0) {
+      return {
+        badgeClass: "gxv-audit-clean",
+        badgeText: t.auditClean,
+        findings,
+        blocked: Boolean(audit.blocked_by_strict_parser),
+      };
+    }
+    const hasSevere = findings.some(
+      (f) => f?.severity === "critical" || f?.severity === "high",
+    );
+    return {
+      badgeClass: hasSevere || audit.blocked_by_strict_parser ? "gxv-audit-danger" : "gxv-audit-warn",
+      badgeText: t.auditFindings(findings.length),
+      findings,
+      blocked: Boolean(audit.blocked_by_strict_parser),
+    };
+  }
+
+  function buildSecurityAuditReport(audit) {
+    const info = summarizeSecurityAudit(audit);
+    if (!info || info.findings.length === 0) return null;
+
+    const report = document.createElement("div");
+    report.className = "gxv-audit-report";
+    report.dataset.gxvAuditReport = "true";
+    if (info.blocked) {
+      report.dataset.gxvAuditBlocked = "true";
+    }
+
+    const headRow = document.createElement("div");
+    headRow.className = "gxv-audit-report-head";
+    const heading = document.createElement("strong");
+    heading.textContent = t.auditReportTitle;
+    headRow.appendChild(heading);
+
+    if (info.blocked) {
+      const blockedBadge = document.createElement("span");
+      blockedBadge.className = "gxv-audit-badge gxv-audit-danger";
+      blockedBadge.textContent = t.auditBlocked;
+      headRow.appendChild(blockedBadge);
+    }
+
+    const list = document.createElement("ul");
+    list.className = "gxv-audit-report-list";
+    for (const f of info.findings) {
+      const li = document.createElement("li");
+      li.className = "gxv-audit-finding";
+
+      const sev = String(f?.severity || "medium").toLowerCase();
+      const sevBadge = document.createElement("span");
+      sevBadge.className = `gxv-audit-sev gxv-audit-sev-${sev.replace(/[^a-z0-9_-]/g, "")}`;
+      sevBadge.textContent = sev.toUpperCase();
+
+      const codeEl = document.createElement("code");
+      codeEl.className = "gxv-audit-code";
+      codeEl.textContent = String(f?.code || "finding");
+
+      const msgEl = document.createElement("span");
+      const loc = f?.location ? ` (${f.location})` : "";
+      msgEl.textContent = ` ${String(f?.message || "")}${loc}`;
+
+      li.append(sevBadge, " ", codeEl, msgEl);
+
+      if (f?.snippet) {
+        const snippetEl = document.createElement("pre");
+        snippetEl.className = "gxv-audit-snippet";
+        snippetEl.textContent = String(f.snippet).slice(0, 240);
+        li.appendChild(snippetEl);
+      }
+      list.appendChild(li);
+    }
+
+    const note = document.createElement("p");
+    note.className = "gxv-sig-report-note";
+    const enc = audit.detected_encoding ? ` (${t.auditEncoding(audit.detected_encoding)})` : "";
+    note.textContent = `${t.auditReportNote}${enc}`;
+
+    report.append(headRow, list, note);
+    return report;
+  }
+
+  function renderBlockedAuditWorkspace(name, bytes, securityAudit, errorMessage) {
+    state.current = null;
+    workspaceEl.hidden = false;
+    workspaceEl.textContent = "";
+
+    const summary = document.createElement("div");
+    summary.className = "gxv-summary";
+
+    const meta = document.createElement("div");
+    meta.className = "gxv-summary-meta";
+    const auditInfo = summarizeSecurityAudit(securityAudit);
+    if (auditInfo) {
+      const auditBadge = document.createElement("span");
+      auditBadge.className = `gxv-audit-badge ${auditInfo.badgeClass}`;
+      auditBadge.dataset.gxvAuditBadge = "true";
+      auditBadge.textContent = auditInfo.badgeText;
+      meta.appendChild(auditBadge);
+    }
+    const fileLabel = document.createElement("span");
+    fileLabel.className = "gxv-summary-file";
+    fileLabel.textContent = `${name} (${formatBytes(bytes.byteLength)})`;
+    const titleEl = document.createElement("h2");
+    titleEl.className = "gxv-summary-title";
+    titleEl.textContent = name;
+    meta.append(fileLabel, titleEl);
+
+    const actions = document.createElement("div");
+    actions.className = "gxv-summary-actions";
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "gxv-btn gxv-btn-sm";
+    clearBtn.textContent = t.btnClear;
+    clearBtn.addEventListener("click", () => {
+      state.current = null;
+      renderWorkspace();
+      setStatus(t.readyWasm);
+    });
+    actions.appendChild(clearBtn);
+    summary.append(meta, actions);
+    workspaceEl.appendChild(summary);
+
+    const reportEl = buildSecurityAuditReport(securityAudit);
+    if (reportEl) {
+      workspaceEl.appendChild(reportEl);
+    }
+
+    const errPanel = document.createElement("div");
+    errPanel.className = "gxv-panel";
+    const errText = document.createElement("p");
+    errText.className = "gxv-audit";
+    errText.textContent = `${t.errorPrefix}${errorMessage}`;
+    errPanel.appendChild(errText);
+    workspaceEl.appendChild(errPanel);
+  }
+
   // --- Core inspection & rendering ---
   async function inspectPayload({ name, bytes, xslBytes, xslName }) {
     setStatus(t.parsing);
+    let securityAudit = null;
     try {
       const api = await ensureApi();
       const views = activeViews();
       const hasViews = views.length > 0;
       const zip = isZipBytes(bytes, name);
+
+      if (typeof api.auditXmlSecurityJson === "function") {
+        try {
+          securityAudit = JSON.parse(await api.auditXmlSecurityJson(bytes));
+        } catch {
+          securityAudit = null;
+        }
+      }
 
       const [jsonText, html, markdown, svg] = await Promise.all([
         hasViews ? api.inspectXmlWithViewsJson(bytes, views) : api.inspectXmlJson(bytes),
@@ -918,6 +1079,7 @@ async function mountViewer(root) {
         formDocs,
         matchInfo,
         sigVerifications,
+        securityAudit,
       };
       state.selectedFormIndex = 0;
 
@@ -927,7 +1089,11 @@ async function mountViewer(root) {
       setStatus(matchMsg ? `${summaryLine} — ${matchMsg}` : summaryLine);
       renderWorkspace();
     } catch (err) {
-      setStatus(`${t.errorPrefix}${err instanceof Error ? err.message : String(err)}`, true);
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatus(`${t.errorPrefix}${msg}`, true);
+      if (securityAudit && Array.isArray(securityAudit.findings) && securityAudit.findings.length > 0) {
+        renderBlockedAuditWorkspace(name, bytes, securityAudit, msg);
+      }
     }
   }
 
@@ -981,13 +1147,22 @@ async function mountViewer(root) {
     const sigBadge = document.createElement("span");
     sigBadge.className = `sorane-gov-sig ${sigInfo.badgeClass}`;
     sigBadge.textContent = sigInfo.badgeText;
+    const auditInfo = summarizeSecurityAudit(cur.securityAudit);
     const fileLabel = document.createElement("span");
     fileLabel.className = "gxv-summary-file";
     fileLabel.textContent = `${cur.name} (${formatBytes(cur.bytes.byteLength)})`;
     const titleEl = document.createElement("h2");
     titleEl.className = "gxv-summary-title";
     titleEl.textContent = cur.doc.title || cur.name;
-    meta.append(kindBadge, sigBadge, fileLabel, titleEl);
+    meta.append(kindBadge, sigBadge);
+    if (auditInfo) {
+      const auditBadge = document.createElement("span");
+      auditBadge.className = `gxv-audit-badge ${auditInfo.badgeClass}`;
+      auditBadge.dataset.gxvAuditBadge = "true";
+      auditBadge.textContent = auditInfo.badgeText;
+      meta.appendChild(auditBadge);
+    }
+    meta.append(fileLabel, titleEl);
 
     const actions = document.createElement("div");
     actions.className = "gxv-summary-actions";
@@ -1062,6 +1237,11 @@ async function mountViewer(root) {
     actions.append(printBtn, printableBtn, copyBtn, dlBtn, clearBtn);
     summary.append(meta, actions);
     workspaceEl.appendChild(summary);
+
+    const auditReportEl = buildSecurityAuditReport(cur.securityAudit);
+    if (auditReportEl) {
+      workspaceEl.appendChild(auditReportEl);
+    }
 
     if (Array.isArray(cur.sigVerifications) && cur.sigVerifications.length > 0) {
       const sigReport = document.createElement("div");
