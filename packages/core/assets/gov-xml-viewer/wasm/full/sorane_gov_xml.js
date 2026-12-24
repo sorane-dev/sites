@@ -1,6 +1,39 @@
 /* @ts-self-types="./sorane_gov_xml.d.ts" */
 
 /**
+ * Statically audit raw XML, XSL, SVG, or ZIP bytes for XXE, XInclude, XSLT,
+ * encoding, ZIP, and XML Signature Wrapping (XSW) security risks.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
+export function audit_xml_security_json(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.audit_xml_security_json(retptr, ptr0, len0);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr2 = r0;
+        var len2 = r1;
+        if (r3) {
+            ptr2 = 0; len2 = 0;
+            throw takeObject(r2);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Inspect raw XML or ZIP bytes and return rendered HTML summary markup.
  * @param {Uint8Array} bytes
  * @returns {string}
@@ -302,8 +335,7 @@ export function inspect_xml_with_views_printable_html(bytes, views_json) {
 }
 
 /**
- * List registered format handlers (optionally including custom JSON view definitions)
- * as a JSON array matching `sorane-gov-xml list-formats --json`.
+ * List registered format handlers as a JSON array matching `sorane-gov-xml list-formats --json`.
  * @param {string | null} [views_json]
  * @returns {string}
  */
@@ -335,8 +367,7 @@ export function list_formats_json(views_json) {
 }
 
 /**
- * Match raw XML bytes against one or more declarative JSON view definitions (object or array),
- * returning a discriminated JSON object with `status` set to `"none"`, `"unique"`, or `"multiple"`.
+ * Match raw XML bytes against one or more declarative JSON view definitions.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -403,8 +434,7 @@ export function render_package_json(bytes) {
 }
 
 /**
- * Transform and sanitize an official document ZIP package using custom JSON view definitions
- * and return a JSON summary object.
+ * Transform and sanitize an official document ZIP package using custom JSON view definitions.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -474,8 +504,7 @@ export function render_xml_with_xsl_json(xml_bytes, xsl_bytes) {
 }
 
 /**
- * Transform a single XML document using an explicit XSL stylesheet and custom JSON view
- * definitions, returning a JSON summary.
+ * Transform a single XML document using an explicit XSL stylesheet and custom JSON view definitions.
  * @param {Uint8Array} xml_bytes
  * @param {Uint8Array} xsl_bytes
  * @param {string} views_json
@@ -513,8 +542,7 @@ export function render_xml_with_xsl_with_views_json(xml_bytes, xsl_bytes, views_
 }
 
 /**
- * Validate one or more declarative JSON view definitions (object or array) and return
- * a JSON summary `{ "valid": true, "count": N, "ids": [...] }`.
+ * Validate one or more declarative JSON view definitions and return a JSON summary.
  * @param {string} views_json
  * @returns {string}
  */

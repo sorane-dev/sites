@@ -348,12 +348,30 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   <components>
     <component type="library">
       <name>sorane-gov-xml</name>
-      <version>0.8.2</version>
+      <version>0.9.0</version>
     </component>
   </components>
 </bom>`;
     const cdxDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_CYCLONEDX, wasmOpts));
     assert.equal(cdxDoc.format_id, "security-advisory-xml");
+
+    const cleanAudit = JSON.parse(await wasmApi.auditXmlSecurityJson(SAMPLE_CYCLONEDX, wasmOpts));
+    assert.equal(cleanAudit.safe, true);
+    assert.equal(cleanAudit.blocked_by_strict_parser, false);
+    assert.deepEqual(cleanAudit.findings, []);
+
+    const xxeAudit = JSON.parse(
+      await wasmApi.auditXmlSecurityJson(
+        '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><foo>&xxe;</foo>',
+        wasmOpts,
+      ),
+    );
+    assert.equal(xxeAudit.safe, false);
+    assert.equal(xxeAudit.blocked_by_strict_parser, true);
+    assert.equal(
+      xxeAudit.findings.some((f: { code?: string }) => f.code === "external_entity_declaration"),
+      true,
+    );
 
     const formats = JSON.parse(
       await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
