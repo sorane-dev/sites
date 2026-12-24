@@ -15,15 +15,17 @@ excludeFromList: true
 
 ```bash
 npm install @sorane/cli
-npx sorane validate --cwd .
+npx sorane validate --cwd . --json
 npx sorane build --cwd . --clean
 ```
 
-検索を使う場合は `npm install @sorane/search` を追加します。ヘッダー検索用のローカル DB は `sorane index --force` で作成します。`content/search.md`（`view: search`）を置くと、`sorane build` が現在のコンテンツから検索ページ用データも生成します。サイト規模の既定値は `sorane.yaml` の `preset:`（`blog` / `okf-site` / `gov`）で選べます — [設定](configuration.html#プリセット)。
+ローカルで下書きを含めて確認する場合は `npx sorane preview --cwd . --watch` を使います。
+
+検索を使う場合は `npm install @sorane/search` を追加します。ヘッダー検索用のローカル DB は `sorane index --force` で作成します。`content/search.md`（`view: search`）を置くと、`sorane build` が現在のコンテンツから検索ページ用データも生成します。サイト規模の既定値は `sorane.yaml` の `preset:`（`blog` / `okf-site` / `gov`）で選べます — [設定（プリセット）](configuration.html#プリセット)。
 
 ## サイトを作る
 
-**おすすめ:** [`template/site/`](https://github.com/masanork/sorane/tree/main/template/site) をコピーするか GitHub テンプレートとして使います。`AGENTS.md` 付きで AI アシスタントとすぐ始められます。
+**おすすめ:** [`template/site/`](https://github.com/sorane-dev/sites/tree/main/template/site) をコピーするか GitHub テンプレートとして使います。`AGENTS.md` 付きで AI アシスタントとすぐ始められます。
 
 1. `template/site/` を新しいリポジトリに置く
 2. 記事を `content/` に追加
@@ -37,8 +39,9 @@ npx sorane build --cwd . --clean
 monorepo 全体を扱う場合はリポジトリを clone します。
 
 ```bash
-git clone https://github.com/masanork/sorane.git
-cd sorane
+git clone https://github.com/sorane-dev/sites.git
+cd sites
 npm ci
+npm test
 npm run build -- --cwd examples/minimal --clean
 ```

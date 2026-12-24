@@ -5,13 +5,13 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-空音プロジェクトのソースコードと、このサイト（[ssg.sorane.dev](https://ssg.sorane.dev)）に掲載するドキュメントは、いずれも **MIT License** です。コードと同じ条件で利用・改変・再配布できます。
+空音プロジェクトのソースコードと、このサイト（[sorane.dev](https://sorane.dev)）に掲載するドキュメントは、いずれも **MIT License** です。コードと同じ条件で利用・改変・再配布できます。
 
 サイト全体の宣言は `sorane.yaml` の `site.license` / `site.license_page` / `site.copyright` で機械可読に出力されます（全ページフッター、JSON-LD、`llms.txt`）。設定の詳細は [設定（YAML）](configuration.html#サイト全体のライセンス) を参照してください。
 
 ## ソフトウェア
 
-npm パッケージ（`@sorane/cli` など）および [GitHub リポジトリ](https://github.com/masanork/sorane) のソースは、リポジトリ直下の [`LICENSE`](https://github.com/masanork/sorane/blob/main/LICENSE) に従います。
+npm パッケージ（`@sorane/cli` など）および [GitHub リポジトリ](https://github.com/sorane-dev/sites) のソースは、リポジトリ直下の [`LICENSE`](https://github.com/sorane-dev/sites/blob/main/LICENSE) に従います。
 
 Copyright (c) 2023–2026 Masanori Kusunoki
 

@@ -9,7 +9,7 @@ excludeFromList: true
 
 ## テンプレート
 
-[`template/site/`](https://github.com/masanork/sorane/tree/main/template/site) をコピーするか GitHub テンプレートとして使います。
+[`template/site/`](https://github.com/sorane-dev/sites/tree/main/template/site) をコピーするか GitHub テンプレートとして使います。
 
 ```
 template/site/

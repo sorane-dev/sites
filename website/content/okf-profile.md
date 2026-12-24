@@ -122,7 +122,7 @@ distributions:
 本文（データの説明・更新履歴など）
 ```
 
-実例: [examples/open-data/](https://github.com/masanork/sorane/tree/main/examples/open-data)（[README](https://github.com/masanork/sorane/blob/main/examples/open-data/README.md) に全ページ一覧と `index` / `search` の手順）
+実例: [examples/open-data/](https://github.com/sorane-dev/sites/tree/main/examples/open-data)（[README](https://github.com/sorane-dev/sites/blob/main/examples/open-data/README.md) に全ページ一覧と `index` / `search` の手順）
 
 ## 用語集・FAQ の例
 
@@ -184,14 +184,19 @@ profile: sorane-okf/0.3
 |------|------|
 | `*.html` | 人間向けページ |
 | `*.md` | OKF ネイティブ代替ソース |
+| `*.ai.md` | AI 向け最適化 Markdown（`build.outputs.ai_markdown: true`） |
 | `catalog.jsonld` | schema.org カタログ（`dataset[]` と `hasPart[]` を分離） |
-| `catalog-dcat.jsonld` | DCAT-AP JSON-LD（`type: dataset` のみ、opt-in） |
+| `catalog-dcat.jsonld` / `catalog-dcat.ttl` | DCAT-AP 3.0.1 JSON-LD / W3C Turtle 1.1（`type: dataset`、opt-in） |
+| `datapackage.json` / `csvw/*-metadata.json` | Frictionless Data Package v2 / W3C CSVW（opt-in） |
+| `policy.odrl.jsonld` / `.well-known/tdmrep.json` | W3C ODRL 2.2 / TDMRep 利用ポリシー（`site.usage_policy`） |
 | （運用） | [Open Data Portal 連携](open-data-harvesting.html) — CKAN / data.europa.eu |
 | `llms.txt` | LLM 向けサイトガイド |
 | `okf/bundle.tar.gz` | `{type}/{slug}.md` のバンドル |
-| `okf/site.okfc` | OKFC サイト全体（SQLite + FTS5）。ベクトルは任意・未実装 |
+| `okf/glossary.tar.gz` | 単一用語ページのバンドル（`build.outputs.glossary_bundle: true`） |
+| `okf/site.okfc` | OKFC サイト全体（SQLite + FTS5） |
 | `okf/units/*.okfc` | コンテンツまとまり単位の OKFC（`build.okfc.auto_directories` / `units`） |
 | `okf/registry.json` | 複数 OKFC の索引（OKFC §7 風）。`search: "fts"` |
+| `data/faq.json` / `data/faq.csv` | 公開 FAQ データセット（`build.outputs.faq_data: true`） |
 
 ## JSON Schema
 
@@ -201,4 +206,4 @@ profile: sorane-okf/0.3
 | `sorane-okf/0.2` | [sorane-okf-0.2.schema.json](profile/sorane-okf-0.2.schema.json) |
 | `sorane-okf/0.3` | [sorane-okf-0.3.schema.json](profile/sorane-okf-0.3.schema.json) |
 
-`$id` は本番 URL `ssg.sorane.dev` を指します。
+`$id` は歴史的互換性のため `ssg.sorane.dev` を指します。

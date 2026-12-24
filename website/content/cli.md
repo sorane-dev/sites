@@ -11,9 +11,10 @@ excludeFromList: true
 
 | コマンド / 設定 | 追加パッケージ |
 |-----------------|----------------|
-| `index` / `search` | `@sorane/search` |
+| `index` / `search`（`index.db` 経路） | `@sorane/search` |
 | `fonts.enabled: true` | `@sorane/font` |
-| `build.diagrams.enabled: true`（client） | `mermaid` |
+| `build.diagrams.enabled: true`（Mermaid client） | `mermaid` |
+| `okfc pack` / `search`（`site.okfc` 経路） | `better-sqlite3` |
 
 未インストール時は `npm install <pkg>` を表示します（yarn / pnpm は lockfile から自動判定）。対話端末ではインストール確認が出ます。`index` / `search` では `--yes`（または `-y`）で確認なしインストールできます。
 
@@ -26,12 +27,12 @@ npm install @sorane/cli @sorane/search   # 検索まで使うサイト
 静的サイトを生成します。
 
 ```bash
-npx @sorane/cli build [--cwd <dir>] [--clean] [--drafts] [--preview]
+npx @sorane/cli build [--cwd <dir>] [--clean] [--skip-c2pa] [--drafts] [--preview]
 npx @sorane/cli watch [--cwd <dir>] [--clean] [--drafts] [--preview]
 npx @sorane/cli preview [--cwd <dir>] [--port 4321] [--watch]
 ```
 
-`--clean` は出力ディレクトリを削除してから再生成します。変更を監視して再ビルドするときは `sorane watch` を使います（2回目以降は自動で `--clean`）。
+`build` は新しい出力ツリーを生成してから `build.out_dir` を差し替えます（`--clean` も既存スクリプト互換で受理します）。変更を監視して再ビルドするときは `sorane watch` を使います。
 
 ### ローカルプレビュー
 
@@ -39,25 +40,27 @@ npx @sorane/cli preview [--cwd <dir>] [--port 4321] [--watch]
 npx @sorane/cli preview --cwd . --watch
 ```
 
-`dist/` をビルドして `http://127.0.0.1:4321/` で配信します。`--watch` で保存のたびに再ビルドします。プレビューでは `draft: true` の記事も含め、全ページに「ローカルプレビュー」バナーを付けます。本番の `build`（CI デプロイ）では `draft: true` は **出力されません**。
+`.sorane/preview` にビルドして `http://127.0.0.1:4321/` で配信します。`--watch` で保存のたびに再ビルドします。プレビューおよび `--drafts` / `--preview` 指定時は `draft: true` の記事も含め、全ページに「ローカルプレビュー」バナーを付け、Google Analytics や WebMCP 登録を抑止します。本番の `build`（CI デプロイ）では `draft: true` は **出力されません**。
 
-`--skip-c2pa` は `build.c2pa.enabled` 時でも静的画像への C2PA 署名を省略します（CI スナップショット向け）。
+`--skip-c2pa` は `build.c2pa.enabled` 時でも静的画像への C2PA 署名を省略します（再現可能な CI スナップショット向け）。
 
 ビルド完了時に `built N page(s) in X.Xs` と所要時間を表示します。
 
 ## sorane validate
 
-frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）を検証します。
+frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）、品質ゲート、任意の `soraneMark` lint、`sorane-gov-xml` ビュー定義、`site.send` 署名ディスクリプタを検証します。
 
 ```bash
-npx @sorane/cli validate [--cwd <dir>] [--json]
+npx @sorane/cli validate [--cwd <dir>] [--json] \
+  [--mark-lint] [--mark-lint-profile <gov-accessible|agent-skill|madr|standards>]
 ```
 
-`--json` は AI エージェント向けの構造化レポート（`schema_version: 1`）を stdout に出力します。`ok: false` のとき exit code は非ゼロです。
+- `--json` は AI エージェント向けの構造化レポート（`schema_version: 1`）を stdout に出力します。`ok: false` のとき exit code は非ゼロです。
+- `--mark-lint`（または `sorane.yaml` の `build.quality.mark_lint`）は `sorane-render --lint-json` を実行し、`--mark-lint-profile` でプロファイル（`gov-accessible` / `agent-skill` / `madr` / `standards`）を選択できます。
 
 | `findings[].severity` | 意味 |
 |-----------------------|------|
-| `error` | 修正必須（OKF / frontmatter） |
+| `error` | 修正必須（OKF / frontmatter / 設定セキュリティ・`site.send` 等） |
 | `warning` | 推奨修正（下表の `category`） |
 
 | `findings[].category` | 内容 |
@@ -66,18 +69,18 @@ npx @sorane/cli validate [--cwd <dir>] [--json]
 | `diagram` | 図表フェンスの alt 欠落 |
 | `heading` | 見出し階層の飛び・本文 h1 |
 | `image` | 本文画像の alt 欠落 |
-| `link` | 非説明的リンクテキスト |
+| `link` | 非説明的リンクテキスト・危険なリンクスキーム |
 | `table` | GFM 表のヘッダー不備 |
 | `date` | `timestamp` / `updated` の形式・順序 |
 | `revision` | `revisions` 配列の形式・日付・要約・並び |
 | `faq` | `type: faq` の `##` 質問見出し・回答の構造 |
 | `glossary` | `type: glossary` / `glossary-term` の構造・推奨 frontmatter |
 | `reference` | `type: reference` の `description` / `resource` 推奨・GFM 表 |
-| `dataset` | `type: dataset` のライセンス・distribution URL など |
+| `dataset` | `type: dataset` のライセンス・distribution URL・CSV スキーマ整合性 |
 | `i18n` | `translation_key` と `site.i18n` ロケールの整合性 |
 | `lang` | 本文の言語混在・`lang` 属性の形式 |
 
-`build.quality` で `image` / `link` / `table` / `date` / `lang_mixing` の warning を個別に無効化できます。`heading: error` で見出し階層を error に昇格できます（[設定](configuration.html#品質ゲートvalidate)）。
+`build.quality` で `image_alt` / `link_text` / `table_headers` / `dates` / `lang_mixing` の warning を個別に無効化できます。`heading: error` で見出し階層を error に昇格できます（[設定（品質ゲート）](configuration.html#品質ゲートvalidate)）。
 
 `template/site/AGENTS.md` と `.grok/skills/sorane-content/SKILL.md` がこの JSON 契約を前提にしています。
 
@@ -117,11 +120,62 @@ npx @sorane/cli search <query> [--cwd <dir>] \
 
 | フラグ | 意味 |
 |--------|------|
-| （既定） | `{out_dir}/okf/site.okfc` があれば OKFC FTS、なければ作業用 index.db |
+| （既定） | `{out_dir}/okf/site.okfc` があれば OKFC FTS、なければ作業用 `index.db` |
 | `--okfc <path>` | 指定した配布用 OKFC パックを検索 |
-| `--prefer-index` | 作業用 index.db を優先 |
-| `--index <path>` | 作業用 index.db のパスを指定 |
+| `--prefer-index` | 作業用 `index.db` を優先 |
+| `--index <path>` | 作業用 `index.db` のパスを指定 |
 
-役割は、`sorane index` が作業中のローカル DB を更新し、`sorane okfc pack` または `sorane build` が共有・配布用パックを生成します。OKFC 経路は `better-sqlite3`（`@sorane/okf` の optional）で FTS 検索し、index.db 経路は `@sorane/search` を使います。
+役割は、`sorane index` が作業中のローカル DB を更新し、`sorane okfc pack` または `sorane build` が共有・配布用パックを生成します。OKFC 経路は `better-sqlite3`（`@sorane/okf` の optional）で FTS 検索し、`index.db` 経路は `@sorane/search` を使います。
 
 サイトの検索ページでは、一度索引を読み込めば **Service Worker によりオフライン FTS** が使えます。`outputs.okfc` が有効なときは **site.okfc のダウンロード**リンクも出ます（CLI と同じ知識パック）。
+
+## sorane okfc pack
+
+公開コンテンツから配布用の **OKF Container Format**（`.okfc`、SQLite + FTS5）と `okf/registry.json` を単独で生成します。
+
+```bash
+npx @sorane/cli okfc pack [--cwd <dir>] [--unit <id>] [--out <path>] [--drafts]
+```
+
+- `--unit <id>` で特定ユニット（`site` または `build.okfc.units` の ID）だけを出力できます。
+- `--out <path>` は単一ユニット出力時のファイル先を上書きします。
+- 生成パックの検索には `sorane search <query> --okfc <file.okfc>` を使います。
+
+## sorane export
+
+サイトの Markdown コンテンツまたはビルド済み HTML を DOCX / PDF として書き出します。
+
+```bash
+npx @sorane/cli export --format <docx|pdf> --cwd <dir> --out <file|dir> \
+  [--file <rel.md>] [--html <rel.html>] \
+  [--engine <auto|typeset|vivliostyle>] \
+  [--pdf-standard <default|pdf-a2b|pdf-ua1|pdf-a2b-ua1>]
+```
+
+- `--format docx`: Markdown ページを Word（`.docx`）へ変換します。
+- `--format pdf`: PDF へ変換します。`--engine typeset`（または `auto` で `sorane-typeset` / `SORANE_TYPESET_BIN` が利用可能な場合）はブラウザ不要の Pure Rust 組版エンジンを使用し、`--pdf-standard` で `pdf-a2b` / `pdf-ua1` / `pdf-a2b-ua1` を指定できます。`--engine vivliostyle` は Vivliostyle CLI を使用します。
+- `--file <rel.md>` で単一原稿、`--html <rel.html>`（PDF のみ）でビルド済み HTML を対象にできます。
+
+## sorane import
+
+既存ブログのエクスポートファイルから OKF 準拠の Markdown 原稿を取り込みます。
+
+```bash
+npx @sorane/cli import --input <file> --cwd <dir> \
+  [--format auto|mt|hatena-diary|wordpress] \
+  [--out content/article] [--encoding auto] \
+  [--dry-run] [--include-drafts] [--fetch-images] \
+  [--glyph-map <tsv>] [--no-normalize-html] [--strict-html]
+```
+
+- Movable Type（`mt`）、はてなダイアリー Atom（`hatena-diary`）、WordPress WXR（`wordpress`）に対応し、既定の `auto` で自動判定します。
+- `--fetch-images` を付けると本文中の外部画像を SSRF ガード付きで `static/` へ取り込み、Markdown 参照を書き換えます。
+
+## sorane office-render
+
+Office 文書（`.docx` / `.xlsx` / `.pptx`）を PDF や画像へ変換する補助コマンドです。
+
+```bash
+npx @sorane/cli office-render <file.docx|xlsx|pptx> \
+  [--format pdf|png|pdf-image] [--out <dir>] [--width <px>] [--slides <range>]
+```

@@ -64,23 +64,46 @@ site:
 
 設定と運用の詳細は [問い合わせ受付の手順](https://github.com/sorane-dev/sites/blob/main/docs/native-contact.md) を参照してください。
 
+### soraneSend 組織ディスカバリ・PQC E2EE 問い合わせ・受領証検証
+
+[soraneSend](https://github.com/sorane-dev/send) と連携すると、署名済みの組織宛先情報（`/.well-known/sorane-send.json` / `/.well-known/webfinger`）の検証・配信に加え、D1 に平文を保存しないブラウザ完結型ポスト量子 E2EE（`X-Wing` + `ML-DSA-65`）問い合わせフォームとオフライン受領証検証ビューを有効化できます。
+
+```yaml
+site:
+  send:
+    descriptor: static/.well-known/sorane-send.json   # 署名済み sorane.delivery.wellknown.v1 JSON
+    webfinger: true                                    # RFC 7033 /.well-known/webfinger を出力（既定 true）
+    # acct: acct:send@example.go.jp                    # 任意
+  contact:
+    page: contact.html
+    form:
+      enabled: true
+      transport: sorane-send                           # PQC E2EE リレー送信
+      # department: privacy                            # 任意の部署 ID
+      # allow_attachments: true                        # 任意のファイル添付
+      privacy_notice: 入力内容はブラウザ内で暗号化して送信します。
+```
+
+- `sorane validate` / `sorane build` は `did:jwk` と `key_hash` の対応、部署設定、HTTPS リレー URL、COSE_Sign1 署名を検証し、`_headers` にスコープ限定の CORS / `connect-src` CSP ルールを自動出力します。
+- フロントマターに `view: send-receipt-verifier` を指定したページを作成すると、3 層 `sorane.delivery.receipt_bundle.v1` JSON バンドルおよび単体 L1/L2/L3 クレデンシャルをネットワーク通信ゼロの厳格 CSP 下で検証するオフライン受領証検証ビューを生成します（`transport: "sorane-send"` の問い合わせページから自動リンクされます）。
+
 ## プリセット
 
 サイトの規模に合わせた既定値をまとめて適用します。`sorane.yaml` の先頭に書きます。
 
 ```yaml
 preset: blog        # 軽量 SSG（preset 省略時と同じ系統）
-preset: okf-site    # 機械可読出力・図表・アーカイブ（ssg.sorane.dev / open-data 向け）
-preset: gov         # okf-site + 厳格な validate 品質ゲート
+preset: okf-site    # 機械可読出力・図表・アーカイブ（sorane.dev / open-data 向け）
+preset: gov         # okf-site + 厳格な validate 品質ゲート & セキュリティ/CSP 既定
 ```
 
-| 項目 | 省略 / `blog` | `okf-site` / `gov` |
-|------|---------------|---------------------|
-| `build.blog.archives` / `tags` | `false` | `true` |
-| `build.diagrams.enabled` | `false` | `true` |
-| `catalog.jsonld` / `llms.txt` / `okf/bundle` / 各ページ `.md` | off | on |
-| `feed.xml` / `sitemap.xml` / `robots.txt` | on | on |
-| `build.quality`（`gov` のみ） | 既定 | 画像 alt・リンク文言などを強化（`heading: error`） |
+| 項目 | 省略 / `blog` | `okf-site` | `gov` |
+|------|---------------|------------|-------|
+| `build.blog.archives` / `tags` | `false` | `true` | `true` |
+| `build.diagrams.enabled` | `false` | `true` | `true`（`mermaid.mode: build`） |
+| `catalog.jsonld` / `llms.txt` / `okf/bundle` / `okf/site.okfc` / 各ページ `.md` | off | on | on |
+| `feed.xml` / `sitemap.xml` / `robots.txt` | on | on | on |
+| `build.quality` / `build.security` | 既定 | 既定 | 品質ゲート強化（`heading: error`）・`csp_profile: strict` |
 
 既存の本番サイトで v0.4 以降に出力が減った場合は `preset: okf-site` を追加するか、下記 `build.outputs` で個別に有効化してください。
 
@@ -103,18 +126,20 @@ build:
 ```yaml
 build:
   outputs:
-    md_alternate: true    # 各 HTML と並ぶ .md 代替
-    okf_bundle: true      # okf/bundle.tar.gz
-    okfc: true            # okf/site.okfc（OKFC: SQLite + FTS）
-    catalog: true         # catalog.jsonld
+    md_alternate: true      # 各 HTML と並ぶ .md 代替
+    ai_markdown: false      # sorane-render --ai-markdown による *.ai.md（明示的に有効化）
+    okf_bundle: true        # okf/bundle.tar.gz
+    okfc: true              # okf/site.okfc（OKFC: SQLite + FTS）
+    catalog: true           # catalog.jsonld
     llms_txt: true
     feed: true
     sitemap: true
     robots: true
-    faq_data: true        # data/faq.json と data/faq.csv（明示的に有効化）
+    faq_data: false         # data/faq.json と data/faq.csv（明示的に有効化）
+    glossary_bundle: false  # okf/glossary.tar.gz（単一用語ページのバンドル、明示的に有効化）
 ```
 
-未指定のキーは lite 既定（`feed` / `sitemap` / `robots` のみ on）です。`preset: okf-site` は `faq_data` を除く上表の出力をまとめて有効にします。
+未指定のキーは lite 既定（`feed` / `sitemap` / `robots` のみ on）です。`preset: okf-site` は `ai_markdown`・`faq_data`・`glossary_bundle` を除く上表の出力をまとめて有効にします。
 
 `faq_data: true` で、公開する `type: faq` の質問と回答をCSVとJSONに出力します。URLには、原稿の質問見出しで指定した `{#id}` があれば含めます。下書き表示を有効にしたビルドやプレビューでは生成しません。
 
@@ -126,9 +151,29 @@ build:
 design_system: service-guide
 ```
 
-サイト直下の `DesignSystems/service-guide/tokens.yaml` を読み込みます。同じファイルをsoraneDocsの原稿フォルダーでも使えます。Sitesでは文字色・リンク色・背景色・フォーカス色、書体、見出しと本文の文字サイズ・行高・段落余白をCSSに反映します。単位のないサイズはDocsと同じくポイントとして解釈し、Webでは `rem` に変換します。指定したトークンが見つからない場合や値が不正な場合は、検証とビルドでエラーを返します。
+サイト直下の `DesignSystems/service-guide/tokens.yaml` を読み込みます。同じファイルをsoraneDocsの原稿フォルダーでも使えます。Sitesでは文字色・リンク色・背景色・フォーカス色、書体、見出しと本文の文字サイズ・行高・段落余白をCSSに反映します（`soraneMark` の `--sm-*` 変数へも自動マッピングします）。単位のないサイズはDocsと同じくポイントとして解釈し、Webでは `rem` に変換します。指定したトークンが見つからない場合や値が不正な場合は、検証とビルドでエラーを返します。
 
 [FAQサイトの構成例](https://github.com/sorane-dev/sites/tree/main/examples/faq-site)では、フォーム、検索、CSV・JSONとFAQ用のOKFCを同じサイトから生成します。
+
+### 共有トピック（`build.topics`）
+
+記事・個別 FAQ 回答・参照文書・用語をサイト共通の固定タグ ID で横断接続し、`topics/index.html` と `topics/<id>.html` を生成します。詳細は [共有トピックの手順](https://github.com/sorane-dev/sites/blob/main/docs/shared-topics.md) を参照してください。
+
+### インストール可能な PWA とオフラインページ（`build.pwa`）
+
+HTTPS で配信する静的サイトでマニフェストとスコープ限定 Service Worker を生成できます。
+
+```yaml
+build:
+  pwa:
+    short_name: Example
+    theme_color: "#14583f"
+    background_color: "#ffffff"
+    icon_192: static/icon-192.png
+    icon_512: static/icon-512.png
+    precache:
+      - faq.html
+```
 
 ### `build.okfc`（まとまり単位・registry）
 
@@ -206,7 +251,7 @@ site:
 - `findability.search_action` … 検索ページがあるとき `SearchAction`（`search.html?q=`）を出力
 - 記事 frontmatter（任意）: `identifier`, `subject`, `audience`, `coverage`, `updated`（サイトマップ `lastmod` に反映）
 
-詳細: [design/findability-pack.md](https://github.com/masanork/sorane/blob/main/design/findability-pack.md)
+詳細: [design/findability-pack.md](https://github.com/sorane-dev/sites/blob/main/design/findability-pack.md)
 
 ## kototoi（問い合わせフォーム）
 
@@ -242,7 +287,7 @@ site:
 - `llms.txt` に License セクションを追加します
 - `license_page` を省略したときは `license` の URI（SPDX なら解決後 URL）へリンクします
 
-ssg.sorane.dev の例: [license.html](license.html)（`site.license: MIT`）。
+sorane.dev の例: [license.html](license.html)（`site.license: MIT`）。
 
 ### ドキュメントナビ（`docs.nav`）
 
@@ -302,7 +347,7 @@ site:
 - `site.i18n` で翻訳された `dataset` は `translation_key` 単位で統合し、`dct:title` / `dct:description` を `@language` 付き多言語リテラルとして出力します
 - `sorane validate` は `# Schema` 表（または frontmatter `schema`）と `static/` 内 CSV ヘッダ列の不一致を warning として報告します
 - HTML `<head>` の `<link rel="alternate">` と `llms.txt` に DCAT / Data Package / CSVW へのリンクが追加されます
-- 実例: [examples/open-data/](https://github.com/masanork/sorane/tree/main/examples/open-data)
+- 実例: [examples/open-data/](https://github.com/sorane-dev/sites/tree/main/examples/open-data)
 
 ## Workers 公開連携（Content Negotiation / Remote MCP / Publish Webhooks）
 
@@ -385,9 +430,31 @@ build:
     dates: true
     heading: warn      # warn（既定）| error | false
     lang_mixing: true
+    # mark_lint:       # sorane-render --lint-json 連携（オプトイン）
+    #   enabled: true
+    #   profile: gov-accessible   # gov-accessible | agent-skill | madr | standards
+    #   fail_on_errors: false
+    #   verify_decisions: false
 ```
 
 `image_alt` などを `false` にすると該当チェックを省略します。
+
+## セキュリティ設定（`build.security`）
+
+HTML サニタイズ、`_headers` の CSP プロファイル、リダイレクト・リンクスキーム検査を制御します。`preset: gov` では厳格な既定値がまとめて適用されます。
+
+```yaml
+build:
+  security:
+    strict_html: true             # iframe/embed/object を除外（既定 true）
+    allow_embeds: false           # strict_html: false 時のみ有効
+    search_snippet_only: false    # true で search-index.json から本文全文を除外
+    redirect_same_origin: false   # リダイレクト先を site.base_url と同一オリジンに限定
+    allow_custom_binaries: true   # sorane.yaml での外部バイナリパス上書き許可（gov は false）
+    emit_security_headers: true   # dist/_headers に CSP 等を出力（既定 true）
+    csp_profile: standard         # standard | strict（gov は strict）
+    link_scheme_check: warn       # warn | error | false（gov は error）
+```
 
 ## 多言語（i18n）
 
@@ -412,7 +479,7 @@ site:
 - アーカイブ・タグ・ページネーションはロケール別（例: `en/archive/index.html`, `en/tag/slug.html`）
 - `validate --json` の `i18n` category で `translation_key` の欠落・不整合を warning
 
-詳細: [design/i18n.md](https://github.com/masanork/sorane/blob/main/design/i18n.md)
+詳細: [design/i18n.md](https://github.com/sorane-dev/sites/blob/main/design/i18n.md)
 
 ## 緊急バナー
 
@@ -475,6 +542,15 @@ site:
 
 `sorane build` で `dist/ops/cloudflare.json` と `llms.txt` の Access logs 節が出力されます。`logpush.exclude_paths` は `site.findability.disallow` とマージされます。
 
+### Google Analytics（GA4・任意）
+
+公開静的ページで GA4 を有効にする場合は `site.google_analytics_id` を指定します。ビルド時にタグのオリジンと初期化スクリプトのハッシュが `_headers` の CSP に自動反映され、プレビューおよび下書きビルドではタグを出力しません。
+
+```yaml
+site:
+  google_analytics_id: G-XXXXXXXXXX
+```
+
 ## 404 ページ
 
 ビルドは常に `404.html` を `out_dir` 直下に出力します。`content/404.md` で本文をカスタムできます（詳細は [デプロイ](deployment.html)）。
@@ -515,15 +591,14 @@ frontmatter で `noFontEmbedding: true` を指定したページはシステム�
 
 ## 検索
 
-標準は FTS（キーワード検索）です。モデル不要で軽量です。
+標準は SQLite FTS5 によるキーワード検索です。モデル不要で軽量です。
 
 ```yaml
 search:
   index: .sorane/index.db
-  webmcp: false  # true で実験的な search_site ツールを公開
+  webmcp: false        # true またはオブジェクトで実験的な WebMCP ツールを公開
+  ai_answer: false     # true または { max_sources: 5, query_expansion: true } でブラウザ内蔵 Web Prompt API 要約を有効化
 ```
-
-検索は SQLite FTS5 を使います。モデル不要で軽量です。
 
 ### 検索 UI（ヘッダー vs 専用ページ）
 

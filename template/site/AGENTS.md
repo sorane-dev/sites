@@ -106,16 +106,16 @@ Every page is Markdown with YAML frontmatter (`---` … `---`).
 
 | Field | Use |
 |-------|-----|
-| `timestamp` | ISO 8601 for articles (or use OKF v0.2 `generated.at`) |
-| `generated` / `verified` / `sources` / `status` / `stale_after` | OKF v0.2 trust signals (optional; see sorane.dev/okf-profile.html) |
+| `timestamp` | ISO 8601 for articles (or use OKF v0.3 `generated.at`) |
+| `generated` / `verified` / `sources` / `status` / `superseded_by` / `stale_after` | OKF v0.3 trust/lifecycle signals (optional; see sorane.dev/okf-profile.html) |
 | `tags` | `[tag1, tag2]` |
 | `description` | Short summary |
 | `excludeFromList` | `true` — hide from blog lists (still published: sitemap / search / OKF) |
 | `draft` | `true` — **not published** (no HTML, catalog, sitemap, OKF bundle, search index). Use `build --drafts` / `index --drafts` for local preview only. Distinct from OKF trust `status: draft` |
 | `redirect` | Absolute URL or site path — emit `dist/_redirects` entry; no HTML page |
 | `redirect_status` | HTTP status for `redirect` (default `301`) |
-| `view` | `search` — search UI page |
-| `digitalSourceType` | AI disclosure (`0.2` only) — see sorane.dev/ai-disclosure.html |
+| `view` | `search` (search UI), `gov-xml-viewer` (offline WASM XML/ZIP viewer), or `send-receipt-verifier` (offline PQC receipt verifier) |
+| `digitalSourceType` | AI disclosure (`0.2` / `0.3` strict validation) — see sorane.dev/ai-disclosure.html |
 | `translation_key` | Groups locale siblings when filenames differ (`site.i18n`) |
 | `lang` | Overrides page `<html lang>` (per-locale sites) |
 | `revisions` | Update history table: `[{ date, summary }]` newest-first |
@@ -136,9 +136,10 @@ When `sorane.yaml` defines `site.i18n.locales`:
 | `sorane.yaml` block | Agent edits? |
 |---------------------|--------------|
 | `site.organization` / `contact` / `findability` | Yes, when user asks for publisher/search/robots |
+| `site.usage_policy` / `site.open_data` / `site.send` | Yes, when user configures TDM/ODRL policy, DCAT-AP open data, or `soraneSend` |
 | `site.emergency` | Yes, for site-wide alerts |
 | `site.hosting.cloudflare` | Yes, when user sets up Pages + analytics (no HTML beacon) |
-| `build.quality` | Yes, to toggle validate warnings |
+| `build.quality` / `build.topics` / `build.pwa` | Yes, to toggle validate warnings, shared topics, or PWA offline output |
 
 ### Article example
 
@@ -161,9 +162,10 @@ Body in Markdown. Start headings at `##` (page title is already h1).
 | `dataset` | prose + optional `# Schema` | Requires `description`, `resource`, `license`, `publisher`, `distributions` |
 | `reference` | GFM tables, enums | `description` and `resource` recommended |
 | `glossary` | `## Term {#id}` per entry | Or `terms:` in frontmatter when body has no `##` |
+| `glossary-term` | Single term definition | One term per file (`term_id`); auto-generates `glossary/terms/index.html` |
 | `faq` | `## Question?` then answer | One question per `##` heading |
 
-Full examples: [examples/open-data/](https://github.com/masanork/sorane/tree/main/examples/open-data) in the 空音 repo.
+Full examples: [examples/open-data/](https://github.com/sorane-dev/sites/tree/main/examples/open-data) in the 空音 repo.
 
 ### Search (optional)
 

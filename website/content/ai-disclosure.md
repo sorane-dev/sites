@@ -149,6 +149,6 @@ build:
 ## プロファイル
 
 - `sorane-okf/0.1` … 開示フィールドは任意（検証は緩い）
-- `sorane-okf/0.2` … 開示フィールドの形状を厳密に検証
+- `sorane-okf/0.2` / `sorane-okf/0.3` … 開示フィールドの形状を厳密に検証
 
-スキーマ: [OKF プロファイル](okf-profile.html)（`sorane-okf/0.2`）
+スキーマ: [OKF プロファイル](okf-profile.html)（`sorane-okf/0.2` / `0.3`）

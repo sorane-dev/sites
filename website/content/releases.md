@@ -13,8 +13,8 @@ excludeFromList: true
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
 | GitHub Release タグ | **v0.11.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
-| Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sorane`（amd64 / arm64） |
-| Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1) |
+| Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
+| Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
 
@@ -134,7 +134,7 @@ npx sorane index --cwd ./my-site --force
 **公式サイト** — 空音リポジトリ内の `website/` を dogfooding:
 
 ```
-masanork/sorane
+sorane-dev/sites
 ├── packages/*
 └── website/
 ```
@@ -142,7 +142,7 @@ masanork/sorane
 **コンテンツ分離** — サイト repo から npm で空音 CLI を呼び出す:
 
 ```yaml
-- run: npx @sorane/cli@0.5.0 build --cwd . --clean
+- run: npx @sorane/cli@0.11.0 build --cwd . --clean
 ```
 
 ## サプライチェーン
@@ -151,20 +151,20 @@ masanork/sorane
 
 `v*` タグで GitHub Release に次を添付します。
 
-- npm pack tarball（`@sorane/*` ×7）
-- source tarball、`sbom.json`、`cbom.json`
+- npm pack tarball（`@sorane/*` ×5）
+- source tarball、`sbom.json`、`cbom.json`（`.sha256` / `.sha384` 付き）
 - SLSA Build-L3 provenance（`.intoto.jsonl`）
 
-検証手順はリポジトリの [`docs/release-verification.md`](https://github.com/masanork/sorane/blob/main/docs/release-verification.md) を参照してください。
+検証手順はリポジトリの [`docs/release-verification.md`](https://github.com/sorane-dev/sites/blob/main/docs/release-verification.md) を参照してください。
 
 ## ロードマップ
 
-- [x] プロダクトサイト `ssg.sorane.dev`
+- [x] プロダクトサイト `sorane.dev`（`ssg.sorane.dev`）
 - [x] `CHANGELOG.md` と SemVer タグ
 - [x] npm 配布（`@sorane/cli` ほか）
 - [x] SLSA L3 + SBOM/CBOM（タグリリース workflow）
 - [x] CI から `npm publish --provenance`
 - [x] optional dependencies の整理（v0.4.0）
-- [x] Native hybrid / Astro backend 収束（v0.5.0）
-- [x] GitHub Releases に Bunsen フォント資産（[bunsen-fonts-v1](https://github.com/masanork/sorane/releases/tag/bunsen-fonts-v1)）
-- [x] Homebrew formula + GHCR multi-architecture image workflow（次の version tag からイメージ公開）
+- [x] Native hybrid / Astro backend 収束（v0.5.0）→ CLI / Core / Workers へ一本化（v0.6.0）
+- [x] GitHub Releases に Bunsen フォント資産（[bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1)）
+- [x] Homebrew formula + GHCR マルチアーキテクチャコンテナイメージ公開（`ghcr.io/sorane-dev/sites`）

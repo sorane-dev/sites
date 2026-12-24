@@ -29,7 +29,7 @@ site:
     dcat_catalog: true
 ```
 
-例: [examples/open-data](https://github.com/masanork/sorane/tree/main/examples/open-data)
+例: [examples/open-data](https://github.com/sorane-dev/sites/tree/main/examples/open-data)
 
 ## CKAN への手動取り込み
 
@@ -76,7 +76,7 @@ site:
 **運用上の注意**
 
 - 全国ポータルは通常 **組織の DCAT-AP フィード URL** を登録します。空音サイトの `catalog-dcat.jsonld` / `catalog-dcat.ttl` を登録するか、Workers または Cloudflare Pages Functions（`@sorane/core/pages-adapter`）の Content Negotiation（`Accept: text/turtle` 等）と公開承認時 Webhook / WebSub 通知を組み合わせて連携できます。
-- SHACL 検証の完全自動保証はスコープ外です（[OKF 0.3 設計](https://github.com/masanork/sorane/blob/main/design/okf-profile-0.3-draft.md)）。
+- SHACL 検証の完全自動保証はスコープ外です（[OKF 0.3 設計](https://github.com/sorane-dev/sites/blob/main/design/okf-profile-0.3-draft.md)）。
 
 ## Workers / Pages 連携チェックリスト
 
@@ -96,5 +96,5 @@ site:
 ## 関連ドキュメント
 
 - [OKF プロファイル](okf-profile.html) — `type: dataset` とビルド出力
-- [設定（YAML）](configuration.html#open_data) — `site.open_data`
+- [設定（YAML）](configuration.html#オープンデータdcat-カタログ) — `site.open_data`
 - [CLI リファレンス](cli.html) — `sorane build` / `sorane validate`

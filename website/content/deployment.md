@@ -151,7 +151,7 @@ Cloudflare には名前が似た製品が2つあります。**ゾーンの HTTP 
 | **Pages Web Analytics** | Workers & Pages → プロジェクト → **Metrics** → Enable | ○ | ○（Core Web Vitals 含む） | ビルド成果物に CF がスニペット注入（ソース Markdown には書かない） |
 | **ゾーン HTTP Traffic** | ゾーン → Analytics & Logs → HTTP Traffic | 基本のみ | Pro 以上で Page views / Visits | エッジ集計（JS 不要） |
 
-**ssg.sorane.dev のような Pages サイト（解析だけ欲しい・監査不要）:**
+**sorane.dev のような Pages サイト（解析だけ欲しい・監査不要）:**
 
 1. [設定](configuration.html#cloudflare-ホスティング) で `web_analytics: true`（運用メモ用）
 2. **Workers & Pages → `sorane` → Metrics → Web Analytics を Enable**
@@ -166,4 +166,4 @@ Cloudflare には名前が似た製品が2つあります。**ゾーンの HTTP 
 1. `sorane.yaml` に `logpush` ブロックを追加
 2. `templates/cloudflare/logpush/setup-r2.sh` でジョブ作成
 
-詳細: [design/access-logs.md](https://github.com/masanork/sorane/blob/main/design/access-logs.md)
+詳細: [design/access-logs.md](https://github.com/sorane-dev/sites/blob/main/design/access-logs.md)

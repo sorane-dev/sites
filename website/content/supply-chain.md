@@ -47,8 +47,8 @@ excludeFromList: true
 | 種類 | 内容 | Web / 取得 |
 |------|------|------------|
 | ステータス | バージョン・リリース・CBOM 概要 | [supply-chain.json](/supply-chain.json) |
-| CBOM | プロセス内で使うハッシュ（SHA-256） | [cbom.json](/cbom.json) |
-| SBOM | npm 依存ツリー | [GitHub Release](https://github.com/masanork/sorane/releases/latest) の `sbom.json` |
+| CBOM | プロセス内ハッシュ（SHA-256 / SHA-384 / SHA-512 / HMAC-SHA-384 等）と委譲・TLS ベースライン | [cbom.json](/cbom.json) |
+| SBOM | npm 依存ツリー | [GitHub Release](https://github.com/sorane-dev/sites/releases/latest) の `sbom.json` |
 
 CBOM は C2PA 署名を **外部 `c2patool`** に委譲する前提です。空音本体は署名鍵を持ちません。
 
@@ -56,16 +56,17 @@ CBOM は C2PA 署名を **外部 `c2patool`** に委譲する前提です。空�
 
 `v*` タグの GitHub Release には次があります。
 
-- `@sorane/*` の npm pack tarball ×7
+- `@sorane/*` の npm pack tarball ×5（`font` / `okf` / `search` / `core` / `cli`）
 - source tarball（`sorane-vX.Y.Z.tar.gz`）
-- `cbom.json` / `sbom.json` と SHA-256 サイドカー
-- `sorane-vX.Y.Z.intoto.jsonl`（SLSA provenance）
+- `cbom.json` / `sbom.json` と SHA-256・SHA-384 サイドカー
+- `sorane-vX.Y.Z.intoto.jsonl`（SLSA Build-L3 provenance）
+- GHCR マルチアーキテクチャコンテナイメージ（`ghcr.io/sorane-dev/sites`、ビルド来歴アテステーション付き）
 
 npm から入れる場合は CI で provenance 付き publish します。認証は次のいずれかです。
 
-1. **npm Trusted Publisher** — 各 `@sorane/*` パッケージの Settings で GitHub Actions を登録（`masanork/sorane`、`release.yml`）
+1. **npm Trusted Publisher** — 各 `@sorane/*` パッケージの Settings で GitHub Actions を登録（`sorane-dev/sites`、`release.yml`）
 2. **GitHub secret `NPM_TOKEN`** — npm の Granular Access Token（Publish 権限）
 
 ## 検証手順
 
-リポジトリの [release-verification.md](https://github.com/masanork/sorane/blob/main/docs/release-verification.md) に、`slsa-verifier` と `gh attestation verify` を使った手順があります。
+リポジトリの [release-verification.md](https://github.com/sorane-dev/sites/blob/main/docs/release-verification.md) に、`slsa-verifier` と `gh attestation verify` を使った手順があります。

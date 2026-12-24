@@ -3,7 +3,7 @@ title: お問い合わせ
 type: article
 ---
 
-空音の不具合報告・機能要望は、[GitHub Issues](https://github.com/masanork/sorane/issues)へお寄せください。
+空音の不具合報告・機能要望は、[GitHub Issues](https://github.com/sorane-dev/sites/issues)へお寄せください。
 
 その他のご相談や公開しにくい内容は、以下のフォームからお送りください。返信が必要な場合は、入力したメールアドレスへ担当者が連絡します。
 
