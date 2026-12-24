@@ -193,7 +193,7 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 43);
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 61);
   for (const lang of [
     "moj-map",
     "chizu-xml",
@@ -217,6 +217,24 @@ test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths",
     "kml",
     "kml-xml",
     "gpx-xml",
+    "cyclonedx-xml",
+    "spdx-xml",
+    "jvn-xml",
+    "scap-xml",
+    "oval-xml",
+    "xccdf-xml",
+    "jats-xml",
+    "epub-opf",
+    "tei-xml",
+    "ifc-xml",
+    "ifcxml",
+    "dcat-xml",
+    "saml-xml",
+    "xacml-xml",
+    "ooxml-xml",
+    "odf-xml",
+    "rss-xml",
+    "atom-xml",
   ]) {
     assert.equal(GOV_XML_FENCE_LANGUAGES.includes(lang), true, `missing ${lang}`);
   }

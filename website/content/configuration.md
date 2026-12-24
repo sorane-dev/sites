@@ -612,7 +612,7 @@ build:
 
 - ` ```mermaid ` … `mode: client`（既定）ではクライアント描画（`sorane-mermaid-loader.mjs` を条件付き読み込み）
 - `mermaid.mode: build` … `@mermaid-js/mermaid-cli`（mmdc + Chromium）でビルド時 SVG（`assets/diagrams/mermaid/{hash}.svg`）。クライアント loader は不要
-- `gov_xml` … `gov-xml` / `egov-xml` / `egov-law-xml` / `etax` / `jp-pint` / `moj-touki` / `moj-map` / `edinet-xbrl` / `ixbrl` / `pmda-xml` / `plateau-gml` / `gsi-gml` / `landxml` / `boring-xml` / `jma-xml` 等の 43 言語と `views_dir` で定義した独自 `fence_languages` をビルド時に静的 HTML・SVG へ変換し、`assets/sorane-mark.css` を同梱します（`layout=table|svg|markdown|source`、`source=full` 対応。XSLT `layout=form` の sandbox `<iframe>` 出力は `build.security.strict_html: false` かつ `allow_embeds: true` 時のみ有効、それ以外は `layout=table` へフォールバック）
+- `gov_xml` … `gov-xml` / `egov-xml` / `egov-law-xml` / `etax` / `jp-pint` / `moj-touki` / `moj-map` / `edinet-xbrl` / `ixbrl` / `pmda-xml` / `plateau-gml` / `gsi-gml` / `landxml` / `boring-xml` / `cyclonedx-xml` / `spdx-xml` / `jats-xml` / `dcat-xml` / `saml-xml` / `jma-xml` 等の 61 言語と `views_dir` で定義した独自 `fence_languages` をビルド時に静的 HTML・SVG へ変換し、`assets/sorane-mark.css` を同梱します（`layout=table|svg|markdown|source`、`source=full` 対応。XSLT `layout=form` の sandbox `<iframe>` 出力は `build.security.strict_html: false` かつ `allow_embeds: true` 時のみ有効、それ以外は `layout=table` へフォールバック）
 - `alt="..."` を info string に付けるか、`%% alt: 説明` コメントで代替テキストを指定
 - client モードではブラウザー描画、build モードでは mmdc による静的 SVG
 
@@ -620,7 +620,7 @@ build:
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 
-ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.7.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.8.2 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
 
 ```yaml
 ---
