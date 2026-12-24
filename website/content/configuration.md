@@ -695,7 +695,7 @@ build:
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 
-ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.9.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/gov-xml` v0.10.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
 
 ```yaml
 ---

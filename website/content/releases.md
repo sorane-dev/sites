@@ -5,7 +5,7 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.11.0
+## 公開済み v0.11.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
@@ -17,6 +17,11 @@ excludeFromList: true
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.11.1 の主な変更
+
+- **`soraneMark` v0.12.0 / `sorane-xml` v0.10.0 / `sorane-gov-xml` v0.10.0 統合** — CI 固定先を `v0.12.0`（`d02733c`）へ更新し、CDDL ルール検証・気象庁 XML 地域名抽出・デフォルト名前空間 `<Signature>` 検出・DEM/CityGML/FGD/LandXML/Marp IR 拡張を取り込み。
+- **公文書ビューア v0.10.0（DADS v2）更新** — 同梱 `@sorane/gov-xml` Wasm および単体オフライン [`viewer.html`](static/viewer.html) をデジタル庁デザインシステム（DADS v2）＋インライン SVG ファビコン適用の `v0.10.0` 公式ビルドへ更新。
 
 ### v0.11.0 の主な変更
 

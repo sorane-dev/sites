@@ -348,12 +348,18 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   <components>
     <component type="library">
       <name>sorane-gov-xml</name>
-      <version>0.9.0</version>
+      <version>0.10.0</version>
     </component>
   </components>
 </bom>`;
     const cdxDoc = JSON.parse(await wasmApi.inspectXmlJson(SAMPLE_CYCLONEDX, wasmOpts));
     assert.equal(cdxDoc.format_id, "security-advisory-xml");
+
+    const defaultNsSigXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Notice><Title>Test</Title><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><Reference URI=""><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><DigestValue>AAAA</DigestValue></Reference></SignedInfo><SignatureValue>BBBB</SignatureValue></Signature></Notice>`;
+    const defaultNsSigDoc = JSON.parse(await wasmApi.inspectXmlJson(defaultNsSigXml, wasmOpts));
+    assert.equal(Array.isArray(defaultNsSigDoc.signatures), true);
+    assert.equal(defaultNsSigDoc.signatures.length, 1);
 
     const cleanAudit = JSON.parse(await wasmApi.auditXmlSecurityJson(SAMPLE_CYCLONEDX, wasmOpts));
     assert.equal(cleanAudit.safe, true);
