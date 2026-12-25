@@ -5,7 +5,7 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.13.0
+## 公開済み v0.13.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
@@ -17,6 +17,11 @@ excludeFromList: true
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.13.1 の主な変更
+
+- **組み込み XML ビューアの 16 MiB XMLDSig 検証・XAdES / PAdES-LTV 表示（PR #84）** — [公文書 XML ビューア](xml-viewer.html) で 16 MiB XML 署名検証および XAdES / PAdES-LTV プロファイル表示に対応。
+- **独立リポジトリ `sorane-dev/xml` v0.12.1 への移行・追随** — `sorane-gov-xml` の統合元を `sorane-dev/xml`（`v0.12.1` / `d2b86a0`）へ切り替え、同梱 Wasm および単体オフライン [`viewer.html`](static/viewer.html) を公式 `v0.12.1` ビルド（実世界 PDF / CMS 署名検証強化・公式 e-Gov ZIP 判定整合・iframe ドロップ保護）へ更新。
 
 ### v0.13.0 の主な変更
 
