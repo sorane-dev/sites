@@ -360,7 +360,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   <components>
     <component type="library">
       <name>sorane-gov-xml</name>
-      <version>0.11.0</version>
+      <version>0.11.1</version>
     </component>
   </components>
 </bom>`;
@@ -381,7 +381,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "0.11.0");
+    assert.equal(disarmed.report.engine_version, "0.11.1");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
