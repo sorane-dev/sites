@@ -886,11 +886,10 @@ async function mountViewer(root) {
         blocked: Boolean(audit.blocked_by_strict_parser),
       };
     }
-    const hasSevere = findings.some(
-      (f) => f?.severity === "critical" || f?.severity === "high",
-    );
+    // Align with soraneMark v0.13.1: static security audit findings are surfaced as caution
+    // (`gxv-audit-warn`); red (`sorane-gov-sig-mismatch`) is reserved for authenticity/signature failure.
     return {
-      badgeClass: hasSevere || audit.blocked_by_strict_parser ? "gxv-audit-danger" : "gxv-audit-warn",
+      badgeClass: "gxv-audit-warn",
       badgeText: t.auditFindings(findings.length),
       findings,
       blocked: Boolean(audit.blocked_by_strict_parser),
@@ -916,7 +915,7 @@ async function mountViewer(root) {
 
     if (info.blocked) {
       const blockedBadge = document.createElement("span");
-      blockedBadge.className = "gxv-audit-badge gxv-audit-danger";
+      blockedBadge.className = "gxv-audit-badge gxv-audit-warn";
       blockedBadge.textContent = t.auditBlocked;
       headRow.appendChild(blockedBadge);
     }
