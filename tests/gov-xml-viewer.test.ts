@@ -211,13 +211,16 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(viewerJs, /gxvDisarmBtn/);
     assert.match(viewerJs, /gxvSarifBtn/);
     assert.match(viewerJs, /gov_xml_disarm_current_document/);
+    assert.match(viewerJs, /16 \* 1024 \* 1024/);
+    assert.match(viewerJs, /xades_ltv/);
+    assert.match(viewerJs, /pades_ltv/);
 
     // Scoped CSP only for /xml-viewer.html & /xml-viewer.
     const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/gov-xml v0.11.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/gov-xml v0.12.0 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
       join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
     );
