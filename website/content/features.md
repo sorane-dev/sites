@@ -91,7 +91,7 @@ AI アシスタント向けの手順は [AI 向け解説](ai-onboarding.html)。
 
 ## プライバシー重視の組み込みビューと `soraneSend`
 
-- **公文書 XML / ZIP ビューア（`view: gov-xml-viewer`）** — 同梱 `@sorane/gov-xml` v0.9.0 WebAssembly でブラウザ内だけで動作する完全ローカルビューア。構造化表示、法務局地図・地理空間 SVG プレビュー、オフライン XXE / XSLT / XSW 静的セキュリティ監査、XMLDSig + RFC 3161 タイムスタンプ検証、純 Rust XSLT 1.0 様式プレビュー、印刷用 HTML 出力に対応（[公文書 XML ビューア](xml-viewer.html)）
+- **公文書 XML / ZIP ビューア（`view: gov-xml-viewer`）** — 同梱 `@sorane/gov-xml` v0.11.0 WebAssembly でブラウザ内だけで動作する完全ローカルビューア。統合ワンショットパイプラインによる構造化表示、法務局地図・地理空間 SVG プレビュー、オフライン XXE / XSLT / XSW 静的セキュリティ監査、CDR 無害化（無害化ファイル・SARIF 保存）、WebMCP ツール連携、XMLDSig + RFC 3161 タイムスタンプ検証、純 Rust XSLT 1.0 様式プレビュー、印刷用 HTML 出力に対応（[公文書 XML ビューア](xml-viewer.html)）
 - **`soraneSend` 組織ディスカバリ・PQC E2EE 問い合わせ** — `site.send` で署名済み `/.well-known/sorane-send.json` と `/.well-known/webfinger` を検証・配信し、`site.contact.form.transport: "sorane-send"` でブラウザ完結型ポスト量子 E2EE（`X-Wing` + `ML-DSA-65`）問い合わせフォームと受領証ダウンロードを提供
 - **オフライン PQC 受領証検証ビュー（`view: send-receipt-verifier`）** — 3 層 `sorane.delivery.receipt_bundle.v1` バンドルおよび単体 L1/L2/L3 W3C クレデンシャルを通信ゼロの厳格 CSP 下でオフライン検証し、原文 `doc_sha256` 照合・組織 DID クロスチェック・証明書出力を実行
 

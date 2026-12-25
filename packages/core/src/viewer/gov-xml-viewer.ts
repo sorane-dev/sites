@@ -133,14 +133,14 @@ export function buildGovXmlViewerMount(
 
   const privacyBadge = ja ? "完全ローカル処理（サーバー送信なし）" : "100% local in-browser processing";
   const privacyNote = ja
-    ? "読み込んだ公文書 XML / ZIP はブラウザ内の WebAssembly（@sorane/gov-xml）だけで解析され、外部サーバーへ送信されません。"
-    : "Files are parsed strictly inside your browser using @sorane/gov-xml WebAssembly and are never uploaded to any server.";
+    ? "読み込んだ公文書 XML / SVG / ZIP はブラウザ内の WebAssembly（@sorane/gov-xml）だけで解析・静的監査・無害化（CDR）され、外部サーバーへ送信されません。"
+    : "Files are parsed, audited, and disarmed (CDR) strictly inside your browser using @sorane/gov-xml WebAssembly and are never uploaded to any server.";
   const dropHeading = ja
-    ? "XML / ZIP / XSL ファイルをここにドロップ、または選択"
-    : "Drop XML, ZIP, or XSL files here, or choose files";
+    ? "XML / SVG / ZIP / XSL ファイルをここにドロップ、または選択"
+    : "Drop XML, SVG, ZIP, or XSL files here, or choose files";
   const dropHint = ja
-    ? "対応例: e-Gov 公文書 ZIP/XML、e-Tax (.xtx)・控除証明書、登記・法務局地図 XML、マイナポータル CDA、PMDA 添付文書、JP PINT/UBL、EDINET XBRL/iXBRL、法令・気象庁 XML、PLATEAU/基盤地図 GML・LandXML・KML/GPX・ボーリング、CycloneDX/SPDX/JVN/SCAP・JATS/EPUB/TEI・IFCXML・DCAT・SAML/XACML・RSS/Atom、カスタム xml_view JSON"
-    : "Supports e-Gov ZIP/XML, e-Tax (.xtx), tax deduction certs, MOJ registration & cadastral map XML, MynaPortal CDA, PMDA XML, JP PINT/UBL, EDINET XBRL/iXBRL, Law/JMA XML, PLATEAU/GSI GML, LandXML, KML/GPX, boring logs, CycloneDX/SPDX/JVN/SCAP, JATS/EPUB/TEI, IFCXML, DCAT, SAML/XACML, RSS/Atom, and custom xml_view JSON";
+    ? "対応例: e-Gov 公文書 ZIP/XML、e-Tax (.xtx)・控除証明書、登記・法務局地図 XML、マイナポータル CDA、PMDA 添付文書、JP PINT/UBL、EDINET XBRL/iXBRL、法令・気象庁 XML、PLATEAU/基盤地図 GML・LandXML・KML/GPX・ボーリング、CycloneDX/SPDX/JVN/SCAP・JATS/EPUB/TEI・IFCXML・DCAT・SAML/XACML・RSS/Atom・SVG、カスタム xml_view JSON"
+    : "Supports e-Gov ZIP/XML, e-Tax (.xtx), tax deduction certs, MOJ registration & cadastral map XML, MynaPortal CDA, PMDA XML, JP PINT/UBL, EDINET XBRL/iXBRL, Law/JMA XML, PLATEAU/GSI GML, LandXML, KML/GPX, boring logs, CycloneDX/SPDX/JVN/SCAP, JATS/EPUB/TEI, IFCXML, DCAT, SAML/XACML, RSS/Atom, SVG, and custom xml_view JSON";
   const pickBtn = ja ? "ファイルを選択" : "Choose files";
   const noscriptMsg = ja
     ? "このビューアはブラウザ内の WebAssembly を使用するため JavaScript を有効にしてください。"
@@ -166,7 +166,7 @@ export function buildGovXmlViewerMount(
     `<div class="gxv-drop-actions">` +
     `<label class="gxv-btn gxv-btn-primary">` +
     `<span>${escapeHtml(pickBtn)}</span>` +
-    `<input type="file" data-gxv-file-input multiple accept=".xml,.xtx,.xbrl,.gml,.landxml,.kml,.gpx,.rdf,.opf,.ifcxml,.rss,.atom,.htm,.html,.zip,.xsl,.xslt,.json,application/xml,text/xml,application/zip,application/json" hidden>` +
+    `<input type="file" data-gxv-file-input multiple accept=".xml,.xtx,.xbrl,.gml,.landxml,.kml,.gpx,.rdf,.opf,.ifcxml,.rss,.atom,.svg,.htm,.html,.zip,.xsl,.xslt,.json,application/xml,text/xml,image/svg+xml,application/zip,application/json" hidden>` +
     `</label>` +
     `</div>` +
     `</div>` +

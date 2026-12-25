@@ -45,6 +45,16 @@ const STRINGS = {
     auditReportTitle: "オフライン XML 静的セキュリティ監査（XXE / XInclude / XSLT / ZIP / XSW）",
     auditReportNote: "ファイル内の DOCTYPE/外部エンティティ・XInclude・XSLT 危険関数・エンコーディング・ZIP 異常・XML 署名ラッピング（XSW）をローカルで静的検査しました。",
     auditEncoding: (enc) => `検出エンコーディング: ${enc}`,
+    cdrClean: "CDR 検査済: 除去不要",
+    cdrActions: (stripped, rewritten, invalidated) =>
+      `CDR 無害化可 (除去 ${stripped} / 書換 ${rewritten}${invalidated ? "・署名無効化あり" : ""})`,
+    cdrReportTitle: "オフライン CDR 無害化レポート（Content Disarm & Reconstruction）",
+    cdrProfileLabel: "CDR プロファイル",
+    cdrSignatureInvalidated: "注意: 無害化に伴い元の XML 電子署名は無効化されます。",
+    btnDisarm: "無害化 (CDR) 保存",
+    btnSarif: "SARIF 保存",
+    disarmSaved: (filename, stripped, rewritten) =>
+      `CDR 無害化済みファイルを保存しました: ${filename}（除去 ${stripped} / 書換 ${rewritten}）`,
     tabStructured: "構造化ビュー",
     tabForm: "様式プレビュー (XSLT)",
     tabSvg: "サマリー / 地図 SVG",
@@ -115,6 +125,16 @@ const STRINGS = {
     auditReportTitle: "Offline XML static security audit (XXE / XInclude / XSLT / ZIP / XSW)",
     auditReportNote: "Statically scans the input locally for DOCTYPE/external entities, XInclude, dangerous XSLT calls, encoding tricks, ZIP anomalies, and XML Signature Wrapping (XSW).",
     auditEncoding: (enc) => `Detected encoding: ${enc}`,
+    cdrClean: "CDR check: clean",
+    cdrActions: (stripped, rewritten, invalidated) =>
+      `CDR ready (stripped ${stripped} / rewritten ${rewritten}${invalidated ? " · signature invalidated" : ""})`,
+    cdrReportTitle: "Offline CDR Disarm Report (Content Disarm & Reconstruction)",
+    cdrProfileLabel: "CDR profile",
+    cdrSignatureInvalidated: "Note: Disarming invalidates the original XML digital signature.",
+    btnDisarm: "Save Disarmed (CDR)",
+    btnSarif: "Save SARIF",
+    disarmSaved: (filename, stripped, rewritten) =>
+      `Saved CDR disarmed file: ${filename} (stripped ${stripped} / rewritten ${rewritten})`,
     tabStructured: "Structured",
     tabForm: "Form (XSLT)",
     tabSvg: "Summary / Map SVG",
@@ -498,6 +518,15 @@ function baseStem(filename) {
   return (filename || "document").replace(/\.[^.]+$/, "") || "document";
 }
 
+function decodeBase64Bytes(base64) {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
 async function mountViewer(root) {
   const lang = root.dataset.lang === "en" ? "en" : "ja";
   const t = STRINGS[lang];
@@ -519,7 +548,8 @@ async function mountViewer(root) {
     userViews: [],
     sampleView: null,
     activeTab: "structured",
-    current: null, // { name, bytes, isZip, xslBytes?, xslName?, doc, html, svg, markdown, jsonText, formDocs, matchInfo }
+    cdrProfile: "gov_document",
+    current: null, // { name, bytes, isZip, sha256?, xslBytes?, xslName?, doc, html, svg, markdown, jsonText, formDocs, matchInfo, sigVerifications, securityAudit, cdrReport?, cdrResult? }
     selectedFormIndex: 0,
   };
 
@@ -985,17 +1015,170 @@ async function mountViewer(root) {
     workspaceEl.appendChild(errPanel);
   }
 
+  function summarizeCdrReport(report) {
+    if (!report || typeof report !== "object") return null;
+    const stripped = Number(report.stripped_count ?? 0);
+    const rewritten = Number(report.rewritten_count ?? 0);
+    const invalidated = Boolean(report.signature_invalidated);
+    if (stripped > 0 || rewritten > 0) {
+      return {
+        badgeClass: invalidated || report.output_safe === false ? "gxv-audit-warn" : "gxv-audit-clean",
+        badgeText: t.cdrActions(stripped, rewritten, invalidated),
+        stripped,
+        rewritten,
+        invalidated,
+      };
+    }
+    return {
+      badgeClass: report.output_safe === false ? "gxv-audit-warn" : "gxv-audit-clean",
+      badgeText: t.cdrClean,
+      stripped,
+      rewritten,
+      invalidated,
+    };
+  }
+
+  function buildCdrReportPanel(cur) {
+    const res = cur.cdrResult;
+    const report = res?.report ?? cur.cdrReport;
+    if (!res && (!report || ((report.stripped_count ?? 0) === 0 && (report.rewritten_count ?? 0) === 0))) {
+      return null;
+    }
+
+    const panel = document.createElement("div");
+    panel.className = "gxv-cdr-report";
+    panel.dataset.gxvCdrReport = "true";
+
+    const headRow = document.createElement("div");
+    headRow.className = "gxv-audit-report-head";
+    const heading = document.createElement("strong");
+    heading.textContent = t.cdrReportTitle;
+    headRow.appendChild(heading);
+
+    if (res?.sarif_json) {
+      const sarifBtn = document.createElement("button");
+      sarifBtn.type = "button";
+      sarifBtn.className = "gxv-btn gxv-btn-sm";
+      sarifBtn.dataset.gxvSarifBtn = "true";
+      sarifBtn.textContent = t.btnSarif;
+      sarifBtn.addEventListener("click", () => {
+        triggerDownload(`${baseStem(cur.name)}.sarif.json`, res.sarif_json, "application/sarif+json;charset=utf-8");
+      });
+      headRow.appendChild(sarifBtn);
+    }
+    panel.appendChild(headRow);
+
+    if (report) {
+      const metaLine = document.createElement("p");
+      metaLine.className = "gxv-cdr-meta";
+      const parts = [
+        `profile=${report.profile || state.cdrProfile}`,
+        `stripped=${report.stripped_count ?? 0}`,
+        `rewritten=${report.rewritten_count ?? 0}`,
+      ];
+      if (report.input_sha256) parts.push(`in=${String(report.input_sha256).slice(0, 16)}…`);
+      if (report.output_sha256) parts.push(`out=${String(report.output_sha256).slice(0, 16)}…`);
+      metaLine.textContent = parts.join(" · ");
+      panel.appendChild(metaLine);
+
+      if (Array.isArray(report.actions) && report.actions.length > 0) {
+        const list = document.createElement("ul");
+        list.className = "gxv-audit-report-list";
+        for (const act of report.actions) {
+          const li = document.createElement("li");
+          li.className = "gxv-audit-finding";
+          const codeEl = document.createElement("code");
+          codeEl.className = "gxv-audit-code";
+          codeEl.textContent = String(act?.rule_id || act?.kind || "CDR");
+          const loc = act?.location ? ` (${act.location})` : "";
+          const msgEl = document.createElement("span");
+          msgEl.textContent = ` ${String(act?.detail || "")}${loc}`;
+          li.append(codeEl, msgEl);
+          list.appendChild(li);
+        }
+        panel.appendChild(list);
+      }
+
+      if (report.signature_invalidated) {
+        const warnNote = document.createElement("p");
+        warnNote.className = "gxv-sig-report-note";
+        warnNote.textContent = t.cdrSignatureInvalidated;
+        panel.appendChild(warnNote);
+      }
+    }
+
+    return panel;
+  }
+
+  async function disarmCurrentDocument(profile = state.cdrProfile) {
+    const cur = state.current;
+    if (!cur) {
+      throw new Error("No document is currently loaded.");
+    }
+    const api = await ensureApi();
+    if (typeof api.disarmDocumentJson !== "function") {
+      throw new Error("CDR disarmDocumentJson is unavailable in this @sorane/gov-xml runtime.");
+    }
+    const raw = await api.disarmDocumentJson(cur.bytes, { disarm: { profile } });
+    const parsed = JSON.parse(raw);
+    const ext = String(parsed.extension || (cur.isZip ? "zip" : "xml")).replace(/^\./, "");
+    const filename = `${baseStem(cur.name)}.disarmed.${ext}`;
+    const mimeType = parsed.mime_type || "application/xml";
+    const outputBytes = typeof parsed.output_base64 === "string" && parsed.output_base64
+      ? decodeBase64Bytes(parsed.output_base64)
+      : new Uint8Array();
+    cur.cdrResult = { ...parsed, filename, mimeType };
+    if (parsed.report && typeof parsed.report === "object") {
+      cur.cdrReport = parsed.report;
+    }
+    return { ...parsed, filename, mimeType, bytes: outputBytes };
+  }
+
   // --- Core inspection & rendering ---
   async function inspectPayload({ name, bytes, xslBytes, xslName }) {
     setStatus(t.parsing);
     let securityAudit = null;
+    let cdrReport = null;
+    let sha256 = null;
     try {
       const api = await ensureApi();
       const views = activeViews();
       const hasViews = views.length > 0;
       const zip = isZipBytes(bytes, name);
 
-      if (typeof api.auditXmlSecurityJson === "function") {
+      let doc = null;
+      let markdown = null;
+      let html = null;
+      let svg = null;
+
+      if (!hasViews && typeof api.processDocumentJson === "function") {
+        try {
+          const proc = JSON.parse(await api.processDocumentJson(bytes));
+          sha256 = typeof proc.sha256 === "string" ? proc.sha256 : null;
+          if (proc.security_audit && typeof proc.security_audit === "object") {
+            securityAudit = proc.security_audit;
+          }
+          if (proc.disarm_report && typeof proc.disarm_report === "object") {
+            cdrReport = proc.disarm_report;
+          }
+          if (securityAudit?.blocked_by_strict_parser || (proc.inspect_error && !proc.document)) {
+            throw new Error(proc.inspect_error || t.auditBlocked);
+          }
+          if (proc.document && typeof proc.document === "object") {
+            doc = proc.document;
+          }
+          if (typeof proc.markdown === "string") {
+            markdown = proc.markdown;
+          }
+        } catch (err) {
+          if (securityAudit?.blocked_by_strict_parser) {
+            throw err;
+          }
+          // Fall back to discrete inspect APIs below if one-shot pipeline failed non-fatally.
+        }
+      }
+
+      if (!securityAudit && typeof api.auditXmlSecurityJson === "function") {
         try {
           securityAudit = JSON.parse(await api.auditXmlSecurityJson(bytes));
         } catch {
@@ -1003,14 +1186,36 @@ async function mountViewer(root) {
         }
       }
 
-      const [jsonText, html, markdown, svg] = await Promise.all([
-        hasViews ? api.inspectXmlWithViewsJson(bytes, views) : api.inspectXmlJson(bytes),
-        hasViews ? api.inspectXmlWithViewsHtml(bytes, views) : api.inspectXmlHtml(bytes),
-        hasViews ? api.inspectXmlWithViewsMarkdown(bytes, views) : api.inspectXmlMarkdown(bytes),
-        api.inspectXmlSvg(bytes),
-      ]);
+      if (!cdrReport && hasViews && typeof api.processDocumentJson === "function") {
+        try {
+          const proc = JSON.parse(await api.processDocumentJson(bytes));
+          sha256 = typeof proc.sha256 === "string" ? proc.sha256 : sha256;
+          if (proc.disarm_report && typeof proc.disarm_report === "object") {
+            cdrReport = proc.disarm_report;
+          }
+        } catch {
+          // Non-fatal when custom view inspection succeeds.
+        }
+      }
 
-      const doc = JSON.parse(jsonText);
+      if (doc && markdown !== null && !hasViews) {
+        [html, svg] = await Promise.all([
+          api.inspectXmlHtml(bytes),
+          api.inspectXmlSvg(bytes),
+        ]);
+      } else {
+        const [jsonText, htmlOut, markdownOut, svgOut] = await Promise.all([
+          hasViews ? api.inspectXmlWithViewsJson(bytes, views) : api.inspectXmlJson(bytes),
+          hasViews ? api.inspectXmlWithViewsHtml(bytes, views) : api.inspectXmlHtml(bytes),
+          hasViews ? api.inspectXmlWithViewsMarkdown(bytes, views) : api.inspectXmlMarkdown(bytes),
+          api.inspectXmlSvg(bytes),
+        ]);
+        doc = JSON.parse(jsonText);
+        html = htmlOut;
+        markdown = markdownOut;
+        svg = svgOut;
+      }
+
       let matchInfo = null;
       if (hasViews && !zip) {
         try {
@@ -1069,6 +1274,7 @@ async function mountViewer(root) {
         name,
         bytes,
         isZip: zip,
+        sha256,
         xslBytes,
         xslName,
         doc,
@@ -1080,6 +1286,8 @@ async function mountViewer(root) {
         matchInfo,
         sigVerifications,
         securityAudit,
+        cdrReport,
+        cdrResult: null,
       };
       state.selectedFormIndex = 0;
 
@@ -1148,6 +1356,7 @@ async function mountViewer(root) {
     sigBadge.className = `sorane-gov-sig ${sigInfo.badgeClass}`;
     sigBadge.textContent = sigInfo.badgeText;
     const auditInfo = summarizeSecurityAudit(cur.securityAudit);
+    const cdrInfo = summarizeCdrReport(cur.cdrReport);
     const fileLabel = document.createElement("span");
     fileLabel.className = "gxv-summary-file";
     fileLabel.textContent = `${cur.name} (${formatBytes(cur.bytes.byteLength)})`;
@@ -1162,10 +1371,57 @@ async function mountViewer(root) {
       auditBadge.textContent = auditInfo.badgeText;
       meta.appendChild(auditBadge);
     }
+    if (cdrInfo) {
+      const cdrBadge = document.createElement("span");
+      cdrBadge.className = `gxv-audit-badge ${cdrInfo.badgeClass}`;
+      cdrBadge.dataset.gxvCdrBadge = "true";
+      cdrBadge.textContent = cdrInfo.badgeText;
+      meta.appendChild(cdrBadge);
+    }
     meta.append(fileLabel, titleEl);
 
     const actions = document.createElement("div");
     actions.className = "gxv-summary-actions";
+
+    const cdrProfileSelect = document.createElement("select");
+    cdrProfileSelect.className = "gxv-select gxv-cdr-select";
+    cdrProfileSelect.dataset.gxvCdrProfile = "true";
+    cdrProfileSelect.setAttribute("aria-label", t.cdrProfileLabel);
+    for (const prof of ["gov_document", "strict", "ai_ingest"]) {
+      const opt = document.createElement("option");
+      opt.value = prof;
+      opt.textContent = prof;
+      opt.selected = state.cdrProfile === prof;
+      cdrProfileSelect.appendChild(opt);
+    }
+    cdrProfileSelect.addEventListener("change", () => {
+      state.cdrProfile = cdrProfileSelect.value;
+    });
+
+    const disarmBtn = document.createElement("button");
+    disarmBtn.type = "button";
+    disarmBtn.className = "gxv-btn gxv-btn-sm";
+    disarmBtn.dataset.gxvDisarmBtn = "true";
+    disarmBtn.textContent = t.btnDisarm;
+    disarmBtn.addEventListener("click", async () => {
+      disarmBtn.disabled = true;
+      try {
+        const res = await disarmCurrentDocument(state.cdrProfile);
+        triggerDownload(res.filename, res.bytes, res.mimeType);
+        setStatus(
+          t.disarmSaved(
+            res.filename,
+            res.report?.stripped_count ?? 0,
+            res.report?.rewritten_count ?? 0,
+          ),
+        );
+        renderWorkspace();
+      } catch (err) {
+        setStatus(`${t.errorPrefix}${err instanceof Error ? err.message : String(err)}`, true);
+      } finally {
+        disarmBtn.disabled = false;
+      }
+    });
 
     const printBtn = document.createElement("button");
     printBtn.type = "button";
@@ -1234,13 +1490,18 @@ async function mountViewer(root) {
       setStatus(t.readyWasm);
     });
 
-    actions.append(printBtn, printableBtn, copyBtn, dlBtn, clearBtn);
+    actions.append(cdrProfileSelect, disarmBtn, printBtn, printableBtn, copyBtn, dlBtn, clearBtn);
     summary.append(meta, actions);
     workspaceEl.appendChild(summary);
 
     const auditReportEl = buildSecurityAuditReport(cur.securityAudit);
     if (auditReportEl) {
       workspaceEl.appendChild(auditReportEl);
+    }
+
+    const cdrReportEl = buildCdrReportPanel(cur);
+    if (cdrReportEl) {
+      workspaceEl.appendChild(cdrReportEl);
     }
 
     if (Array.isArray(cur.sigVerifications) && cur.sigVerifications.length > 0) {
@@ -1597,6 +1858,149 @@ async function mountViewer(root) {
     }
   });
 
+  function registerViewerWebMcpTools() {
+    if (globalThis.__soraneGovXmlViewerWebMcpBound) return;
+    globalThis.__soraneGovXmlViewerWebMcpBound = true;
+    const tools = [
+      {
+        name: "gov_xml_get_document_summary",
+        description: "Return metadata, format kind, title, SHA-256, and field/section counts for the XML/SVG/ZIP document loaded locally in gov-xml-viewer.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true },
+        execute: async () => {
+          const cur = state.current;
+          if (!cur) return { ok: false, error: "No document is currently loaded." };
+          return {
+            ok: true,
+            file_name: cur.name,
+            sha256: cur.sha256 ?? null,
+            kind: cur.doc?.kind ?? null,
+            format_id: cur.doc?.format_id ?? null,
+            title: cur.doc?.title ?? cur.name,
+            field_count: Array.isArray(cur.doc?.fields) ? cur.doc.fields.length : 0,
+            section_count: Array.isArray(cur.doc?.sections) ? cur.doc.sections.length : 0,
+            signature_count: Array.isArray(cur.doc?.signatures) ? cur.doc.signatures.length : 0,
+            cdr_report: cur.cdrReport ?? null,
+          };
+        },
+      },
+      {
+        name: "gov_xml_get_security_audit",
+        description: "Return the offline XXE, XInclude, XSLT, encoding, ZIP, and XSW static security audit report for the loaded document.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true },
+        execute: async () => {
+          const cur = state.current;
+          if (!cur) return { ok: false, error: "No document is currently loaded." };
+          return {
+            ok: true,
+            file_name: cur.name,
+            sha256: cur.sha256 ?? null,
+            security_audit: cur.securityAudit ?? null,
+          };
+        },
+      },
+      {
+        name: "gov_xml_get_signature_verification",
+        description: "Return the offline XMLDSig and RFC 3161 timestamp verification report for the loaded document.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true },
+        execute: async () => {
+          const cur = state.current;
+          if (!cur) return { ok: false, error: "No document is currently loaded." };
+          return {
+            ok: true,
+            file_name: cur.name,
+            sha256: cur.sha256 ?? null,
+            signatures: cur.sigVerifications ?? [],
+          };
+        },
+      },
+      {
+        name: "gov_xml_disarm_current_document",
+        description: "Run local Content Disarm & Reconstruction (CDR) on the loaded XML, SVG, or ZIP document and return the before/after SHA-256 report.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            profile: {
+              type: "string",
+              enum: ["gov_document", "strict", "ai_ingest"],
+              description: "CDR policy profile (default: gov_document).",
+            },
+            include_output_base64: {
+              type: "boolean",
+              description: "Include Base64-encoded disarmed bytes in the tool response (default: false).",
+            },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false },
+        execute: async (args = {}) => {
+          const profile = typeof args.profile === "string" ? args.profile : state.cdrProfile;
+          try {
+            const disarmed = await disarmCurrentDocument(profile);
+            renderWorkspace();
+            const response = {
+              ok: true,
+              filename: disarmed.filename,
+              kind: disarmed.kind,
+              mime_type: disarmed.mimeType,
+              extension: disarmed.extension,
+              report: disarmed.report ?? null,
+            };
+            if (args.include_output_base64 === true && typeof disarmed.output_base64 === "string") {
+              response.output_base64 = disarmed.output_base64;
+            }
+            return response;
+          } catch (err) {
+            return {
+              ok: false,
+              error: err instanceof Error ? err.message : String(err),
+            };
+          }
+        },
+      },
+    ];
+    const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
+    let webMcpRegistered = false;
+    try {
+      const modelContext = document?.modelContext ?? navigator?.modelContext;
+      if (modelContext && typeof modelContext.registerTool === "function") {
+        for (const tool of tools) {
+          modelContext.registerTool(tool);
+        }
+        webMcpRegistered = true;
+      }
+    } catch {
+      webMcpRegistered = false;
+    }
+
+    globalThis.soraneGovXmlViewerTools = {
+      webMcpRegistered,
+      listTools: () =>
+        tools.map(({ name, description, inputSchema, annotations }) => ({
+          name,
+          description,
+          inputSchema,
+          annotations,
+        })),
+      invokeTool: async (name, args = {}) => {
+        const tool = toolMap.get(name);
+        if (!tool) throw new Error(`Unknown gov-xml viewer tool: ${name}`);
+        return tool.execute(args);
+      },
+      getStateSnapshot: () => ({
+        loaded: Boolean(state.current),
+        fileName: state.current?.name ?? null,
+        sha256: state.current?.sha256 ?? null,
+        hasCdrReport: Boolean(state.current?.cdrReport),
+        hasCdrResult: Boolean(state.current?.cdrResult),
+        webMcpRegistered,
+      }),
+    };
+  }
+
+  registerViewerWebMcpTools();
   setStatus(t.readyWasm);
 }
 
