@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.11.1
+## 公開済み v0.12.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.11.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.12.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.12.0 の主な変更
+
+- **`soraneMark` v0.13.0 / `sorane-xml` v0.11.0 / `sorane-gov-xml` v0.11.0 統合** — CI 固定先を `v0.13.0`（`f8e79c4`）へ更新し、実験的 PQC 検証・X.509 OID・CBOM・RFC 9964 JWT/JWKS 対応、地理空間パースオプション・`split_slides`、および CDR 無害化・ワンショット WASM パイプライン（`disarmDocumentJson` / `processDocumentJson`）を取り込み。
+- **公文書ビューア v0.11.0（CDR 無害化・WebMCP・署名ステータス表示）更新** — 同梱 `@sorane/gov-xml` Wasm および単体オフライン [`viewer.html`](static/viewer.html) を、無害化（CDR）・SARIF / AI 向け Markdown 出力・WebMCP ツール・署名ステータス色／アイコン付き詳細ボタンを搭載した `v0.11.0` 公式ビルドへ更新。
 
 ### v0.11.1 の主な変更
 
