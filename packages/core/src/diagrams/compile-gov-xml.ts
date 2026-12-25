@@ -19,7 +19,7 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-gov-xml` (v0.12.0). */
+/** Built-in fence languages recognized by `sorane-gov-xml` (v0.12.1). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",

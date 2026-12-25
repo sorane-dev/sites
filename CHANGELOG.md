@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-25
+
+### Added
+
+- **組み込み XML ビューアの 16 MiB XMLDSig 検証対応および XAdES / PAdES-LTV プロファイル表示（PR #84）** — [gov-xml-viewer.mjs](packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs) の署名検証上限を 16 MiB へ引き上げ、XAdES / PAdES-LTV プロファイル情報を表示。
+
+### Changed
+
+- **独立リポジトリ `sorane-dev/xml` v0.12.1（`sorane-xml` v0.12.1 / `sorane-gov-xml` v0.12.1）へ移行・追随** — `.github/workflows/soranemark.yml` の `sorane-gov-xml` ビルド元を `sorane-dev/xml` 固定コミット `d2b86a02ea52b23caedbcd6360e79e43e9989f24`（`v0.12.1`）へ切り替え、公式 e-Gov ZIP 判定整合（#2）および実世界 PDF / CMS 署名検証強化（空ユーザーパスワード権限保護 PDF・BER→DER CMS 正規化・RSASSA-PSS / ECDSA・`%PDF-` スニッフィング・署名エラー時詳細自動展開・`applyPrintFit` / iframe ドロップ保護、#3）を取り込み。
+- **同梱 `@sorane/gov-xml` Wasm および単体オフライン `viewer.html` を `sorane-dev/xml` v0.12.1 へ更新** — 公式 `v0.12.1` リリース成果物（`SHA256SUMS.txt` 照合済み）へ差し替え。
+
 ## [0.13.0] - 2026-12-25
 
 ### Changed
