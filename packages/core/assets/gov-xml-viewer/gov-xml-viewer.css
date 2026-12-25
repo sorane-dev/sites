@@ -427,6 +427,26 @@
   overflow-wrap: anywhere;
 }
 
+.gxv-cdr-report {
+  padding: .7rem 1rem;
+  border-block-end: 1px solid var(--gxv-border);
+  background: color-mix(in srgb, #15803d 5%, var(--gxv-surface));
+  font-size: .83rem;
+}
+
+.gxv-cdr-meta {
+  margin: .35rem 0 0;
+  font-family: var(--gxv-mono);
+  font-size: .76rem;
+  color: var(--gxv-muted);
+  overflow-wrap: anywhere;
+}
+
+.gxv-cdr-select {
+  padding: .24rem .45rem;
+  font-size: .8rem;
+}
+
 .gxv-tablist {
   display: flex;
   flex-wrap: nowrap;

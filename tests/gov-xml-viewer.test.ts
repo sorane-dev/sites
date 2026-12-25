@@ -183,6 +183,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.css/);
     assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.mjs/);
     assert.match(html, /assets\/sorane-mark\.css/);
+    assert.match(html, /image\/svg\+xml/);
     assert.match(html, /Files never leave your device\./);
 
     // Emitted Wasm, UI, licenses, and bundled views.json.
@@ -200,12 +201,23 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       assert.equal(existsSync(join(cwd, "dist", rel)), true, `Expected emitted asset: ${rel}`);
     }
 
+    const viewerJs = readFileSync(
+      join(cwd, "dist", "assets", "gov-xml-viewer", "gov-xml-viewer.mjs"),
+      "utf8",
+    );
+    assert.match(viewerJs, /processDocumentJson/);
+    assert.match(viewerJs, /disarmDocumentJson/);
+    assert.match(viewerJs, /gxvCdrBadge/);
+    assert.match(viewerJs, /gxvDisarmBtn/);
+    assert.match(viewerJs, /gxvSarifBtn/);
+    assert.match(viewerJs, /gov_xml_disarm_current_document/);
+
     // Scoped CSP only for /xml-viewer.html & /xml-viewer.
     const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/gov-xml v0.4.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/gov-xml v0.11.0 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
       join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
     );
