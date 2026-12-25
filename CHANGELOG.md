@@ -4,6 +4,13 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-25
+
+### Changed
+
+- **`soraneMark` v0.14.0 / `sorane-xml` v0.12.0 / `sorane-gov-xml` v0.12.0 追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `5113f04296c4a7d038802af3c9b59fe945d3e893`（`v0.14.0`）へ更新し、e-Gov 公文書対応強化（XML 署名入力上限 16 MiB / C14N・ZIP メタデータ 32 MiB、XAdES/PAdES LTV 検出および埋め込み CRL/OCSP/証明書オフライン検証、#135）および地理空間 GML 混在リング解決・FGD/LandXML/CityGML パリティ強化（#133）を取り込み。
+- **同梱 `@sorane/gov-xml` Wasm および単体オフライン `viewer.html` を v0.12.0 へ更新** — 公式 `v0.14.0` リリース成果物（`SHA256SUMS.txt` 照合済み。複数ファイル／フォルダ選択・再帰フォルダドロップ、A4 自動フィット印刷、XAdES/PAdES LTV 署名カード表示、スキップリンク・`prefers-reduced-motion`・`forced-colors` 対応）へ差し替え。
+
 ## [0.12.1] - 2026-12-25
 
 ### Added

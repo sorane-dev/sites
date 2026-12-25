@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.12.1
+## 公開済み v0.13.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.12.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.13.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.13.0 の主な変更
+
+- **`soraneMark` v0.14.0 / `sorane-xml` v0.12.0 / `sorane-gov-xml` v0.12.0 統合** — CI 固定先を `v0.14.0`（`5113f04`）へ更新し、XML 署名入力上限 16 MiB / C14N 32 MiB、XAdES（B/T/C/XL/A）・PAdES（B/T/LT/LTA）LTV 検出と埋め込み CRL/OCSP/証明書によるオフライン検証、および GML 混在リング解決・FGD/LandXML/CityGML パリティ強化を取り込み。
+- **公文書ビューア v0.12.0（LTV・フォルダドロップ・A4 自動フィット印刷）更新** — 同梱 `@sorane/gov-xml` Wasm および単体オフライン [`viewer.html`](static/viewer.html) を、複数ファイル／フォルダ選択・再帰ドロップ、A4 自動フィット印刷レイアウト、XAdES/PAdES LTV 署名カード表示、アクセシビリティ改善（スキップリンク・`prefers-reduced-motion`・`forced-colors`）を搭載した `v0.12.0` 公式ビルドへ更新。
 
 ### v0.12.1 の主な変更
 
