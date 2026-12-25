@@ -4,6 +4,13 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Changed
+
+- **`soraneMark` v0.13.0 / `sorane-xml` v0.11.0 / `sorane-gov-xml` v0.11.0 追随** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `f8e79c4b59725ab65276286831a35dd4054ec17f`（`v0.13.0`）へ更新し、実験的 PQC 検証・X.509 OID・CBOM 対応・RFC 9964 JWT/JWKS（#124）、地理空間パースオプション・DEM/FGD/CityGML/LandXML 拡張・`split_slides`（#125/#127）、CDR 無害化・ワンショット WASM パイプライン・サンドボックス強化（#128）を取り込み。
+- **同梱 `@sorane/gov-xml` Wasm および単体オフライン `viewer.html` を v0.11.0 へ更新** — `packages/core/assets/gov-xml-viewer/wasm/`（`disarmDocumentJson` / `processDocumentJson` 追加）と `website/static/viewer.html`（署名ステータス色・アイコン付き詳細ボタン、無害化 CDR・SARIF/AI Markdown 出力、WebMCP ビューアツール搭載）を公式 `v0.13.0` ビルドへ差し替え。
+
 ## [0.11.1] - 2026-12-24
 
 ### Changed

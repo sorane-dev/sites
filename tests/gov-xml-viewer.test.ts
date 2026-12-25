@@ -348,7 +348,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   <components>
     <component type="library">
       <name>sorane-gov-xml</name>
-      <version>0.10.0</version>
+      <version>0.11.0</version>
     </component>
   </components>
 </bom>`;
@@ -360,6 +360,27 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     const defaultNsSigDoc = JSON.parse(await wasmApi.inspectXmlJson(defaultNsSigXml, wasmOpts));
     assert.equal(Array.isArray(defaultNsSigDoc.signatures), true);
     assert.equal(defaultNsSigDoc.signatures.length, 1);
+
+    const commentedXml = `<?xml version="1.0"?><!-- hidden --><Notice><Title>CDR Test</Title></Notice>`;
+    const disarmed = JSON.parse(
+      await wasmApi.disarmDocumentJson(commentedXml, {
+        ...wasmOpts,
+        disarm: { profile: "ai_ingest" },
+      }),
+    );
+    assert.equal(disarmed.kind, "xml");
+    assert.equal(disarmed.report.engine_version, "0.11.0");
+    assert.equal(
+      disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
+      true,
+    );
+    assert.doesNotMatch(Buffer.from(disarmed.output_base64, "base64").toString("utf8"), /hidden/);
+
+    const processed = JSON.parse(await wasmApi.processDocumentJson(commentedXml, wasmOpts));
+    assert.equal(processed.kind, "xml");
+    assert.equal(processed.security_audit.safe, true);
+    assert.equal(processed.document.title, "CDR Test");
+    assert.match(processed.markdown, /# CDR Test/);
 
     const cleanAudit = JSON.parse(await wasmApi.auditXmlSecurityJson(SAMPLE_CYCLONEDX, wasmOpts));
     assert.equal(cleanAudit.safe, true);
