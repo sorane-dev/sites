@@ -1229,7 +1229,7 @@ async function mountViewer(root) {
       if (
         !zip &&
         sigCount > 0 &&
-        bytes.byteLength <= 4 * 1024 * 1024 &&
+        bytes.byteLength <= 16 * 1024 * 1024 &&
         typeof api.verifyXmlSignaturesJson === "function"
       ) {
         try {
@@ -1524,6 +1524,30 @@ async function mountViewer(root) {
         ];
         if (v?.xades_signer_certificate?.status) {
           parts.push(`XAdES-Cert=${v.xades_signer_certificate.status}`);
+        }
+        if (v?.xades_ltv?.profile) {
+          const ltv = v.xades_ltv;
+          const ltvCounts = [
+            ltv.certificate_values_count ? `Cert=${ltv.certificate_values_count}` : "",
+            ltv.crl_values_count ? `CRL=${ltv.crl_values_count}` : "",
+            ltv.ocsp_values_count ? `OCSP=${ltv.ocsp_values_count}` : "",
+            ltv.archive_timestamps_count ? `ArchiveTS=${ltv.archive_timestamps_count}` : "",
+          ].filter(Boolean);
+          parts.push(
+            ltvCounts.length > 0 ? `${ltv.profile} (${ltvCounts.join(", ")})` : String(ltv.profile),
+          );
+        }
+        if (v?.pades_ltv?.profile) {
+          const ltv = v.pades_ltv;
+          const ltvCounts = [
+            ltv.dss_certs_count ? `Cert=${ltv.dss_certs_count}` : "",
+            ltv.dss_crls_count ? `CRL=${ltv.dss_crls_count}` : "",
+            ltv.dss_ocsps_count ? `OCSP=${ltv.dss_ocsps_count}` : "",
+            ltv.dss_vri_count ? `VRI=${ltv.dss_vri_count}` : "",
+          ].filter(Boolean);
+          parts.push(
+            ltvCounts.length > 0 ? `${ltv.profile} (/DSS ${ltvCounts.join(", ")})` : String(ltv.profile),
+          );
         }
         parts.push(`signer_trust=${trust}`);
         const signerCert = matchingCertSummary(v?.embedded_certificates);
