@@ -101,7 +101,7 @@ export function inspect_xml_html(bytes) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes and return a JSON-serialized [`crate::GovDocument`].
+ * Inspect raw XML or ZIP bytes and return a JSON-serialized document summary.
  * @param {Uint8Array} bytes
  * @returns {string}
  */
@@ -165,7 +165,7 @@ export function inspect_xml_markdown(bytes) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes and return a standalone printable HTML document with `@page` print CSS.
+ * Inspect raw XML or ZIP bytes and return a standalone printable HTML document.
  * @param {Uint8Array} bytes
  * @returns {string}
  */
@@ -229,7 +229,7 @@ export function inspect_xml_svg(bytes) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered HTML summary markup.
+ * Inspect raw XML or ZIP bytes with custom JSON view definitions and return HTML summary markup.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -264,8 +264,7 @@ export function inspect_xml_with_views_html(bytes, views_json) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes with one or more custom JSON view definitions (object or array)
- * and return a JSON-serialized [`crate::GovDocument`].
+ * Inspect raw XML or ZIP bytes with custom JSON view definitions and return JSON.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -300,7 +299,7 @@ export function inspect_xml_with_views_json(bytes, views_json) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered Markdown.
+ * Inspect raw XML or ZIP bytes with custom JSON view definitions and return Markdown.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -335,7 +334,7 @@ export function inspect_xml_with_views_markdown(bytes, views_json) {
 }
 
 /**
- * Inspect raw XML or ZIP bytes with custom JSON view definitions and return a standalone printable HTML document.
+ * Inspect raw XML or ZIP bytes with custom JSON view definitions and return printable HTML.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -370,7 +369,7 @@ export function inspect_xml_with_views_printable_html(bytes, views_json) {
 }
 
 /**
- * List registered format handlers as a JSON array matching `sorane-gov-xml list-formats --json`.
+ * List registered format handlers as a JSON array.
  * @param {string | null} [views_json]
  * @returns {string}
  */
@@ -402,7 +401,7 @@ export function list_formats_json(views_json) {
 }
 
 /**
- * Match raw XML bytes against one or more declarative JSON view definitions.
+ * Match raw XML bytes against declarative JSON view definitions.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -472,7 +471,7 @@ export function process_document_json(bytes, options_json) {
 }
 
 /**
- * Transform and sanitize an official document ZIP package and return a JSON summary object.
+ * Transform and sanitize a document ZIP package and return a JSON summary object.
  * @param {Uint8Array} bytes
  * @returns {string}
  */
@@ -504,7 +503,7 @@ export function render_package_json(bytes) {
 }
 
 /**
- * Transform and sanitize an official document ZIP package using custom JSON view definitions.
+ * Transform and sanitize a document ZIP package using custom JSON view definitions.
  * @param {Uint8Array} bytes
  * @param {string} views_json
  * @returns {string}
@@ -574,7 +573,7 @@ export function render_xml_with_xsl_json(xml_bytes, xsl_bytes) {
 }
 
 /**
- * Transform a single XML document using an explicit XSL stylesheet and custom JSON view definitions.
+ * Transform a single XML document using an explicit XSL stylesheet and custom JSON views.
  * @param {Uint8Array} xml_bytes
  * @param {Uint8Array} xsl_bytes
  * @param {string} views_json
