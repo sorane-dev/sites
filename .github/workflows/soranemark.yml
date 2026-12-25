@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/mark
-          ref: c3f1ce2edbefe7adad5c9ae2137f85bad9c8d932
+          ref: 5113f04296c4a7d038802af3c9b59fe945d3e893
           path: .deps/mark
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

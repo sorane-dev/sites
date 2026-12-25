@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "sorane",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "description": "OKF-native static site generator and Cloudflare Workers admin/contact platform. C2PA signing is optional and delegated to external c2patool."
     },
     "properties": [
