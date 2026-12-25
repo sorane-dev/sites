@@ -12,11 +12,11 @@ excludeFromList: true
 <!-- supply-chain-status:auto -->
 | 項目 | 値 |
 |------|-----|
-| バージョン | `0.12.0` |
-| リリースタグ | [`v0.12.0`](https://github.com/sorane-dev/sites/releases/tag/v0.12.0) |
+| バージョン | `0.12.1` |
+| リリースタグ | [`v0.12.1`](https://github.com/sorane-dev/sites/releases/tag/v0.12.1) |
 | SLSA | Build-L3（`.intoto.jsonl`） |
 | npm provenance | あり（Trusted Publisher / OIDC） |
-| 生成日時（UTC） | 2026-12-25T03:07:56.922Z |
+| 生成日時（UTC） | 2026-12-25T07:33:45.995Z |
 
 ### 公開 npm パッケージ
 

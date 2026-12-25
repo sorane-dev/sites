@@ -5,7 +5,7 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.12.0
+## 公開済み v0.12.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
@@ -17,6 +17,11 @@ excludeFromList: true
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.12.1 の主な変更
+
+- **組み込み XML ビューアの CDR 無害化・SARIF・WebMCP ツール統合** — [公文書 XML ビューア](xml-viewer.html) に `processDocumentJson` / `disarmDocumentJson`（無害化ファイル・CDR JSON・SARIF 出力）および WebMCP ツール連携を配線。
+- **`soraneMark` v0.13.1 / `sorane-xml` v0.11.1 / `sorane-gov-xml` v0.11.1 / `sorane-typeset` v0.3.1 追随** — XML / ZIP / SVG / XSLT / サンドボックス処理のセキュリティ強化およびビューアでの監査警告と改ざん検知の区別改善を取り込み、同梱 Wasm と単体オフライン [`viewer.html`](static/viewer.html) を `v0.11.1` 公式ビルドへ更新。
 
 ### v0.12.0 の主な変更
 

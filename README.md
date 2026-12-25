@@ -5,7 +5,7 @@ OKF-native static site generator written in TypeScript. Markdown concepts with Y
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 
 - **Product & documentation site:** https://sorane.dev/ (built from [`website/`](website/) in this repository; mirror at https://ssg.sorane.dev/)
-- **Current release:** `v0.12.0` ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
+- **Current release:** `v0.12.1` ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
 
 ## Highlights
 
@@ -336,9 +336,9 @@ Cloudflare Pages serves `website/dist` at **https://sorane.dev/** (canonical) an
 
 | Method | Status | Reference |
 |---|---|---|
-| `npx @sorane/cli` | Published (`0.12.0`, npm provenance) | `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font` |
-| GitHub Releases | Available (`v0.12.0`) | 5 npm tarballs, source archive, SBOM, CBOM, `.sha256`/`.sha384`, SLSA Build-L3 `.intoto.jsonl` |
-| Docker / GHCR | Published (`amd64` / `arm64`, provenance attested) | `ghcr.io/sorane-dev/sites:latest` (and `:0.12.0`) |
+| `npx @sorane/cli` | Published (`0.12.1`, npm provenance) | `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font` |
+| GitHub Releases | Available (`v0.12.1`) | 5 npm tarballs, source archive, SBOM, CBOM, `.sha256`/`.sha384`, SLSA Build-L3 `.intoto.jsonl` |
+| Docker / GHCR | Published (`amd64` / `arm64`, provenance attested) | `ghcr.io/sorane-dev/sites:latest` (and `:0.12.1`) |
 | Homebrew | Formula in repo | [`Formula/sorane.rb`](Formula/sorane.rb) |
 | `git clone` + `npm ci` | Available | https://github.com/sorane-dev/sites |
 

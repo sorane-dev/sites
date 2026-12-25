@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-25
+
+### Added
+
+- **組み込み XML ビューアのワンショットパイプライン・CDR 無害化・SARIF・WebMCP ツール連携（PR #80）** — [gov-xml-viewer.mjs](packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs) に `processDocumentJson`・`disarmDocumentJson`（無害化ファイル／CDR JSON／SARIF 出力）・WebMCP ツール連携を配線。
+
+### Changed
+
+- **`soraneMark` v0.13.1 / `sorane-xml` v0.11.1 / `sorane-gov-xml` v0.11.1 / `sorane-typeset` v0.3.1 追随（PR #81）** — `.github/workflows/soranemark.yml` の `sorane-dev/mark` 固定コミットを `c3f1ce2edbefe7adad5c9ae2137f85bad9c8d932`（`v0.13.1`）へ更新し、XML / ZIP / SVG / XSLT / サンドボックス処理のセキュリティ強化と [gov-xml-viewer.mjs](packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs) の監査警告（caution）と改ざん検知の区別改善を取り込み。
+- **同梱 `@sorane/gov-xml` Wasm および単体オフライン `viewer.html` を v0.11.1 へ更新** — 公式 `v0.13.1` リリース成果物（`SHA256SUMS.txt` 照合済み）へ差し替え。
+
 ## [0.12.0] - 2026-12-25
 
 ### Changed
