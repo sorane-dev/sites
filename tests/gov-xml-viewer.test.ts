@@ -65,18 +65,32 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   assert.equal(isGovXmlViewerView({ view: "gov-xml-viewer" }), true);
   assert.equal(isGovXmlViewerView({ view: "search" }), false);
 
-  const jaMount = buildGovXmlViewerMount("./", { lang: "ja", hasBundledViews: true });
+  const jaMount = buildGovXmlViewerMount("./", {
+    lang: "ja",
+    hasBundledViews: true,
+    standaloneViewerUrl: "./static/viewer.html",
+  });
   assert.match(jaMount, /data-sorane-gov-xml-viewer="true"/);
   assert.match(jaMount, /data-lang="ja"/);
   assert.match(jaMount, /data-loader-url="\.\/assets\/gov-xml-viewer\/wasm\/loader\.mjs"/);
   assert.match(jaMount, /data-views-url="\.\/assets\/gov-xml-viewer\/views\.json"/);
+  assert.match(jaMount, /data-standalone-viewer-url="\.\/static\/viewer\.html"/);
   assert.match(jaMount, /完全ローカル処理/);
+  assert.match(jaMount, /@sorane\/xml/);
+  assert.doesNotMatch(jaMount, /@sorane\/gov-xml/);
 
-  const enMount = buildGovXmlViewerMount("../", { lang: "en", docsUrl: false });
+  const enMount = buildGovXmlViewerMount("../", {
+    lang: "en",
+    docsUrl: false,
+    standaloneViewerUrl: "javascript:alert(1)",
+  });
   assert.match(enMount, /data-lang="en"/);
   assert.match(enMount, /100% local in-browser processing/);
+  assert.match(enMount, /@sorane\/xml/);
+  assert.doesNotMatch(enMount, /@sorane\/gov-xml/);
   assert.doesNotMatch(enMount, /data-docs-url=/);
   assert.doesNotMatch(enMount, /data-views-url=/);
+  assert.doesNotMatch(enMount, /data-standalone-viewer-url=/);
 
   const head = buildGovXmlViewerHead("./");
   assert.equal(head.length, 2);
@@ -134,6 +148,11 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   try {
     mkdirSync(join(cwd, "content"), { recursive: true });
     mkdirSync(join(cwd, "views"), { recursive: true });
+    mkdirSync(join(cwd, "static"), { recursive: true });
+    writeFileSync(
+      join(cwd, "static", "viewer.html"),
+      '<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\'; worker-src blob:; connect-src \'none\'"></head><body></body></html>',
+    );
     writeFileSync(
       join(cwd, "views", "allowance.json"),
       JSON.stringify(SAMPLE_ALLOWANCE_VIEW, null, 2),
@@ -180,6 +199,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
 
     const html = readFileSync(join(cwd, "dist", "xml-viewer.html"), "utf8");
     assert.match(html, /data-sorane-gov-xml-viewer="true"/);
+    assert.match(html, /data-standalone-viewer-url="\.\/static\/viewer\.html"/);
     assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.css/);
     assert.match(html, /assets\/gov-xml-viewer\/gov-xml-viewer\.mjs/);
     assert.match(html, /assets\/sorane-mark\.css/);
@@ -214,6 +234,9 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(viewerJs, /16 \* 1024 \* 1024/);
     assert.match(viewerJs, /xades_ltv/);
     assert.match(viewerJs, /pades_ltv/);
+    assert.match(viewerJs, /@sorane\/xml/);
+    assert.doesNotMatch(viewerJs, /@sorane\/gov-xml/);
+    assert.match(viewerJs, /standaloneViewerUrl/);
 
     // Scoped CSP only for /xml-viewer.html & /xml-viewer.
     const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
@@ -446,6 +469,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
 
     // Sites without any viewer page emit zero viewer assets and untouched _headers.
     rmSync(join(cwd, "content", "xml-viewer.md"));
+    rmSync(join(cwd, "static", "viewer.html"));
     await runBuild({ cwd, clean: true, config: mergeConfig({ build: { ...DEFAULT_CONFIG.build } }) });
     assert.equal(existsSync(join(cwd, "dist", "assets", "gov-xml-viewer")), false);
     const plainHeaders = readFileSync(join(cwd, "dist", "_headers"), "utf8");
