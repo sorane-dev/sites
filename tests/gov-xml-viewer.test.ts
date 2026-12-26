@@ -225,6 +225,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       join(cwd, "dist", "assets", "gov-xml-viewer", "gov-xml-viewer.mjs"),
       "utf8",
     );
+    assert.match(viewerJs, /initXml/);
     assert.match(viewerJs, /processDocumentJson/);
     assert.match(viewerJs, /disarmDocumentJson/);
     assert.match(viewerJs, /gxvCdrBadge/);
@@ -252,6 +253,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       import.meta.url,
     ).href;
     const wasmApi = await import(loaderHref);
+    assert.equal(typeof wasmApi.initXml, "function");
     const wasmOpts = { wasmBytes };
     const bundledViews = JSON.parse(
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "views.json"), "utf8"),
