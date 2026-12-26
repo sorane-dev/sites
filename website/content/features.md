@@ -85,7 +85,7 @@ AI アシスタント向けの手順は [AI 向け解説](ai-onboarding.html)。
 
 - **Mermaid** — クライアント描画（既定、`mermaid` パッケージ）またはビルド時 SVG（`mmdc`）
 - **`soraneMark` ネイティブフェンス** — `diagrams.native: true` と `sorane-render` により、プロンプト・パケット図・構造化プレビュー・セキュリティコールアウト等をビルド時描画し `assets/sorane-mark.css` を同梱（クライアント Mermaid 不要）
-- **`sorane-gov-xml` 61 言語フェンス** — `build.diagrams.gov_xml` で e-Gov・e-Tax・法務局地図・EDINET XBRL・PMDA・PLATEAU・CycloneDX/SPDX・JATS・DCAT・SAML 等の XML フェンスを静的 HTML/SVG へ変換
+- **`sorane-xml` 61 言語フェンス** — `build.diagrams.gov_xml` で e-Gov・e-Tax・法務局地図・EDINET XBRL・PMDA・PLATEAU・CycloneDX/SPDX・JATS・DCAT・SAML 等の XML フェンスを静的 HTML/SVG へ変換
 
 [図表](diagrams.html) を参照。
 

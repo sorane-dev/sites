@@ -677,7 +677,7 @@ build:
     # native: true
     # theme: light             # "light" / "dark" / プロジェクト内 YAML パス
     # no_config: true          # 既定 true（親ディレクトリの sorane-mark.toml を無視）
-    # gov_xml:                 # sorane-gov-xml（SORANE_GOV_XML_BIN）による公文書 XML フェンス描画
+    # gov_xml:                 # sorane-xml（SORANE_XML_BIN）による公文書 XML フェンス描画
     #   enabled: true
     #   views_dir: views       # 任意の xml_view v2 JSON 定義ディレクトリ（sorane validate で検証）
     mermaid:
@@ -691,7 +691,7 @@ build:
 - `alt="..."` を info string に付けるか、`%% alt: 説明` コメントで代替テキストを指定
 - client モードではブラウザー描画、build モードでは mmdc による静的 SVG
 
-詳細と例は [図表](diagrams.html) を参照してください。`sorane validate` は alt 欠落の図表フェンスを warning で報告し、`gov_xml.views_dir` / `views` 指定時は `sorane-gov-xml validate-view` でビュー定義を検証します。
+詳細と例は [図表](diagrams.html) を参照してください。`sorane validate` は alt 欠落の図表フェンスを warning で報告し、`gov_xml.views_dir` / `views` 指定時は `sorane-xml validate-view` でビュー定義を検証します。
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 

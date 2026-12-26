@@ -114,9 +114,10 @@ export interface BuildGovXmlViewerMountOptions {
   readonly lang?: string;
   readonly hasBundledViews?: boolean;
   readonly docsUrl?: string | false;
+  readonly standaloneViewerUrl?: string;
 }
 
-/** Build the semantic, CSP-safe mount container for the client-side `@sorane/gov-xml` Wasm viewer. */
+/** Build the semantic, CSP-safe mount container for the client-side `@sorane/xml` Wasm viewer. */
 export function buildGovXmlViewerMount(
   rootPrefix: string,
   opts: BuildGovXmlViewerMountOptions = {},
@@ -130,11 +131,19 @@ export function buildGovXmlViewerMount(
     typeof opts.docsUrl === "string" && isValidViewerDocsUrl(opts.docsUrl)
       ? opts.docsUrl
       : "";
+  const standaloneViewerUrl =
+    typeof opts.standaloneViewerUrl === "string" &&
+    opts.standaloneViewerUrl.trim().length > 0 &&
+    !/[\r\n\x00-\x1f\x7f]/.test(opts.standaloneViewerUrl) &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(opts.standaloneViewerUrl.trim()) &&
+    !opts.standaloneViewerUrl.trim().startsWith("//")
+      ? opts.standaloneViewerUrl.trim()
+      : "";
 
   const privacyBadge = ja ? "完全ローカル処理（サーバー送信なし）" : "100% local in-browser processing";
   const privacyNote = ja
-    ? "読み込んだ公文書 XML / SVG / ZIP はブラウザ内の WebAssembly（@sorane/gov-xml）だけで解析・静的監査・無害化（CDR）され、外部サーバーへ送信されません。"
-    : "Files are parsed, audited, and disarmed (CDR) strictly inside your browser using @sorane/gov-xml WebAssembly and are never uploaded to any server.";
+    ? "読み込んだ公文書 XML / SVG / ZIP はブラウザ内の WebAssembly（@sorane/xml）だけで解析・静的監査・無害化（CDR）され、外部サーバーへ送信されません。"
+    : "Files are parsed, audited, and disarmed (CDR) strictly inside your browser using @sorane/xml WebAssembly and are never uploaded to any server.";
   const dropHeading = ja
     ? "XML / SVG / ZIP / XSL ファイルをここにドロップ、または選択"
     : "Drop XML, SVG, ZIP, or XSL files here, or choose files";
@@ -152,6 +161,9 @@ export function buildGovXmlViewerMount(
     `data-loader-url="${escapeHtml(loaderUrl)}"`,
     ...(viewsUrl ? [`data-views-url="${escapeHtml(viewsUrl)}"`] : []),
     ...(docsUrl ? [`data-docs-url="${escapeHtml(docsUrl)}"`] : []),
+    ...(standaloneViewerUrl
+      ? [`data-standalone-viewer-url="${escapeHtml(standaloneViewerUrl)}"`]
+      : []),
   ].join(" ");
 
   return (
@@ -180,7 +192,7 @@ export function buildGovXmlViewerMount(
   );
 }
 
-/** Build `<head>` tags for the client-side `@sorane/gov-xml` viewer page. */
+/** Build `<head>` tags for the client-side `@sorane/xml` viewer page. */
 export function buildGovXmlViewerHead(rootPrefix: string): readonly string[] {
   const base = `${rootPrefix}${GOV_XML_VIEWER_ASSETS_SUBDIR}`;
   return [
@@ -244,7 +256,7 @@ export interface EmitGovXmlViewerAssetsResult {
   readonly bundledViewCount: number;
 }
 
-/** Copy viewer UI scripts, CSS, `@sorane/gov-xml` Wasm runtime, and optional bundled views into `dist/`. */
+/** Copy viewer UI scripts, CSS, `@sorane/xml` Wasm runtime, and optional bundled views into `dist/`. */
 export function emitGovXmlViewerAssets(
   opts: EmitGovXmlViewerAssetsOptions,
 ): EmitGovXmlViewerAssetsResult {

@@ -177,7 +177,7 @@ npx @sorane/cli build --cwd examples/open-data --clean
 
 See [`examples/open-data/README.md`](examples/open-data/README.md) and [Open Data Portal harvesting](https://sorane.dev/open-data-harvesting.html).
 
-### `soraneMark`, diagrams, typesetting & `sorane-gov-xml`
+### `soraneMark`, diagrams, typesetting & `sorane-xml`
 
 To render rich Markdown fences in a static build, install `sorane-render` from [soraneMark](https://github.com/sorane-dev/mark) or set `SORANE_MARKUP_BIN` to the binary path, then enable native fences in `sorane.yaml`:
 

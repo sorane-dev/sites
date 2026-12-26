@@ -17,7 +17,7 @@ export interface BuildSecurityHeadersOptions {
   readonly odrlPolicyUrl?: string;
   readonly websubHub?: string;
   readonly pathPolicies?: readonly PathPolicyHeaders[];
-  /** Site-root paths (e.g. `"/xml-viewer.html"`) that host the client-side `@sorane/gov-xml` Wasm viewer. */
+  /** Site-root paths (e.g. `"/xml-viewer.html"`) that host the client-side `@sorane/xml` Wasm viewer. */
   readonly viewerPaths?: readonly string[];
   /** Emit scoped CORS/CORP/Content-Type rules for soraneSend discovery endpoints under `/.well-known/`. */
   readonly sendWellKnown?: {
@@ -31,7 +31,7 @@ export interface BuildSecurityHeadersOptions {
   };
   /**
    * Site-root paths (e.g. `"/static/viewer.html"`, `"/viewer.html"`) hosting the self-contained
-   * offline `@sorane/gov-xml` single-file `viewer.html` (strict `default-src 'none'; connect-src 'none'`).
+   * offline `@sorane/xml` single-file `viewer.html` (strict `default-src 'none'; connect-src 'none'`).
    */
   readonly standaloneViewerPaths?: readonly string[];
 }
@@ -144,7 +144,7 @@ export function buildContactSendContentSecurityPolicy(
 }
 
 /**
- * Build a scoped Content-Security-Policy for client-side `@sorane/gov-xml` Wasm viewer pages:
+ * Build a scoped Content-Security-Policy for client-side `@sorane/xml` Wasm viewer pages:
  * - Allows `'wasm-unsafe-eval'` for WebAssembly instantiation (never JS `'unsafe-eval'`).
  * - Allows `'unsafe-inline'` styles and `frame-src 'self' blob:` so XSLT-transformed HTML forms
  *   render inside `sandbox=""` iframes with scripts blocked.
@@ -185,7 +185,7 @@ export function buildViewerContentSecurityPolicy(
 }
 
 /**
- * Build a scoped Content-Security-Policy matching the self-contained offline `@sorane/gov-xml`
+ * Build a scoped Content-Security-Policy matching the self-contained offline `@sorane/xml`
  * single-file `viewer.html` (`default-src 'none'`, `connect-src 'none'`, `worker-src blob:`,
  * `'wasm-unsafe-eval'`, and `frame-ancestors 'none'`).
  */
@@ -206,7 +206,7 @@ export function buildStandaloneOfflineViewerContentSecurityPolicy(): string {
 }
 
 /**
- * Return true when an HTML snippet matches the self-contained offline `@sorane/gov-xml`
+ * Return true when an HTML snippet matches the self-contained offline `@sorane/xml`
  * `viewer.html` meta CSP (`default-src 'none'`, `connect-src 'none'`, `'wasm-unsafe-eval'`,
  * `worker-src blob:`), guarding against weakening CSP for arbitrary static HTML files.
  */

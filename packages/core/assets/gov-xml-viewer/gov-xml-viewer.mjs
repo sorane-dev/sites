@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 const OFFICE_EXT_RE = /\.(docx|xlsx|pptx|jtd|vsdx|wpd|odt|ods|odp)$/i;
+const PDF_EXT_RE = /\.pdf$/i;
 const XSL_EXT_RE = /\.xsl(t)?$/i;
 const JSON_EXT_RE = /\.json$/i;
 const ZIP_EXT_RE = /\.zip$/i;
@@ -19,14 +20,14 @@ const STRINGS = {
     viewsClear: "追加ビューをクリア",
     viewsBundled: "サイト同梱",
     viewsUser: "追加済み",
-    formatsSummary: "対応フォーマット一覧（@sorane/gov-xml）",
+    formatsSummary: "対応フォーマット一覧（@sorane/xml）",
     formatsLoading: "対応フォーマットを読み込み中…",
     colPriority: "優先度",
     colId: "ID",
     colKind: "種別",
     colLabel: "フォーマット名",
-    loadingWasm: "@sorane/gov-xml WebAssembly を読み込み中…",
-    readyWasm: "@sorane/gov-xml WebAssembly 準備完了（ローカル処理）",
+    loadingWasm: "@sorane/xml WebAssembly を読み込み中…",
+    readyWasm: "@sorane/xml WebAssembly 準備完了（ローカル処理）",
     parsing: "ローカルで解析中…",
     loadedSummary: (name, kind, sigSummary) =>
       `${name} を解析しました（${kind}${sigSummary ? ` / ${sigSummary}` : ""}）`,
@@ -75,6 +76,9 @@ const STRINGS = {
     officeTitle: (name) => `${name} は Office / 文書形式のファイルです。`,
     officeBody: "公文書 XML ビューアは XML / e-Gov ZIP 専用です。DOCX・XLSX・PPTX・一太郎 (JTD)・Visio (VSDX) 等の閲覧・編集は soraneDocs をご利用ください。",
     officeOpen: "soraneDocs で開く",
+    pdfTitle: (name) => `${name} は PDF ファイルです。`,
+    pdfBody: "PDF（PAdES 署名・RFC 3161 タイムスタンプ・公的トラストアンカー検証）および ZIP 内 PDF の署名検証には、単体オフライン版「公文書ビューア」をご利用ください。",
+    pdfOpen: "単体オフラインビューアを開く",
     viewValidated: (count, ids) => `カスタムビュー ${count}件を登録しました: ${ids.join(", ")}`,
     viewMatched: (m) => {
       if (m.status === "unique") return `一致したカスタムビュー: ${m.id}`;
@@ -99,14 +103,14 @@ const STRINGS = {
     viewsClear: "Clear added views",
     viewsBundled: "Site bundled",
     viewsUser: "Added",
-    formatsSummary: "Supported formats (@sorane/gov-xml)",
+    formatsSummary: "Supported formats (@sorane/xml)",
     formatsLoading: "Loading supported formats…",
     colPriority: "Priority",
     colId: "ID",
     colKind: "Kind",
     colLabel: "Format",
-    loadingWasm: "Loading @sorane/gov-xml WebAssembly…",
-    readyWasm: "@sorane/gov-xml WebAssembly ready (local processing)",
+    loadingWasm: "Loading @sorane/xml WebAssembly…",
+    readyWasm: "@sorane/xml WebAssembly ready (local processing)",
     parsing: "Inspecting locally…",
     loadedSummary: (name, kind, sigSummary) =>
       `Inspected ${name} (${kind}${sigSummary ? ` / ${sigSummary}` : ""})`,
@@ -155,6 +159,9 @@ const STRINGS = {
     officeTitle: (name) => `${name} is an Office / desktop document format.`,
     officeBody: "This viewer handles official XML and e-Gov ZIP packages locally. To view or edit DOCX, XLSX, PPTX, JTD, or VSDX files, open them in soraneDocs.",
     officeOpen: "Open soraneDocs",
+    pdfTitle: (name) => `${name} is a PDF file.`,
+    pdfBody: "For PDF (PAdES signature, RFC 3161 timestamp, and official trust-anchor verification) and ZIP-embedded PDF verification, open the standalone offline viewer.",
+    pdfOpen: "Open standalone offline viewer",
     viewValidated: (count, ids) => `Registered ${count} custom view(s): ${ids.join(", ")}`,
     viewMatched: (m) => {
       if (m.status === "unique") return `Matched custom view: ${m.id}`;
@@ -456,7 +463,7 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
-/** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/gov-xml`. */
+/** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/xml`. */
 function toSafeFragment(rawHtml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawHtml, "text/html");
@@ -481,7 +488,7 @@ function toSafeFragment(rawHtml) {
   return frag;
 }
 
-/** Safely parse a summary SVG returned by `@sorane/gov-xml`. */
+/** Safely parse a summary SVG returned by `@sorane/xml`. */
 function toSafeSvgElement(rawSvg) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawSvg, "image/svg+xml");
@@ -533,6 +540,7 @@ async function mountViewer(root) {
   const loaderUrl = new URL(root.dataset.loaderUrl || "./assets/gov-xml-viewer/wasm/loader.mjs", document.baseURI).href;
   const viewsUrl = root.dataset.viewsUrl ? new URL(root.dataset.viewsUrl, document.baseURI).href : "";
   const docsUrl = root.dataset.docsUrl || "";
+  const standaloneViewerUrl = root.dataset.standaloneViewerUrl || "";
 
   const dropzone = root.querySelector("[data-gxv-dropzone]");
   const fileInput = root.querySelector("[data-gxv-file-input]");
@@ -1120,7 +1128,7 @@ async function mountViewer(root) {
     }
     const api = await ensureApi();
     if (typeof api.disarmDocumentJson !== "function") {
-      throw new Error("CDR disarmDocumentJson is unavailable in this @sorane/gov-xml runtime.");
+      throw new Error("CDR disarmDocumentJson is unavailable in this @sorane/xml runtime.");
     }
     const raw = await api.disarmDocumentJson(cur.bytes, { disarm: { profile } });
     const parsed = JSON.parse(raw);
@@ -1818,10 +1826,21 @@ async function mountViewer(root) {
       return;
     }
 
+    const pdfFile = files.find((f) => PDF_EXT_RE.test(f.name));
+    if (pdfFile && files.length === 1) {
+      showNotice(
+        t.pdfTitle(pdfFile.name),
+        t.pdfBody,
+        standaloneViewerUrl || undefined,
+        standaloneViewerUrl ? t.pdfOpen : undefined,
+      );
+      return;
+    }
+
     const jsonFiles = files.filter((f) => JSON_EXT_RE.test(f.name));
     const xslFiles = files.filter((f) => XSL_EXT_RE.test(f.name));
     const docFiles = files.filter(
-      (f) => !JSON_EXT_RE.test(f.name) && !XSL_EXT_RE.test(f.name) && !OFFICE_EXT_RE.test(f.name),
+      (f) => !JSON_EXT_RE.test(f.name) && !XSL_EXT_RE.test(f.name) && !OFFICE_EXT_RE.test(f.name) && !PDF_EXT_RE.test(f.name),
     );
 
     for (const jf of jsonFiles) {
@@ -1844,6 +1863,22 @@ async function mountViewer(root) {
       state.sampleView = null;
       const target = docFiles[0];
       const bytes = new Uint8Array(await target.arrayBuffer());
+      if (
+        bytes.length >= 5 &&
+        bytes[0] === 0x25 &&
+        bytes[1] === 0x50 &&
+        bytes[2] === 0x44 &&
+        bytes[3] === 0x46 &&
+        bytes[4] === 0x2d
+      ) {
+        showNotice(
+          t.pdfTitle(target.name),
+          t.pdfBody,
+          standaloneViewerUrl || undefined,
+          standaloneViewerUrl ? t.pdfOpen : undefined,
+        );
+        return;
+      }
       await inspectPayload({ name: target.name, bytes, xslBytes, xslName });
     } else if (xslBytes && state.current && !state.current.isZip) {
       await inspectPayload({
@@ -1907,6 +1942,7 @@ async function mountViewer(root) {
             field_count: Array.isArray(cur.doc?.fields) ? cur.doc.fields.length : 0,
             section_count: Array.isArray(cur.doc?.sections) ? cur.doc.sections.length : 0,
             signature_count: Array.isArray(cur.doc?.signatures) ? cur.doc.signatures.length : 0,
+            package_entry_count: Array.isArray(cur.doc?.package_entries) ? cur.doc.package_entries.length : 0,
             cdr_report: cur.cdrReport ?? null,
           };
         },
