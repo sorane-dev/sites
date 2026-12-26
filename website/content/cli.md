@@ -48,7 +48,7 @@ npx @sorane/cli preview --cwd . --watch
 
 ## sorane validate
 
-frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）、品質ゲート、任意の `soraneMark` lint、`sorane-gov-xml` ビュー定義、`site.send` 署名ディスクリプタを検証します。
+frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）、品質ゲート、任意の `soraneMark` lint、`sorane-xml` ビュー定義、`site.send` 署名ディスクリプタを検証します。
 
 ```bash
 npx @sorane/cli validate [--cwd <dir>] [--json] \

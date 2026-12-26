@@ -114,9 +114,10 @@ export interface BuildGovXmlViewerMountOptions {
   readonly lang?: string;
   readonly hasBundledViews?: boolean;
   readonly docsUrl?: string | false;
+  readonly standaloneViewerUrl?: string;
 }
 
-/** Build the semantic, CSP-safe mount container for the client-side `@sorane/gov-xml` Wasm viewer. */
+/** Build the semantic, CSP-safe mount container for the client-side `@sorane/xml` Wasm viewer. */
 export function buildGovXmlViewerMount(
   rootPrefix: string,
   opts: BuildGovXmlViewerMountOptions = {},
@@ -129,6 +130,14 @@ export function buildGovXmlViewerMount(
   const docsUrl =
     typeof opts.docsUrl === "string" && isValidViewerDocsUrl(opts.docsUrl)
       ? opts.docsUrl
+      : "";
+  const standaloneViewerUrl =
+    typeof opts.standaloneViewerUrl === "string" &&
+    opts.standaloneViewerUrl.trim().length > 0 &&
+    !/[\r\n\x00-\x1f\x7f]/.test(opts.standaloneViewerUrl) &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(opts.standaloneViewerUrl.trim()) &&
+    !opts.standaloneViewerUrl.trim().startsWith("//")
+      ? opts.standaloneViewerUrl.trim()
       : "";
 
   const privacyBadge = ja ? "完全ローカル処理（サーバー送信なし）" : "100% local in-browser processing";
@@ -152,6 +161,9 @@ export function buildGovXmlViewerMount(
     `data-loader-url="${escapeHtml(loaderUrl)}"`,
     ...(viewsUrl ? [`data-views-url="${escapeHtml(viewsUrl)}"`] : []),
     ...(docsUrl ? [`data-docs-url="${escapeHtml(docsUrl)}"`] : []),
+    ...(standaloneViewerUrl
+      ? [`data-standalone-viewer-url="${escapeHtml(standaloneViewerUrl)}"`]
+      : []),
   ].join(" ");
 
   return (
@@ -180,7 +192,7 @@ export function buildGovXmlViewerMount(
   );
 }
 
-/** Build `<head>` tags for the client-side `@sorane/gov-xml` viewer page. */
+/** Build `<head>` tags for the client-side `@sorane/xml` viewer page. */
 export function buildGovXmlViewerHead(rootPrefix: string): readonly string[] {
   const base = `${rootPrefix}${GOV_XML_VIEWER_ASSETS_SUBDIR}`;
   return [
@@ -244,7 +256,7 @@ export interface EmitGovXmlViewerAssetsResult {
   readonly bundledViewCount: number;
 }
 
-/** Copy viewer UI scripts, CSS, `@sorane/gov-xml` Wasm runtime, and optional bundled views into `dist/`. */
+/** Copy viewer UI scripts, CSS, `@sorane/xml` Wasm runtime, and optional bundled views into `dist/`. */
 export function emitGovXmlViewerAssets(
   opts: EmitGovXmlViewerAssetsOptions,
 ): EmitGovXmlViewerAssetsResult {
@@ -269,27 +281,31 @@ export function emitGovXmlViewerAssets(
       )
     : join(bundledDir, "wasm");
 
-  const hasConsolidatedWasm =
-    existsSync(join(wasmSrcRoot, "full/sorane_xml.js")) &&
-    existsSync(join(wasmSrcRoot, "full/sorane_xml_bg.wasm"));
-  const wasmStem = hasConsolidatedWasm
-    ? "sorane_xml"
-    : existsSync(join(wasmSrcRoot, "full/sorane_gov_xml.js")) &&
-        existsSync(join(wasmSrcRoot, "full/sorane_gov_xml_bg.wasm"))
-      ? "sorane_gov_xml"
-      : "sorane_xml";
-
-  const requiredWasmFiles: readonly [string, string][] = [
-    ["loader.mjs", join(destWasm, "loader.mjs")],
-    [`full/${wasmStem}.js`, join(destWasmFull, `${wasmStem}.js`)],
-    [`full/${wasmStem}_bg.wasm`, join(destWasmFull, `${wasmStem}_bg.wasm`)],
-  ];
-  for (const [rel, dest] of requiredWasmFiles) {
-    const src = join(wasmSrcRoot, rel);
-    if (!existsSync(src)) {
-      throw new Error(`gov-xml viewer Wasm asset not found: ${rel} (in ${wasmSrcRoot})`);
+  const resolveWasmRuntimeFiles = (wasmDir: string): readonly [string, string][] | null => {
+    const candidates: readonly (readonly [string, string])[] = [
+      ["full/sorane_xml.js", "full/sorane_xml_bg.wasm"],
+      ["full/sorane_gov_xml.js", "full/sorane_gov_xml_bg.wasm"],
+    ];
+    for (const [jsRel, wasmRel] of candidates) {
+      if (existsSync(join(wasmDir, jsRel)) && existsSync(join(wasmDir, wasmRel))) {
+        return [
+          ["loader.mjs", join(destWasm, "loader.mjs")],
+          [jsRel, join(destWasm, jsRel)],
+          [wasmRel, join(destWasm, wasmRel)],
+        ];
+      }
     }
-    copyFileSync(src, dest);
+    return null;
+  };
+
+  const requiredWasmFiles = resolveWasmRuntimeFiles(wasmSrcRoot);
+  if (!requiredWasmFiles || !existsSync(join(wasmSrcRoot, "loader.mjs"))) {
+    throw new Error(
+      `gov-xml viewer Wasm assets not found (expected loader.mjs and full/sorane_xml.{js,_bg.wasm} in ${wasmSrcRoot})`,
+    );
+  }
+  for (const [rel, dest] of requiredWasmFiles) {
+    copyFileSync(join(wasmSrcRoot, rel), dest);
   }
   for (const licenseFile of ["LICENSE-MIT", "LICENSE-APACHE"]) {
     const src = join(wasmSrcRoot, licenseFile);
@@ -348,13 +364,13 @@ export function validateGovXmlViewerConfig(opts: {
           message: "build.viewer.gov_xml.wasm_dir is missing required asset: loader.mjs",
         });
       }
-      const hasConsolidated =
+      const hasNew =
         existsSync(join(wasmDir, "full/sorane_xml.js")) &&
         existsSync(join(wasmDir, "full/sorane_xml_bg.wasm"));
       const hasLegacy =
         existsSync(join(wasmDir, "full/sorane_gov_xml.js")) &&
         existsSync(join(wasmDir, "full/sorane_gov_xml_bg.wasm"));
-      if (!hasConsolidated && !hasLegacy) {
+      if (!hasNew && !hasLegacy) {
         for (const rel of ["full/sorane_xml.js", "full/sorane_xml_bg.wasm"]) {
           if (!existsSync(join(wasmDir, rel))) {
             findings.push({

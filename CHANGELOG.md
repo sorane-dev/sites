@@ -4,6 +4,13 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-26
+
+### Changed
+
+- **統合版 `sorane-dev/xml` v0.13.0（`sorane-xml` / `@sorane/xml` 統合）対応** — `sorane-gov-xml` クレート統合に伴い、CLI 解決を `SORANE_XML_BIN` / `sorane-xml` 優先（従来の `SORANE_GOV_XML_BIN` / `sorane-gov-xml` も後方互換で許容）、組み込みビューア Wasm 解決を `full/sorane_xml.{js,_bg.wasm}`・`initXml` 優先（従来の `full/sorane_gov_xml.*`・`initGovXml` も後方互換サポート）へ移行し、`.github/workflows/soranemark.yml` の `sorane-dev/xml` 固定コミットを `9b53a9bcfc09392d48ee81a3468b08ca78ca9c06`（`v0.13.0`）へ更新。
+- **同梱 `@sorane/xml` Wasm および単体オフライン `viewer.html` を v0.13.0 へ更新** — 公式 `v0.13.0` リリース成果物（`SHA256SUMS.txt` 照合済み。ZIP 埋め込み PDF 署名検証・添付プレビュー、PDF 署名メタデータ `/Name`/`/Reason`/`/Location`/`/M`/`/DocMDP` 表示、A4 検証レポート印刷、XSLT 1.0 拡張・日本語採番、HTML5 サニタイザ強化）へ差し替え。
+
 ## [0.13.1] - 2026-12-25
 
 ### Added

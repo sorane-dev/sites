@@ -69,9 +69,9 @@ build:
 - ビルド時に `assets/sorane-mark.css` を自動出力・リンクします（`templates/default/assets/sorane-mark.css` で上書き可能、`design_system` のトークンも `--sm-*` へ自動マッピング）
 - `native: true` のときはクライアント側 Mermaid アセットのコピーとローダー出力を抑止し、ブラウザへ描画ランタイムを送りません
 
-## 公文書・構造化 XML フェンス（`sorane-gov-xml`）
+## 公文書・構造化 XML フェンス（`sorane-xml`）
 
-`build.diagrams.gov_xml` を有効にすると、`sorane-gov-xml` v0.9.0+（`SORANE_GOV_XML_BIN`）を使って 61 の組み込み XML 言語フェンス（`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `plateau-gml`, `gsi-gml`, `landxml`, `boring-xml`, `cyclonedx-xml`, `spdx-xml`, `jats-xml`, `dcat-xml`, `saml-xml` 等）および `views_dir` で定義した独自 `xml_view` 言語をビルド時に静的 HTML / SVG へ描画します。
+`build.diagrams.gov_xml` を有効にすると、`sorane-xml` v0.13.0+（`SORANE_XML_BIN`、旧 `SORANE_GOV_XML_BIN` 互換）を使って 61 の組み込み XML 言語フェンス（`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `plateau-gml`, `gsi-gml`, `landxml`, `boring-xml`, `cyclonedx-xml`, `spdx-xml`, `jats-xml`, `dcat-xml`, `saml-xml` 等）および `views_dir` で定義した独自 `xml_view` 言語をビルド時に静的 HTML / SVG へ描画します。
 
 ```yaml
 build:

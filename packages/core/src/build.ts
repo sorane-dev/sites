@@ -1178,10 +1178,26 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           : typeof rawPageDocsUrl === "string"
             ? rawPageDocsUrl
             : govXmlViewerConfig.docs_url;
+      let standaloneViewerUrl: string | undefined;
+      if (staticDirForMeta) {
+        const candidate = join(staticDirForMeta, "viewer.html");
+        try {
+          if (
+            existsSync(candidate) &&
+            statSync(candidate).isFile() &&
+            isStandaloneOfflineViewerHtmlHead(readFileSync(candidate, "utf8").slice(0, 2048))
+          ) {
+            standaloneViewerUrl = `${rootPrefix}${staticDirName}/viewer.html`;
+          }
+        } catch {
+          // Optional standalone viewer detection is non-fatal.
+        }
+      }
       const mountHtml = buildGovXmlViewerMount(rootPrefix, {
         lang: pageLang,
         hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
         docsUrl: pageDocsUrl,
+        ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
       });
       bodyHtml =
         `<article class="article">` +

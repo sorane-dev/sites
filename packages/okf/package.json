@@ -1,6 +1,6 @@
 {
   "name": "@sorane/okf",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "Open Knowledge Format parsing, validation, and serialization for sorane",
   "type": "module",
   "license": "MIT",

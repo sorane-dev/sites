@@ -677,7 +677,7 @@ build:
     # native: true
     # theme: light             # "light" / "dark" / プロジェクト内 YAML パス
     # no_config: true          # 既定 true（親ディレクトリの sorane-mark.toml を無視）
-    # gov_xml:                 # sorane-xml（SORANE_XML_BIN / 旧 SORANE_GOV_XML_BIN）による公文書 XML フェンス描画
+    # gov_xml:                 # sorane-xml（SORANE_XML_BIN）による公文書 XML フェンス描画
     #   enabled: true
     #   views_dir: views       # 任意の xml_view v2 JSON 定義ディレクトリ（sorane validate で検証）
     mermaid:

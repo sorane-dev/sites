@@ -1,6 +1,6 @@
 {
   "name": "@sorane/search",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "FTS search indexing for sorane sites",
   "type": "module",
   "license": "MIT",
@@ -30,7 +30,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "0.13.1",
+    "@sorane/okf": "0.14.0",
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
