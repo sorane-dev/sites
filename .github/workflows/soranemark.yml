@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: sorane-dev/xml
-          ref: d2b86a02ea52b23caedbcd6360e79e43e9989f24
+          ref: 9b53a9bcfc09392d48ee81a3468b08ca78ca9c06
           path: .deps/xml
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -68,15 +68,15 @@ jobs:
         run: |
           cargo +1.96.0 build --locked --manifest-path .deps/mark/Cargo.toml \
             -p sorane-typeset --features cli --bin sorane-typeset
-      - name: Build sorane-gov-xml
+      - name: Build sorane-xml
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/xml-target
         run: |
           cargo +1.96.0 build --locked --manifest-path .deps/xml/Cargo.toml \
-            -p sorane-gov-xml --features cli --bin sorane-gov-xml
-      - name: Test the native renderer, typesetter, and gov-xml CLI through Sites
+            -p sorane-xml --features cli --bin sorane-xml
+      - name: Test the native renderer, typesetter, and sorane-xml CLI through Sites
         env:
           SORANE_MARKUP_BIN: ${{ runner.temp }}/mark-target/debug/sorane-render
           SORANE_TYPESET_BIN: ${{ runner.temp }}/mark-target/debug/sorane-typeset
-          SORANE_GOV_XML_BIN: ${{ runner.temp }}/xml-target/debug/sorane-gov-xml
+          SORANE_XML_BIN: ${{ runner.temp }}/xml-target/debug/sorane-xml
         run: node --test tests/native-soranemark-build.test.ts tests/export-pdf-typeset.test.ts tests/mark-lint.test.ts tests/ai-markdown.test.ts tests/gov-xml.test.ts

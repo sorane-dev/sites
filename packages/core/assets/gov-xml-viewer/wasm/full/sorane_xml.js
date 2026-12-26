@@ -1,4 +1,4 @@
-/* @ts-self-types="./sorane_gov_xml.d.ts" */
+/* @ts-self-types="./sorane_xml.d.ts" */
 
 /**
  * Statically audit raw XML, XSL, SVG, or ZIP bytes for XXE, XInclude, XSLT,
@@ -753,7 +753,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./sorane_gov_xml_bg.js": import0,
+        "./sorane_xml_bg.js": import0,
     };
 }
 
@@ -969,7 +969,7 @@ async function __wbg_init(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('sorane_gov_xml_bg.wasm', import.meta.url);
+        module_or_path = new URL('sorane_xml_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

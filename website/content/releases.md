@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.13.1
+## 公開済み v0.14.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.13.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.14.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.14.0 の主な変更
+
+- **統合版 `sorane-dev/xml` v0.13.0（`sorane-xml` / `@sorane/xml`）対応** — `sorane-gov-xml` の統合に伴い CLI（`SORANE_XML_BIN` / `sorane-xml`、旧 `sorane-gov-xml` 互換維持）および組み込みビューア Wasm（`@sorane/xml` `full/sorane_xml.{js,_bg.wasm}`・`initXml`、旧レイアウト互換維持）を `v0.13.0`（`9b53a9b`）へ移行。
+- **公文書ビューア v0.13.0（ZIP 埋め込み PDF 署名検証・添付プレビュー・検証レポート印刷）更新** — 同梱 `@sorane/xml` Wasm および単体オフライン [`viewer.html`](static/viewer.html) を公式 `v0.13.0` ビルド（ZIP 内 PDF 署名検証＆添付プレビュー、PDF 署名メタデータ `/Name`/`/Reason`/`/Location`/`/M`/`/DocMDP` 表示、A4 検証レポート印刷、XSLT 1.0 拡張・日本語採番）へ更新。
 
 ### v0.13.1 の主な変更
 

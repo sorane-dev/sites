@@ -597,7 +597,11 @@ async function mountViewer(root) {
       setStatus(t.loadingWasm);
       apiPromise = import(loaderUrl)
         .then(async (mod) => {
-          await mod.initGovXml({ variant: "full" });
+          const initFn = mod.initXml ?? mod.initGovXml;
+          if (typeof initFn !== "function") {
+            throw new Error("Missing @sorane/xml Wasm initializer export");
+          }
+          await initFn({ variant: "full" });
           setStatus(t.readyWasm);
           return mod;
         })

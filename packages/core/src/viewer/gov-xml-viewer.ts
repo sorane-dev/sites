@@ -269,17 +269,31 @@ export function emitGovXmlViewerAssets(
       )
     : join(bundledDir, "wasm");
 
-  const requiredWasmFiles: readonly [string, string][] = [
-    ["loader.mjs", join(destWasm, "loader.mjs")],
-    ["full/sorane_gov_xml.js", join(destWasmFull, "sorane_gov_xml.js")],
-    ["full/sorane_gov_xml_bg.wasm", join(destWasmFull, "sorane_gov_xml_bg.wasm")],
-  ];
-  for (const [rel, dest] of requiredWasmFiles) {
-    const src = join(wasmSrcRoot, rel);
-    if (!existsSync(src)) {
-      throw new Error(`gov-xml viewer Wasm asset not found: ${rel} (in ${wasmSrcRoot})`);
+  const resolveWasmRuntimeFiles = (wasmDir: string): readonly [string, string][] | null => {
+    const candidates: readonly (readonly [string, string])[] = [
+      ["full/sorane_xml.js", "full/sorane_xml_bg.wasm"],
+      ["full/sorane_gov_xml.js", "full/sorane_gov_xml_bg.wasm"],
+    ];
+    for (const [jsRel, wasmRel] of candidates) {
+      if (existsSync(join(wasmDir, jsRel)) && existsSync(join(wasmDir, wasmRel))) {
+        return [
+          ["loader.mjs", join(destWasm, "loader.mjs")],
+          [jsRel, join(destWasm, jsRel)],
+          [wasmRel, join(destWasm, wasmRel)],
+        ];
+      }
     }
-    copyFileSync(src, dest);
+    return null;
+  };
+
+  const requiredWasmFiles = resolveWasmRuntimeFiles(wasmSrcRoot);
+  if (!requiredWasmFiles || !existsSync(join(wasmSrcRoot, "loader.mjs"))) {
+    throw new Error(
+      `gov-xml viewer Wasm assets not found (expected loader.mjs and full/sorane_xml.{js,_bg.wasm} in ${wasmSrcRoot})`,
+    );
+  }
+  for (const [rel, dest] of requiredWasmFiles) {
+    copyFileSync(join(wasmSrcRoot, rel), dest);
   }
   for (const licenseFile of ["LICENSE-MIT", "LICENSE-APACHE"]) {
     const src = join(wasmSrcRoot, licenseFile);
@@ -331,17 +345,28 @@ export function validateGovXmlViewerConfig(opts: {
         resolved.wasm_dir,
         "build.viewer.gov_xml.wasm_dir",
       );
-      for (const rel of [
-        "loader.mjs",
-        "full/sorane_gov_xml.js",
-        "full/sorane_gov_xml_bg.wasm",
-      ]) {
-        if (!existsSync(join(wasmDir, rel))) {
-          findings.push({
-            severity: "error",
-            category: "gov_xml",
-            message: `build.viewer.gov_xml.wasm_dir is missing required asset: ${rel}`,
-          });
+      if (!existsSync(join(wasmDir, "loader.mjs"))) {
+        findings.push({
+          severity: "error",
+          category: "gov_xml",
+          message: "build.viewer.gov_xml.wasm_dir is missing required asset: loader.mjs",
+        });
+      }
+      const hasNew =
+        existsSync(join(wasmDir, "full/sorane_xml.js")) &&
+        existsSync(join(wasmDir, "full/sorane_xml_bg.wasm"));
+      const hasLegacy =
+        existsSync(join(wasmDir, "full/sorane_gov_xml.js")) &&
+        existsSync(join(wasmDir, "full/sorane_gov_xml_bg.wasm"));
+      if (!hasNew && !hasLegacy) {
+        for (const rel of ["full/sorane_xml.js", "full/sorane_xml_bg.wasm"]) {
+          if (!existsSync(join(wasmDir, rel))) {
+            findings.push({
+              severity: "error",
+              category: "gov_xml",
+              message: `build.viewer.gov_xml.wasm_dir is missing required asset: ${rel}`,
+            });
+          }
         }
       }
     } catch (err) {

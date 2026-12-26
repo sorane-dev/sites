@@ -193,8 +193,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       "assets/gov-xml-viewer/gov-xml-viewer.css",
       "assets/gov-xml-viewer/views.json",
       "assets/gov-xml-viewer/wasm/loader.mjs",
-      "assets/gov-xml-viewer/wasm/full/sorane_gov_xml.js",
-      "assets/gov-xml-viewer/wasm/full/sorane_gov_xml_bg.wasm",
+      "assets/gov-xml-viewer/wasm/full/sorane_xml.js",
+      "assets/gov-xml-viewer/wasm/full/sorane_xml_bg.wasm",
       "assets/gov-xml-viewer/wasm/LICENSE-MIT",
       "assets/gov-xml-viewer/wasm/LICENSE-APACHE",
     ]) {
@@ -220,9 +220,9 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/gov-xml v0.12.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/xml v0.13.0 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
-      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_gov_xml_bg.wasm"),
+      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_xml_bg.wasm"),
     );
     const loaderHref = new URL(
       "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
@@ -362,8 +362,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   </metadata>
   <components>
     <component type="library">
-      <name>sorane-gov-xml</name>
-      <version>0.12.1</version>
+      <name>sorane-xml</name>
+      <version>0.13.0</version>
     </component>
   </components>
 </bom>`;
@@ -384,7 +384,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "0.12.1");
+    assert.equal(disarmed.report.engine_version, "0.13.0");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
