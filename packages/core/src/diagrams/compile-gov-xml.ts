@@ -165,7 +165,7 @@ export interface ResolvedGovXmlViews {
   readonly viewFiles: readonly string[];
 }
 
-/** Resolve confined `--views-dir` and `--view` paths for `sorane-gov-xml`. */
+/** Resolve confined `--views-dir` and `--view` paths for `sorane-xml`. */
 export function resolveGovXmlViews(
   config: ResolvedGovXmlConfig,
   cwd?: string,
@@ -231,7 +231,7 @@ function collectCustomFenceLanguages(viewFiles: readonly string[]): ReadonlySet<
         }
       }
     } catch {
-      // Malformed JSON views are reported by `sorane-gov-xml` / `validate-view`.
+      // Malformed JSON views are reported by `sorane-xml` / `validate-view`.
     }
   }
   return langs;
@@ -287,8 +287,8 @@ function runGovXmlExec(binary: string, args: readonly string[]): Promise<string>
           reject(
             new Error(
               detail
-                ? `sorane-gov-xml failed: ${detail}`
-                : `sorane-gov-xml failed: ${error.message}`,
+                ? `sorane-xml failed: ${detail}`
+                : `sorane-xml failed: ${error.message}`,
               { cause: error },
             ),
           );
@@ -308,7 +308,7 @@ export interface CompileGovXmlFencesOptions {
 }
 
 /**
- * Compile `sorane-gov-xml` code fences in an mdast tree into pre-rendered HTML fragments
+ * Compile `sorane-xml` code fences in an mdast tree into pre-rendered HTML fragments
  * injected post-sanitization by `rehypeNativeFences`.
  */
 export async function compileGovXmlFences(
@@ -453,7 +453,7 @@ export async function compileGovXmlFences(
   return compiled;
 }
 
-/** Validate configured `sorane-gov-xml` `xml_view` JSON definitions via `validate-view`. */
+/** Validate configured `sorane-xml` `xml_view` JSON definitions via `validate-view`. */
 export function validateGovXmlViews(opts: {
   readonly cwd: string;
   readonly diagrams?: DiagramsConfig;
@@ -507,7 +507,7 @@ export function validateGovXmlViews(opts: {
       {
         severity: "error",
         category: "gov_xml",
-        message: `sorane-gov-xml validate-view failed: ${proc.error.message}`,
+        message: `sorane-xml validate-view failed: ${proc.error.message}`,
       },
     ];
   }
@@ -519,8 +519,8 @@ export function validateGovXmlViews(opts: {
         severity: "error",
         category: "gov_xml",
         message: detail
-          ? `[sorane-gov-xml/validate-view] ${detail}`
-          : `[sorane-gov-xml/validate-view] exited with status ${proc.status ?? "unknown"}`,
+          ? `[sorane-xml/validate-view] ${detail}`
+          : `[sorane-xml/validate-view] exited with status ${proc.status ?? "unknown"}`,
       },
     ];
   }

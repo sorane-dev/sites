@@ -81,7 +81,7 @@ const SAMPLE_XSL = `<?xml version="1.0" encoding="UTF-8"?>
 </xsl:stylesheet>`;
 
 function installMockGovXmlBinary(cwd: string): string {
-  const binary = join(cwd, "sorane-gov-xml");
+  const binary = join(cwd, "sorane-xml");
   writeFileSync(
     binary,
     `#!/usr/bin/env node
@@ -431,7 +431,7 @@ test("gov-xml layout=form respects strict_html / allow_embeds security boundary"
   }
 });
 
-test("validateSiteContent validates gov_xml views_dir via sorane-gov-xml validate-view and enforces binary policy", {
+test("validateSiteContent validates gov_xml views_dir via sorane-xml validate-view and enforces binary policy", {
   skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-validate-"));

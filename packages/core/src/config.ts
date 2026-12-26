@@ -106,9 +106,9 @@ export interface DocsConfig {
 export type MermaidMode = "client" | "build" | "off";
 
 export interface GovXmlConfig {
-  /** Enable `sorane-gov-xml` fence compilation (default: true when object is provided). */
+  /** Enable `sorane-xml` fence compilation (default: true when object is provided). */
   readonly enabled?: boolean;
-  /** Override `sorane-gov-xml` CLI binary path (subject to `build.security.allow_custom_binaries`). */
+  /** Override `sorane-xml` CLI binary path (subject to `build.security.allow_custom_binaries`). */
   readonly binary?: string;
   /** Project-relative directory of custom `xml_view` JSON definitions (`--views-dir`). */
   readonly views_dir?: string;
@@ -127,7 +127,7 @@ export interface DiagramsConfig {
   readonly theme_tokens_json?: string;
   /** Pass `--no-config` to `sorane-render` to prevent ancestor `sorane-mark.toml` (e.g. `theme = "auto"`) from breaking `--fences-json` (default: true). */
   readonly no_config?: boolean;
-  /** Japanese official XML (`sorane-gov-xml`) fence rendering & view validation. */
+  /** Japanese official XML (`sorane-xml`) fence rendering & view validation. */
   readonly gov_xml?: boolean | GovXmlConfig;
   readonly mermaid?: {
     readonly mode?: MermaidMode;
@@ -137,20 +137,20 @@ export interface DiagramsConfig {
 }
 
 export interface GovXmlViewerConfig {
-  /** Enable the client-side `@sorane/gov-xml` WebAssembly viewer (auto-enabled when any page sets `view: gov-xml-viewer`). */
+  /** Enable the client-side `@sorane/xml` WebAssembly viewer (auto-enabled when any page sets `view: gov-xml-viewer`). */
   readonly enabled?: boolean;
   /** Project-relative directory of custom `xml_view` JSON definitions pre-bundled into `assets/gov-xml-viewer/views.json`. */
   readonly views_dir?: string;
   /** Project-relative custom `xml_view` JSON file paths pre-bundled into `assets/gov-xml-viewer/views.json`. */
   readonly views?: readonly string[];
-  /** Optional project-relative directory overriding the bundled `@sorane/gov-xml` Wasm (`loader.mjs` + `full/`). */
+  /** Optional project-relative directory overriding the bundled `@sorane/xml` Wasm (`loader.mjs` + `full/`). */
   readonly wasm_dir?: string;
   /** Optional Office viewer URL shown when a user drops DOCX/XLSX/PPTX/JTD/VSDX (default: `"https://docs.sorane.dev/"`, or `false` to hide). */
   readonly docs_url?: string | false;
 }
 
 export interface ViewerConfig {
-  /** Client-side Japanese official XML / ZIP viewer powered by `@sorane/gov-xml` WebAssembly. */
+  /** Client-side Japanese official XML / ZIP viewer powered by `@sorane/xml` WebAssembly. */
   readonly gov_xml?: boolean | GovXmlViewerConfig;
 }
 
