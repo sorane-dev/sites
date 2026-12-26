@@ -11,7 +11,8 @@ const KNOWN_BINARIES: Record<string, readonly string[]> = {
   vivliostyle: ["vivliostyle"],
   "sorane-render": ["sorane-render"],
   "sorane-typeset": ["sorane-typeset"],
-  "sorane-gov-xml": ["sorane-gov-xml"],
+  "sorane-xml": ["sorane-xml", "sorane-gov-xml"],
+  "sorane-gov-xml": ["sorane-xml", "sorane-gov-xml"],
 };
 
 function validateBinaryField(

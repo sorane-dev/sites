@@ -685,7 +685,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       config,
       "build.diagrams.gov_xml.binary",
       resolveGovXmlConfig(diagramConfig).binary,
-      ["sorane-gov-xml"],
+      ["sorane-xml", "sorane-gov-xml"],
     );
   }
   const contentPages = parsed.filter(({ concept, relPath }) =>

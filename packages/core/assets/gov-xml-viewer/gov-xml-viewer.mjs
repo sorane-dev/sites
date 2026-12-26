@@ -19,14 +19,14 @@ const STRINGS = {
     viewsClear: "追加ビューをクリア",
     viewsBundled: "サイト同梱",
     viewsUser: "追加済み",
-    formatsSummary: "対応フォーマット一覧（@sorane/gov-xml）",
+    formatsSummary: "対応フォーマット一覧（@sorane/xml）",
     formatsLoading: "対応フォーマットを読み込み中…",
     colPriority: "優先度",
     colId: "ID",
     colKind: "種別",
     colLabel: "フォーマット名",
-    loadingWasm: "@sorane/gov-xml WebAssembly を読み込み中…",
-    readyWasm: "@sorane/gov-xml WebAssembly 準備完了（ローカル処理）",
+    loadingWasm: "@sorane/xml WebAssembly を読み込み中…",
+    readyWasm: "@sorane/xml WebAssembly 準備完了（ローカル処理）",
     parsing: "ローカルで解析中…",
     loadedSummary: (name, kind, sigSummary) =>
       `${name} を解析しました（${kind}${sigSummary ? ` / ${sigSummary}` : ""}）`,
@@ -99,14 +99,14 @@ const STRINGS = {
     viewsClear: "Clear added views",
     viewsBundled: "Site bundled",
     viewsUser: "Added",
-    formatsSummary: "Supported formats (@sorane/gov-xml)",
+    formatsSummary: "Supported formats (@sorane/xml)",
     formatsLoading: "Loading supported formats…",
     colPriority: "Priority",
     colId: "ID",
     colKind: "Kind",
     colLabel: "Format",
-    loadingWasm: "Loading @sorane/gov-xml WebAssembly…",
-    readyWasm: "@sorane/gov-xml WebAssembly ready (local processing)",
+    loadingWasm: "Loading @sorane/xml WebAssembly…",
+    readyWasm: "@sorane/xml WebAssembly ready (local processing)",
     parsing: "Inspecting locally…",
     loadedSummary: (name, kind, sigSummary) =>
       `Inspected ${name} (${kind}${sigSummary ? ` / ${sigSummary}` : ""})`,
@@ -597,7 +597,8 @@ async function mountViewer(root) {
       setStatus(t.loadingWasm);
       apiPromise = import(loaderUrl)
         .then(async (mod) => {
-          await mod.initGovXml({ variant: "full" });
+          const initFn = mod.initXml ?? mod.initGovXml;
+          await initFn({ variant: "full" });
           setStatus(t.readyWasm);
           return mod;
         })
