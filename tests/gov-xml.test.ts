@@ -273,14 +273,15 @@ test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths",
 });
 
 test("static build renders gov-xml fences (table, svg, source, source=full, custom views_dir) and coexists with soraneMark", {
-  skip: process.platform === "win32" && !process.env.SORANE_GOV_XML_BIN,
+  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, async () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-build-"));
+  const originalXmlBin = process.env.SORANE_XML_BIN;
   const originalGovXmlBin = process.env.SORANE_GOV_XML_BIN;
   const originalMarkupBin = process.env.SORANE_MARKUP_BIN;
   try {
-    if (!originalGovXmlBin) {
-      process.env.SORANE_GOV_XML_BIN = installMockGovXmlBinary(cwd);
+    if (!originalXmlBin && !originalGovXmlBin) {
+      process.env.SORANE_XML_BIN = installMockGovXmlBinary(cwd);
     }
     if (!originalMarkupBin) {
       process.env.SORANE_MARKUP_BIN = installMockSoraneRender(cwd);
@@ -361,6 +362,7 @@ test("static build renders gov-xml fences (table, svg, source, source=full, cust
     assert.match(markCss, /\.sorane-gov-doc\b/);
     assert.match(markCss, /\.sorane-stix-print\b/);
   } finally {
+    if (!originalXmlBin) delete process.env.SORANE_XML_BIN;
     if (!originalGovXmlBin) delete process.env.SORANE_GOV_XML_BIN;
     if (!originalMarkupBin) delete process.env.SORANE_MARKUP_BIN;
     rmSync(cwd, { recursive: true, force: true });
@@ -368,13 +370,14 @@ test("static build renders gov-xml fences (table, svg, source, source=full, cust
 });
 
 test("gov-xml layout=form respects strict_html / allow_embeds security boundary", {
-  skip: process.platform === "win32" && !process.env.SORANE_GOV_XML_BIN,
+  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, async () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-form-"));
+  const originalXmlBin = process.env.SORANE_XML_BIN;
   const originalGovXmlBin = process.env.SORANE_GOV_XML_BIN;
   try {
-    if (!originalGovXmlBin) {
-      process.env.SORANE_GOV_XML_BIN = installMockGovXmlBinary(cwd);
+    if (!originalXmlBin && !originalGovXmlBin) {
+      process.env.SORANE_XML_BIN = installMockGovXmlBinary(cwd);
     }
 
     mkdirSync(join(cwd, "forms"), { recursive: true });
@@ -422,19 +425,21 @@ test("gov-xml layout=form respects strict_html / allow_embeds security boundary"
     assert.match(embedHtml, /申請受理通知/);
     assert.match(embedHtml, /空音 太郎/);
   } finally {
+    if (!originalXmlBin) delete process.env.SORANE_XML_BIN;
     if (!originalGovXmlBin) delete process.env.SORANE_GOV_XML_BIN;
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
 test("validateSiteContent validates gov_xml views_dir via sorane-gov-xml validate-view and enforces binary policy", {
-  skip: process.platform === "win32" && !process.env.SORANE_GOV_XML_BIN,
+  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-validate-"));
+  const originalXmlBin = process.env.SORANE_XML_BIN;
   const originalGovXmlBin = process.env.SORANE_GOV_XML_BIN;
   try {
-    if (!originalGovXmlBin) {
-      process.env.SORANE_GOV_XML_BIN = installMockGovXmlBinary(cwd);
+    if (!originalXmlBin && !originalGovXmlBin) {
+      process.env.SORANE_XML_BIN = installMockGovXmlBinary(cwd);
     }
 
     mkdirSync(join(cwd, "content"), { recursive: true });
@@ -485,6 +490,7 @@ test("validateSiteContent validates gov_xml views_dir via sorane-gov-xml validat
         .some((f) => /build\.diagrams\.gov_xml\.binary/.test(f.message)),
     );
   } finally {
+    if (!originalXmlBin) delete process.env.SORANE_XML_BIN;
     if (!originalGovXmlBin) delete process.env.SORANE_GOV_XML_BIN;
     rmSync(cwd, { recursive: true, force: true });
   }

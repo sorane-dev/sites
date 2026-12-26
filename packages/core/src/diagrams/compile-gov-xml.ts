@@ -19,7 +19,7 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-gov-xml` (v0.12.1). */
+/** Built-in fence languages recognized by `sorane-xml` (v0.13.0). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",
@@ -120,7 +120,12 @@ export function isGovXmlEnabled(config?: DiagramsConfig): boolean {
 }
 
 export function resolveGovXmlBinary(override?: string): string {
-  return override?.trim() || process.env.SORANE_GOV_XML_BIN?.trim() || "sorane-gov-xml";
+  return (
+    override?.trim() ||
+    process.env.SORANE_XML_BIN?.trim() ||
+    process.env.SORANE_GOV_XML_BIN?.trim() ||
+    "sorane-xml"
+  );
 }
 
 function inside(root: string, target: string): boolean {
@@ -462,7 +467,7 @@ export function validateGovXmlViews(opts: {
       { build: { security: opts.security } },
       "build.diagrams.gov_xml.binary",
       govConfig.binary,
-      ["sorane-gov-xml"],
+      ["sorane-xml", "sorane-gov-xml"],
     );
   } catch (err) {
     return [

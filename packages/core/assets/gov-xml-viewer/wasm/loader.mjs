@@ -7,7 +7,7 @@ const textEncoder = new TextEncoder();
 function resolveVariant(variant) {
   const name = variant ?? "full";
   if (name !== "full" && name !== "compact") {
-    throw new Error(`Unknown @sorane/gov-xml variant: ${name} (expected "full" or "compact")`);
+    throw new Error(`Unknown @sorane/xml variant: ${name} (expected "full" or "compact")`);
   }
   return name;
 }
@@ -23,10 +23,10 @@ function toBytes(input) {
 }
 
 /**
- * Initialize and cache the `@sorane/gov-xml` WebAssembly module.
+ * Initialize and cache the `@sorane/xml` WebAssembly module.
  * Works in both browsers (`fetch`) and Node.js (`file://`).
  */
-export async function initGovXml(options = {}) {
+export async function initXml(options = {}) {
   const variant = resolveVariant(options.variant);
   const customKey =
     options.moduleUrl || options.wasmUrl || options.wasmBytes
@@ -37,13 +37,13 @@ export async function initGovXml(options = {}) {
   if (existing && !options.wasmBytes) return existing;
 
   const ready = (async () => {
-    const moduleTarget = options.moduleUrl ?? new URL(`./${variant}/sorane_gov_xml.js`, import.meta.url);
+    const moduleTarget = options.moduleUrl ?? new URL(`./${variant}/sorane_xml.js`, import.meta.url);
     const mod = await import(typeof moduleTarget === "string" ? moduleTarget : moduleTarget.href);
 
     if (options.wasmBytes) {
       await mod.default({ module_or_path: options.wasmBytes });
     } else {
-      const wasmTarget = options.wasmUrl ?? new URL(`./${variant}/sorane_gov_xml_bg.wasm`, import.meta.url);
+      const wasmTarget = options.wasmUrl ?? new URL(`./${variant}/sorane_xml_bg.wasm`, import.meta.url);
       const url = typeof wasmTarget === "string" ? new URL(wasmTarget, import.meta.url) : wasmTarget;
       if (url.protocol === "file:" && typeof process !== "undefined" && process.versions?.node) {
         const { readFile } = await import("node:fs/promises");
@@ -69,7 +69,7 @@ export async function initGovXml(options = {}) {
  * encoding, ZIP, and XML Signature Wrapping (XSW) risks.
  */
 export async function auditXmlSecurityJson(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.audit_xml_security_json(toBytes(input));
 }
 
@@ -82,7 +82,7 @@ function serializeOptionalJson(value) {
  * Disarm and reconstruct raw XML, SVG, or ZIP bytes using Content Disarm & Reconstruction (CDR).
  */
 export async function disarmDocumentJson(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.disarm_document_json(toBytes(input), serializeOptionalJson(options.disarm));
 }
 
@@ -90,15 +90,15 @@ export async function disarmDocumentJson(input, options = {}) {
  * Run the unified one-shot security audit, structured IR/Markdown extraction, and CDR pipeline.
  */
 export async function processDocumentJson(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.process_document_json(toBytes(input), serializeOptionalJson(options.pipeline));
 }
 
 /**
- * Inspect raw XML or ZIP bytes and return a JSON-serialized `GovDocument`.
+ * Inspect raw XML or ZIP bytes and return a JSON-serialized document summary.
  */
 export async function inspectXmlJson(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_json(toBytes(input));
 }
 
@@ -110,9 +110,9 @@ export async function verifyXmlSignaturesJson(input, options = {}) {
   if (typeof input === "string") {
     throw new TypeError("XMLDSig verification requires the original file bytes");
   }
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   if (typeof mod.verify_xml_signatures_json !== "function") {
-    throw new Error('verifyXmlSignaturesJson requires the @sorane/gov-xml "full" variant');
+    throw new Error('verifyXmlSignaturesJson requires the @sorane/xml "full" variant');
   }
   const bytes = toBytes(input);
   if (options.trust === undefined) {
@@ -152,7 +152,7 @@ function toDerArray(input) {
  * Inspect raw XML or ZIP bytes and return rendered Markdown.
  */
 export async function inspectXmlMarkdown(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_markdown(toBytes(input));
 }
 
@@ -160,7 +160,7 @@ export async function inspectXmlMarkdown(input, options = {}) {
  * Inspect raw XML or ZIP bytes and return rendered HTML summary markup.
  */
 export async function inspectXmlHtml(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_html(toBytes(input));
 }
 
@@ -168,7 +168,7 @@ export async function inspectXmlHtml(input, options = {}) {
  * Inspect raw XML or ZIP bytes and return a standalone printable HTML document.
  */
 export async function inspectXmlPrintableHtml(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_printable_html(toBytes(input));
 }
 
@@ -176,7 +176,7 @@ export async function inspectXmlPrintableHtml(input, options = {}) {
  * Inspect raw XML or ZIP bytes and return a summary SVG card.
  */
 export async function inspectXmlSvg(input, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_svg(toBytes(input));
 }
 
@@ -190,7 +190,7 @@ function serializeViews(views) {
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return JSON.
  */
 export async function inspectXmlWithViewsJson(input, views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_with_views_json(toBytes(input), serializeViews(views));
 }
 
@@ -198,7 +198,7 @@ export async function inspectXmlWithViewsJson(input, views, options = {}) {
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered Markdown.
  */
 export async function inspectXmlWithViewsMarkdown(input, views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_with_views_markdown(toBytes(input), serializeViews(views));
 }
 
@@ -206,7 +206,7 @@ export async function inspectXmlWithViewsMarkdown(input, views, options = {}) {
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered HTML summary markup.
  */
 export async function inspectXmlWithViewsHtml(input, views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_with_views_html(toBytes(input), serializeViews(views));
 }
 
@@ -214,16 +214,16 @@ export async function inspectXmlWithViewsHtml(input, views, options = {}) {
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return a standalone printable HTML document.
  */
 export async function inspectXmlWithViewsPrintableHtml(input, views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.inspect_xml_with_views_printable_html(toBytes(input), serializeViews(views));
 }
 
 /**
  * List registered format handlers (optionally including custom JSON view definitions)
- * as a JSON array matching `sorane-gov-xml list-formats --json`.
+ * as a JSON array matching `sorane-xml list-formats --json`.
  */
 export async function listFormatsJson(options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   const viewsJson = options.views !== undefined ? serializeViews(options.views) : undefined;
   return mod.list_formats_json(viewsJson);
 }
@@ -233,7 +233,7 @@ export async function listFormatsJson(options = {}) {
  * and return `{ valid: true, count, ids }` as JSON.
  */
 export async function validateViewJson(views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.validate_view_json(serializeViews(views));
 }
 
@@ -242,7 +242,7 @@ export async function validateViewJson(views, options = {}) {
  * JSON object with `status` set to `"none"`, `"unique"`, or `"multiple"`.
  */
 export async function matchViewsJson(input, views, options = {}) {
-  const mod = await initGovXml(options);
+  const mod = await initXml(options);
   return mod.match_views_json(toBytes(input), serializeViews(views));
 }
 
@@ -252,10 +252,10 @@ export async function matchViewsJson(input, views, options = {}) {
  */
 export async function renderXmlWithXslJson(xmlInput, xslInput, options = {}) {
   const variant = resolveVariant(options.variant);
-  const mod = await initGovXml({ ...options, variant });
+  const mod = await initXml({ ...options, variant });
   if (typeof mod.render_xml_with_xsl_json !== "function") {
     throw new Error(
-      `renderXmlWithXslJson requires the @sorane/gov-xml "full" variant (loaded "${variant}")`,
+      `renderXmlWithXslJson requires the @sorane/xml "full" variant (loaded "${variant}")`,
     );
   }
   return mod.render_xml_with_xsl_json(toBytes(xmlInput), toBytes(xslInput));
@@ -267,10 +267,10 @@ export async function renderXmlWithXslJson(xmlInput, xslInput, options = {}) {
  */
 export async function renderXmlWithXslWithViewsJson(xmlInput, xslInput, views, options = {}) {
   const variant = resolveVariant(options.variant);
-  const mod = await initGovXml({ ...options, variant });
+  const mod = await initXml({ ...options, variant });
   if (typeof mod.render_xml_with_xsl_with_views_json !== "function") {
     throw new Error(
-      `renderXmlWithXslWithViewsJson requires the @sorane/gov-xml "full" variant (loaded "${variant}")`,
+      `renderXmlWithXslWithViewsJson requires the @sorane/xml "full" variant (loaded "${variant}")`,
     );
   }
   return mod.render_xml_with_xsl_with_views_json(
@@ -286,10 +286,10 @@ export async function renderXmlWithXslWithViewsJson(xmlInput, xslInput, views, o
  */
 export async function renderPackageJson(zipBytes, options = {}) {
   const variant = resolveVariant(options.variant);
-  const mod = await initGovXml({ ...options, variant });
+  const mod = await initXml({ ...options, variant });
   if (typeof mod.render_package_json !== "function") {
     throw new Error(
-      `renderPackageJson requires the @sorane/gov-xml "full" variant (loaded "${variant}")`,
+      `renderPackageJson requires the @sorane/xml "full" variant (loaded "${variant}")`,
     );
   }
   return mod.render_package_json(toBytes(zipBytes));
@@ -301,10 +301,10 @@ export async function renderPackageJson(zipBytes, options = {}) {
  */
 export async function renderPackageWithViewsJson(zipBytes, views, options = {}) {
   const variant = resolveVariant(options.variant);
-  const mod = await initGovXml({ ...options, variant });
+  const mod = await initXml({ ...options, variant });
   if (typeof mod.render_package_with_views_json !== "function") {
     throw new Error(
-      `renderPackageWithViewsJson requires the @sorane/gov-xml "full" variant (loaded "${variant}")`,
+      `renderPackageWithViewsJson requires the @sorane/xml "full" variant (loaded "${variant}")`,
     );
   }
   return mod.render_package_with_views_json(toBytes(zipBytes), serializeViews(views));
