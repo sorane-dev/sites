@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src data:; img-src data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230017c1'/%3E%3Cpath d='M8 5.5h9.5l5 5v16H8z' fill='%23fff'/%3E%3Cpath d='M17.5 5.5v5h5z' fill='%23c5d7fb'/%3E%3Crect x='10.5' y='13.5' width='9' height='2' rx='1' fill='%230017c1'/%3E%3Crect x='10.5' y='17.5' width='6.5' height='2' rx='1' fill='%230017c1'/%3E%3Ccircle cx='22.5' cy='22.5' r='6' fill='%23259d63' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M19.8 22.5l1.9 1.9 3.6-3.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>公文書ビューア</title>
-  <link rel="stylesheet" href="./viewer.css" integrity="sha384-DuknkcobcG4IPo4cfd2udT/kvy3sd6WAeQ1t4bwf0J24Nqv7k/Kq8U9u+kLO0Ab/" crossorigin="anonymous">
+  <link rel="stylesheet" href="./viewer.css" integrity="sha384-nB9FQgYceXVur3EDCZePqVH/7Ljozp3aCEpPVJq3Ks+k8+g2UlxHT62GjtWs42Ke" crossorigin="anonymous">
 </head>
 <body>
   <a class="skip-link" href="#drop-zone">本文へスキップ</a>
@@ -123,6 +123,16 @@
           <span id="plateau-export-status" class="plateau-export-status" aria-live="polite"></span>
         </div>
       </section>
+      <div id="pdf-pager" class="pdf-pager" role="navigation" aria-label="PDF ページ切替" hidden>
+        <button id="pdf-prev-page" type="button" class="button">前のページ</button>
+        <label class="pdf-page-jump">
+          <span class="visually-hidden">表示ページ</span>
+          <select id="pdf-page-select" aria-label="表示ページ"></select>
+        </label>
+        <span id="pdf-page-total" class="pdf-page-total"></span>
+        <button id="pdf-next-page" type="button" class="button">次のページ</button>
+        <span id="pdf-page-status" class="pdf-page-status" aria-live="polite"></span>
+      </div>
       <iframe id="preview-frame" title="文書の内容" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" hidden></iframe>
       <iframe id="pdf-frame" title="PDFの内容" referrerpolicy="no-referrer" hidden></iframe>
       <div id="preview-message" class="stage-message"></div>
@@ -271,6 +281,6 @@
       <a id="external-link-open" class="button primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">別タブで開く</a>
     </div>
   </dialog>
-  <script type="module" src="./viewer.mjs" integrity="sha384-YRVFcRgWKHKbbH6/djBUFU/PvUyLwnXKMOX0q9AV2I76RbbAEAD+MF8tUYCr4vTd" crossorigin="anonymous"></script>
+  <script type="module" src="./viewer.mjs" integrity="sha384-VePQUDF3ktWRQpyAOrIwbWaU/EUzacVmR8dJkuKW7N0Mjb/inyjGVrbHwFnkPdQ0" crossorigin="anonymous"></script>
 </body>
 </html>
