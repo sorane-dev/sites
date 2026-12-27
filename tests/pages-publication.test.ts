@@ -236,3 +236,29 @@ test("verifyPublishedForm emits non-sensitive mismatch diagnostics when verifica
   assert.equal(first.cf_mitigated, "challenge");
   assert.equal(first.attempts, 2);
 });
+
+test("verifyPublishedForm sends verifyHeader only to custom origins and rejects invalid headers", async () => {
+  const d = deployment(), policies = records({ site: "pages", origins: ORIGINS, formDigest: digest(FORM), enabled: true }, d.id);
+  const seen: { url: string; token: string | undefined }[] = [];
+  await verifyPublishedForm(
+    d,
+    policies,
+    async (url, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seen.push({ url: String(url), token: headers["X-Sorane-Deploy-Verify"] });
+      return new Response(FORM);
+    },
+    { verifyHeader: { name: "X-Sorane-Deploy-Verify", value: "tok-secret-123" } },
+  );
+  assert.deepEqual(seen, [
+    { url: d.url + "/contact.html", token: undefined },
+    { url: ORIGINS[0] + "/contact.html", token: "tok-secret-123" },
+    { url: ORIGINS[1] + "/contact.html", token: "tok-secret-123" },
+  ]);
+  await assert.rejects(
+    verifyPublishedForm(d, policies, async () => new Response(FORM), {
+      verifyHeader: { name: "X-Bad", value: "line1\r\nline2" },
+    }),
+    /invalid_verify_header/,
+  );
+});

@@ -321,3 +321,98 @@ test("buildFontBundleManifest builds deterministic SHA-384 bunsen-manifest.json 
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-locates cmap format 14 IVS sequences", async () => {
+  const { parseOpenTypeCmap, planFontChunks, splitFontToBundle } = await import("../scripts/build-font-bundle.ts");
+  const work = mkdtempSync(join(tmpdir(), "sorane-split-font-"));
+  try {
+    // 1. Real TTF -> WOFF2 chunk bundle via bundled @sorane/font Wasm subsetter -> emitFontBundle verification
+    const fixtureFont = join(process.cwd(), "tests/fixtures/fonts/NotoSansMono-Regular.ttf");
+    const splitDir = join(work, "bunsen-out");
+    const manifest = await splitFontToBundle({
+      fontPath: fixtureFont,
+      outDir: splitDir,
+      baseUrl: "/fonts/bunsen",
+      family: "Bunsen Mincho",
+      version: "0.14.0",
+      chunkSize: 128,
+    });
+    assert.equal(manifest.family, "Bunsen Mincho");
+    assert.ok(manifest.chunks.length >= 1);
+    for (const chunk of manifest.chunks) {
+      assert.match(chunk.sha384, /^sha384-[A-Za-z0-9+/=]+$/);
+      const woff2Bytes = readFileSync(join(splitDir, chunk.url.split("/").pop()!));
+      assert.equal(woff2Bytes.subarray(0, 4).toString("ascii"), "wOF2");
+    }
+
+    // Verify emitFontBundle accepts the split output with zero tampering errors
+    const distDir = join(work, "dist");
+    const emitted = emitFontBundle({
+      projectDir: work,
+      outDir: distDir,
+      config: { source_dir: "bunsen-out", out_dir: "fonts/bunsen" },
+    });
+    assert.equal(emitted.chunkCount, manifest.chunks.length);
+
+    // 2. Synthetic OpenType cmap format 14 IVS co-location test (U+8FBA + U+E0101, U+9AD9 + U+E0100)
+    // Build minimal SFNT with a single `cmap` table containing format 14 non-default UVS entries.
+    const fmt14 = Buffer.alloc(10 + 11 * 2 + (4 + 5) * 2);
+    fmt14.writeUInt16BE(14, 0); // format 14
+    fmt14.writeUInt32BE(fmt14.length, 2); // length
+    fmt14.writeUInt32BE(2, 6); // numVarSelectorRecords
+    // Record 0: selector U+E0100 -> nonDefault offset 32 (base U+9AD9)
+    fmt14.writeUInt8(0x0e, 10); fmt14.writeUInt16BE(0x0100, 11);
+    fmt14.writeUInt32BE(0, 13);
+    fmt14.writeUInt32BE(32, 17);
+    // Record 1: selector U+E0101 -> nonDefault offset 41 (base U+8FBA)
+    fmt14.writeUInt8(0x0e, 21); fmt14.writeUInt16BE(0x0101, 22);
+    fmt14.writeUInt32BE(0, 24);
+    fmt14.writeUInt32BE(41, 28);
+    // NonDefault table 0 at 32: 1 mapping (U+9AD9 -> glyph 10)
+    fmt14.writeUInt32BE(1, 32);
+    fmt14.writeUInt8(0x00, 36); fmt14.writeUInt16BE(0x9ad9, 37);
+    fmt14.writeUInt16BE(10, 39);
+    // NonDefault table 1 at 41: 1 mapping (U+8FBA -> glyph 11)
+    fmt14.writeUInt32BE(1, 41);
+    fmt14.writeUInt8(0x00, 45); fmt14.writeUInt16BE(0x8fba, 46);
+    fmt14.writeUInt16BE(11, 48);
+
+    const cmapHeader = Buffer.alloc(12);
+    cmapHeader.writeUInt16BE(0, 0); // version
+    cmapHeader.writeUInt16BE(1, 2); // numTables
+    cmapHeader.writeUInt16BE(0, 4); // platformID = Unicode
+    cmapHeader.writeUInt16BE(5, 6); // encodingID = Unicode Variation Sequences
+    cmapHeader.writeUInt32BE(12, 8); // subtable offset
+    const cmapTable = Buffer.concat([cmapHeader, fmt14]);
+
+    const sfntHeader = Buffer.alloc(12 + 16);
+    sfntHeader.writeUInt32BE(0x00010000, 0);
+    sfntHeader.writeUInt16BE(1, 4); // numTables
+    sfntHeader.write("cmap", 12, "ascii");
+    sfntHeader.writeUInt32BE(28, 20); // offset
+    sfntHeader.writeUInt32BE(cmapTable.length, 24); // length
+    const syntheticFont = new Uint8Array(Buffer.concat([sfntHeader, cmapTable]));
+
+    const parsed = parseOpenTypeCmap(syntheticFont);
+    assert.deepEqual(parsed.codepoints, [0x8fba, 0x9ad9]);
+    assert.deepEqual(parsed.ivsByBase.get(0x8fba), [0xe0101]);
+    assert.deepEqual(parsed.ivsByBase.get(0x9ad9), [0xe0100]);
+
+    const plans = planFontChunks(parsed, { chunkSize: 16 });
+    assert.equal(plans.length, 1);
+    assert.deepEqual(plans[0]?.ivsBases, ["8FBA", "9AD9"]);
+    assert.ok(plans[0]?.subsetText.includes(String.fromCodePoint(0x8fba, 0xe0101)));
+    assert.ok(plans[0]?.subsetText.includes(String.fromCodePoint(0x9ad9, 0xe0100)));
+
+    // 3. Reference examples/xml-catalog emits valid SHA-384 SRI manifest
+    const catOut = join(work, "catalog-dist");
+    const catRes = emitXslCatalog({
+      projectDir: process.cwd(),
+      outDir: catOut,
+      config: { source_dir: "examples/xml-catalog", out_dir: "api/xsl-catalog" },
+    });
+    assert.equal(catRes.entryCount, 2);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});

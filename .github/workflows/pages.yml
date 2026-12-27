@@ -177,6 +177,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SORANE_DEPLOY_VERIFY_TOKEN: ${{ secrets.SORANE_DEPLOY_VERIFY_TOKEN }}
           ROLLBACK_DEPLOYMENT: ${{ inputs.rollback_deployment }}
           SYNC_CURRENT: ${{ inputs.sync_current }}
           PRODUCT_COMMIT: ${{ needs.build.outputs.product_commit }}
@@ -199,12 +200,20 @@ jobs:
 
       - name: Check the evidence published on both Pages domains
         if: needs.provenance.result == 'success'
+        env:
+          SORANE_DEPLOY_VERIFY_TOKEN: ${{ secrets.SORANE_DEPLOY_VERIFY_TOKEN }}
         run: |
           for host in sorane.dev ssg.sorane.dev; do
             for path in site-manifest.json site-provenance.intoto.jsonl sbom.json build-sbom.json cbom.json; do
               for attempt in {1..6}; do
-                if curl --fail --silent --show-error --max-time 15 "https://$host/build-evidence/$path" |
-                  cmp -s - "portfolio/dist/build-evidence/$path"; then
+                if (
+                  if [ -n "$SORANE_DEPLOY_VERIFY_TOKEN" ]; then
+                    printf 'header = "X-Sorane-Deploy-Verify: %s"\n' "$SORANE_DEPLOY_VERIFY_TOKEN" |
+                      curl --fail --silent --show-error --max-time 15 --config - "https://$host/build-evidence/$path"
+                  else
+                    curl --fail --silent --show-error --max-time 15 "https://$host/build-evidence/$path"
+                  fi
+                ) | cmp -s - "portfolio/dist/build-evidence/$path"; then
                   break
                 fi
                 if [ "$attempt" -eq 6 ]; then
