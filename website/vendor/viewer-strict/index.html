@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja" data-viewer-mode="strict-csp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0017c1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230017c1'/%3E%3Cpath d='M8 5.5h9.5l5 5v16H8z' fill='%23fff'/%3E%3Cpath d='M17.5 5.5v5h5z' fill='%23c5d7fb'/%3E%3Crect x='10.5' y='13.5' width='9' height='2' rx='1' fill='%230017c1'/%3E%3Crect x='10.5' y='17.5' width='6.5' height='2' rx='1' fill='%230017c1'/%3E%3Ccircle cx='22.5' cy='22.5' r='6' fill='%23259d63' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M19.8 22.5l1.9 1.9 3.6-3.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>公文書ビューア</title>
+  <link rel="stylesheet" href="./viewer.css" integrity="sha384-TuNbcSx4AhK8w8+yImUTQ6vsUYov4NlGaur51LqO1/BTTh4yY3aWedKkOZxeewZC" crossorigin="anonymous">
+</head>
+<body>
+  <a class="skip-link" href="#drop-zone">本文へスキップ</a>
+  <h1 class="visually-hidden">公文書ビューア</h1>
+  <header class="toolbar">
+    <span class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#0017c1"/>
+        <path d="M8 5.5h9.5l5 5v16H8z" fill="#ffffff"/>
+        <path d="M17.5 5.5v5h5z" fill="#c5d7fb"/>
+        <rect x="10.5" y="13.5" width="9" height="2" rx="1" fill="#0017c1"/>
+        <rect x="10.5" y="17.5" width="6.5" height="2" rx="1" fill="#0017c1"/>
+        <circle cx="22.5" cy="22.5" r="6" fill="#259d63" stroke="#ffffff" stroke-width="2"/>
+        <path d="M19.8 22.5l1.9 1.9 3.6-3.8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>公文書ビューア</span>
+    </span>
+    <label class="button primary file-button" title="文書を開く（XMLとXSLを複数選択して同時に開くこともできます）">
+      開く
+      <input id="document-file" type="file" multiple aria-label="文書を開く" accept=".xml,.xsl,.xslt,.gml,.landxml,.kml,.xtx,.xbrl,.xhtml,.htm,.zip,.pdf,application/xml,text/xml,application/xhtml+xml,application/zip,application/pdf">
+    </label>
+    <label class="button folder-button" title="解凍済みの公文書フォルダを選択">
+      フォルダ
+      <input id="document-folder" type="file" webkitdirectory directory multiple aria-label="フォルダを開く">
+    </label>
+    <div class="toolbar-document">
+      <strong id="file-name" hidden></strong>
+      <label id="preview-picker" hidden>
+        <span class="visually-hidden">ZIP内の文書</span>
+        <select id="preview-select"></select>
+      </label>
+    </div>
+    <a id="pdf-open" class="button" target="_blank" rel="noopener noreferrer" hidden>PDFを別タブで開く</a>
+    <button id="print-document" class="button" type="button" title="表示中の文書を印刷またはPDFとして保存（元の電子署名は引き継がれません）" hidden>印刷 / PDF</button>
+    <a id="save-pdf" class="button" hidden>PDFを保存</a>
+    <button id="toggle-details" class="button details-toggle" type="button" aria-expanded="false" aria-controls="details-panel"><span id="toggle-details-icon" class="status-icon" aria-hidden="true" hidden></span><span id="toggle-details-label">詳細</span></button>
+  </header>
+  <main id="workspace" class="workspace">
+    <section id="drop-zone" class="stage" tabindex="-1" aria-label="文書">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-card">
+          <svg class="empty-icon" viewBox="0 0 32 32" width="44" height="44" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#e8f1fe"/>
+            <path d="M8 5.5h9.5l5 5v16H8z" fill="#ffffff" stroke="#0017c1" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M17.5 5.5v5h5" fill="#c5d7fb" stroke="#0017c1" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="10.5" y="13.5" width="8.5" height="1.8" rx="0.9" fill="#0017c1"/>
+            <rect x="10.5" y="17.3" width="6" height="1.8" rx="0.9" fill="#0017c1"/>
+            <circle cx="22.5" cy="22.5" r="5.5" fill="#259d63" stroke="#ffffff" stroke-width="1.8"/>
+            <path d="M20.1 22.5l1.7 1.7 3.2-3.4" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <strong>ここに文書・フォルダをドロップ</strong>
+          <span class="empty-formats">XML (+XSL複数選択) / フォルダ / GML / XTX / XBRL / ZIP / PDF</span>
+          <span class="empty-note">ファイルはブラウザ内のみで処理され、外部に送信されません</span>
+          <div id="sample-demos" class="sample-demos" aria-label="サンプル文書で試す">
+            <span class="sample-demos-label">手元にファイルがない場合はサンプルで試す（完全オフライン処理）</span>
+            <div class="sample-demos-grid">
+              <button type="button" class="button sample-btn" data-sample-id="political-funds">政治資金収支報告書 XML</button>
+              <button type="button" class="button sample-btn" data-sample-id="moj-map">法務局地図 XML（筆界図）</button>
+              <button type="button" class="button sample-btn" data-sample-id="pii-ivs-notice">PII 墨塗り &amp; IVS 外字デモ</button>
+              <button type="button" class="button sample-btn" data-sample-id="law-diff">改正前後 2 文書 Diff デモ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <iframe id="preview-frame" title="文書の内容" sandbox="allow-same-origin allow-modals allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
+      <iframe id="pdf-frame" title="PDFの内容" referrerpolicy="no-referrer" hidden></iframe>
+      <div id="preview-message" class="stage-message"></div>
+      <div class="activity">
+        <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+        <button id="cancel" class="button" type="button" hidden>中止</button>
+      </div>
+    </section>
+    <aside id="details-panel" class="details-panel" aria-labelledby="report-heading" hidden>
+      <header class="panel-header">
+        <h2 id="report-heading">詳細</h2>
+        <button id="print-report" class="button" type="button" title="署名検証結果をA4レポートとして印刷またはPDF保存" hidden>検証レポート印刷</button>
+        <a id="export-report" class="button" download="verification.json" hidden>JSONを保存</a>
+        <button id="close-details" class="button close" type="button" aria-label="詳細を閉じる">×</button>
+      </header>
+      <div class="panel-content">
+        <div id="report" class="report-body"></div>
+        <details id="display-settings" class="settings">
+          <summary>表示設定</summary>
+          <div class="display-controls">
+            <label class="checkbox"><input id="override-xslt-fonts" type="checkbox">XSLT帳票を読みやすいアウトラインフォントで表示</label>
+            <label class="checkbox"><input id="unify-bunsen-font" type="checkbox">文選明朝（行政事務標準文字 / IVS 対応）で文書全体を統一表示</label>
+            <label>ローカルフォント指定（任意・.woff2 / .ttf / .otf）
+              <input id="local-font-file" type="file" accept=".woff2,.ttf,.otf,font/woff2,font/ttf,font/otf">
+            </label>
+            <label class="checkbox"><input id="redact-pii-preview" type="checkbox">個人情報（マイナンバー・基礎年金番号等）を墨塗り表示</label>
+            <label>表示倍率
+              <select id="preview-zoom">
+                <option value="85">85%</option>
+                <option value="100" selected>100%</option>
+                <option value="115">115%</option>
+                <option value="130">130%</option>
+                <option value="150">150%</option>
+              </select>
+            </label>
+            <label>印刷レイアウト
+              <select id="print-layout">
+                <option value="auto-a4" selected>A4 自動調整（幅に合わせて縮小）</option>
+                <option value="a4-portrait">A4 縦に収める</option>
+                <option value="a4-landscape">A4 横に収める</option>
+                <option value="original">原寸（自動調整なし）</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <details id="document-information" class="settings" hidden>
+          <summary>文書情報</summary>
+          <dl id="metadata" class="result-rows"></dl>
+        </details>
+        <details id="cdr-ai-tools" class="settings" hidden>
+          <summary>無害化（CDR）・AI連携</summary>
+          <p class="setting-note">元のXML・SVG・ZIPから危険な構文（DTD/XXE・XInclude・外部参照・スクリプト等）を除去して安全に再構築します。電子署名は再構築により無効化されるため、署名検証は元のファイルで行ってください。</p>
+          <form id="cdr-disarm-form" class="setting-actions" toolname="disarm_current_document_form" tooldescription="Disarm and reconstruct the currently loaded XML, SVG, or ZIP document using Content Disarm and Reconstruction (CDR)." toolautosubmit>
+            <label>無害化プロファイル
+              <select id="disarm-profile" name="profile">
+                <option value="gov_document" selected>公文書向け（安全なローカルXSLT参照を保持）</option>
+                <option value="strict">厳格（LGWAN・外部システム連携向け）</option>
+                <option value="ai_ingest">AI・WebMCP取り込み向け（コメント・PI除去）</option>
+              </select>
+            </label>
+            <div class="cdr-actions">
+              <button id="run-disarm" type="submit" class="button primary" disabled>無害化を実行</button>
+              <a id="download-disarmed" class="button" hidden>無害化ファイルを保存</a>
+              <a id="download-disarm-json" class="button" download="disarm-report.json" hidden>CDRレポート (JSON)</a>
+              <a id="download-disarm-sarif" class="button" download="disarm-report.sarif.json" hidden>SARIFを保存</a>
+              <a id="download-markdown" class="button" hidden>AI向けMarkdownを保存</a>
+              <button id="run-redact" type="button" class="button" disabled>PII仮名化エクスポート</button>
+              <a id="download-redacted-md" class="button" download="redacted.md" hidden>仮名化Markdownを保存</a>
+              <a id="download-redacted-json" class="button" download="redacted-pii.json" hidden>仮名化レポート (JSON)</a>
+            </div>
+          </form>
+          <div id="disarm-result" class="cdr-result" aria-live="polite"></div>
+          <p id="webmcp-status" class="setting-note" hidden></p>
+        </details>
+        <details id="diff-tools" class="settings" hidden>
+          <summary>XML 差分比較（セマンティック Diff）</summary>
+          <p class="setting-note">表示中の XML を比較元として、別の XML ファイルとの構造化差分（追加・削除・変更）をブラウザ内で計算します。</p>
+          <div class="setting-actions">
+            <label>比較対象のXMLを選択（比較先・改定後）
+              <input id="diff-target-file" type="file" accept=".xml,.xtx,.gml,.landxml,.kml,.xbrl,.xhtml,.htm,application/xml,text/xml">
+            </label>
+            <div class="cdr-actions">
+              <button id="run-diff" type="button" class="button primary" disabled>差分を比較</button>
+              <a id="download-diff-json" class="button" download="xml-diff.json" hidden>差分 (JSON)</a>
+              <a id="download-diff-md" class="button" download="xml-diff.md" hidden>差分 (Markdown)</a>
+            </div>
+          </div>
+          <div id="diff-result" class="diff-result" aria-live="polite"></div>
+        </details>
+        <details id="trust-settings" class="settings">
+          <summary>証明書の信頼設定 <span id="trust-summary"></span></summary>
+          <p class="setting-note">公文書向けの信頼アンカーを同梱しています。失効確認に使うCRLやOCSP応答と、タイムスタンプ局の信頼設定は手元のファイルで指定できます。</p>
+          <div class="trust-grid">
+            <fieldset id="signer-inputs">
+              <legend>文書署名者</legend>
+              <label class="preset-toggle"><input id="use-public-trust" type="checkbox" checked>公文書向けのプリセットを使用</label>
+              <div id="optional-preset-toggles"></div>
+              <details class="preset-details">
+                <summary>収録した信頼アンカーと配布元</summary>
+                <ul id="preset-anchors"></ul>
+              </details>
+              <label>追加の信頼アンカー<input type="file" multiple></label>
+              <label>中間証明書<input type="file" multiple></label>
+              <label>CRL<input type="file" multiple></label>
+              <label>OCSP応答<input type="file" multiple></label>
+            </fieldset>
+            <fieldset id="tsa-inputs">
+              <legend>タイムスタンプ局</legend>
+              <div id="tsa-preset-toggles"></div>
+              <label>信頼アンカー<input type="file" multiple></label>
+              <label>中間証明書<input type="file" multiple></label>
+              <label>CRL<input type="file" multiple></label>
+              <label>OCSP応答<input type="file" multiple></label>
+            </fieldset>
+          </div>
+          <div class="setting-actions">
+            <label>検証日時（省略時は現在）<input id="verification-time" type="datetime-local" step="1"></label>
+            <label class="checkbox"><input id="require-revocation" type="checkbox">文書署名者の失効確認を必須にする</label>
+            <div id="revocation-proxy-box" class="proxy-box" hidden>
+              <button id="fetch-revocation-proxy" type="button" class="button" disabled>ポータル経由で最新の失効情報（CRL/OCSP）を取得</button>
+              <p id="revocation-proxy-status" class="setting-note" aria-live="polite" hidden></p>
+            </div>
+            <div id="ltv-upgrade-box" class="proxy-box">
+              <button id="export-ltv-request" type="button" class="button" disabled>ハッシュ専用 LTV 要求 (TSQ) を保存</button>
+              <a id="download-ltv-request" class="button" download="ltv-request.json" hidden>LTV要求 (JSON)</a>
+              <button id="build-ltv-bundle" type="button" class="button" disabled hidden>ポータル経由で LTV 証跡バンドルを生成</button>
+              <a id="download-ltv-bundle" class="button" download="ltv-evidence-bundle.json" hidden>LTV証跡バンドルを保存</a>
+              <label>LTV証跡バンドルを読み込んで再検証<input id="ltv-bundle-file" type="file" accept=".json,application/json"></label>
+              <p id="ltv-status" class="setting-note" aria-live="polite" hidden></p>
+            </div>
+            <button id="verify" type="button" class="button primary" disabled>この設定で再検証</button>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="./viewer.mjs" integrity="sha384-joOFwJqXsmzmjmHTrvv7eerqt/SZZ0stK6Fnua1ByBoh1G+u9HC9fDmtKdTmNsW+" crossorigin="anonymous"></script>
+</body>
+</html>

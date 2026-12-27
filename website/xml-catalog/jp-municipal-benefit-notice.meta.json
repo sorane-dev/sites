@@ -1,0 +1,7 @@
+{
+  "id": "jp-municipal-benefit-notice-xsl",
+  "label": "自治体 給付金支給決定通知書（公式 XSL 様式）",
+  "form_id": "jp-municipal-benefit-notice",
+  "root_tag": "BenefitNotice",
+  "stylesheet_href": "jp-municipal-benefit-notice.xsl"
+}

@@ -451,6 +451,7 @@ test("embed_mode: strict-embed embeds strict_viewer via same-origin iframe and e
         viewer: {
           gov_xml: {
             enabled: true,
+            emit_schemas: true,
             strict_viewer: {
               source_dir: "vendor/viewer-strict",
               mount_path: "viewer-strict",
@@ -492,10 +493,25 @@ embed_mode: strict-embed
     assert.ok(pageHtml.includes('src="./viewer-strict/index.html"'));
     assert.ok(!pageHtml.includes('data-sorane-gov-xml-viewer="true"'));
 
+    const schemaIndex = JSON.parse(readFileSync(join(work, "dist/schemas/index.json"), "utf8")) as {
+      schemas: { id: string; file: string; sha384: string }[];
+    };
+    assert.equal(schemaIndex.schemas.length, 8);
+    assert.ok(schemaIndex.schemas.some((s) => s.id === "https://sorane.dev/schemas/gov-document.schema.json"));
+    const govDocSchema = JSON.parse(readFileSync(join(work, "dist/schemas/gov-document.schema.json"), "utf8")) as {
+      $schema: string;
+      $id: string;
+    };
+    assert.equal(govDocSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
+    assert.equal(govDocSchema.$id, "https://sorane.dev/schemas/gov-document.schema.json");
+
     const headers = readFileSync(join(work, "dist/_headers"), "utf8");
     assert.ok(headers.includes("/viewer-strict/index.html\n"));
     assert.ok(headers.includes("frame-ancestors 'self'"));
     assert.ok(headers.includes("  X-Frame-Options: SAMEORIGIN"));
+    assert.ok(headers.includes("/schemas/*\n"));
+    assert.ok(headers.includes("  Content-Type: application/schema+json; charset=utf-8"));
+    assert.ok(headers.includes("  Access-Control-Allow-Origin: *"));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
