@@ -5,8 +5,7 @@ let wasm_bindgen = (function(exports) {
     }
 
     /**
-     * Statically audit raw XML, XSL, SVG, or ZIP bytes for XXE, XInclude, XSLT,
-     * encoding, ZIP, and XML Signature Wrapping (XSW) security risks.
+     * Return the static security audit for XML, XSL, SVG, or ZIP content as JSON.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -205,6 +204,109 @@ let wasm_bindgen = (function(exports) {
     exports.disarm_local_document_json = disarm_local_document_json;
 
     /**
+     * Export a PLATEAU CityGML document as an RFC 7946 GeoJSON FeatureCollection string.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    function export_plateau_geojson(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export3);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.export_plateau_geojson(retptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr2 = r0;
+            var len2 = r1;
+            if (r3) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(r2);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.export_plateau_geojson = export_plateau_geojson;
+
+    /**
+     * Export a PLATEAU CityGML document as a binary glTF 2.0 (GLB) byte buffer.
+     * @param {Uint8Array | number[]} bytes
+     * @param {string | null} [color_mode]
+     * @returns {Uint8Array}
+     */
+    function export_plateau_glb(bytes, color_mode) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export3);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(color_mode) ? 0 : passStringToWasm0(color_mode, wasm.__wbindgen_export3, wasm.__wbindgen_export6);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export4(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export4(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.export_plateau_glb(retptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            if (r3) {
+                throw takeFromExternrefTable0(r2);
+            }
+            var v3 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export4(r0, r1 * 1, 1);
+            return v3;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    exports.export_plateau_glb = export_plateau_glb;
+
+    /**
+     * Export a PLATEAU CityGML document as a Wavefront OBJ 3D mesh string.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    function export_plateau_obj(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export3);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.export_plateau_obj(retptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr2 = r0;
+            var len2 = r1;
+            if (r3) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(r2);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.export_plateau_obj = export_plateau_obj;
+
+    /**
      * Extract full-document character and IVS coverage from rendered HTML.
      * @param {string} html
      * @returns {string}
@@ -306,6 +408,39 @@ let wasm_bindgen = (function(exports) {
         }
     }
     exports.extract_local_zip_entry_bytes = extract_local_zip_entry_bytes;
+
+    /**
+     * Extract a compact local-metric 3D scene JSON for interactive PLATEAU rendering.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    function inspect_plateau_3d_scene_json(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export3);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.inspect_plateau_3d_scene_json(retptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr2 = r0;
+            var len2 = r1;
+            if (r3) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(r2);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.inspect_plateau_3d_scene_json = inspect_plateau_3d_scene_json;
 
     /**
      * Inspect raw XML or ZIP bytes and return rendered HTML summary markup.
@@ -924,6 +1059,49 @@ let wasm_bindgen = (function(exports) {
         }
     }
     exports.render_package_with_views_json = render_package_with_views_json;
+
+    /**
+     * Render an isometric 3D SVG for a PLATEAU CityGML document.
+     * @param {Uint8Array | number[]} bytes
+     * @param {string | null} [options_json]
+     * @returns {string}
+     */
+    function render_plateau_isometric_svg(bytes, options_json) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export3);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(options_json) ? 0 : passStringToWasm0(options_json, wasm.__wbindgen_export3, wasm.__wbindgen_export6);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export4(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export4(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.render_plateau_isometric_svg(retptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr3 = r0;
+            var len3 = r1;
+            if (r3) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(r2);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export4(deferred4_0, deferred4_1, 1);
+        }
+    }
+    exports.render_plateau_isometric_svg = render_plateau_isometric_svg;
 
     /**
      * Transform a single XML document using an explicit XSL stylesheet and return a JSON summary.

@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src data:; img-src data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230017c1'/%3E%3Cpath d='M8 5.5h9.5l5 5v16H8z' fill='%23fff'/%3E%3Cpath d='M17.5 5.5v5h5z' fill='%23c5d7fb'/%3E%3Crect x='10.5' y='13.5' width='9' height='2' rx='1' fill='%230017c1'/%3E%3Crect x='10.5' y='17.5' width='6.5' height='2' rx='1' fill='%230017c1'/%3E%3Ccircle cx='22.5' cy='22.5' r='6' fill='%23259d63' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M19.8 22.5l1.9 1.9 3.6-3.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>公文書ビューア</title>
-  <link rel="stylesheet" href="./viewer.css" integrity="sha384-TS2l9fvVHYxlR4++m8Xl5s1fwOvdM9kk9avFWvoumtrpDdtYEImTu1d1GHitLIcZ" crossorigin="anonymous">
+  <link rel="stylesheet" href="./viewer.css" integrity="sha384-rRgNFE8rvWoIt79Or+2PQKqPt+pamexsetyrTgD2DkM8Eej9wDsmc7EOd4S8OuxY" crossorigin="anonymous">
 </head>
 <body>
   <a class="skip-link" href="#drop-zone">本文へスキップ</a>
@@ -68,12 +68,54 @@
             <div class="sample-demos-grid">
               <button type="button" class="button sample-btn" data-sample-id="jma-disaster">気象庁 防災情報 XML（震源・震度）</button>
               <button type="button" class="button sample-btn" data-sample-id="moj-map">法務局地図 XML（紀尾井町1番）</button>
+              <button type="button" class="button sample-btn" data-sample-id="plateau-kioicho">PLATEAU 3D 都市モデル（紀尾井町）</button>
               <button type="button" class="button sample-btn" data-sample-id="pii-ivs-notice">PII 墨塗り &amp; IVS 外字デモ</button>
               <button type="button" class="button sample-btn" data-sample-id="law-diff">デジタル庁設置法 改正前後 Diff</button>
             </div>
           </div>
         </div>
       </div>
+      <div id="plateau-view-toggle" class="plateau-view-toggle" role="group" aria-label="PLATEAU 表示モード切替" hidden>
+        <div class="plateau-view-buttons">
+          <button id="plateau-mode-2d" type="button" class="button" aria-pressed="true">2D 平面 / 文書サマリ</button>
+          <button id="plateau-mode-3d" type="button" class="button primary" aria-pressed="false">3D 都市モデル（回転・属性・出力）</button>
+        </div>
+        <span id="plateau-3d-stats" class="plateau-3d-stats"></span>
+      </div>
+      <section id="plateau-3d-panel" class="plateau-3d-panel" aria-label="PLATEAU インタラクティブ 3D ビュー" hidden>
+        <div class="plateau-3d-controls">
+          <label class="plateau-control">方位角 <span id="plateau-3d-azimuth-val">45°</span>
+            <input id="plateau-3d-azimuth" type="range" min="0" max="359" value="45">
+          </label>
+          <label class="plateau-control">仰角 <span id="plateau-3d-elevation-val">30°</span>
+            <input id="plateau-3d-elevation" type="range" min="10" max="80" value="30">
+          </label>
+          <label class="plateau-control">配色
+            <select id="plateau-3d-color">
+              <option value="height_and_risk" selected>高さ＋災害リスク</option>
+              <option value="height">建物高さ</option>
+              <option value="disaster_risk">災害リスク（浸水・土砂）</option>
+              <option value="usage">建物用途</option>
+              <option value="elevation">地盤標高 (Z)</option>
+            </select>
+          </label>
+          <label class="checkbox plateau-check"><input id="plateau-3d-true-z" type="checkbox" checked>地盤標高反映 (Z)</label>
+          <label class="checkbox plateau-check"><input id="plateau-3d-lod2" type="checkbox" checked>LOD2 形状</label>
+          <button id="plateau-3d-reset" type="button" class="button">視点リセット</button>
+        </div>
+        <div class="plateau-3d-canvas-wrap">
+          <canvas id="plateau-3d-canvas" class="plateau-3d-canvas" aria-label="PLATEAU 3D 都市モデル プレビュー"></canvas>
+        </div>
+        <div id="plateau-3d-legend" class="plateau-3d-legend"></div>
+        <div id="plateau-3d-inspector" class="plateau-3d-inspector" aria-live="polite"></div>
+        <div class="plateau-3d-exports">
+          <button id="plateau-export-svg" type="button" class="button">3D SVG 保存</button>
+          <button id="plateau-export-geojson" type="button" class="button">GeoJSON 保存</button>
+          <button id="plateau-export-glb" type="button" class="button">glTF / GLB 保存</button>
+          <button id="plateau-export-obj" type="button" class="button">OBJ 保存</button>
+          <span id="plateau-export-status" class="plateau-export-status" aria-live="polite"></span>
+        </div>
+      </section>
       <iframe id="preview-frame" title="文書の内容" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" hidden></iframe>
       <iframe id="pdf-frame" title="PDFの内容" referrerpolicy="no-referrer" hidden></iframe>
       <div id="preview-message" class="stage-message"></div>
@@ -219,6 +261,6 @@
       <a id="external-link-open" class="button primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">別タブで開く</a>
     </div>
   </dialog>
-  <script type="module" src="./viewer.mjs" integrity="sha384-sTKGthkIlJFT6rc27GdkuEWXpX9+fZHLRDx4v+H3+yJpauQrFrVMVs5yCPtohgRg" crossorigin="anonymous"></script>
+  <script type="module" src="./viewer.mjs" integrity="sha384-DJIWvrN39J2m4AZSaS4OlFhKK8NAYr62meCJulZ1TC8zGDTRUqM+N7IQ3N6Q106m" crossorigin="anonymous"></script>
 </body>
 </html>
