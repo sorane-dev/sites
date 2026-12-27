@@ -236,7 +236,12 @@ export function isStandaloneOfflineViewerHtmlHead(headChunk: string): boolean {
  * that origin; otherwise keeps `frame-ancestors 'none'`.
  */
 export function buildStrictCspViewerContentSecurityPolicy(embedParentOrigin?: string): string {
-  const allowedOrigin = embedParentOrigin ? sanitizeRelayOrigins([embedParentOrigin])[0] : undefined;
+  const allowedOrigin =
+    embedParentOrigin === "'self'"
+      ? "'self'"
+      : embedParentOrigin
+        ? sanitizeRelayOrigins([embedParentOrigin])[0]
+        : undefined;
   return [
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
@@ -463,7 +468,12 @@ export function buildSecurityHeadersFile(
   for (const rawTarget of opts.strictViewerPaths ?? []) {
     const targetPath = typeof rawTarget === "string" ? rawTarget : rawTarget.path;
     const embedOrigin = typeof rawTarget === "string" ? undefined : rawTarget.embedParentOrigin;
-    const allowedOrigin = embedOrigin ? sanitizeRelayOrigins([embedOrigin])[0] : undefined;
+    const allowedOrigin =
+      embedOrigin === "'self'"
+        ? "'self'"
+        : embedOrigin
+          ? sanitizeRelayOrigins([embedOrigin])[0]
+          : undefined;
     const strictCsp = buildStrictCspViewerContentSecurityPolicy(allowedOrigin);
     for (const loc of expandStrictViewerLocations(targetPath)) {
       const lines = [
@@ -473,7 +483,9 @@ export function buildSecurityHeadersFile(
         "  Referrer-Policy: no-referrer",
         "  Cache-Control: no-transform",
       ];
-      if (allowedOrigin) {
+      if (allowedOrigin === "'self'") {
+        lines.push("  ! X-Frame-Options", "  X-Frame-Options: SAMEORIGIN");
+      } else if (allowedOrigin) {
         lines.push("  ! X-Frame-Options");
       }
       ensurePathLines(loc).push(...lines);

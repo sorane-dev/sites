@@ -43,6 +43,11 @@ export function isGovXmlViewerView(frontmatter: Record<string, unknown>): boolea
   return frontmatter.view === "gov-xml-viewer";
 }
 
+/** Return true when a `gov-xml-viewer` page opts into embedding the Strict-CSP split viewer bundle. */
+export function isStrictEmbedViewerMode(frontmatter: Record<string, unknown>): boolean {
+  return frontmatter.embed_mode === "strict-embed";
+}
+
 function normalizeDocsUrl(raw: unknown): string | false {
   if (raw === false) return false;
   if (typeof raw === "string") {
@@ -189,6 +194,40 @@ export function buildGovXmlViewerMount(
     `<div class="gxv-notice" data-gxv-notice hidden></div>` +
     `<div class="gxv-workspace" data-gxv-workspace hidden></div>` +
     `<noscript><p class="gxv-noscript">${escapeHtml(noscriptMsg)}</p></noscript>` +
+    `</section>`
+  );
+}
+
+export interface BuildStrictEmbedViewerMountOptions {
+  /** Site-relative mount subdirectory for the Strict-CSP viewer (e.g. `"viewer-strict"`). */
+  readonly strictViewerMountPath: string;
+  readonly lang?: string;
+}
+
+/**
+ * Build a zero-`unsafe-inline`, Strict-CSP-compatible same-origin `<iframe>` mount that embeds
+ * a deployed `@sorane/xml` `viewer-strict` bundle inside a `view: gov-xml-viewer` page
+ * (`embed_mode: strict-embed`).
+ */
+export function buildStrictEmbedViewerMount(
+  rootPrefix: string,
+  opts: BuildStrictEmbedViewerMountOptions,
+): string {
+  const lang = opts.lang ?? "ja";
+  const ja = !lang.toLowerCase().startsWith("en");
+  const mountPath = sanitizeMountSubdir(opts.strictViewerMountPath, "viewer-strict");
+  const iframeSrc = `${rootPrefix}${mountPath}/index.html`;
+  const heading = ja ? "Strict-CSP 公文書ビューア（完全ローカル処理）" : "Strict-CSP Official Document Viewer (100% local)";
+  const openTabLabel = ja ? "ビューアを単独タブで開く" : "Open viewer in standalone tab";
+  const frameTitle = ja ? "公文書 XML / ZIP / PDF ビューア (Strict-CSP)" : "Official XML / ZIP / PDF Viewer (Strict-CSP)";
+
+  return (
+    `<section class="gxv-strict-embed" data-sorane-strict-embed="true" data-strict-viewer-src="${escapeHtml(iframeSrc)}" aria-label="${escapeHtml(heading)}">` +
+    `<div class="gxv-strict-embed-bar">` +
+    `<span class="gxv-privacy-badge">${escapeHtml(heading)}</span>` +
+    `<a class="gxv-btn" href="${escapeHtml(iframeSrc)}" target="_blank" rel="noopener noreferrer">${escapeHtml(openTabLabel)}</a>` +
+    `</div>` +
+    `<iframe class="gxv-strict-embed-frame" src="${escapeHtml(iframeSrc)}" title="${escapeHtml(frameTitle)}" loading="eager"></iframe>` +
     `</section>`
   );
 }

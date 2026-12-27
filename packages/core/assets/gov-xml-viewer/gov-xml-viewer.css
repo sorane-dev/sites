@@ -572,6 +572,34 @@
   color: var(--gxv-muted);
 }
 
+.gxv-strict-embed {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  margin-block: 1rem 1.5rem;
+}
+
+.gxv-strict-embed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .65rem .9rem;
+  border: 1px solid var(--gxv-border);
+  border-radius: var(--gxv-radius);
+  background: var(--gxv-surface);
+  font-size: .85rem;
+}
+
+.gxv-strict-embed-frame {
+  width: 100%;
+  min-height: 78vh;
+  border: 1px solid var(--gxv-border);
+  border-radius: var(--gxv-radius);
+  background: var(--gxv-surface);
+}
+
 @media print {
   .gxv-privacy,
   .gxv-dropzone,

@@ -695,7 +695,7 @@ build:
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 
-ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/xml` v0.15.1 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/xml` v0.16.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
 
 ```yaml
 ---
@@ -729,7 +729,7 @@ build:
       #   embed_parent_origin: https://portal.example.go.jp  # 任意（frame-ancestors 限定許可）
 ```
 
-ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。また `static/viewer.html` またはルート `viewer.html` に公式の単体オフライン `viewer.html` を配置した場合も、該当パス限定で厳格なオフライン CSP（`default-src 'none'; connect-src 'none'; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'`）が自動付与され、他ページの厳格な CSP には影響しません。
+ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。`strict_viewer` を有効にした上でページの frontmatter に `embed_mode: strict-embed` を指定すると、そのページは同一オリジンの `<iframe>` 経由で `'unsafe-inline'` ゼロの分割版 `viewer-strict` を埋め込み、`_headers` 側でも `frame-ancestors 'self'` と `X-Frame-Options: SAMEORIGIN` を自動設定します。文泉明朝フォントの静的チャンク分割は `node scripts/build-font-bundle.ts --from-font BunsenMincho-VF.otc --out-dir fonts-bunsen` で生成でき、既定の `--strategy jis-tiered` により JIS X 0208 第1水準漢字（2,965 字）を単一のキャッシュ可能チャンクに集約します（`cmap` format 14 の IVS 異体字まで保持したい場合は `--subsetter hb-subset` または `pyftsubset` を指定してください）。また `static/viewer.html` またはルート `viewer.html` に公式の単体オフライン `viewer.html` を配置した場合も、該当パス限定で厳格なオフライン CSP（`default-src 'none'; connect-src 'none'; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'`）が自動付与され、他ページの厳格な CSP には影響しません。
 
 ## AI 開示
 
