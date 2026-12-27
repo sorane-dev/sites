@@ -12,15 +12,28 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src",
-    "assets"
+    "dist",
+    "assets",
+    "schemas",
+    "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./pages-adapter": "./src/pages-adapter.ts"
+    ".": {
+      "sorane-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./pages-adapter": {
+      "sorane-source": "./src/pages-adapter.ts",
+      "types": "./dist/pages-adapter.d.ts",
+      "import": "./dist/pages-adapter.js",
+      "default": "./dist/pages-adapter.js"
+    },
+    "./schemas/*": "./schemas/*"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18.0"
   },
   "publishConfig": {
     "access": "public"

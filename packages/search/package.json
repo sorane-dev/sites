@@ -12,19 +12,24 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src",
+    "dist",
     "assets",
-    "scripts"
+    "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "sorane-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
     "./assets/ai-answer.mjs": "./assets/ai-answer.mjs",
     "./assets/search.mjs": "./assets/search.mjs",
     "./assets/webmcp.css": "./assets/webmcp.css",
     "./assets/webmcp.mjs": "./assets/webmcp.mjs"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18.0"
   },
   "publishConfig": {
     "access": "public"

@@ -111,7 +111,7 @@ export function emitDiagramAssets(opts: EmitDiagramAssetsOptions): EmitDiagramAs
     resolveThemeAssetDir(opts.cwd, "diagrams") ??
     resolve(
       dirname(fileURLToPath(import.meta.url)),
-      "../../../../templates/default/assets/diagrams",
+      "../../assets/default-theme/diagrams",
     );
   const loaderSrc = join(loaderTemplate, "sorane-mermaid-loader.mjs");
   if (existsSync(loaderSrc)) {

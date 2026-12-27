@@ -5,16 +5,21 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/sorane
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.json ./
 COPY packages ./packages
-RUN npm ci --omit=dev
+COPY scripts/build-packages.ts ./scripts/build-packages.ts
+RUN npm ci \
+    && npm run build:packages \
+    && npm prune --omit=dev
 
 FROM node:24-bookworm-slim
 
-LABEL org.opencontainers.image.source="https://github.com/masanork/sorane"
+LABEL org.opencontainers.image.source="https://github.com/sorane-dev/sites"
 
 WORKDIR /opt/sorane
-COPY --from=build /opt/sorane /opt/sorane
+COPY --from=build /opt/sorane/package.json /opt/sorane/package.json
+COPY --from=build /opt/sorane/node_modules /opt/sorane/node_modules
+COPY --from=build /opt/sorane/packages /opt/sorane/packages
 RUN mkdir -p /workspace && chown node:node /workspace
 
 WORKDIR /workspace

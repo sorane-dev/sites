@@ -22,6 +22,16 @@ excludeFromList: true
 npm install @sorane/cli @sorane/search   # 検索まで使うサイト
 ```
 
+## 共通オプション & sorane init
+
+```bash
+npx @sorane/cli --version      # または -V
+npx @sorane/cli --help         # または -h
+npx @sorane/cli init [dir] [--preset blog|okf-site|gov] [--title <title>] [--force]
+```
+
+`sorane init` は指定ディレクトリに `sorane.yaml`・`content/index.md`・`content/hello.md`・`.gitignore` を生成します。既存の `sorane.yaml` がある場合は `--force` を指定しない限り上書きしません。
+
 ## sorane build
 
 静的サイトを生成します。
@@ -48,23 +58,24 @@ npx @sorane/cli preview --cwd . --watch
 
 ## sorane validate
 
-frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）、品質ゲート、任意の `soraneMark` lint、`sorane-xml` ビュー定義、`site.send` 署名ディスクリプタを検証します。
+`sorane.yaml` の構成、frontmatter と OKF プロファイル（`sorane-okf/0.1` / `0.2` / `0.3`）、品質ゲート、任意の `soraneMark` lint、`sorane-xml` ビュー定義、`site.send` 署名ディスクリプタを検証します。
 
 ```bash
 npx @sorane/cli validate [--cwd <dir>] [--json] \
   [--mark-lint] [--mark-lint-profile <gov-accessible|agent-skill|madr|standards>]
 ```
 
-- `--json` は AI エージェント向けの構造化レポート（`schema_version: 1`）を stdout に出力します。`ok: false` のとき exit code は非ゼロです。
+- `--json` は AI エージェント向けの構造化レポート（`schema_version: 1`、公式スキーマ `@sorane/core/schemas/validate-report.schema.json`）を stdout に出力します。`ok: false` のとき exit code は非ゼロです。
 - `--mark-lint`（または `sorane.yaml` の `build.quality.mark_lint`）は `sorane-render --lint-json` を実行し、`--mark-lint-profile` でプロファイル（`gov-accessible` / `agent-skill` / `madr` / `standards`）を選択できます。
 
 | `findings[].severity` | 意味 |
 |-----------------------|------|
-| `error` | 修正必須（OKF / frontmatter / 設定セキュリティ・`site.send` 等） |
+| `error` | 修正必須（OKF / frontmatter / `sorane.yaml` 不正プリセット・設定セキュリティ・`site.send` 等） |
 | `warning` | 推奨修正（下表の `category`） |
 
 | `findings[].category` | 内容 |
 |-----------------------|------|
+| `config` | `sorane.yaml` の未知トップレベルキー・不正な `preset`・セクション型不備 |
 | `okf` | プロファイル・必須 frontmatter |
 | `diagram` | 図表フェンスの alt 欠落 |
 | `heading` | 見出し階層の飛び・本文 h1 |

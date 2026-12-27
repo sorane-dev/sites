@@ -12,9 +12,13 @@ const tsxLoader = import.meta.resolve("tsx/esm");
 
 export function coverageEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const loader = `--import=${tsxLoader}`;
+  const sourceCond = "--conditions=sorane-source";
+  const parts = [base.NODE_OPTIONS];
+  if (!base.NODE_OPTIONS?.includes(loader)) parts.push(loader);
+  if (!base.NODE_OPTIONS?.includes(sourceCond)) parts.push(sourceCond);
   const env: NodeJS.ProcessEnv = {
     ...base,
-    NODE_OPTIONS: base.NODE_OPTIONS?.includes(loader) ? base.NODE_OPTIONS : [base.NODE_OPTIONS, loader].filter(Boolean).join(" "),
+    NODE_OPTIONS: parts.filter(Boolean).join(" "),
     // Child CLIs can change cwd. Resolve both the loader and config absolutely,
     // and use the same Node executable even when the parent came from npx.
     TSX_TSCONFIG_PATH: fileURLToPath(new URL("../tsconfig.json", import.meta.url)),

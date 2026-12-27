@@ -34,7 +34,7 @@ go install github.com/slsa-framework/slsa-verifier/v2/cli/slsa-verifier@latest
 ## Step 1 — download the artifacts
 
 ```bash
-VERSION=0.11.0   # without the leading v
+VERSION=1.0.0   # without the leading v (e.g. 0.16.0 or 1.0.0-rc.1)
 gh release download "v$VERSION" --repo sorane-dev/sites \
   --pattern 'sorane-cli-*.tgz*' \
   --pattern 'cbom.json*' \
@@ -73,8 +73,10 @@ gh attestation verify sbom.json --repo sorane-dev/sites
 gh attestation verify "oci://ghcr.io/sorane-dev/sites:${VERSION}" --repo sorane-dev/sites
 ```
 
-## npm registry provenance
+## npm registry provenance & prereleases
 
 Tagged releases also publish to npm with `npm publish --provenance` from CI
-(OIDC Trusted Publisher). GitHub Release artifacts remain the canonical SLSA L3
-bundle for offline verification.
+(OIDC Trusted Publisher). Pre-release tags containing `-` (such as `v1.0.0-rc.1`)
+publish under the `next` npm dist-tag (`--tag next`) and are marked as
+pre-releases on GitHub without moving the container `:latest` tag. GitHub Release
+artifacts remain the canonical SLSA L3 bundle for offline verification.

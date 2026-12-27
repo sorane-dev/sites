@@ -12,14 +12,21 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src",
-    "profile"
+    "dist",
+    "profile",
+    "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "sorane-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./profile/*": "./profile/*"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18.0"
   },
   "publishConfig": {
     "access": "public"

@@ -1,0 +1,83 @@
+/* PDF / Vivliostyle export — hide site chrome; tune page layout */
+
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  .skip-link,
+  .site-header,
+  .site-footer,
+  .site-nav,
+  .search,
+  .search--header,
+  .emergency-banner,
+  .docs-sidebar,
+  .docs-nav-toggle,
+  .docs-sidebar-desktop {
+    display: none !important;
+  }
+}
+
+body {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+main,
+.docs-main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-layout {
+  display: block;
+}
+
+.article-body img,
+main img {
+  max-width: 100%;
+  height: auto;
+}
+
+figure.diagram {
+  margin: 1rem 0;
+  page-break-inside: avoid;
+}
+
+figure.diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-fallback-label {
+  font-size: 0.9em;
+  color: #555;
+  margin: 0 0 0.5rem;
+}
+
+figure.diagram--fallback pre {
+  font-size: 0.75em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* FAQ / reference (sorane-okf/0.3) */
+section.faq,
+.reference-meta-block,
+.reference-body table {
+  page-break-inside: avoid;
+}
+
+section.faq {
+  background: transparent;
+  border-color: #ccc;
+}
+
+.reference-meta-block {
+  background: transparent;
+  border-color: #ccc;
+}

@@ -38,6 +38,7 @@ import {
   validateRedirectFrontmatter,
 } from "./redirects.ts";
 import { validateConfigSecurity } from "./validate-config-security.ts";
+import { validateSoraneYamlConfig } from "./validate-config.ts";
 import { readDesignSystemCss } from "./design-system.ts";
 import {
   resolveEffectivePagePolicy,
@@ -56,6 +57,7 @@ export const VALIDATE_JSON_SCHEMA_VERSION = 1 as const;
 
 export type ValidateFindingSeverity = "error" | "warning";
 export type ValidateFindingCategory =
+  | "config"
   | "okf"
   | "diagram"
   | "heading"
@@ -522,7 +524,8 @@ export function validateSiteContent(
     }
   }
 
-  const govXmlViewFindings = [
+  const govXmlViewFindings: ValidateFinding[] = [
+    ...validateSoraneYamlConfig(cwd),
     ...validateGovXmlViews({
       cwd,
       diagrams: config.build.diagrams,

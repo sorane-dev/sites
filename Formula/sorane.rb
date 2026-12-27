@@ -1,8 +1,8 @@
 class Sorane < Formula
   desc "OKF-native static site generator"
   homepage "https://sorane.dev"
-  url "https://registry.npmjs.org/@sorane/cli/-/cli-0.11.0.tgz"
-  sha256 "190f4ece920f6a8c56398bc4993c0b3667369f2a56f1a90caf23a5f78d673b4e"
+  url "https://registry.npmjs.org/@sorane/cli/-/cli-0.16.0.tgz"
+  sha256 "b2e34aecd82ca3eb2ffcd2bb82058fde4b8e563d1c61cdb76e5c31b2109acc36"
   license "MIT"
 
   depends_on "node"
