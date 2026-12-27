@@ -1,20 +1,20 @@
 /** External (http/https/protocol-relative) Markdown image references. */
 
-const MARKDOWN_IMAGE_RE = /!\[([^\]]*)]\(([^)]+)\)/g;
+export const MARKDOWN_IMAGE_RE = /!\[([^\]]*)]\(([^)]+)\)/g;
 
 export interface ExternalMarkdownImageRef {
   readonly url: string;
   readonly alt: string;
 }
 
-function imageTargetPath(raw: string): string {
+export function imageTargetPath(raw: string): string {
   const trimmed = raw.trim();
   const unquoted = trimmed.replace(/^<|>$/g, "");
   const pathOnly = unquoted.split(/\s+/)[0] ?? "";
   return pathOnly.replace(/\\/g, "/");
 }
 
-function isExternalImageRef(target: string): boolean {
+export function isExternalImageRef(target: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//");
 }
 

@@ -251,9 +251,25 @@ const SAFE_BLOCK_TAGS = new Set([
 ]);
 
 const STRICT_RAW_UNSAFE_TAG_RE =
-  /<(?:script|iframe|embed|object|svg|math|style|form|base|meta|link|template|noscript)\b/i;
-const STRICT_RAW_UNSAFE_ATTR_RE = /\bon[a-z]+\s*=/i;
-const STRICT_RAW_UNSAFE_SCHEME_RE = /(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/i;
+  /<(?:script|iframe|embed|object|svg|math|style|form|input|button|textarea|select|base|meta|link|template|noscript|audio|video|source|marquee|isindex)\b/i;
+const STRICT_RAW_UNSAFE_ATTR_RE = /\b(?:on[a-z]+|srcdoc|formaction)\s*=/i;
+const STRICT_RAW_UNSAFE_SCHEME_RE = /(?:javascript|vbscript|data)\s*:/i;
+
+function decodeHtmlRefsForSecurityCheck(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#([0-9]+);?/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&colon;/gi, ":")
+    .replace(/&tab;|&#9;/gi, "")
+    .replace(/&newline;|&#10;/gi, "")
+    .replace(/[\x00-\x1f\x7f]/g, "");
+}
 
 function renderRawBlock(format: string, content: string, opts?: RenderHtmlOpts): string {
   if (format !== 'html') return '';
@@ -267,13 +283,18 @@ function renderRawBlock(format: string, content: string, opts?: RenderHtmlOpts):
   // はてな移行などの block-level raw HTML (rehype-sanitize で後段フィルタ)
   const blockMatch = /^<([a-z][a-z0-9]*)\b/i.exec(trimmed);
   if (blockMatch !== null && SAFE_BLOCK_TAGS.has(blockMatch[1]!.toLowerCase())) {
-    if (
-      opts?.sanitize === 'strict' &&
-      (STRICT_RAW_UNSAFE_TAG_RE.test(trimmed) ||
+    if (opts?.sanitize === 'strict') {
+      const decoded = decodeHtmlRefsForSecurityCheck(trimmed);
+      if (
+        STRICT_RAW_UNSAFE_TAG_RE.test(trimmed) ||
+        STRICT_RAW_UNSAFE_TAG_RE.test(decoded) ||
         STRICT_RAW_UNSAFE_ATTR_RE.test(trimmed) ||
-        STRICT_RAW_UNSAFE_SCHEME_RE.test(trimmed))
-    ) {
-      return '';
+        STRICT_RAW_UNSAFE_ATTR_RE.test(decoded) ||
+        STRICT_RAW_UNSAFE_SCHEME_RE.test(trimmed) ||
+        STRICT_RAW_UNSAFE_SCHEME_RE.test(decoded)
+      ) {
+        return '';
+      }
     }
     return `${content}\n`;
   }

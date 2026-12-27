@@ -5,7 +5,10 @@ export function buildFtsQuery(query: string): string {
     .split(/[぀-ゟ]+|[\s、。・，．:：;；!！?？()（）「」『』【】\[\]]+/)
     .map((s) => s.replace(/"/g, "").trim())
     .filter((s) => s.length >= 2);
-  if (segs.length === 0) return query.replace(/"/g, " ").trim();
+  if (segs.length === 0) {
+    const fallback = query.replace(/"/g, " ").trim();
+    return fallback ? `"${fallback}"` : "";
+  }
   return segs.map((s) => `"${s}"`).join(" OR ");
 }
 

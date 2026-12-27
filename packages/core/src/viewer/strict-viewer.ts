@@ -9,13 +9,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, extname, join, resolve, sep } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   GovXmlFontBundleConfig,
   GovXmlStrictViewerConfig,
   GovXmlXslCatalogConfig,
 } from "../config.ts";
+import { escapeXml } from "../html-escape.ts";
+import { assertFileConfined, resolveConfinedPath } from "../safe-path.ts";
 import { isStrictCspViewerHtmlHead } from "../security-headers.ts";
 
 const SAFE_MOUNT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/;
@@ -115,28 +117,10 @@ export function sanitizeEmbedOrigin(raw: string | undefined): string | undefined
 }
 
 function resolveConfinedDir(rootDir: string, relDir: string, label: string): string {
-  const resolvedRoot = realpathSync(resolve(rootDir));
-  const candidate = resolve(resolvedRoot, relDir);
-  if (!existsSync(candidate)) {
-    throw new Error(`${label} directory not found: ${relDir}`);
-  }
-  const resolvedCandidate = realpathSync(candidate);
-  if (resolvedCandidate !== resolvedRoot && !resolvedCandidate.startsWith(resolvedRoot + sep)) {
-    throw new Error(`${label} directory escapes project root: ${relDir}`);
-  }
-  if (!statSync(resolvedCandidate).isDirectory()) {
-    throw new Error(`${label} path is not a directory: ${relDir}`);
-  }
-  return resolvedCandidate;
+  return resolveConfinedPath(rootDir, relDir, label, "directory");
 }
 
-function escapeAttr(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
+const escapeAttr = escapeXml;
 
 /**
  * Safely apply zero-trust same-origin data-* attributes onto the opening `<html>` tag
@@ -181,9 +165,10 @@ export function emitXslCatalog(opts: {
   const nameSet = new Set(names);
   const entries: XslCatalogManifestEntry[] = [];
 
+  const projectRootReal = realpathSync(resolve(opts.projectDir));
   for (const name of names) {
     if (name === "manifest.json" || name.endsWith(".meta.json")) continue;
-    const filePath = join(srcDir, name);
+    const filePath = assertFileConfined(projectRootReal, join(srcDir, name), "xsl_catalog");
     const info = statSync(filePath);
     if (!info.isFile()) continue;
 
@@ -219,7 +204,8 @@ export function emitXslCatalog(opts: {
       let meta: Record<string, unknown> = {};
       const sidecar = `${stem}.meta.json`;
       if (nameSet.has(sidecar)) {
-        meta = JSON.parse(readFileSync(join(srcDir, sidecar), "utf8")) as Record<string, unknown>;
+        const sidecarPath = assertFileConfined(projectRootReal, join(srcDir, sidecar), "xsl_catalog");
+        meta = JSON.parse(readFileSync(sidecarPath, "utf8")) as Record<string, unknown>;
       }
       const id = String(meta.id || stem);
       copyFileSync(filePath, join(destDir, name));
@@ -294,8 +280,13 @@ export function emitFontBundle(opts: {
     if (!rawFile || rawFile.includes("/") || rawFile.includes("\\") || rawFile.includes("..")) {
       throw new Error(`Invalid chunk filename in ${manifestName}: ${String(rawFile)}`);
     }
-    const chunkSrc = join(srcDir, rawFile);
-    if (!existsSync(chunkSrc) || !statSync(chunkSrc).isFile()) {
+    const projectRootReal = realpathSync(resolve(opts.projectDir));
+    const chunkCandidate = join(srcDir, rawFile);
+    if (!existsSync(chunkCandidate)) {
+      throw new Error(`Font bundle chunk file not found: ${rawFile}`);
+    }
+    const chunkSrc = assertFileConfined(projectRootReal, chunkCandidate, "font_bundle");
+    if (!statSync(chunkSrc).isFile()) {
       throw new Error(`Font bundle chunk file not found: ${rawFile}`);
     }
     const bytes = readFileSync(chunkSrc);
@@ -368,6 +359,7 @@ export function emitStrictViewerBundle(opts: {
   if (!opts.config.source_dir) {
     throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is required when strict_viewer is enabled.");
   }
+  const projectRootReal = realpathSync(resolve(opts.projectDir));
   const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "strict_viewer.source_dir");
   const mountPath = sanitizeMountSubdir(opts.config.mount_path, "viewer-strict");
   const destDir = join(opts.outDir, mountPath);
@@ -375,12 +367,16 @@ export function emitStrictViewerBundle(opts: {
 
   for (const required of REQUIRED_STRICT_VIEWER_FILES) {
     const p = join(srcDir, required);
-    if (!existsSync(p) || !statSync(p).isFile()) {
+    if (!existsSync(p)) {
+      throw new Error(`Strict-CSP viewer bundle is missing required file "${required}" in ${opts.config.source_dir}`);
+    }
+    const realP = assertFileConfined(projectRootReal, p, "strict_viewer.source_dir");
+    if (!statSync(realP).isFile()) {
       throw new Error(`Strict-CSP viewer bundle is missing required file "${required}" in ${opts.config.source_dir}`);
     }
   }
 
-  const rawIndex = readFileSync(join(srcDir, "index.html"), "utf8");
+  const rawIndex = readFileSync(assertFileConfined(projectRootReal, join(srcDir, "index.html"), "strict_viewer.source_dir"), "utf8");
   if (!isStrictCspViewerHtmlHead(rawIndex.slice(0, 4096))) {
     throw new Error(
       `strict_viewer.source_dir/index.html does not match the Strict-CSP @sorane/xml viewer contract (expected data-viewer-mode="strict-csp" and zero 'unsafe-inline').`,
@@ -413,8 +409,10 @@ export function emitStrictViewerBundle(opts: {
 
   for (const name of [...REQUIRED_STRICT_VIEWER_FILES.slice(1), ...OPTIONAL_STRICT_VIEWER_FILES]) {
     const srcPath = join(srcDir, name);
-    if (!existsSync(srcPath) || !statSync(srcPath).isFile()) continue;
-    copyFileSync(srcPath, join(destDir, name));
+    if (!existsSync(srcPath)) continue;
+    const realSrc = assertFileConfined(projectRootReal, srcPath, "strict_viewer.source_dir");
+    if (!statSync(realSrc).isFile()) continue;
+    copyFileSync(realSrc, join(destDir, name));
     copiedFiles.push(name);
   }
 

@@ -59,6 +59,7 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
 
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   const entries: ZipEntryMeta[] = [];
+  const seenNames = new Set<string>();
   let cursor = cdOffset;
   let totalUncompressed = 0;
   for (let idx = 0; idx < totalEntries; idx++) {
@@ -80,7 +81,8 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     if ((flags & 0x0001) !== 0 || (method !== 0 && method !== 8)) {
       throw new Error('invalid_content_draft');
     }
-    const name = decoder.decode(out.subarray(nameStart, nameStart + nameLen));
+    const nameBytes = out.subarray(nameStart, nameStart + nameLen);
+    const name = decoder.decode(nameBytes);
     if (
       !name ||
       name.startsWith('/') ||
@@ -90,7 +92,15 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     ) {
       throw new Error('invalid_content_draft');
     }
+    const normalizedName = name.toLowerCase();
+    if (seenNames.has(normalizedName)) {
+      throw new Error('invalid_content_draft');
+    }
+    seenNames.add(normalizedName);
     if (/(?:^|\/)vbaProject\.bin$/i.test(name) || /\.bin$/i.test(name)) {
+      throw new Error('invalid_content_draft');
+    }
+    if (method === 0 && compressedSize !== uncompressedSize) {
       throw new Error('invalid_content_draft');
     }
     if (
@@ -106,10 +116,26 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     if (localHeaderOffset + 30 > cdOffset || view.getUint32(localHeaderOffset, true) !== 0x04034b50) {
       throw new Error('invalid_content_draft');
     }
+    const localFlags = view.getUint16(localHeaderOffset + 6, true);
+    const localMethod = view.getUint16(localHeaderOffset + 8, true);
+    const localCompressedSize = view.getUint32(localHeaderOffset + 18, true);
+    const localUncompressedSize = view.getUint32(localHeaderOffset + 22, true);
     const localNameLen = view.getUint16(localHeaderOffset + 26, true);
     const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
-    const dataOffset = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    if (localFlags !== flags || localMethod !== method || localNameLen !== nameLen) {
+      throw new Error('invalid_content_draft');
+    }
+    if ((flags & 0x0008) === 0 && (localCompressedSize !== compressedSize || localUncompressedSize !== uncompressedSize)) {
+      throw new Error('invalid_content_draft');
+    }
+    const localNameStart = localHeaderOffset + 30;
+    const dataOffset = localNameStart + localNameLen + localExtraLen;
     if (dataOffset + compressedSize > cdOffset) throw new Error('invalid_content_draft');
+    for (let i = 0; i < nameLen; i++) {
+      if (out[localNameStart + i] !== nameBytes[i]) {
+        throw new Error('invalid_content_draft');
+      }
+    }
     entries.push({ name, method, compressedSize, uncompressedSize, dataOffset });
     cursor = nextCursor;
   }
@@ -119,8 +145,42 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
   return entries;
 }
 
+function decodeXmlEntities(raw: string): string {
+  return raw.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g, (match, hex, dec, named) => {
+    if (hex) {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    }
+    if (dec) {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    }
+    switch (named) {
+      case "amp": return "&";
+      case "lt": return "<";
+      case "gt": return ">";
+      case "quot": return '"';
+      case "apos": return "'";
+      default: return match;
+    }
+  });
+}
+
 function checkRelsXml(xml: string): void {
-  if (/TargetMode\s*=\s*["']?External/i.test(xml)) {
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml)) {
+    throw new Error('invalid_content_draft');
+  }
+  const attrRe = /\bTargetMode\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  let match: RegExpExecArray | null;
+  while ((match = attrRe.exec(xml)) !== null) {
+    const rawVal = match[1] ?? match[2] ?? match[3] ?? "";
+    const decoded = decodeXmlEntities(rawVal).replace(/[\x00-\x20\x7f]+/g, "").toLowerCase();
+    if (decoded !== "internal") {
+      throw new Error('invalid_content_draft');
+    }
+  }
+  // Defense-in-depth against malformed/unclosed TargetMode attributes
+  if (/TargetMode\s*=\s*["']?\s*External/i.test(decodeXmlEntities(xml))) {
     throw new Error('invalid_content_draft');
   }
 }
@@ -146,32 +206,49 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
 export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> {
   const entries = parseZipEntries(bytes);
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
+  let totalInflated = 0;
   for (const entry of entries) {
-    if (!entry.name.toLowerCase().endsWith('.rels')) continue;
-    if (entry.uncompressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
+    const isRels = entry.name.toLowerCase().endsWith('.rels');
+    if (isRels && entry.uncompressedSize > MAX_RELS_BYTES) {
+      throw new Error('invalid_content_draft');
+    }
     const slice = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
     if (entry.method === 0) {
-      checkRelsXml(decoder.decode(slice));
+      totalInflated += slice.byteLength;
+      if (totalInflated > MAX_ZIP_UNCOMPRESSED_BYTES) {
+        throw new Error('invalid_content_draft');
+      }
+      if (isRels) {
+        checkRelsXml(decoder.decode(slice));
+      }
       continue;
     }
+    const entryLimit = isRels ? Math.min(MAX_RELS_BYTES, MAX_ZIP_UNCOMPRESSED_BYTES - totalInflated) : (MAX_ZIP_UNCOMPRESSED_BYTES - totalInflated);
+    if (entryLimit < 0) throw new Error('invalid_content_draft');
     const stream = new Blob([new Uint8Array(slice)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
     const reader = stream.getReader();
     const chunks: Uint8Array[] = [];
-    let total = 0;
+    let entryTotal = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
-      if (total > MAX_RELS_BYTES) {
+      entryTotal += value.byteLength;
+      if (entryTotal > entryLimit) {
         await reader.cancel();
         throw new Error('invalid_content_draft');
       }
-      chunks.push(value);
+      if (isRels) chunks.push(value);
     }
-    const full = new Uint8Array(total);
-    let offset = 0;
-    for (const c of chunks) { full.set(c, offset); offset += c.length; }
-    checkRelsXml(decoder.decode(full));
+    totalInflated += entryTotal;
+    if (entryTotal > 1024 && (entry.compressedSize === 0 || entryTotal / entry.compressedSize > MAX_ZIP_RATIO)) {
+      throw new Error('invalid_content_draft');
+    }
+    if (isRels) {
+      const full = new Uint8Array(entryTotal);
+      let offset = 0;
+      for (const c of chunks) { full.set(c, offset); offset += c.length; }
+      checkRelsXml(decoder.decode(full));
+    }
   }
 }
 

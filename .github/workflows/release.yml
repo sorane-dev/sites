@@ -337,7 +337,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes @cyclonedx/cdxgen@11.0.0 -t npm -o sbom.json --no-install
+          npm sbom --package-lock-only --sbom-format=cyclonedx > sbom.json
           if [[ ! -s sbom.json ]]; then
             echo "::error::SBOM generation produced empty output"
             exit 1

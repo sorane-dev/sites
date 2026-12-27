@@ -27,8 +27,9 @@ try {
     stdio: "inherit",
   });
   const tarballs = ["font", "okf", "search", "core", "cli"].map((name) => {
-    const [result] = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "-w", `@sorane/${name}`,
-      "--pack-destination", root], repo)) as [{ filename: string }];
+    const parsed = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "-w", `@sorane/${name}`,
+      "--pack-destination", root], repo)) as [{ filename: string }] | Record<string, { filename: string }>;
+    const result = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
     return join(root, result.filename);
   });
   npm(["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], fixture);

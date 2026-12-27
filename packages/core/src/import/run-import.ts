@@ -10,6 +10,7 @@ import { loadImportManifest, saveImportManifest, upsertManifestEntry } from './m
 import { loadGlyphSubstitutionMap, type GlyphSubstitutionMap } from './glyph-map.ts';
 import { normalizeImportBody } from './normalize-body.ts';
 import type { ImportEntry, ImportFormatId } from './types.ts';
+import { resolveSafeUnderDir } from '../safe-path.ts';
 
 export interface RunImportOptions {
   readonly cwd: string;
@@ -75,8 +76,9 @@ export function runImport(opts: RunImportOptions): RunImportResult {
   }
 
   for (const entry of entries) {
-    const rel = join(opts.out ?? 'content/article', importEntryRelPath(entry)).replace(/\\/g, '/');
-    const abs = resolve(cwd, rel);
+    const entryRel = importEntryRelPath(entry);
+    const abs = resolveSafeUnderDir(outDir, entryRel, 'import entry output');
+    const rel = join(opts.out ?? 'content/article', entryRel).replace(/\\/g, '/');
     files.push(abs);
 
     if (opts.dryRun) continue;

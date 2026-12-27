@@ -16,6 +16,7 @@ import { visit } from "unist-util-visit";
 import type { DiagramsConfig, SecurityConfig } from "../config.ts";
 import { escapeHtml, renderMarkdownDocument } from "../render.ts";
 import { assertBinaryAllowed } from "../validate-config-security.ts";
+import { assertFileConfined } from "../safe-path.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
@@ -221,11 +222,12 @@ export function resolveGovXmlViews(
     );
     cliArgs.push("--views-dir", dirAbs);
     validatePaths.push(dirAbs);
+    const rootReal = realpathSync(resolve(cwd));
     for (const entry of readdirSync(dirAbs).sort()) {
       if (!entry.toLowerCase().endsWith(".json")) continue;
       const full = join(dirAbs, entry);
       if (statSync(full, { throwIfNoEntry: false })?.isFile()) {
-        viewFiles.push(full);
+        viewFiles.push(assertFileConfined(rootReal, full, "build.diagrams.gov_xml.views_dir"));
       }
     }
   }
@@ -337,6 +339,7 @@ export interface CompileGovXmlFencesOptions {
   readonly warn?: (message: string) => void;
   /** True only when `build.security.strict_html === false && allow_embeds === true`. */
   readonly allowFormIframe?: boolean;
+  readonly security?: SecurityConfig;
 }
 
 /**
@@ -364,6 +367,14 @@ export async function compileGovXmlFences(
   });
   if (fences.length === 0) return new Map();
 
+  if (opts.security && govConfig.binary) {
+    assertBinaryAllowed(
+      { build: { security: opts.security } },
+      "build.diagrams.gov_xml.binary",
+      govConfig.binary,
+      ["sorane-xml", "sorane-gov-xml"],
+    );
+  }
   const binary = resolveGovXmlBinary(govConfig.binary);
   const compiled = new Map<string, string>();
   const workDir = mkdtempSync(join(tmpdir(), "sorane-gov-xml-"));

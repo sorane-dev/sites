@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
   isBuildableContentType,
   parseConcept,
   resolveEffectiveType,
+  walkMarkdown,
   type ParsedConcept,
 } from "@sorane/okf";
 import { mdastToPandoc } from "../ast/mdast-to-pandoc.ts";
@@ -32,19 +33,6 @@ export interface RunDocxExportOptions {
 
 export interface RunDocxExportResult {
   readonly files: readonly string[];
-}
-
-function walkMarkdown(root: string): string[] {
-  const out: string[] = [];
-  function visit(dir: string): void {
-    for (const name of readdirSync(dir).sort()) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (name.endsWith(".md")) out.push(abs);
-    }
-  }
-  visit(root);
-  return out;
 }
 
 function docxBasenameFromRel(relPath: string): string {

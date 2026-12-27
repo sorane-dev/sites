@@ -29,7 +29,8 @@ export default {
         WHERE site_id=? AND origin=? AND enabled=1 AND EXISTS(SELECT 1 FROM site_member WHERE site_id=? AND role='owner')`)
         .bind(site,url.origin,site).first<{policy_digest:string}>();
       if (!policy || !/^[0-9a-f]{64}$/.test(policy.policy_digest)) return error(404);
-      return await receiveContact(request,{DB:env.DB,PUBLIC_ORIGIN:url.origin},site,policy.policy_digest,"pages",
+      const pepper = (env as SoranePagesContactEnv & { CONTACT_IP_PEPPER?: string }).CONTACT_IP_PEPPER;
+      return await receiveContact(request,{DB:env.DB,PUBLIC_ORIGIN:url.origin,CONTACT_IP_PEPPER:pepper},site,policy.policy_digest,"pages",
         receipt=>{if(env.NOTIFY) ctx.waitUntil(deliverContactNotifications(env,site,1,receipt));});
     } catch {return error(503);}
   },

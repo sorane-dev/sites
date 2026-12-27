@@ -80,14 +80,7 @@ export function renderMarkdown(markdown: string, opts?: RenderOptions): string {
   return renderMarkdownDocument(markdown, opts).html;
 }
 
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml } from "./html-escape.ts";
 
 /** `<script type="application/ld+json">` 内に安全に埋め込むためのシリアライズ。 */
 export function serializeJsonLdScript(data: unknown): string {

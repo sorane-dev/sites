@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { parseYaml } from "@sorane/okf";
-import { resolveDigitalSourceType } from "@sorane/okf";
+import { join } from "node:path";
+import { parseYaml, resolveDigitalSourceType } from "@sorane/okf";
+import { resolveSafeUnderDir } from "./safe-path.ts";
 
 export interface AssetAiSystemEntry {
   readonly name: string;
@@ -46,7 +46,7 @@ export function loadAssetProvenance(
   contentDir: string,
   manifestRel = DEFAULT_MANIFEST_REL,
 ): AssetProvenanceMap {
-  const path = resolve(contentDir, manifestRel);
+  const path = resolveSafeUnderDir(contentDir, manifestRel, "image_metadata.manifest");
   if (!existsSync(path)) return {};
   const raw = parseYaml(readFileSync(path, "utf8"));
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};

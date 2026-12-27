@@ -193,11 +193,12 @@ export function buildPage(opts: PageShellOptions): string {
     head.push(`<meta property="og:description" content="${d}">`);
   }
   const ogType = opts.pageKind === "website" ? "website" : "article";
+  const safeRootPrefix = escapeHtml(opts.rootPrefix);
   head.push(
     `<meta property="og:title" content="${titleEsc}">`,
     `<meta property="og:type" content="${ogType}">`,
     `<meta property="og:site_name" content="${escapeHtml(opts.siteTitle)}">`,
-    `<link rel="stylesheet" href="${opts.rootPrefix}assets/main.css">`,
+    `<link rel="stylesheet" href="${safeRootPrefix}assets/main.css">`,
     ...(opts.faviconUrl && isSafeUrl(opts.faviconUrl)
       ? [
           `<link rel="icon" href="${escapeHtml(opts.faviconUrl)}"${
@@ -212,17 +213,17 @@ export function buildPage(opts: PageShellOptions): string {
           }>`,
         ]
       : []),
-    `<link rel="alternate" type="application/ld+json" href="${opts.rootPrefix}catalog.jsonld">`,
-    `<link rel="help" type="text/plain" href="${opts.rootPrefix}llms.txt">`,
+    `<link rel="alternate" type="application/ld+json" href="${safeRootPrefix}catalog.jsonld">`,
+    `<link rel="help" type="text/plain" href="${safeRootPrefix}llms.txt">`,
   );
   if (opts.dcatCatalogLinks?.jsonld) {
     head.push(
-      `<link rel="alternate" type="application/ld+json" title="DCAT Catalog" href="${opts.rootPrefix}catalog-dcat.jsonld">`,
+      `<link rel="alternate" type="application/ld+json" title="DCAT Catalog" href="${safeRootPrefix}catalog-dcat.jsonld">`,
     );
   }
   if (opts.dcatCatalogLinks?.turtle) {
     head.push(
-      `<link rel="alternate" type="text/turtle" title="DCAT Catalog (Turtle)" href="${opts.rootPrefix}catalog-dcat.ttl">`,
+      `<link rel="alternate" type="text/turtle" title="DCAT Catalog (Turtle)" href="${safeRootPrefix}catalog-dcat.ttl">`,
     );
   }
   if (opts.usagePolicyMeta) {
@@ -240,14 +241,16 @@ export function buildPage(opts: PageShellOptions): string {
       );
     }
     if (opts.usagePolicyMeta.odrlHref) {
-      const rawHref = opts.usagePolicyMeta.odrlHref;
+      const rawHref = opts.usagePolicyMeta.odrlHref.trim();
       const odrlHref =
         /^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(rawHref)
           ? rawHref
           : `${opts.rootPrefix}${rawHref}`;
-      head.push(
-        `<link rel="describedby" type="application/ld+json" href="${escapeHtml(odrlHref)}">`,
-      );
+      if (isSafeUrl(odrlHref)) {
+        head.push(
+          `<link rel="describedby" type="application/ld+json" href="${escapeHtml(odrlHref)}">`,
+        );
+      }
     }
   }
   if (opts.canonicalUrl) {
@@ -595,16 +598,19 @@ export function articleSourcesBlock(concept: OkfConcept, lang: string): string {
   );
 }
 
-export function renderArticleBodyWithMeta(
+type ArticleBodyWithMetaOptions = {
+  readonly badgeHtml?: string;
+  readonly relatedHtml?: string;
+  readonly topicLinksHtml?: string;
+  readonly lang?: string;
+  readonly diagrams?: DiagramsConfig;
+} & BodySectionOptions;
+
+function assembleArticleBody(
   concept: OkfConcept,
+  section: { readonly html: string; readonly diagrams: DiagramRenderMeta },
   nav?: ArticleNav,
-  opts?: {
-    readonly badgeHtml?: string;
-    readonly relatedHtml?: string;
-    readonly topicLinksHtml?: string;
-    readonly lang?: string;
-    readonly diagrams?: DiagramsConfig;
-  } & BodySectionOptions,
+  opts?: ArticleBodyWithMetaOptions,
 ): ArticleBodyResult {
   const updated =
     typeof concept.frontmatter.updated === "string"
@@ -616,7 +622,6 @@ export function renderArticleBodyWithMeta(
     typeof concept.frontmatter.author === "string" ? concept.frontmatter.author : undefined;
   const badge = opts?.badgeHtml ?? "";
   const related = opts?.relatedHtml ?? "";
-  const section = renderBodySection(stripDuplicateTitleHeading(concept.body, concept.title), opts);
   const header = [
     "<header>",
     `<h1>${escapeHtml(concept.title)}</h1>`,
@@ -645,57 +650,25 @@ export function renderArticleBodyWithMeta(
   return { bodyHtml, diagrams: section.diagrams };
 }
 
+export function renderArticleBodyWithMeta(
+  concept: OkfConcept,
+  nav?: ArticleNav,
+  opts?: ArticleBodyWithMetaOptions,
+): ArticleBodyResult {
+  const section = renderBodySection(stripDuplicateTitleHeading(concept.body, concept.title), opts);
+  return assembleArticleBody(concept, section, nav, opts);
+}
+
 export async function renderArticleBodyWithMetaForConfig(
   concept: OkfConcept,
   nav?: ArticleNav,
-  opts?: {
-    readonly badgeHtml?: string;
-    readonly relatedHtml?: string;
-    readonly topicLinksHtml?: string;
-    readonly lang?: string;
-    readonly diagrams?: DiagramsConfig;
-  } & BodySectionOptions,
+  opts?: ArticleBodyWithMetaOptions,
 ): Promise<ArticleBodyResult> {
-  const updated =
-    typeof concept.frontmatter.updated === "string"
-      ? concept.frontmatter.updated
-      : typeof concept.frontmatter.date === "string"
-        ? concept.frontmatter.date
-        : undefined;
-  const author =
-    typeof concept.frontmatter.author === "string" ? concept.frontmatter.author : undefined;
-  const badge = opts?.badgeHtml ?? "";
-  const related = opts?.relatedHtml ?? "";
   const section = await renderBodySectionForConfig(
     stripDuplicateTitleHeading(concept.body, concept.title),
     opts,
   );
-  const header = [
-    "<header>",
-    `<h1>${escapeHtml(concept.title)}</h1>`,
-    articleMetaHtml({
-      timestamp: concept.timestamp,
-      updated,
-      author,
-      ...trustMetaFromConcept(concept, opts?.lang),
-    }),
-    opts?.topicLinksHtml || tagsHtml(concept.tags),
-    badge,
-    "</header>",
-  ].join("\n");
-  const lang = opts?.lang ?? "ja";
-  const sourcesBlock = articleSourcesBlock(concept, lang);
-  const revisionBlock = articleRevisionBlock(concept, lang);
-  const bodyHtml =
-    `<article class="article-page${articleFontClass(concept)}">\n` +
-    `${header}\n` +
-    `<div class="article-body">\n${section.html}\n</div>\n` +
-    `${sourcesBlock}` +
-    `${revisionBlock}` +
-    `${related}` +
-    `${articleNavHtml(nav)}\n` +
-    `</article>`;
-  return { bodyHtml, diagrams: section.diagrams };
+  return assembleArticleBody(concept, section, nav, opts);
 }
 
 export function renderArticleBody(
@@ -943,11 +916,13 @@ export function buildSearchHead(
   opts: { readonly offlineServiceWorker?: boolean; readonly webmcp?: SearchConfig["webmcp"]; readonly lang?: string } = {},
 ): string[] {
   const offline = opts.offlineServiceWorker !== false;
+  const safeJson = (s: string) =>
+    JSON.stringify(s).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
   const swRegister = offline
     ? `<script type="module">` +
       `if("serviceWorker" in navigator){` +
-      `const u=new URL(${JSON.stringify(rootPrefix + "sw.js")},document.baseURI);` +
-      `const scope=new URL(${JSON.stringify(rootPrefix)},document.baseURI);` +
+      `const u=new URL(${safeJson(rootPrefix + "sw.js")},document.baseURI);` +
+      `const scope=new URL(${safeJson(rootPrefix)},document.baseURI);` +
       `navigator.serviceWorker.register(u.href,{scope:scope.href}).catch(()=>{});` +
       `}` +
       `</script>`
@@ -958,7 +933,7 @@ export function buildSearchHead(
     ? ` data-webmcp-root data-index="${escapeHtml(rootPrefix + "assets/search-index.json")}" data-lang="${escapeHtml(opts.lang ?? "ja")}"${webmcp}`
     : "";
   return [
-    `<script type="module" src="${rootPrefix}assets/search.mjs"${toolRoot}></script>`,
+    `<script type="module" src="${escapeHtml(rootPrefix)}assets/search.mjs"${toolRoot}></script>`,
     ...(swRegister ? [swRegister] : []),
   ];
 }

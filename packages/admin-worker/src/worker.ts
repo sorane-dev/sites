@@ -6,7 +6,8 @@ import {
 import { errors } from "jose";
 import { ROLES, can, checkInstance, getSite, listSites, siteDetails, mutate, type Action, type Role } from "./store.ts";
 import { enqueueBuilds, preview, redactProposal } from "./builds.ts";
-import { contentDraft, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
+import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
+import { readBoundedUtf8Body } from '../../core/src/mcp-protocol.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
 import { ibisOfficeOrigin, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
@@ -73,10 +74,11 @@ async function csrf(request: Request, env: SoraneAdminEnv): Promise<void> {
 }
 async function verifyFormCsrfConstantTime(request: Request, env: SoraneAdminEnv): Promise<void> {
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/x-www-form-urlencoded") return;
-  const cloned = request.clone();
-  const text = await cloned.text();
-  if (text.length > 131072) fail(413, "request_too_large");
-  const params = new URLSearchParams(text);
+  if (request.headers.get("Origin") !== env.RP_ORIGIN) fail(403, "invalid_origin");
+  if (!cookie(request, BROWSER)) fail(403, "invalid_csrf");
+  const bodyRes = await readBoundedUtf8Body(request.clone(), 131072);
+  if (!bodyRes.ok) fail(bodyRes.reason === "too_large" ? 413 : 400, bodyRes.reason === "too_large" ? "request_too_large" : "invalid_body");
+  const params = new URLSearchParams(bodyRes.text);
   await assertConstantTimeCsrf(request, env, params.get("csrf") ?? "");
 }
 function applySecurityHeaders(env: SoraneAdminEnv, response: Response): Response {
@@ -173,11 +175,18 @@ function input(value: Record<string, unknown>, action: Action, proposalId?: stri
 function fields(csrfToken: string, revision: number) {
   return `${formCsrf(csrfToken)}<input type="hidden" name="operationId" value="${random().slice(0,36)}"><input type="hidden" name="revision" value="${revision}">`;
 }
-function draftInput(value:Record<string,unknown>, form=false) {
+async function draftInput(value:Record<string,unknown>, form=false) {
   const keys=['operationId','revision','commit','message','repositoryId','changes'];
   if (Object.keys(value).some(key=>!keys.includes(key))) fail(400,'unknown_field');
   const result=input({operationId:value.operationId,revision:value.revision,commit:value.commit,message:value.message},'proposal.submit');
-  try {result.draft=contentDraft({schema:1,repository:value.repositoryId,changes:form && typeof value.changes==='string'?JSON.parse(value.changes):value.changes});}
+  try {
+    result.draft=contentDraft({schema:1,repository:value.repositoryId,changes:form && typeof value.changes==='string'?JSON.parse(value.changes):value.changes});
+    for (const change of result.draft.changes) {
+      if (change.base64 !== undefined) {
+        await assertSafeOfficeArchive(decodeOfficeBase64(change.base64));
+      }
+    }
+  }
   catch {fail(400,'invalid_content_draft');}
   return result;
 }
@@ -232,6 +241,10 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
       if(!source) fail(404,'proposal_not_found');
       const targetPath=url.searchParams.get('path');
       if(!targetPath) fail(404,'article_not_found');
+      const targetExists = targetPath.endsWith('.md')
+        ? source.articles.some((entry) => entry.path === targetPath)
+        : Boolean(source.officeFiles?.some((entry) => entry.path === targetPath));
+      if (!targetExists) fail(404, 'article_not_found');
       const fresh = await requireSession(request, env, true);
       const blobToken=await createOfficeBlobTicket(env,fresh,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
       const blobUrl=`${env.RP_ORIGIN}/api/sites/${site.id}/office/blob?${new URLSearchParams({token:blobToken})}`;
@@ -569,7 +582,7 @@ export default {
       const action: Action = tail === "/members" ? "member.set" : tail === "/members/remove" ? "member.remove" :
         tail === "/webhooks" ? "webhook.set" : tail === "/webhooks/remove" ? "webhook.remove" :
         (tail === "/proposals" || tail === "/drafts") ? "proposal.submit" : approve && UUID.test(approve[1]) ? "proposal.approve" : fail(404, "not_found");
-      const value = tail==="/drafts" ? draftInput(await body(request,env,MAX_DRAFT_REQUEST),request.headers.get('Content-Type')?.split(';')[0]==='application/x-www-form-urlencoded') : input(await body(request, env), action, approve?.[1]);
+      const value = tail==="/drafts" ? await draftInput(await body(request,env,MAX_DRAFT_REQUEST),request.headers.get('Content-Type')?.split(';')[0]==='application/x-www-form-urlencoded') : input(await body(request, env), action, approve?.[1]);
       // A fresh managed Mikaki status check is required for every new or retried
       // privileged operation. Cookie/JWT validation alone never grants site rights.
       const fresh = await requireSession(request, env, true);

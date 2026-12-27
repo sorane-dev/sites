@@ -59,10 +59,12 @@ export async function runCoverage(options: {
 } = {}) {
   const cwd = realpathSync(options.cwd ?? process.cwd()), reportsDir = options.reportsDir ?? resolve(cwd, "coverage");
   const configFile = options.configFile ?? configPath;
+  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  const isolationFlag = nodeMajor >= 23 ? "--test-isolation=none" : "--experimental-test-isolation=none";
   const code = await new Promise<number>((done, reject) => {
     const child = spawn(process.execPath, [require.resolve("c8/bin/c8.js"), "--config", configFile, "--reports-dir", reportsDir,
       "--temp-directory", join(reportsDir, "tmp"),
-      process.execPath, "--test", "--test-isolation=none", ...(options.files ?? ["tests/**/*.test.ts"])], {
+      process.execPath, "--test", isolationFlag, ...(options.files ?? ["tests/**/*.test.ts"])], {
       cwd, env: coverageEnvironment(options.env), stdio: options.quiet ? "ignore" : "inherit",
     });
     child.on("error", reject); child.on("close", code => done(code ?? 1));

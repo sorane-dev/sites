@@ -33,6 +33,7 @@ export const writeFileSync = guarded(fs.writeFileSync,[0]);
 export const readdirSync = guarded(fs.readdirSync,[0]);
 export const statSync = guarded(fs.statSync,[0]);
 export const lstatSync = guarded(fs.lstatSync,[0]);
+export const readlinkSync = guarded(fs.readlinkSync,[0]);
 export const realpathSync = guarded(fs.realpathSync,[0]);
 export const chmodSync = guarded(fs.chmodSync,[0]);
 export const mkdirSync = guarded(fs.mkdirSync,[0]);

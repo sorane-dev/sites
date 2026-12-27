@@ -188,7 +188,8 @@ export function conceptFrontmatterJson(concept: OkfConcept): Record<string, unkn
   }
   if (concept.usage_window) out.usage_window = { ...concept.usage_window };
   for (const [k, v] of Object.entries(concept.frontmatter)) {
-    if (v !== undefined && !(k in out)) out[k] = v;
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (v !== undefined && !Object.hasOwn(out, k)) out[k] = v;
   }
   return out;
 }

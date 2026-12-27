@@ -1,6 +1,6 @@
 import type { QualityGateConfig } from "./config.ts";
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
 
-const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const HTML_TAG_RE = /<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g;
 const LANG_ATTR_RE = /\blang\s*=\s*["']([^"']+)["']/i;
 
@@ -14,32 +14,6 @@ function gateEnabled(config: QualityGateConfig | undefined): boolean {
 
 function isValidBcp47(tag: string): boolean {
   return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag);
-}
-
-function forEachBodyLine(
-  body: string,
-  fn: (line: string, lineNo: number) => void,
-): void {
-  const lines = body.split(/\r?\n/);
-  let inFence = false;
-  let fenceMarker = "";
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
-    fn(line, i + 1);
-  }
 }
 
 /** 本文の言語混在・`lang` 属性を検査する（warning のみ）。 */

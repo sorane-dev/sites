@@ -1,30 +1,17 @@
 import { createServer, type Server } from "node:http";
 import { readFileSync, realpathSync, statSync, existsSync } from "node:fs";
-import { extname, isAbsolute, join, relative, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { contentTypeForPath } from "./mime-types.ts";
+import { isPathInside } from "./safe-path.ts";
 
-const MIME_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".xml": "application/xml; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8",
-  ".md": "text/markdown; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".woff2": "font/woff2",
-  ".gz": "application/gzip",
-};
+const LOCAL_HOST_RE = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
 
-function isInsideRoot(rootReal: string, target: string): boolean {
-  const targetReal = realpathSync(target);
-  const rel = relative(rootReal, targetReal);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+function isAllowedPreviewHost(hostHeader: string | undefined, bindHost: string): boolean {
+  if (!hostHeader) return true;
+  if (LOCAL_HOST_RE.test(hostHeader)) return true;
+  const normalizedBind = bindHost.includes(":") ? `[${bindHost}]` : bindHost;
+  const stripped = hostHeader.replace(/:\d{1,5}$/, "").toLowerCase();
+  return stripped === normalizedBind.toLowerCase();
 }
 
 export function resolvePreviewFilePath(rootDir: string, urlPath: string): string | null {
@@ -35,11 +22,11 @@ export function resolvePreviewFilePath(rootDir: string, urlPath: string): string
   } catch {
     return null;
   }
-  if (pathname.includes("\0")) return null;
+  if (pathname.includes("\0") || pathname.includes("\\")) return null;
   if (!pathname.startsWith("/")) pathname = `/${pathname}`;
   if (pathname.endsWith("/")) pathname += "index.html";
   const candidate = resolve(root, `.${pathname}`);
-  if (candidate !== root && !candidate.startsWith(`${root}/`)) return null;
+  if (candidate !== root && !candidate.startsWith(`${root}${sep}`)) return null;
   return candidate;
 }
 
@@ -54,8 +41,22 @@ export function startPreviewServer(
   const securityHeaders = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy":
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   };
   const server = createServer((req, res) => {
+    const method = req.method ?? "GET";
+    if (method !== "GET" && method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD", ...securityHeaders });
+      res.end("Method Not Allowed");
+      return;
+    }
+    if (!isAllowedPreviewHost(req.headers.host, host)) {
+      res.writeHead(403, securityHeaders);
+      res.end("Forbidden");
+      return;
+    }
     const filePath = resolvePreviewFilePath(root, req.url ?? "/");
     if (!filePath) {
       res.writeHead(403, securityHeaders);
@@ -63,24 +64,38 @@ export function startPreviewServer(
       return;
     }
     let target = filePath;
-    if (!existsSync(target) || statSync(target).isDirectory()) {
-      const index = join(target, "index.html");
-      if (existsSync(index)) target = index;
-      else {
-        res.writeHead(404, securityHeaders);
-        res.end("Not Found");
+    try {
+      if (!isPathInside(rootReal, target, { realpath: true })) {
+        res.writeHead(403, securityHeaders);
+        res.end("Forbidden");
         return;
       }
+      if (!existsSync(target) || statSync(target).isDirectory()) {
+        const index = join(target, "index.html");
+        if (!isPathInside(rootReal, index, { realpath: true })) {
+          res.writeHead(403, securityHeaders);
+          res.end("Forbidden");
+          return;
+        }
+        if (existsSync(index)) target = index;
+        else {
+          res.writeHead(404, securityHeaders);
+          res.end("Not Found");
+          return;
+        }
+      }
+      if (!isPathInside(rootReal, target, { realpath: true }) || !statSync(target).isFile()) {
+        res.writeHead(403, securityHeaders);
+        res.end("Forbidden");
+        return;
+      }
+      const type = contentTypeForPath(target);
+      res.writeHead(200, { "Content-Type": type, ...securityHeaders });
+      res.end(method === "HEAD" ? undefined : readFileSync(target));
+    } catch {
+      res.writeHead(404, securityHeaders);
+      res.end("Not Found");
     }
-    if (!isInsideRoot(rootReal, target) || !statSync(target).isFile()) {
-      res.writeHead(403, securityHeaders);
-      res.end("Forbidden");
-      return;
-    }
-    const ext = extname(target).toLowerCase();
-    const type = MIME_TYPES[ext] ?? "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, ...securityHeaders });
-    res.end(readFileSync(target));
   });
   server.listen(port, host, () => {
     onListen?.(`http://${host}:${port}/`);

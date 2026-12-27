@@ -116,7 +116,7 @@ async function confirmInstall(packageName: string): Promise<boolean> {
 }
 
 function runPackageInstall(packageName: string, cwd: string): boolean {
-  if (!packageName.startsWith("@sorane/")) {
+  if (!/^@sorane\/[a-z0-9-]+$/.test(packageName)) {
     process.stderr.write(
       `[sorane] refusing auto-install of non-@sorane package: ${packageName}\n`,
     );

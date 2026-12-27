@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 import { isImageMetadataPath } from "./iptc-xmp-pass.ts";
+import {
+  imageTargetPath,
+  isExternalImageRef,
+  MARKDOWN_IMAGE_RE,
+} from "./markdown-external-images.ts";
 import { isPathInside } from "./safe-path.ts";
-
-const MARKDOWN_IMAGE_RE = /!\[([^\]]*)]\(([^)]+)\)/g;
 
 export type InlineImageKind = "static" | "content";
 
@@ -16,17 +19,6 @@ export interface MarkdownImageRef {
   readonly publicPath: string;
   readonly outRel: string;
   readonly alt: string;
-}
-
-function isExternalImageRef(target: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//");
-}
-
-function imageTargetPath(raw: string): string {
-  const trimmed = raw.trim();
-  const unquoted = trimmed.replace(/^<|>$/g, "");
-  const pathOnly = unquoted.split(/\s+/)[0] ?? "";
-  return pathOnly.replace(/\\/g, "/");
 }
 
 function publicPathForHtml(outHtmlRel: string, markdownPath: string): string {

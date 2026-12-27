@@ -1,3 +1,4 @@
+import { escapeXml as escape } from "../../core/src/html-escape.ts";
 const SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -15,7 +16,6 @@ interface Delivery {
   inquiry_id: string; policy_id: string; attempts: number;
   from_email: string; to_email: string; admin_origin: string;
 }
-const escape = (value:string) => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
 /** No inquiry fields enter an email. The link still requires owner sign-in. */
 export function notificationMessage(row: Delivery, site: string): EmailMessageBuilder {

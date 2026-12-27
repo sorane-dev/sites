@@ -118,6 +118,9 @@ export function formatRedirectsFile(rules: readonly RedirectRule[]): string {
     if (r.to.startsWith("//") || r.to.startsWith("/\\") || r.to.includes("\\")) {
       throw new Error(`unsafe redirect target: ${r.to}`);
     }
+    if (!ALLOWED_REDIRECT_STATUSES.has(r.status)) {
+      throw new Error(`unsupported redirect status: ${r.status}`);
+    }
   }
   return `${rules.map((r) => `${r.from} ${r.to} ${r.status}`).join("\n")}\n`;
 }

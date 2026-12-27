@@ -118,7 +118,15 @@ export async function createFontProcessor(
   const fonts = loadFonts(cwd, config);
   if (!fonts || fonts.length === 0) return null;
 
-  const cacheDir = resolve(cwd, config.cache_dir);
+  const rawCacheDir = config.cache_dir;
+  if (/[\x00-\x1f\x7f]/.test(rawCacheDir)) {
+    throw new Error(`font cache_dir contains control characters: ${rawCacheDir}`);
+  }
+  const normalizedCache = rawCacheDir.replace(/\\/g, "/");
+  if (!normalizedCache.startsWith("/") && normalizedCache.split("/").includes("..")) {
+    throw new Error(`font cache_dir must not traverse outside project root: ${rawCacheDir}`);
+  }
+  const cacheDir = resolve(cwd, rawCacheDir);
   const distFontDir = join(outDir, "assets", "fonts");
   mkdirSync(cacheDir, { recursive: true });
   mkdirSync(distFontDir, { recursive: true });

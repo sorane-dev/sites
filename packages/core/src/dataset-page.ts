@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import type { OkfConcept } from "@sorane/okf";
 import {
   isKnownLicenseId,
@@ -14,7 +13,10 @@ import {
   type DistributionRef,
 } from "./open-data.ts";
 import type { SiteOpenDataConfig } from "./config.ts";
-import { validateCsvSchemaWarnings } from "./open-data-package.ts";
+import {
+  resolveStaticDistributionPath,
+  validateCsvSchemaWarnings,
+} from "./open-data-package.ts";
 import { escapeHtml } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
 
@@ -46,23 +48,6 @@ function distributionRow(
     `<td>${accessCell}${size}${checksum}</td>` +
     `</tr>`
   );
-}
-
-function resolveLocalStaticFile(
-  accessURL: string,
-  staticDir: string,
-): string | null {
-  const trimmed = accessURL.trim();
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith("//")) {
-    return null;
-  }
-  const clean = trimmed.split(/[?#]/)[0]!.replace(/^\/+/, "");
-  const rel = clean.startsWith("static/") ? clean.slice("static/".length) : clean;
-  if (!rel || rel.split("/").some((s) => s === ".." || s === ".")) return null;
-  const root = resolve(staticDir);
-  const abs = resolve(root, rel);
-  if (!abs.startsWith(`${root}/`) && abs !== root) return null;
-  return abs;
 }
 
 /** `type: dataset` 向けの warning（schema エラー以外）。 */
@@ -108,7 +93,7 @@ export function validateDatasetWarnings(
       );
     }
     if (opts?.staticDir && (dist.byteSize !== undefined || dist.checksum !== undefined)) {
-      const localAbs = resolveLocalStaticFile(dist.accessURL, opts.staticDir);
+      const localAbs = resolveStaticDistributionPath(dist.accessURL, opts.staticDir);
       if (localAbs) {
         if (!existsSync(localAbs)) {
           warnings.push(

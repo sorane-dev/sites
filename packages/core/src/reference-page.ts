@@ -12,36 +12,24 @@ import {
 } from "./findability.ts";
 import { escapeHtml, serializeJsonLdScript } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
 
-const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const GFM_TABLE_ROW_RE = /^\|.+\|$/;
 const GFM_TABLE_SEP_RE = /^\|[-:| ]+\|$/;
 
 /** 本文に GFM テーブルがあるか（コードフェンス内は除外）。 */
 export function bodyHasGfmTable(body: string): boolean {
-  const lines = body.split(/\r?\n/);
-  let inFence = false;
-  let fenceMarker = "";
-  for (let i = 0; i < lines.length - 1; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
+  let found = false;
+  forEachBodyLine(body, (line, _lineNo, lines, i) => {
+    if (i >= lines.length - 1) return;
     const a = line.trim();
     const b = lines[i + 1]!.trim();
-    if (GFM_TABLE_ROW_RE.test(a) && GFM_TABLE_SEP_RE.test(b)) return true;
-  }
-  return false;
+    if (GFM_TABLE_ROW_RE.test(a) && GFM_TABLE_SEP_RE.test(b)) {
+      found = true;
+      return false;
+    }
+  });
+  return found;
 }
 
 /** `type: reference` 向けの warning。 */

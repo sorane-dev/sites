@@ -256,6 +256,20 @@ test("admin-worker embeds ibisOffice editor, serves signed CORS blob, and builds
   assert.equal((await owner.get("/api/sites/alpha")).status, 404);
   assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 404);
 
+  // 9b. Probing a non-existent path must return 404 without inserting an orphan office_blob_ticket
+  const ticketsBefore = await f.db.prepare("SELECT COUNT(*) AS n FROM office_blob_ticket").first<number>("n");
+  const missingPage = await owner.get(`/sites/alpha/office?${new URLSearchParams({ proposal: initialId, path: "static/nonexistent.docx" })}`);
+  assert.equal(missingPage.status, 404);
+  const ticketsAfter = await f.db.prepare("SELECT COUNT(*) AS n FROM office_blob_ticket").first<number>("n");
+  assert.equal(ticketsAfter, ticketsBefore, "404 office probe must not mint office_blob_ticket");
+
+  // 9c. Same-origin IBIS_OFFICE_ORIGIN must be rejected to preserve iframe sandbox isolation
+  await f.reconfigure({ IBIS_OFFICE_ORIGIN: "https://admin.sorane.example" });
+  assert.equal(
+    (await owner.get(`/sites/alpha/office?${new URLSearchParams({ proposal: initialId, path: "static/report.docx" })}`)).status,
+    404,
+  );
+
   await f.reconfigure({ IBIS_OFFICE_ORIGIN: IBIS_ORIGIN });
   assert.equal((await f.mf.dispatchFetch(freshBlobUrl.toString())).status, 200);
   await f.backchannel(owner.sid);

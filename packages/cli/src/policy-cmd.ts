@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import {
   buildC2paManifestConfig,
   formatContentSignal,
@@ -14,7 +14,7 @@ import {
   type SoraneConfig,
   type UsagePolicyDirectives,
 } from "@sorane/core";
-import { isOkfNonConceptReservedFile, parseConcept, type ParsedConcept } from "@sorane/okf";
+import { isOkfNonConceptReservedFile, parseConcept, walkMarkdown, type ParsedConcept } from "@sorane/okf";
 import { loadSoraneConfig, parseCwdFlag } from "./config-load.ts";
 
 interface InspectedPagePolicy {
@@ -25,20 +25,6 @@ interface InspectedPagePolicy {
   readonly directives: UsagePolicyDirectives;
   readonly overridden: boolean;
   readonly warnings: readonly string[];
-}
-
-function walkMarkdown(root: string): string[] {
-  if (!existsSync(root)) return [];
-  const out: string[] = [];
-  function visit(dir: string): void {
-    for (const name of readdirSync(dir).sort()) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (name.endsWith(".md")) out.push(abs);
-    }
-  }
-  visit(root);
-  return out;
 }
 
 function parseFlagValue(argv: string[], flag: string): string | undefined {
@@ -79,7 +65,7 @@ function inspectPages(
   const i18n = resolveI18nContext(config.site);
   const pages: InspectedPagePolicy[] = [];
 
-  for (const abs of walkMarkdown(contentDir)) {
+  for (const abs of walkMarkdown(contentDir, { ignoreMissing: true })) {
     const rel = relative(contentDir, abs).replace(/\\/g, "/");
     const source = readFileSync(abs, "utf8");
     if (isOkfNonConceptReservedFile(rel, source)) continue;

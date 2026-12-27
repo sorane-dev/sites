@@ -3,15 +3,11 @@
  */
 
 import {
-  existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { resolveSafeUnderDir } from "@sorane/core";
 import {
   buildOkfcRegistry,
   okfcRegistryToJson,
@@ -20,14 +16,18 @@ import {
   sliceKnowledgeIr,
   conceptIdFor,
   parseConcept,
+  walkMarkdown,
   type OkfcRegistryBundle,
   type ParsedConcept,
 } from "@sorane/okf";
 import {
+  isDraftFrontmatter,
+  isNotFoundSource,
   mergeConfig,
   resolveBuildOutputs,
   resolveOkfcBuildConfig,
   resolveOkfcPackPlans,
+  resolveSafeUnderDir,
   toOkfcEligible,
   type SoraneConfig,
 } from "@sorane/core";
@@ -39,30 +39,12 @@ function parseFlag(argv: string[], name: string): string | undefined {
   return argv[i + 1];
 }
 
-function walkMarkdown(dir: string): string[] {
-  const out: string[] = [];
-  if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir)) {
-    if (name.startsWith(".")) continue;
-    const abs = join(dir, name);
-    const st = statSync(abs);
-    if (st.isDirectory()) out.push(...walkMarkdown(abs));
-    else if (/\.md$/i.test(name)) out.push(abs);
-  }
-  return out;
-}
-
 function includePageInBuild(
   concept: { frontmatter: Record<string, unknown> },
   includeDrafts: boolean,
 ): boolean {
   if (includeDrafts) return true;
-  return concept.frontmatter.draft !== true;
-}
-
-function isNotFoundSource(relPath: string): boolean {
-  const base = relPath.replace(/\\/g, "/").split("/").pop() ?? relPath;
-  return /^404\.md$/i.test(base);
+  return !isDraftFrontmatter(concept.frontmatter);
 }
 
 function slugFromRel(relPath: string): string {
@@ -73,7 +55,7 @@ function slugFromRel(relPath: string): string {
 function loadParsed(cwd: string, config: SoraneConfig): ParsedConcept[] {
   const contentDir = resolve(cwd, config.build.content_dir);
   const parsed: ParsedConcept[] = [];
-  for (const abs of walkMarkdown(contentDir)) {
+  for (const abs of walkMarkdown(contentDir, { ignoreMissing: true, skipDotfiles: true })) {
     const rel = relative(contentDir, abs);
     const source = readFileSync(abs, "utf8");
     parsed.push(

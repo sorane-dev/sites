@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { SoraneConfig } from "./config.ts";
 import { configuredContactPage, type ContactFormTransport } from "./findability.ts";
 import type { LoadedSiteSendBundle, SoraneSendRelayEndpoint } from "./sorane-send.ts";
+import { escapeHtml as escape } from "./html-escape.ts";
 
 export const CONTACT_LIMITS = { name: 200, email: 254, subject: 200, body: 8000 } as const;
 export const CONTACT_RETENTION_SECONDS = 30 * 86400;
@@ -11,8 +12,6 @@ export const CONTACT_SEND_DEFAULT_NOTICE =
   "入力内容はブラウザ内で耐量子暗号 (X-Wing / ML-DSA-65) により暗号化され、運営組織の soraneSend 窓口へ直接送信されます。Web サイト側のサーバーに平文は保存されません。";
 export const CONTACT_SEND_MAX_ATTACHMENT_KIB = 512;
 const CONTACT_SEND_ACCEPT_ATTR = ".xml,.xtx,.xbrl,.zip,.pdf,.md,.txt,.csv,.json";
-
-const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 
 export interface ResolvedNativeContact {
   readonly transport: "native";

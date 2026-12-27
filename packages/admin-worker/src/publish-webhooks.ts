@@ -1,8 +1,11 @@
+import { isBlockedHostname, isBlockedIpAddress } from "../../core/src/ip-guard.ts";
+
 const SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const MAX_ATTEMPTS = 8;
 const LEASE_SECONDS = 180;
+const WEBHOOK_FETCH_TIMEOUT_MS = 8_000;
 
 async function hmacSha256Hex(secret: string, data: string): Promise<string> {
   const enc = new TextEncoder();
@@ -33,49 +36,7 @@ export interface PublishWebhookDeliveryRow {
   readonly format: "webhook" | "websub";
 }
 
-function isPrivateOrLoopbackHost(rawHost: string): boolean {
-  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
-  ) {
-    return true;
-  }
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (ipv4) {
-    const a = Number(ipv4[1]);
-    const b = Number(ipv4[2]);
-    const c = Number(ipv4[3]);
-    const d = Number(ipv4[4]);
-    if ([a, b, c, d].some((n) => n > 255)) return true;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (host.includes(":")) {
-    if (
-      host === "::" ||
-      host === "::1" ||
-      host.startsWith("fe80:") ||
-      host.startsWith("fc") ||
-      host.startsWith("fd") ||
-      host.startsWith("::ffff:127.") ||
-      host.startsWith("::ffff:10.") ||
-      host.startsWith("::ffff:169.254.") ||
-      host.startsWith("::ffff:192.168.")
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Validate webhook/WebSub endpoint URL (HTTPS only, SSRF-safe). */
+/** Validate webhook/WebSub endpoint URL (HTTPS only, default port, SSRF-safe). */
 export function validateWebhookEndpointUrl(raw: string): string {
   if (/[\r\n\x00-\x1f\x7f]/.test(raw)) {
     throw new Error("invalid_webhook_url");
@@ -86,10 +47,16 @@ export function validateWebhookEndpointUrl(raw: string): string {
   } catch {
     throw new Error("invalid_webhook_url");
   }
-  if (url.protocol !== "https:" || url.username || url.password || !url.hostname) {
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    !url.hostname ||
+    (url.port !== "" && url.port !== "443")
+  ) {
     throw new Error("invalid_webhook_url");
   }
-  if (isPrivateOrLoopbackHost(url.hostname)) {
+  if (isBlockedHostname(url.hostname) || isBlockedIpAddress(url.hostname)) {
     throw new Error("blocked_webhook_host");
   }
   return url.href;
@@ -312,8 +279,10 @@ export async function drainPublishWebhooks(
         headers: req.headers,
         body: req.body,
         redirect: "manual",
+        signal: AbortSignal.timeout(WEBHOOK_FETCH_TIMEOUT_MS),
       });
       status = res.status;
+      await res.body?.cancel();
     } catch {
       errCode = "network_error";
     }
@@ -449,8 +418,10 @@ export async function sendTestWebhookPing(
       headers,
       body,
       redirect: "manual",
+      signal: AbortSignal.timeout(WEBHOOK_FETCH_TIMEOUT_MS),
     });
     const ok = res.status >= 200 && res.status < 300;
+    await res.body?.cancel();
     return {
       ok,
       status: res.status,

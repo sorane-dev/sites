@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config.ts";
 import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
 import {
   compileMermaidToSvg,
@@ -23,6 +23,7 @@ const DIAGRAM_PRE_RE =
 export interface PrepareHtmlForPdfOptions {
   readonly distDir?: string;
   readonly diagrams?: DiagramsConfig;
+  readonly security?: SecurityConfig;
   /** Compile client diagram fences to inline SVG when tools are available (default on). */
   readonly prerenderDiagrams?: boolean;
 }
@@ -80,9 +81,10 @@ async function prerenderDiagramBlocks(
   html: string,
   distDir: string,
   config: DiagramsConfig,
+  security?: SecurityConfig,
 ): Promise<string> {
   const outDir = join(distDir, "assets", "diagrams", "pdf-export");
-  const mmdc = resolveMmdcBinary(config);
+  const mmdc = resolveMmdcBinary(config, security);
   const mmdcOk = cliExists(mmdc);
 
   const replacements: Array<{ from: string; to: string }> = [];
@@ -131,7 +133,7 @@ export async function prepareHtmlForPdfAsync(
   const prerender = opts?.prerenderDiagrams !== false;
   if (prerender && opts?.distDir !== undefined) {
     const config = opts.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
-    out = await prerenderDiagramBlocks(out, opts.distDir, config);
+    out = await prerenderDiagramBlocks(out, opts.distDir, config, opts.security);
   }
   return injectPrintStylesheet(out);
 }

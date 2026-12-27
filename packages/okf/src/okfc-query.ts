@@ -17,26 +17,7 @@ export interface QueryOkfcFtsOptions {
   readonly tag?: string;
 }
 
-type BetterSqliteDatabase = {
-  prepare(sql: string): {
-    all(...params: unknown[]): unknown[];
-    get(...params: unknown[]): unknown;
-  };
-  close(): void;
-};
-type BetterSqliteCtor = new (path: string, options?: { readonly readonly?: boolean }) => BetterSqliteDatabase;
-
-async function loadBetterSqlite3(): Promise<BetterSqliteCtor> {
-  try {
-    const mod = (await import("better-sqlite3")) as unknown as {
-      default?: BetterSqliteCtor;
-    } & BetterSqliteCtor;
-    return (mod.default ?? mod) as BetterSqliteCtor;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(`OKFC query requires better-sqlite3 (npm install better-sqlite3): ${msg}`);
-  }
-}
+import { loadBetterSqlite3, type BetterSqliteDatabase } from "./sqlite-loader.ts";
 
 export function prepareOkfcFtsQuery(raw: string): string {
   const cleaned = raw.trim().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
@@ -70,7 +51,7 @@ export async function queryOkfcFts(
 ): Promise<readonly OkfcFtsHit[]> {
   const match = prepareOkfcFtsQuery(query);
   if (!match) return [];
-  const Database = await loadBetterSqlite3();
+  const Database = await loadBetterSqlite3("OKFC query");
   const db = new Database(dbPath, { readonly: true });
   try {
     return queryOkfcFtsOnDb(db, match, opts);
@@ -80,7 +61,7 @@ export async function queryOkfcFts(
 }
 
 export function queryOkfcFtsOnDb(
-  db: BetterSqliteDatabase,
+  db: Pick<BetterSqliteDatabase, "prepare">,
   ftsMatch: string,
   opts?: QueryOkfcFtsOptions,
 ): readonly OkfcFtsHit[] {

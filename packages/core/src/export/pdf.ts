@@ -1,10 +1,8 @@
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
-  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -12,6 +10,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import {
   isBuildableContentType,
   parseConcept,
+  walkMarkdown,
   type ParsedConcept,
 } from "@sorane/okf";
 import type { SoraneConfig } from "../config.ts";
@@ -102,19 +101,6 @@ function resolvePdfEngine(opts: RunPdfExportOptions): ResolvedPdfEngine {
   );
 }
 
-function walkMarkdown(root: string): string[] {
-  const out: string[] = [];
-  function visit(dir: string): void {
-    for (const name of readdirSync(dir).sort()) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (name.endsWith(".md")) out.push(abs);
-    }
-  }
-  visit(root);
-  return out;
-}
-
 function pdfBasenameFromOutRel(outRel: string): string {
   const base = outRel.replace(/\\/g, "/").split("/").pop() ?? "page.html";
   return base.replace(/\.html$/i, ".pdf");
@@ -151,6 +137,7 @@ async function exportHtmlToPdf(
   outPath: string,
   engine: ResolvedPdfEngine,
   diagrams: SoraneConfig["build"]["diagrams"],
+  security: SoraneConfig["build"]["security"],
 ): Promise<void> {
   const realDistDir = realpathSync(distDir);
   const realHtmlAbs = realpathSync(htmlAbs);
@@ -158,6 +145,7 @@ async function exportHtmlToPdf(
   const prepared = await prepareHtmlForPdfAsync(raw, {
     distDir: realDistDir,
     diagrams,
+    security,
   });
   const printHtmlAbs = realHtmlAbs.replace(/\.html$/i, `.${process.pid}.print.html`);
   writeFileSync(printHtmlAbs, prepared, "utf8");
@@ -205,7 +193,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : join(outAbs, pdfBasenameFromOutRel(relative(distDir, htmlAbs)));
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
     files.push(outPath);
     return { files };
   }
@@ -242,7 +230,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : join(outAbs, pdfBasenameFromOutRel(outRel));
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
     files.push(outPath);
     return { files };
   }
@@ -265,7 +253,7 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const pdfRel = pdfOutRelFromHtmlOutRel(outRel);
     const outPath = join(outAbs, pdfRel);
     mkdirSync(dirname(outPath), { recursive: true });
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams);
+    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
     files.push(outPath);
   }
 

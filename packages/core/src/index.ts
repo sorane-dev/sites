@@ -391,6 +391,7 @@ export {
   previewSiteBannerHtml,
   draftPageBannerHtml,
 } from "./preview-banner.ts";
+export { isNotFoundSource } from "./not-found.ts";
 export { resolvePreviewFilePath, startPreviewServer } from "./preview-server.ts";
 export {
   docsNavLinks,

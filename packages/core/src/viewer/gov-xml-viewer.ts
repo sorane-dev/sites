@@ -4,10 +4,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GovXmlViewerConfig, SoraneConfig, ViewerConfig } from "../config.ts";
 import {
@@ -16,6 +17,7 @@ import {
 } from "../diagrams/compile-gov-xml.ts";
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
 import { escapeHtml } from "../render.ts";
+import { assertFileConfined } from "../safe-path.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { sanitizeEmbedOrigin, sanitizeMountSubdir, sanitizeSameOriginEndpoint } from "./strict-viewer.ts";
 
@@ -252,11 +254,12 @@ function collectBundledViewObjects(
       config.views_dir,
       "build.viewer.gov_xml.views_dir",
     );
+    const rootReal = realpathSync(resolve(cwd));
     for (const entry of readdirSync(dirAbs).sort()) {
       if (!entry.toLowerCase().endsWith(".json")) continue;
       const full = join(dirAbs, entry);
       if (statSync(full, { throwIfNoEntry: false })?.isFile()) {
-        filePaths.push(full);
+        filePaths.push(assertFileConfined(rootReal, full, "build.viewer.gov_xml.views_dir"));
       }
     }
   }
@@ -344,12 +347,15 @@ export function emitGovXmlViewerAssets(
       `gov-xml viewer Wasm assets not found (expected loader.mjs and full/sorane_xml.{js,_bg.wasm} in ${wasmSrcRoot})`,
     );
   }
+  const wasmConfineRoot = realpathSync(wasmSrcRoot);
   for (const [rel, dest] of requiredWasmFiles) {
-    copyFileSync(join(wasmSrcRoot, rel), dest);
+    const src = assertFileConfined(wasmConfineRoot, join(wasmSrcRoot, rel), "build.viewer.gov_xml.wasm_dir");
+    copyFileSync(src, dest);
   }
   for (const licenseFile of ["LICENSE-MIT", "LICENSE-APACHE"]) {
-    const src = join(wasmSrcRoot, licenseFile);
-    if (existsSync(src)) {
+    const candidate = join(wasmSrcRoot, licenseFile);
+    if (existsSync(candidate)) {
+      const src = assertFileConfined(wasmConfineRoot, candidate, "build.viewer.gov_xml.wasm_dir");
       copyFileSync(src, join(destWasm, licenseFile));
     }
   }

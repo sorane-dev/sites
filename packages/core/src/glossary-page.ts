@@ -12,10 +12,10 @@ import {
   type OrganizationSpec,
 } from "./findability.ts";
 import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
 import { escapeHtml, serializeJsonLdScript } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
 
-const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const OTHER_HEADING_RE = /^(#{1,6})\s+/;
 
 export interface GlossaryTerm {
@@ -143,40 +143,23 @@ export function validateGlossaryWarnings(
   }
 
   if (source === "body") {
-    const lines = body.split(/\r?\n/);
-    let inFence = false;
-    let fenceMarker = "";
     let seenTerm = false;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-      const fence = FENCE_OPEN_RE.exec(line);
-      if (fence) {
-        const marker = fence[1]!;
-        if (!inFence) {
-          inFence = true;
-          fenceMarker = marker;
-        } else if (line.startsWith(fenceMarker)) {
-          inFence = false;
-          fenceMarker = "";
-        }
-        continue;
-      }
-      if (inFence) continue;
+    forEachBodyLine(body, (line, lineNo) => {
       const hm = OTHER_HEADING_RE.exec(line);
-      if (!hm) continue;
+      if (!hm) return;
       const level = hm[1]!.length;
       if (level === 2) {
         seenTerm = true;
-        continue;
+        return;
       }
       if (!seenTerm) {
         warnings.push(
-          `glossary: use ## for terms; first heading is h${level} (line ${i + 1})`,
+          `glossary: use ## for terms; first heading is h${level} (line ${lineNo})`,
         );
       } else if (level === 1) {
-        warnings.push(`glossary: h1 in body (line ${i + 1}); use ## for terms`);
+        warnings.push(`glossary: h1 in body (line ${lineNo}); use ## for terms`);
       }
-    }
+    });
   }
 
   return warnings;

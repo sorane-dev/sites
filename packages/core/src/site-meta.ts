@@ -1,7 +1,13 @@
+import { escapeXml } from "./html-escape.ts";
+
 export interface SiteEntry {
   readonly url: string;
   readonly lastmod?: string;
   readonly isIndex: boolean;
+}
+
+function sanitizeRobotsLineValue(value: string): string {
+  return value.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
 }
 
 export function buildRobotsTxt(
@@ -12,24 +18,19 @@ export function buildRobotsTxt(
   } = {},
 ): string {
   const lines = ["User-agent: *", "Allow: /"];
-  for (const path of opts.disallow ?? []) {
-    const p = path.startsWith("/") ? path : `/${path}`;
+  for (const rawPath of opts.disallow ?? []) {
+    const cleaned = sanitizeRobotsLineValue(rawPath);
+    if (!cleaned) continue;
+    const p = cleaned.startsWith("/") ? cleaned : `/${cleaned}`;
     lines.push(`Disallow: ${p}`);
   }
-  const signal = opts.contentSignal?.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
+  const signal = opts.contentSignal ? sanitizeRobotsLineValue(opts.contentSignal) : "";
   if (signal) {
     lines.push(`Content-Signal: ${signal}`);
   }
-  if (baseUrl.length > 0) lines.push(`Sitemap: ${baseUrl}/sitemap.xml`);
+  const cleanBase = sanitizeRobotsLineValue(baseUrl);
+  if (cleanBase.length > 0) lines.push(`Sitemap: ${cleanBase}/sitemap.xml`);
   return lines.join("\n") + "\n";
-}
-
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 export function buildSitemapXml(entries: readonly SiteEntry[], baseUrl: string): string {

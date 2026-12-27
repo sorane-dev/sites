@@ -84,6 +84,9 @@ const SKIP_FRONTMATTER = new Set<string>([
   "publishedAt",
   "date",
   "title",
+  "__proto__",
+  "constructor",
+  "prototype",
   ...TRUST_FRONTMATTER_KEYS,
 ]);
 

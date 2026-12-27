@@ -4283,24 +4283,59 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
+const VIEWER_BLOCKED_HTML_TAGS = new Set([
+  "script", "iframe", "object", "embed", "base", "meta", "link",
+  "style", "svg", "math", "form", "input", "button", "textarea", "select", "template",
+]);
+const VIEWER_BLOCKED_SVG_TAGS = new Set([
+  "script", "foreignobject", "iframe", "object", "embed", "style",
+  "animate", "animatetransform", "animatemotion", "set",
+  "handler", "discard", "feimage", "base", "meta", "link", "form", "template",
+]);
+
+function isSafeViewerUrl(raw, allowExternal = true) {
+  const cleaned = String(raw ?? "").replace(/[\x00-\x1f\x7f]/g, "").trim();
+  if (!cleaned || cleaned.startsWith("#")) return true;
+  if (!allowExternal) return false;
+  if (cleaned.startsWith("//") || cleaned.startsWith("\\")) return false;
+  if (cleaned.startsWith("/") || cleaned.startsWith("./") || cleaned.startsWith("../")) return true;
+  try {
+    const parsed = new URL(cleaned);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
 /** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/xml`. */
 function toSafeFragment(rawHtml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawHtml, "text/html");
-  for (const bad of doc.body.querySelectorAll("script, iframe, object, embed, base, meta, link")) {
-    bad.remove();
-  }
-  for (const el of doc.body.querySelectorAll("*")) {
-    for (const attr of [...el.attributes]) {
-      const name = attr.name.toLowerCase();
-      const val = attr.value.trim().toLowerCase();
-      if (name.startsWith("on")) {
-        el.removeAttribute(attr.name);
-      } else if ((name === "href" || name === "src" || name === "xlink:href") && (val.startsWith("javascript:") || val.startsWith("vbscript:"))) {
-        el.removeAttribute(attr.name);
+  const walk = (node) => {
+    for (const child of [...node.children]) {
+      const tag = (child.localName ?? child.tagName).toLowerCase();
+      if (VIEWER_BLOCKED_HTML_TAGS.has(tag)) {
+        child.remove();
+      } else {
+        walk(child);
       }
     }
-  }
+    if (node.attributes) {
+      for (const attr of [...node.attributes]) {
+        const local = (attr.localName ?? attr.name).toLowerCase();
+        const full = attr.name.toLowerCase();
+        if (local.startsWith("on") || full.startsWith("on") || local === "srcdoc") {
+          node.removeAttributeNode(attr);
+        } else if (
+          (local === "href" || local === "src" || local === "action" || local === "formaction") &&
+          !isSafeViewerUrl(attr.value, true)
+        ) {
+          node.removeAttributeNode(attr);
+        }
+      }
+    }
+  };
+  walk(doc.body);
   const frag = document.createDocumentFragment();
   while (doc.body.firstChild) {
     frag.appendChild(doc.body.firstChild);
@@ -4313,19 +4348,33 @@ function toSafeSvgElement(rawSvg) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawSvg, "image/svg+xml");
   const svg = doc.documentElement;
-  if (!svg || svg.nodeName.toLowerCase() !== "svg") return null;
-  for (const bad of svg.querySelectorAll("script, foreignObject, iframe, object, embed")) {
-    bad.remove();
+  if (!svg || (svg.localName ?? svg.nodeName).toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
+    return null;
   }
-  for (const el of [svg, ...svg.querySelectorAll("*")]) {
-    for (const attr of [...el.attributes]) {
-      const name = attr.name.toLowerCase();
-      const val = attr.value.trim().toLowerCase();
-      if (name.startsWith("on") || ((name === "href" || name === "xlink:href") && val.startsWith("javascript:"))) {
-        el.removeAttribute(attr.name);
+  const walk = (node) => {
+    const nodeTag = (node.localName ?? node.nodeName).toLowerCase();
+    for (const child of [...node.children]) {
+      const tag = (child.localName ?? child.nodeName).toLowerCase();
+      if (VIEWER_BLOCKED_SVG_TAGS.has(tag)) {
+        child.remove();
+      } else {
+        walk(child);
       }
     }
-  }
+    for (const attr of [...node.attributes]) {
+      const local = (attr.localName ?? attr.name).toLowerCase();
+      const full = attr.name.toLowerCase();
+      if (local.startsWith("on") || full.startsWith("on")) {
+        node.removeAttributeNode(attr);
+      } else if (local === "href" || local === "src") {
+        const allowExternal = nodeTag !== "use" && nodeTag !== "image";
+        if (!isSafeViewerUrl(attr.value, allowExternal)) {
+          node.removeAttributeNode(attr);
+        }
+      }
+    }
+  };
+  walk(svg);
   return document.importNode(svg, true);
 }
 

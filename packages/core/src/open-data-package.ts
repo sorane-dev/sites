@@ -12,6 +12,7 @@ import {
   resolveMediaType,
   type DistributionRef,
 } from "./open-data.ts";
+import { isPathInside } from "./safe-path.ts";
 
 export type TableFieldType =
   | "string"
@@ -51,7 +52,7 @@ export function resolveStaticDistributionPath(
   if (!rel || rel.split("/").some((s) => s === ".." || s === ".")) return null;
   const root = resolve(staticDir);
   const abs = resolve(root, rel);
-  if (!abs.startsWith(`${root}/`) && abs !== root) return null;
+  if (!isPathInside(root, abs, { realpath: true, allowEqual: false })) return null;
   return abs;
 }
 

@@ -1,34 +1,16 @@
-const FENCE_OPEN_RE = /^(```+|~~~+)/;
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
+
 const HEADING_RE = /^(#{1,6})\s+/;
 
 /** Markdown 本文の見出し階層を検査する（warning のみ）。 */
 export function validateHeadingWarnings(body: string): readonly string[] {
   const warnings: string[] = [];
-  const lines = body.split(/\r?\n/);
-  let inFence = false;
-  let fenceMarker = "";
   let prevLevel = 0;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
-
+  forEachBodyLine(body, (line, lineNo) => {
     const hm = HEADING_RE.exec(line);
-    if (!hm) continue;
+    if (!hm) return;
     const level = hm[1]!.length;
-    const lineNo = i + 1;
 
     if (level === 1) {
       warnings.push(
@@ -45,7 +27,7 @@ export function validateHeadingWarnings(body: string): readonly string[] {
       );
     }
     prevLevel = level;
-  }
+  });
 
   return warnings;
 }

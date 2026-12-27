@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isPathInside } from "./safe-path.ts";
 
 function bundledDefaultThemeDir(): string | null {
   try {
@@ -21,38 +22,44 @@ h1 { line-height: 1.25; }
 article pre { overflow-x: auto; }
 `;
 
-/** サイト cwd または親ディレクトリからテーマ資産ファイルを検索し、無ければ同梱既定テーマへフォールバックする。 */
-export function resolveThemeAssetFile(cwd: string, filename: string): string | null {
-  const rel = join("templates", "default", "assets", filename);
-  let dir = resolve(cwd);
-  for (let depth = 0; depth < 6; depth++) {
-    const candidate = join(dir, rel);
-    if (existsSync(candidate)) return candidate;
+function resolveThemeAssetPath(cwd: string, subPath: string): string | null {
+  const root = resolve(cwd);
+  const rel = join("templates", "default", "assets", subPath);
+  const localCandidate = join(root, rel);
+  if (existsSync(localCandidate) && isPathInside(root, localCandidate, { realpath: true })) {
+    return localCandidate;
+  }
+  // Allow monorepo subdirectories (e.g. website/, examples/*) to resolve the enclosing
+  // git repository's templates/default/assets, but never walk into arbitrary shared parents like /tmp.
+  let dir = dirname(root);
+  for (let depth = 0; depth < 4; depth++) {
+    if (existsSync(join(dir, ".git"))) {
+      const repoCandidate = join(dir, rel);
+      if (existsSync(repoCandidate) && isPathInside(dir, repoCandidate, { realpath: true })) {
+        return repoCandidate;
+      }
+      break;
+    }
     const parent = dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
   const bundledDir = bundledDefaultThemeDir();
   if (!bundledDir) return null;
-  const bundled = join(bundledDir, filename);
-  return existsSync(bundled) ? bundled : null;
+  const bundled = join(bundledDir, subPath);
+  return existsSync(bundled) && isPathInside(bundledDir, bundled, { realpath: true })
+    ? bundled
+    : null;
 }
 
-/** サイト cwd または親ディレクトリからテーマ資産サブディレクトリを探し、無ければ同梱既定テーマへフォールバックする。 */
+/** サイト cwd のテーマ資産ファイルを検索し、無ければ同梱既定テーマへフォールバックする。 */
+export function resolveThemeAssetFile(cwd: string, filename: string): string | null {
+  return resolveThemeAssetPath(cwd, filename);
+}
+
+/** サイト cwd のテーマ資産サブディレクトリを探し、無ければ同梱既定テーマへフォールバックする。 */
 export function resolveThemeAssetDir(cwd: string, subdir: string): string | null {
-  const rel = join("templates", "default", "assets", subdir);
-  let dir = resolve(cwd);
-  for (let depth = 0; depth < 6; depth++) {
-    const candidate = join(dir, rel);
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  const bundledDir = bundledDefaultThemeDir();
-  if (!bundledDir) return null;
-  const bundled = join(bundledDir, subdir);
-  return existsSync(bundled) ? bundled : null;
+  return resolveThemeAssetPath(cwd, subdir);
 }
 
 export function resolveThemeCss(cwd: string): string | null {

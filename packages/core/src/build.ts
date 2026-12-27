@@ -34,6 +34,7 @@ import {
   conceptIdFor,
   buildOkfcRegistry,
   okfcRegistryToJson,
+  walkMarkdown,
   type ParsedConcept,
   type OkfcRegistryBundle,
 } from "@sorane/okf";
@@ -302,19 +303,6 @@ export interface BuildResult {
   readonly pathPolicies?: readonly PathPolicyHeaders[];
 }
 
-function walkMarkdown(root: string): string[] {
-  const out: string[] = [];
-  function visit(dir: string): void {
-    for (const name of readdirSync(dir).sort()) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (name.endsWith(".md")) out.push(abs);
-    }
-  }
-  visit(root);
-  return out;
-}
-
 function slugFromRel(relPath: string): string {
   const base = relPath.replace(/\\/g, "/").split("/").pop() ?? relPath;
   return base.replace(/\.md$/i, "");
@@ -491,7 +479,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   if (opts.clean && existsSync(outDir)) {
     const cwdAbs = resolve(cwd);
-    if (outDir === parse(outDir).root || outDir === cwdAbs || isPathInside(outDir, cwdAbs, { allowEqual: true })) {
+    if (
+      outDir === parse(outDir).root ||
+      outDir === cwdAbs ||
+      isPathInside(outDir, cwdAbs, { realpath: true, allowEqual: true }) ||
+      isPathInside(outDir, contentDir, { realpath: true, allowEqual: true }) ||
+      isPathInside(contentDir, outDir, { realpath: true, allowEqual: true })
+    ) {
       throw new Error(`refusing to clean unsafe out_dir: ${outDir}`);
     }
     rmSync(outDir, { recursive: true, force: true });
@@ -720,6 +714,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     diagrams: diagramConfig,
     glossaryIndex: glossaryIndexFor(rootPrefix),
     sanitize: sanitizeOpts,
+    security,
     rootPrefix,
     mermaidOutDir,
     onDiagramWarning: (message) => process.stderr.write(`[sorane] ${message}\n`),
@@ -743,29 +738,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     tags: config.build.blog?.tags ?? true,
   };
 
-  const articleSummaries: ArticleListEntry[] = parsed
-    .filter(
-      (p) =>
-        isBlogArticle(p.concept, p.relPath) &&
-        localeIdFromRelPath(p.relPath, i18n) === "default",
-    )
-    .map((p) => {
-      const outRel = resolvePageLocaleInfo(p, config, i18n).outRel;
-      const rawDesc =
-        p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
-      const aiDisclosure = parseAiDisclosure(p.concept.frontmatter) ?? undefined;
-      return {
-        title: p.concept.title,
-        href: outRel,
-        timestamp: p.concept.timestamp,
-        updated: frontmatterString(p.concept.frontmatter, "updated"),
-        author: frontmatterString(p.concept.frontmatter, "author"),
-        description: rawDesc ? sanitizeListDescription(rawDesc) : undefined,
-        tags: p.concept.tags,
-        aiDisclosure,
-      };
-    })
-    .sort((a, b) => (b.timestamp ?? "").localeCompare(a.timestamp ?? ""));
+  const articleSummaries: ArticleListEntry[] = articleSummariesForLocale(
+    parsed,
+    config,
+    i18n,
+    "default",
+  );
 
   const parsedByHref = new Map<string, ParsedConcept>();
   for (const p of parsed) {
@@ -1304,6 +1282,21 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           })
         : [];
 
+    const commonJsonLd = {
+      title: p.concept.title,
+      description: p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
+      url: canonicalUrl ?? outRel,
+      datePublished: p.concept.timestamp,
+      dateModified: updated ?? p.concept.timestamp,
+      author,
+      siteTitle: config.site.title,
+      lang: pageLang,
+      aiDisclosure: pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
+      associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
+      organization: siteOrganization,
+      frontmatter: p.concept.frontmatter,
+    };
+
     const jsonLd = isSearch
       ? ""
       : effectiveType === "dataset"
@@ -1313,102 +1306,41 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           )
         : effectiveType === "faq" && faqJsonLdItems && faqAnswerHtmls
           ? buildFaqPageJsonLd({
-              title: p.concept.title,
-              description:
-                p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-              url: canonicalUrl ?? outRel,
-              datePublished: p.concept.timestamp,
-              dateModified: updated ?? p.concept.timestamp,
-              author,
-              siteTitle: config.site.title,
-              lang: pageLang,
+              ...commonJsonLd,
               items: faqJsonLdItems.items,
               answerHtmls: faqAnswerHtmls,
-              aiDisclosure:
-                pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-              associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-              organization: siteOrganization,
-              frontmatter: p.concept.frontmatter,
             })
           : effectiveType === "glossary" && glossaryResolved && glossaryDefinitionHtmls
             ? buildGlossaryPageJsonLd({
-                title: p.concept.title,
-                description:
-                  p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-                url: canonicalUrl ?? outRel,
-                datePublished: p.concept.timestamp,
-                dateModified: updated ?? p.concept.timestamp,
-                author,
-                siteTitle: config.site.title,
-                lang: pageLang,
+                ...commonJsonLd,
                 terms: glossaryResolved.items,
                 definitionHtmls: glossaryDefinitionHtmls,
-                aiDisclosure:
-                  pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-                associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-                organization: siteOrganization,
-                frontmatter: p.concept.frontmatter,
               })
             : effectiveType === "glossary-term" && glossaryTermMeta
               ? buildGlossaryTermJsonLd({
-                  title: p.concept.title,
-                  description:
-                    p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-                  url: canonicalUrl ?? outRel,
-                  datePublished: p.concept.timestamp,
-                  dateModified: updated ?? p.concept.timestamp,
-                  author,
-                  siteTitle: config.site.title,
-                  lang: pageLang,
+                  ...commonJsonLd,
                   termId: glossaryTermMeta.termId,
-                  inDefinedTermSet: glossaryTermMeta.inDefinedTermSet && baseUrl && !/^(?:[a-z]+:|\/)/i.test(glossaryTermMeta.inDefinedTermSet)
-                    ? `${baseUrl}/${glossaryTermMeta.inDefinedTermSet}` : glossaryTermMeta.inDefinedTermSet,
+                  inDefinedTermSet:
+                    glossaryTermMeta.inDefinedTermSet &&
+                    baseUrl &&
+                    !/^(?:[a-z]+:|\/)/i.test(glossaryTermMeta.inDefinedTermSet)
+                      ? `${baseUrl}/${glossaryTermMeta.inDefinedTermSet}`
+                      : glossaryTermMeta.inDefinedTermSet,
                   definitionHtml: termDefinitionHtml ?? "",
                   definitionMarkdown: p.concept.body,
                   seeAlso: glossaryTermMeta.seeAlso,
-                  aiDisclosure:
-                    pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-                  associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-                  organization: siteOrganization,
-                  frontmatter: p.concept.frontmatter,
                 })
               : effectiveType === "reference"
-              ? buildReferencePageJsonLd({
-                  title: p.concept.title,
-                  description:
-                    p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-                  url: canonicalUrl ?? outRel,
-                  resource: p.concept.resource,
-                  datePublished: p.concept.timestamp,
-                  dateModified: updated ?? p.concept.timestamp,
-                  author,
-                  siteTitle: config.site.title,
-                  lang: pageLang,
-                  tags: p.concept.tags,
-                  aiDisclosure:
-                    pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-                  associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-                  organization: siteOrganization,
-                  frontmatter: p.concept.frontmatter,
-                })
-              : buildCreativeWorkJsonLd({
-            workType: resolveCatalogCreativeWorkType(p.concept, docsMode),
-            title: p.concept.title,
-            description:
-              p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-            url: canonicalUrl ?? outRel,
-            datePublished: p.concept.timestamp,
-            dateModified: updated ?? p.concept.timestamp,
-            author,
-            siteTitle: config.site.title,
-            lang: pageLang,
-            aiDisclosure:
-              pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-            associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-            organization: siteOrganization,
-            frontmatter: p.concept.frontmatter,
-            licenseUrl: siteLicenseUrl,
-          });
+                ? buildReferencePageJsonLd({
+                    ...commonJsonLd,
+                    resource: p.concept.resource,
+                    tags: p.concept.tags,
+                  })
+                : buildCreativeWorkJsonLd({
+                    ...commonJsonLd,
+                    workType: resolveCatalogCreativeWorkType(p.concept, docsMode),
+                    licenseUrl: siteLicenseUrl,
+                  });
 
     const breadcrumbJsonLd =
       siteFindability.breadcrumbs &&
@@ -1823,29 +1755,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       if (!localeIndex) continue;
 
       const pageLocale = resolvePageLocaleInfo(localeIndex, config, i18n);
-      const localeArticles: ArticleListEntry[] = parsed
-        .filter(
-          (p) =>
-            isBlogArticle(p.concept, p.relPath) &&
-            localeIdFromRelPath(p.relPath, i18n) === localeId,
-        )
-        .map((p) => {
-          const outRel = resolvePageLocaleInfo(p, config, i18n).outRel;
-          const rawDesc =
-            p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
-          const aiDisclosure = parseAiDisclosure(p.concept.frontmatter) ?? undefined;
-          return {
-            title: p.concept.title,
-            href: outRel,
-            timestamp: p.concept.timestamp,
-            updated: frontmatterString(p.concept.frontmatter, "updated"),
-            author: frontmatterString(p.concept.frontmatter, "author"),
-            description: rawDesc ? sanitizeListDescription(rawDesc) : undefined,
-            tags: p.concept.tags,
-            aiDisclosure,
-          };
-        })
-        .sort((a, b) => (b.timestamp ?? "").localeCompare(a.timestamp ?? ""));
+      const localeArticles: ArticleListEntry[] = articleSummariesForLocale(
+        parsed,
+        config,
+        i18n,
+        localeId,
+      );
 
       const rootPrefix = rootPrefixFromRel(pageLocale.outRel);
       const indexTitle = localeIndex.concept.title || config.site.title;

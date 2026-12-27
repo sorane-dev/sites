@@ -43,7 +43,7 @@ export interface BuildSecurityHeadersOptions {
   readonly xmlSchemasOutDir?: string;
 }
 
-function sanitizeHeaderValue(value: string): string {
+export function sanitizeHeaderValue(value: string): string {
   return value.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
 }
 
@@ -77,31 +77,7 @@ export function resolveCspProfile(security?: SecurityConfig): CspProfile {
 }
 
 export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsScriptHash?: string): string {
-  const scriptSrc =
-    profile === "strict"
-      ? ["'self'"]
-      : ["'self'", "https://static.cloudflareinsights.com"];
-  const connectSrc = profile === "strict" ? ["'self'"] : ["'self'", "https:"];
-  if (googleAnalyticsScriptHash) {
-    scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
-    if (profile === "strict") {
-      connectSrc.push("https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com");
-    }
-  }
-  const directives = [
-    "default-src 'self'",
-    `script-src ${scriptSrc.join(" ")}`,
-    "style-src 'self'",
-    "img-src 'self' data: https:",
-    "font-src 'self'",
-    `connect-src ${connectSrc.join(" ")}`,
-    "frame-src 'none'",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ];
-  return directives.join("; ");
+  return buildContactSendContentSecurityPolicy(profile, [], googleAnalyticsScriptHash);
 }
 
 /**
@@ -362,7 +338,7 @@ export function buildSecurityHeadersFile(
     globalLines.push(`  Content-Signal: ${signal}`);
   }
   const odrlUrl = opts.odrlPolicyUrl ? sanitizeHeaderValue(opts.odrlPolicyUrl) : "";
-  if (odrlUrl) {
+  if (odrlUrl && /^(?:https:\/\/[^\s<>";,]+|\/[^\s<>";,]*)$/i.test(odrlUrl)) {
     globalLines.push(`  Link: <${odrlUrl}>; rel="describedby"; type="application/ld+json"`);
   }
 

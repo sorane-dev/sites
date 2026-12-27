@@ -12,3 +12,10 @@ stats
 test-results
 playwright-report
 blob-report
+.env
+.env.*
+**/.dev.vars
+**/.dev.vars.*
+.sorane
+*.pem
+*.key

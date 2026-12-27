@@ -1,50 +1,10 @@
 import type { Manifest } from "../../ssg-worker/src/manifest.ts";
-
-interface AcceptCandidate {
-  readonly type: string;
-  readonly q: number;
-  readonly specificity: number;
-}
-
-function parseAccept(header: string | null): AcceptCandidate[] {
-  if (!header) return [];
-  const out: AcceptCandidate[] = [];
-  for (const part of header.split(",")) {
-    const segments = part.trim().split(";");
-    const type = segments[0]?.trim().toLowerCase() ?? "";
-    if (!type || !type.includes("/")) continue;
-    let q = 1;
-    for (let i = 1; i < segments.length; i++) {
-      const m = /^q\s*=\s*([0-9]+(?:\.[0-9]+)?)$/i.exec(segments[i]!.trim());
-      if (m) {
-        const parsed = Number(m[1]);
-        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) q = parsed;
-      }
-    }
-    const [major, minor] = type.split("/");
-    const specificity = major === "*" ? 0 : minor === "*" ? 1 : 2;
-    out.push({ type, q, specificity });
-  }
-  return out;
-}
-
-function qForType(candidates: readonly AcceptCandidate[], mime: string): number {
-  const [targetMajor, targetMinor] = mime.toLowerCase().split("/");
-  let bestSpec = -1;
-  let bestQ = 0;
-  for (const c of candidates) {
-    const [cMajor, cMinor] = c.type.split("/");
-    const matches =
-      c.type === "*/*" ||
-      (cMajor === targetMajor && (cMinor === "*" || cMinor === targetMinor));
-    if (!matches) continue;
-    if (c.specificity > bestSpec || (c.specificity === bestSpec && c.q > bestQ)) {
-      bestSpec = c.specificity;
-      bestQ = c.q;
-    }
-  }
-  return bestSpec >= 0 ? bestQ : 0;
-}
+import {
+  exactQForType,
+  parseAcceptHeader,
+  qForType,
+  validHttpsLinkUrl,
+} from "../../core/src/accept-negotiate.ts";
 
 export interface NegotiatedTarget {
   readonly path: string;
@@ -60,7 +20,7 @@ export function negotiateFilePath(
   files: Manifest["files"],
 ): NegotiatedTarget {
   const hasFile = (p: string) => files.some((f) => f.path === p);
-  const candidates = parseAccept(acceptHeader);
+  const candidates = parseAcceptHeader(acceptHeader);
 
   if (requestedPath === "index.html") {
     const alternates: { mime: string; path: string }[] = [];
@@ -83,10 +43,7 @@ export function negotiateFilePath(
     const htmlQ = qForType(candidates, "text/html");
     let chosen: { path: string; q: number } | undefined;
     for (const alt of alternates) {
-      // Only consider explicit non-wildcard match (or exact subtype) strictly beating HTML.
-      const exactMatches = candidates.filter((c) => c.type === alt.mime);
-      if (exactMatches.length === 0) continue;
-      const altQ = Math.max(...exactMatches.map((c) => c.q));
+      const altQ = exactQForType(candidates, alt.mime);
       if (altQ > 0 && altQ > htmlQ && (!chosen || altQ > chosen.q)) {
         chosen = { path: alt.path, q: altQ };
       }
@@ -100,8 +57,7 @@ export function negotiateFilePath(
       return { path: requestedPath, varyAccept: false };
     }
     const htmlQ = qForType(candidates, "text/html");
-    const exactMd = candidates.filter((c) => c.type === "text/markdown");
-    const mdQ = exactMd.length > 0 ? Math.max(...exactMd.map((c) => c.q)) : 0;
+    const mdQ = exactQForType(candidates, "text/markdown");
     return {
       path: mdQ > 0 && mdQ > htmlQ ? mdPath : requestedPath,
       varyAccept: true,
@@ -110,8 +66,7 @@ export function negotiateFilePath(
 
   if (requestedPath === "catalog-dcat.jsonld" && hasFile("catalog-dcat.ttl")) {
     const jsonQ = qForType(candidates, "application/ld+json");
-    const exactTtl = candidates.filter((c) => c.type === "text/turtle");
-    const ttlQ = exactTtl.length > 0 ? Math.max(...exactTtl.map((c) => c.q)) : 0;
+    const ttlQ = exactQForType(candidates, "text/turtle");
     return {
       path: ttlQ > 0 && ttlQ > jsonQ ? "catalog-dcat.ttl" : requestedPath,
       varyAccept: true,
@@ -120,8 +75,7 @@ export function negotiateFilePath(
 
   if (requestedPath === "catalog-dcat.ttl" && hasFile("catalog-dcat.jsonld")) {
     const ttlQ = qForType(candidates, "text/turtle");
-    const exactJson = candidates.filter((c) => c.type === "application/ld+json");
-    const jsonQ = exactJson.length > 0 ? Math.max(...exactJson.map((c) => c.q)) : 0;
+    const jsonQ = exactQForType(candidates, "application/ld+json");
     return {
       path: jsonQ > 0 && jsonQ > ttlQ ? "catalog-dcat.jsonld" : requestedPath,
       varyAccept: true,
@@ -160,8 +114,11 @@ export function buildDiscoveryLinks(
     links.push(`<${manifest.baseUrl}_mcp>; rel="service-desc"; type="application/json"; title="MCP"`);
   }
   if (requestedPath === "feed.xml" && manifest.websubHub) {
-    links.push(`<${manifest.websubHub}>; rel="hub"`);
-    links.push(`<${manifest.baseUrl}feed.xml>; rel="self"`);
+    const safeHub = validHttpsLinkUrl(manifest.websubHub);
+    if (safeHub) {
+      links.push(`<${safeHub}>; rel="hub"`);
+      links.push(`<${manifest.baseUrl}feed.xml>; rel="self"`);
+    }
   }
   return links;
 }

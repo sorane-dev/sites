@@ -17,6 +17,7 @@ export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   try {
     const url = new URL(raw);
     if (url.origin !== raw || url.username || url.password) return null;
+    if (url.origin === env.RP_ORIGIN) return null;
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return null;
     return url.origin;
   } catch {
@@ -109,6 +110,34 @@ function decodeMarkdownBase64(base64: string): string {
   return text;
 }
 
+async function sha256Hex(data: BufferSource): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function finalizeOfficeDraft(
+  source: ContentWorkspace,
+  path: string,
+  name: string,
+  before: string | null,
+  digest: string,
+  change: ContentChange,
+) {
+  const changes = new Map<string, ContentChange>(source.changes.map((c) => [c.path, c]));
+  if (digest === before) changes.delete(path);
+  else changes.set(path, change);
+  if (!changes.size) fail(400, 'no_content_changes');
+  try {
+    return {
+      draft: contentDraft({ schema: 1, repository: source.repositoryId, changes: [...changes.values()] }),
+      message: `${name}を更新`,
+    };
+  } catch {
+    fail(400, 'invalid_editor_content');
+  }
+}
+
 export async function officeDraft(source: ContentWorkspace, value: Record<string, unknown>, opts?: { actor?: string }) {
   const isMd = typeof value.path === 'string' && value.path.endsWith('.md');
   const isOffice = typeof value.path === 'string' && OFFICE_EXT.test(value.path);
@@ -142,21 +171,12 @@ export async function officeDraft(source: ContentWorkspace, value: Record<string
         }
       }
     }
-    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('');
-    const changes = new Map<string, ContentChange>(source.changes.map((change) => [change.path, change]));
-    if (digest === existing.before) changes.delete(value.path);
-    else changes.set(value.path, { path: value.path, before: existing.before, text });
-    if (!changes.size) fail(400, 'no_content_changes');
-    try {
-      return {
-        draft: contentDraft({ schema: 1, repository: source.repositoryId, changes: [...changes.values()] }),
-        message: `${name}を更新`,
-      };
-    } catch {
-      fail(400, 'invalid_editor_content');
-    }
+    const digest = await sha256Hex(new TextEncoder().encode(text));
+    return finalizeOfficeDraft(source, value.path, name, existing.before, digest, {
+      path: value.path,
+      before: existing.before,
+      text,
+    });
   }
   const existing = source.officeFiles?.find((file) => file.path === value.path);
   if (!existing) fail(404, 'article_not_found');
@@ -167,21 +187,13 @@ export async function officeDraft(source: ContentWorkspace, value: Record<string
   } catch {
     fail(400, 'invalid_editor_content');
   }
-  const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', decoded as BufferSource))]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-  const changes = new Map<string, ContentChange>(source.changes.map((change) => [change.path, change]));
-  if (digest === existing.before) changes.delete(value.path);
-  else changes.set(value.path, { path: value.path, before: existing.before, text: null, base64: value.base64 });
-  if (!changes.size) fail(400, 'no_content_changes');
-  try {
-    return {
-      draft: contentDraft({ schema: 1, repository: source.repositoryId, changes: [...changes.values()] }),
-      message: `${name}を更新`,
-    };
-  } catch {
-    fail(400, 'invalid_editor_content');
-  }
+  const digest = await sha256Hex(decoded as BufferSource);
+  return finalizeOfficeDraft(source, value.path, name, existing.before, digest, {
+    path: value.path,
+    before: existing.before,
+    text: null,
+    base64: value.base64,
+  });
 }
 
 export function officeEditorPage(

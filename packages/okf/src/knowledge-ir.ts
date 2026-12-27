@@ -7,6 +7,7 @@ import { hashChunkText } from "./chunk-prose.ts";
 import {
   buildOkfcConceptRow,
   hashOkfcSource,
+  type OkfcConceptRow,
   type OkfcPackConcept,
 } from "./okfc.ts";
 import { conceptToOkfMarkdown } from "./serialize.ts";
@@ -30,32 +31,7 @@ export interface KnowledgeConceptEntry {
   readonly concept: OkfConcept;
   readonly source_hash: string;
   /** Precomputed OKFC row fields (sources/verified/frontmatter JSON). */
-  readonly pack: {
-    readonly type: string;
-    readonly title: string | null;
-    readonly description: string | null;
-    readonly resource: string | null;
-    readonly tags: string | null;
-    readonly status: string;
-    readonly stale_after: string | null;
-    readonly generated_by: string | null;
-    readonly generated_at: string | null;
-    readonly frontmatter: string;
-    readonly body: string;
-    readonly body_format: string;
-    readonly sources: readonly {
-      readonly source_id: string | null;
-      readonly resource: string;
-      readonly title: string | null;
-      readonly author: string | null;
-      readonly usage_count: number | null;
-      readonly last_modified: string | null;
-    }[];
-    readonly verified: readonly {
-      readonly verified_by: string;
-      readonly verified_at: string;
-    }[];
-  };
+  readonly pack: Omit<OkfcConceptRow, "id" | "source_hash" | "chunks">;
 }
 
 export interface KnowledgeIr {

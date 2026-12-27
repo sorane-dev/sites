@@ -1,4 +1,5 @@
 import type { QualityGateConfig } from "./config.ts";
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
 
 const FENCE_OPEN_RE = /^(```+|~~~+)/;
 
@@ -65,32 +66,6 @@ function isSeparatorRow(line: string): boolean {
 /** インラインコード `` `...` `` を空白に置換（例示の `![](path)` を除外） */
 function stripInlineCode(line: string): string {
   return line.replace(/`+[^`]*`+/g, (m) => " ".repeat(m.length));
-}
-
-function forEachBodyLine(
-  body: string,
-  fn: (line: string, lineNo: number) => void,
-): void {
-  const lines = body.split(/\r?\n/);
-  let inFence = false;
-  let fenceMarker = "";
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
-    fn(line, i + 1);
-  }
 }
 
 export function validateImageAltFindings(

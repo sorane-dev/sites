@@ -10,7 +10,7 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
-import type { Root, RootContent, Heading, Table, TableRow, TableCell } from "mdast";
+import type { Root, RootContent, Heading } from "mdast";
 import type { OkfConcept } from "./normalize.ts";
 import {
   chunkProseMarkdown,
@@ -18,6 +18,8 @@ import {
   PROSE_MIN_BODY,
   type ProseChunk,
 } from "./chunk-prose.ts";
+import { blockToText, nodeToText, splitOversized } from "./chunk-utils.ts";
+import { SlugLedger } from "./heading-slug.ts";
 
 export const CONCEPT_MIN_STRUCTURED = 12;
 
@@ -29,79 +31,6 @@ export interface ConceptChunk {
   readonly heading_path: string;
   readonly heading_slug: string;
   readonly chunk_format: "text" | "entry";
-}
-
-function nodeToText(node: RootContent | Heading): string {
-  const anyNode = node as { type: string; value?: string; children?: RootContent[] };
-  if (anyNode.type === "text" || anyNode.type === "inlineCode") return anyNode.value ?? "";
-  if (anyNode.children) return anyNode.children.map((c) => nodeToText(c as RootContent)).join("");
-  return "";
-}
-
-function tableToText(node: Table): string {
-  return node.children
-    .map((row) =>
-      (row as TableRow).children
-        .map((cell) => nodeToText(cell as TableCell))
-        .join(" | "),
-    )
-    .join("\n");
-}
-
-function blockToText(node: RootContent): string {
-  switch (node.type) {
-    case "paragraph":
-    case "heading":
-    case "blockquote":
-      return nodeToText(node);
-    case "list":
-      return node.children.map((li) => nodeToText(li as RootContent)).join("\n");
-    case "table":
-      return tableToText(node);
-    case "code":
-      return node.value ?? "";
-    case "html":
-    case "thematicBreak":
-      return "";
-    default:
-      return nodeToText(node);
-  }
-}
-
-function splitOversized(body: string, maxBody: number): string[] {
-  if (body.length <= maxBody) return [body];
-  const parts: string[] = [];
-  for (const para of body.split(/\n\s*\n/)) {
-    const p = para.trim();
-    if (!p) continue;
-    const last = parts[parts.length - 1];
-    if (last === undefined || last.length + p.length + 2 > maxBody) parts.push(p);
-    else parts[parts.length - 1] = `${last}\n\n${p}`;
-  }
-  return parts.length ? parts : [body];
-}
-
-function slugifyHeading(text: string): string {
-  const base = text
-    .trim()
-    .toLowerCase()
-    .replace(/[*_`~]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/[^\w぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return base.length > 0 ? base : "section";
-}
-
-class SlugLedger {
-  private readonly used = new Map<string, number>();
-
-  next(text: string): string {
-    const base = slugifyHeading(text);
-    const count = this.used.get(base) ?? 0;
-    this.used.set(base, count + 1);
-    return count === 0 ? base : `${base}-${count + 1}`;
-  }
 }
 
 /** The HTML, search and WebMCP views must agree on authored FAQ and glossary IDs. */

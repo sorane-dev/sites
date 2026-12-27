@@ -11,7 +11,9 @@ import { rehypeNativeFences } from "../diagrams/rehype-native-fences.ts";
 import { rehypeFilterEmbeds } from "./rehype-filter-embeds.ts";
 import { buildSanitizeSchema, type TocEntry, type SanitizeSchemaOptions } from "./sanitize-schema.ts";
 
-function hastToPlainText(node: { type?: string; value?: string; children?: unknown[] }): string {
+import type { Processor } from "unified";
+
+export function hastToPlainText(node: { type?: string; value?: string; children?: unknown[] }): string {
   if (node.type === "text" && typeof node.value === "string") return node.value;
   if (!node.children) return "";
   return node.children
@@ -19,7 +21,7 @@ function hastToPlainText(node: { type?: string; value?: string; children?: unkno
     .join("");
 }
 
-function rehypeHeadingIds() {
+export function rehypeHeadingIds() {
   const ledger = new SlugLedger();
   return (tree: HastRoot) => {
     visit(tree, "element", (node) => {
@@ -33,7 +35,7 @@ function rehypeHeadingIds() {
   };
 }
 
-function rehypeCollectOutline(outline: TocEntry[]) {
+export function rehypeCollectOutline(outline: TocEntry[]) {
   return () => (tree: HastRoot) => {
     visit(tree, "element", (node) => {
       const m = /^h([2-4])$/.exec(node.tagName);
@@ -49,17 +51,16 @@ function rehypeCollectOutline(outline: TocEntry[]) {
   };
 }
 
-/** Pandoc HTML 断片に見出し id・アンカー・sanitize を適用する。 */
-export function rehypePostProcess(
-  html: string,
+/** Attach the canonical heading-ID, autolink, outline, embed-filter, sanitize, native-fence, and stringify rehype plugins. */
+export function attachRehypePostPlugins<P extends Processor<any, any, any, any, any>>(
+  processor: P,
   outline: TocEntry[],
   sanitizeOpts?: SanitizeSchemaOptions,
   nativeFences?: ReadonlyMap<string, string>,
-): string {
+): P {
   const schema = buildSanitizeSchema(sanitizeOpts);
   const allowEmbeds = sanitizeOpts?.strictHtml !== true;
-  const chain = unified()
-    .use(rehypeParse, { fragment: true })
+  processor
     .use(rehypeDiagramPre)
     .use(rehypeHeadingIds)
     .use(rehypeAutolinkHeadings, {
@@ -72,11 +73,25 @@ export function rehypePostProcess(
       content: { type: "text", value: "#" },
     })
     .use(rehypeCollectOutline(outline));
-  if (allowEmbeds) chain.use(rehypeFilterEmbeds);
-  chain.use(rehypeSanitize, schema);
-  if (nativeFences?.size) chain.use(rehypeNativeFences(nativeFences));
-  return chain
-    .use(rehypeStringify)
-    .processSync(html)
-    .toString();
+  if (allowEmbeds) processor.use(rehypeFilterEmbeds);
+  processor.use(rehypeSanitize, schema);
+  if (nativeFences?.size) processor.use(rehypeNativeFences(nativeFences));
+  processor.use(rehypeStringify);
+  return processor;
+}
+
+/** Pandoc HTML 断片に見出し id・アンカー・sanitize を適用する。 */
+export function rehypePostProcess(
+  html: string,
+  outline: TocEntry[],
+  sanitizeOpts?: SanitizeSchemaOptions,
+  nativeFences?: ReadonlyMap<string, string>,
+): string {
+  const chain = attachRehypePostPlugins(
+    unified().use(rehypeParse, { fragment: true }),
+    outline,
+    sanitizeOpts,
+    nativeFences,
+  );
+  return chain.processSync(html).toString();
 }

@@ -1,5 +1,5 @@
 import type { Code, Root } from "mdast";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config.ts";
 import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
 import {
   countDiagramsForConfig,
@@ -17,8 +17,6 @@ import {
   type InjectedBuiltFigure,
 } from "./remark-inject-built-figures.ts";
 import { remarkDiagramFences } from "./parse-diagram-fence.ts";
-import { rehypeDiagramPre } from "./rehype-diagram-pre.ts";
-import { rehypeNativeFences } from "./rehype-native-fences.ts";
 import { compileGovXmlFences, isGovXmlEnabled } from "./compile-gov-xml.ts";
 import { compileNativeFences, isNativeFenceCompileEnabled } from "./compile-native-fences.ts";
 import type {
@@ -27,70 +25,21 @@ import type {
   TocEntry,
 } from "../render.ts";
 import { rewriteLinks } from "../render.ts";
-import { buildSanitizeSchema } from "../markup/sanitize-schema.ts";
 import { processMarkdownToMdast } from "../markup/process-markdown.ts";
 import { renderMdastToHtml } from "../markup/render-mdast.ts";
-import { rehypeFilterEmbeds } from "../markup/rehype-filter-embeds.ts";
-import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import { attachRehypePostPlugins } from "../markup/rehype-post.ts";
 import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { SlugLedger } from "../heading-slug.ts";
-import type { Root as HastRoot } from "hast";
 import { visit } from "unist-util-visit";
-
-function hastToPlainText(node: {
-  type?: string;
-  value?: string;
-  children?: unknown[];
-}): string {
-  if (node.type === "text" && typeof node.value === "string") return node.value;
-  if (!node.children) return "";
-  return node.children
-    .map((child) =>
-      hastToPlainText(child as { type?: string; value?: string; children?: unknown[] }),
-    )
-    .join("");
-}
-
-function rehypeHeadingIds() {
-  const ledger = new SlugLedger();
-  return (tree: HastRoot) => {
-    visit(tree, "element", (node) => {
-      const m = /^h([1-6])$/.exec(node.tagName);
-      if (!m) return;
-      const text = hastToPlainText(node).trim();
-      if (!text) return;
-      node.properties ??= {};
-      node.properties.id = ledger.next(text);
-    });
-  };
-}
-
-function rehypeCollectOutline(outline: TocEntry[]) {
-  return () => (tree: HastRoot) => {
-    visit(tree, "element", (node) => {
-      const m = /^h([2-4])$/.exec(node.tagName);
-      if (!m) return;
-      const id = node.properties?.id;
-      if (typeof id !== "string" || id.length === 0) return;
-      const text = hastToPlainText(node)
-        .replace(/\s*#\s*$/, "")
-        .trim();
-      if (!text) return;
-      outline.push({ depth: Number(m[1]), id, text });
-    });
-  };
-}
 
 export interface AsyncRenderOptions extends RenderOptions {
   readonly cwd?: string;
   readonly rootPrefix?: string;
   readonly mermaidOutDir?: string;
+  readonly security?: SecurityConfig;
   readonly onDiagramWarning?: (message: string) => void;
 }
 
@@ -104,7 +53,7 @@ async function compileBuiltFigures(
   const warn = opts.onDiagramWarning;
 
   if (isMermaidBuildEnabled(diagramConfig) && opts.mermaidOutDir) {
-    const binary = resolveMmdcBinary(diagramConfig);
+    const binary = resolveMmdcBinary(diagramConfig, opts.security);
     const mermaidNodes: Code[] = [];
     visit(tree, "code", (node) => {
       if (node.lang === "mermaid") mermaidNodes.push(node);
@@ -156,6 +105,7 @@ export async function renderMarkdownDocumentAsync(
         cwd: opts?.cwd,
         warn: opts?.onDiagramWarning,
         allowFormIframe,
+        security: opts?.security,
       });
       for (const [k, v] of govXmlFences) compiledFences.set(k, v);
     }
@@ -188,32 +138,20 @@ export async function renderMarkdownDocumentAsync(
         cwd: opts?.cwd,
         warn: opts?.onDiagramWarning,
         allowFormIframe,
+        security: opts?.security,
       })
     : new Map<string, string>();
   const builtFigures = await compileBuiltFigures(tree, diagramConfig, opts ?? {});
 
-  const schema = buildSanitizeSchema(opts?.sanitize);
-  const allowEmbeds = opts?.sanitize?.strictHtml !== true;
-  const processor = unified()
-    .use(remarkInjectBuiltFigures(builtFigures))
-    .use(remarkRehype, { allowDangerousHtml: true })
-    .use(rehypeRaw)
-    .use(rehypeDiagramPre)
-    .use(rehypeHeadingIds)
-    .use(rehypeAutolinkHeadings, {
-      behavior: "append",
-      properties: {
-        className: ["heading-anchor"],
-        ariaHidden: "true",
-        tabIndex: -1,
-      },
-      content: { type: "text", value: "#" },
-    })
-    .use(rehypeCollectOutline(outline));
-  if (allowEmbeds) processor.use(rehypeFilterEmbeds);
-  processor.use(rehypeSanitize, schema);
-  if (govXmlFences.size > 0) processor.use(rehypeNativeFences(govXmlFences));
-  processor.use(rehypeStringify);
+  const processor = attachRehypePostPlugins(
+    unified()
+      .use(remarkInjectBuiltFigures(builtFigures))
+      .use(remarkRehype, { allowDangerousHtml: true })
+      .use(rehypeRaw),
+    outline,
+    opts?.sanitize,
+    govXmlFences.size > 0 ? govXmlFences : undefined,
+  );
 
   const html = processor
     .stringify(processor.runSync(tree))

@@ -13,33 +13,16 @@ import {
 } from "./findability.ts";
 import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
 import { escapeHtml, serializeJsonLdScript } from "./render.ts";
+import { forEachBodyLine } from "./markup/markdown-lines.ts";
 
-const FENCE_OPEN_RE = /^(```+|~~~+)/;
 const OTHER_HEADING_RE = /^(#{1,6})\s+/;
 
 function findHeadingLinesOutsideFences(body: string, depth: number): number[] {
-  const lines = body.split(/\r?\n/);
   const out: number[] = [];
-  let inFence = false;
-  let fenceMarker = "";
   const re = new RegExp(`^#{${depth}}\\s+`);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
-    if (re.test(line)) out.push(i + 1);
-  }
+  forEachBodyLine(body, (line, lineNo) => {
+    if (re.test(line)) out.push(lineNo);
+  });
   return out;
 }
 
@@ -99,40 +82,23 @@ export function validateFaqWarnings(body: string): readonly string[] {
     }
   }
 
-  const lines = body.split(/\r?\n/);
-  let inFence = false;
-  let fenceMarker = "";
   let seenQuestion = false;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const fence = FENCE_OPEN_RE.exec(line);
-    if (fence) {
-      const marker = fence[1]!;
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = marker;
-      } else if (line.startsWith(fenceMarker)) {
-        inFence = false;
-        fenceMarker = "";
-      }
-      continue;
-    }
-    if (inFence) continue;
+  forEachBodyLine(body, (line, lineNo) => {
     const hm = OTHER_HEADING_RE.exec(line);
-    if (!hm) continue;
+    if (!hm) return;
     const level = hm[1]!.length;
     if (level === 2) {
       seenQuestion = true;
-      continue;
+      return;
     }
     if (!seenQuestion) {
       warnings.push(
-        `faq: use ## for questions; first heading is h${level} (line ${i + 1})`,
+        `faq: use ## for questions; first heading is h${level} (line ${lineNo})`,
       );
     } else if (level === 1) {
-      warnings.push(`faq: h1 in body (line ${i + 1}); use ## for questions`);
+      warnings.push(`faq: h1 in body (line ${lineNo}); use ## for questions`);
     }
-  }
+  });
 
   return warnings;
 }

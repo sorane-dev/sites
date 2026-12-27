@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import * as yaml from "js-yaml";
+import { parseYaml } from "@sorane/okf";
 import { mergeConfig, normalizeOkfConfig, type SoraneConfig } from "@sorane/core";
 
 export const MAX_SORANE_YAML_BYTES = 512 * 1024;
@@ -16,7 +16,7 @@ export function loadSoraneConfig(cwd: string): SoraneConfig {
       `sorane.yaml is too large (${size} bytes; max ${MAX_SORANE_YAML_BYTES})`,
     );
   }
-  const raw = yaml.load(readFileSync(path, "utf8"), { schema: yaml.CORE_SCHEMA });
+  const raw = parseYaml(readFileSync(path, "utf8"));
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("sorane.yaml must be a YAML mapping");
   }

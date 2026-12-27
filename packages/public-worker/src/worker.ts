@@ -5,6 +5,7 @@ import { receiveContact } from "./contact.ts";
 import { handleMcpRequest } from "./mcp.ts";
 import { buildDiscoveryLinks, negotiateFilePath } from "./negotiate.ts";
 import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocation-proxy.ts";
+import { validHttpsLinkUrl } from "../../core/src/accept-negotiate.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/, SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -53,13 +54,7 @@ function validMcpConfig(m: Manifest["mcp"]): boolean {
 }
 function validWebsubHub(hub: string | undefined): boolean {
   if (hub === undefined) return true;
-  if (!isBoundedHeaderValue(hub)) return false;
-  try {
-    const u = new URL(hub);
-    return u.protocol === "https:" && !u.username && !u.password && Boolean(u.hostname);
-  } catch {
-    return false;
-  }
+  return isBoundedHeaderValue(hub) && validHttpsLinkUrl(hub) !== undefined;
 }
 function notModified(value:string|null,digest:string):boolean {
   let rest=value?.trim()??"", matched=false;

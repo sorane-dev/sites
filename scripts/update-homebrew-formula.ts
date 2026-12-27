@@ -16,6 +16,9 @@ const pkg = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "ut
   version: string;
 };
 const version = process.argv[2] ?? pkg.version;
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+  throw new Error(`invalid semver version: ${JSON.stringify(version)}`);
+}
 const url = `https://registry.npmjs.org/@sorane/cli/-/cli-${version}.tgz`;
 
 const res = await fetch(url);

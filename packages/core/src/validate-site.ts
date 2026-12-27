@@ -1,6 +1,6 @@
 import { isDraftFrontmatter } from "./preview-banner.ts";
 import { authoredRouteConflicts } from "./authored-routes.ts";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
   extract,
@@ -8,6 +8,7 @@ import {
   parseConcept,
   parseYaml,
   validateSource,
+  walkMarkdown,
   type ValidationIssue,
 } from "@sorane/okf";
 import type { MarkLintConfig, SoraneConfig } from "./config.ts";
@@ -107,19 +108,6 @@ export interface ValidateSiteReport {
   readonly files: readonly ValidateFileReport[];
 }
 
-function walkMarkdown(root: string): string[] {
-  const out: string[] = [];
-  function visit(dir: string): void {
-    for (const name of readdirSync(dir).sort()) {
-      const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else if (/\.(md|mdx)$/i.test(name)) out.push(abs);
-    }
-  }
-  visit(root);
-  return out;
-}
-
 function okfIssueToFinding(issue: ValidationIssue): ValidateFinding {
   return {
     severity: "error",
@@ -191,7 +179,7 @@ export function validateSiteContent(
   const linkSchemeEnabled = linkSchemeGateEnabled(config);
   const linkSchemeSeverity = linkSchemeGateSeverity(config);
 
-  for (const abs of walkMarkdown(contentDir)) {
+  for (const abs of walkMarkdown(contentDir, { includeMdx: true })) {
     const rel = relative(contentDir, abs);
     const source = readFileSync(abs, "utf8");
     if (isOkfNonConceptReservedFile(rel, source)) {

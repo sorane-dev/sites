@@ -26,14 +26,20 @@ export async function runBuildCmd(argv: string[]): Promise<void> {
   const publicDir = resolve(cwd, config.build.out_dir);
   const previewDir = previewOutputDir(cwd);
   const outDir = preview || includeDrafts ? previewDir : publicDir;
+  const cwdReal = realpathSync(cwd);
   const actualPublic = filesystemPath(publicDir);
   const actualPreview = filesystemPath(previewDir);
   const actualOutput = filesystemPath(outDir);
   const inputs = [config.build.content_dir, config.build.static_dir ?? "static"].map(path => filesystemPath(resolve(cwd, path)));
-  if (contains(actualPublic, actualPreview) || contains(actualPreview, actualPublic) ||
-      contains(actualOutput, realpathSync(cwd)) ||
-      inputs.some(path => contains(actualOutput, path) || contains(path, actualOutput))) {
-    throw new Error(`refusing to replace overlapping output directory: ${outDir}`);
+  if (
+    actualOutput === cwdReal ||
+    !contains(cwdReal, actualOutput) ||
+    contains(actualPublic, actualPreview) ||
+    contains(actualPreview, actualPublic) ||
+    contains(actualOutput, cwdReal) ||
+    inputs.some(path => contains(actualOutput, path) || contains(path, actualOutput))
+  ) {
+    throw new Error(`refusing to replace overlapping or external output directory: ${outDir}`);
   }
 
   mkdirSync(dirname(outDir), { recursive: true });

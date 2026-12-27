@@ -80,6 +80,7 @@ export {
   buildBundleEntries,
   buildBundleRootIndex,
   buildOkfBundle,
+  tarEntries,
   type BundleConcept,
   type BundleEntry,
   type BundleMetadata,
@@ -143,3 +144,4 @@ export {
   type OkfcRegistryBundle,
 } from "./okfc-registry.ts";
 export { SlugLedger, slugifyHeading } from "./heading-slug.ts";
+export { walkMarkdown, type WalkMarkdownOptions } from "./walk.ts";

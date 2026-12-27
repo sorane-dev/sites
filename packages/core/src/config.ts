@@ -665,8 +665,18 @@ export function resolvePermalink(
   slug: string,
   timestamp?: string,
 ): string {
-  const date = timestamp?.slice(0, 10) ?? "";
-  return template
+  const dateMatch = typeof timestamp === "string" ? /^(\d{4}-\d{2}-\d{2})/.exec(timestamp) : null;
+  const date = dateMatch ? dateMatch[1]! : "";
+  const resolved = template
     .replace(/\{\{slug\}\}/g, slug)
     .replace(/\{\{date\}\}/g, date);
+  if (
+    /[\x00-\x1f\x7f]/.test(resolved) ||
+    resolved.startsWith("/") ||
+    resolved.includes("\\") ||
+    resolved.split("/").some((seg) => seg === "..")
+  ) {
+    throw new Error(`unsafe permalink resolved: ${resolved}`);
+  }
+  return resolved;
 }

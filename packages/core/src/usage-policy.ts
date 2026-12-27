@@ -1,6 +1,7 @@
 import type { SoraneConfig } from "./config.ts";
 import { organizationFromSite } from "./findability.ts";
 import { escapeHtml } from "./render.ts";
+import { sanitizeHeaderValue } from "./security-headers.ts";
 
 export type PolicyDecision = "allow" | "deny";
 export type FrontmatterPolicyOverrideMode =
@@ -79,10 +80,6 @@ const DECISION_KEYS = [
 const DUTY_KEYS = ["attribution", "share_alike"] as const;
 const CONSTRAINT_KEYS = ["valid_from", "valid_until", "spatial"] as const;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
-
-function sanitizeHeaderValue(value: string): string {
-  return value.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim();
-}
 
 function isPolicyDecision(v: unknown): v is PolicyDecision {
   return v === "allow" || v === "deny";

@@ -1,6 +1,5 @@
 import {
   copyFileSync,
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -31,7 +30,7 @@ import type { MarkdownImageRef } from "./markdown-image-refs.ts";
 import type { C2paConfig, ImageMetadataConfig, SecurityConfig } from "./config.ts";
 import { resolveSecurityConfig } from "./config.ts";
 import { assertBinaryAllowed } from "./validate-config-security.ts";
-import { isPathInside } from "./safe-path.ts";
+import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
 
 export interface StaticAssetPassOptions {
@@ -58,16 +57,46 @@ export interface StaticAssetPassResult {
   readonly inlineImagesCopied: number;
 }
 
-function walkFiles(root: string): string[] {
+function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): string[] {
   const out: string[] = [];
+  const visitedDirs = new Set<string>([staticRootReal]);
+
   function visit(dir: string): void {
     for (const name of readdirSync(dir).sort()) {
       const abs = join(dir, name);
-      if (statSync(abs).isDirectory()) visit(abs);
-      else out.push(abs);
+      const lst = lstatSync(abs);
+      if (lst.isSymbolicLink()) {
+        if (!existsSync(abs) || !isPathInside(staticRootReal, abs, { realpath: true, allowEqual: false })) {
+          throw new Error(`static asset symlink escapes static_dir: ${abs}`);
+        }
+        const targetReal = realpathSync(abs);
+        const targetStat = statSync(targetReal);
+        if (targetStat.isDirectory()) {
+          if (visitedDirs.has(targetReal)) {
+            throw new Error(`static asset symlink loop detected: ${abs}`);
+          }
+          visitedDirs.add(targetReal);
+          visit(abs);
+        } else if (targetStat.isFile()) {
+          out.push(abs);
+        }
+        continue;
+      }
+      if (lst.isDirectory()) {
+        const dirReal = realpathSync(abs);
+        if (!isPathInside(staticRootReal, dirReal, { allowEqual: false })) {
+          throw new Error(`static asset directory escapes static_dir: ${abs}`);
+        }
+        if (visitedDirs.has(dirReal)) continue;
+        visitedDirs.add(dirReal);
+        visit(abs);
+      } else if (lst.isFile()) {
+        out.push(abs);
+      }
     }
   }
-  visit(root);
+
+  visit(staticSrc);
   return out;
 }
 
@@ -78,14 +107,16 @@ export async function processStaticAssets(
   const log = opts.onProgress ?? (() => {});
 
   const outRoot = join(opts.outDir, opts.staticDirName);
+  let staticFiles: string[] = [];
   if (existsSync(opts.staticSrc)) {
     const staticRootReal = realpathSync(opts.staticSrc);
-    for (const abs of walkFiles(opts.staticSrc)) {
-      if (lstatSync(abs).isSymbolicLink() && !isPathInside(staticRootReal, abs, { realpath: true })) {
-        throw new Error(`static asset symlink escapes static_dir: ${abs}`);
-      }
+    staticFiles = collectConfinedStaticFiles(opts.staticSrc, staticRootReal);
+    for (const abs of staticFiles) {
+      const rel = relative(opts.staticSrc, abs);
+      const dest = resolveSafeUnderDir(outRoot, rel, "static asset output");
+      mkdirSync(dirname(dest), { recursive: true });
+      copyFileSync(realpathSync(abs), dest);
     }
-    cpSync(opts.staticSrc, outRoot, { recursive: true });
   }
 
   const provenance = loadAssetProvenance(
@@ -218,7 +249,7 @@ export async function processStaticAssets(
     if (!inlineHintsBySrc.has(ref.srcAbs)) inlineHintsBySrc.set(ref.srcAbs, ref);
   }
 
-  for (const abs of walkFiles(opts.staticSrc)) {
+  for (const abs of staticFiles) {
     const rel = relative(opts.staticSrc, abs).replace(/\\/g, "/");
     const outPath = join(outRoot, rel);
     const inline = inlineHintsBySrc.get(abs);

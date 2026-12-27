@@ -41,33 +41,11 @@ export interface PackOkfcResult {
   readonly search: "fts";
 }
 
-type BetterSqliteDatabase = {
-  exec(sql: string): unknown;
-  prepare(sql: string): {
-    run(...params: unknown[]): { lastInsertRowid: number | bigint };
-  };
-  pragma(src: string): unknown;
-  close(): void;
-};
-
-type BetterSqliteCtor = new (
-  path: string,
-  options?: { readonly readonly?: boolean },
-) => BetterSqliteDatabase;
-
-async function loadBetterSqlite3(): Promise<BetterSqliteCtor> {
-  try {
-    const mod = (await import("better-sqlite3")) as unknown as {
-      default?: BetterSqliteCtor;
-    } & BetterSqliteCtor;
-    return (mod.default ?? mod) as BetterSqliteCtor;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(
-      `OKFC pack requires better-sqlite3 (npm install better-sqlite3): ${msg}`,
-    );
-  }
-}
+import {
+  loadBetterSqlite3,
+  type BetterSqliteCtor,
+  type BetterSqliteDatabase,
+} from "./sqlite-loader.ts";
 
 function openFreshDb(
   Database: BetterSqliteCtor,
@@ -198,7 +176,7 @@ function writeIrToDb(
 export async function packOkfcFromIr(
   opts: PackOkfcFromIrOptions,
 ): Promise<PackOkfcResult> {
-  const Database = await loadBetterSqlite3();
+  const Database = await loadBetterSqlite3("OKFC pack");
   const fresh = opts.fresh !== false;
   const db = openFreshDb(Database, opts.dbPath, fresh);
   try {

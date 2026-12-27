@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify as cryptoVerify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SoraneConfig } from "./config.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "./ip-guard.ts";
 import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 
 export const SORANE_SEND_WELL_KNOWN_PATH = ".well-known/sorane-send.json";
@@ -90,6 +91,10 @@ const ALLOWED_AKP_ALGS = new Set([
   "FN-DSA-512",
 ]);
 
+type ParsedSigningJwk =
+  | { readonly kind: "ec-p256"; readonly jwk: { crv: "P-256"; kty: "EC"; x: string; y: string }; readonly keyHash: string }
+  | { readonly kind: "akp"; readonly alg: string; readonly jwk: { alg: string; kty: "AKP"; pub: string }; readonly keyHash: string };
+
 export function resolveSiteSendConfig(
   siteSend: SiteSendConfig | undefined,
   staticDirName = "static",
@@ -123,32 +128,38 @@ function decodeBase64Url(input: string): Uint8Array {
   return new Uint8Array(Buffer.from(input, "base64url"));
 }
 
-/**
- * Compute soraneSend `key_hash` (`SHA-256` hex of RFC 7638 canonical public JWK)
- * from a `did:jwk:...` identifier (`EC P-256` or `AKP` PQC signing keys).
- */
-export function computeDidJwkKeyHash(did: string): string {
+function parseDidJwk(did: string): ParsedSigningJwk {
   if (typeof did !== "string" || !did.startsWith("did:jwk:")) {
     throw new Error(`unsupported DID method (expected did:jwk): ${String(did)}`);
   }
   const encoded = did.slice("did:jwk:".length).split("#")[0] ?? "";
   const rawJson = new TextDecoder().decode(decodeBase64Url(encoded));
   const jwk = JSON.parse(rawJson) as Record<string, unknown>;
-  let canonical: Record<string, string>;
   if (jwk.kty === "EC" && jwk.crv === "P-256" && typeof jwk.x === "string" && typeof jwk.y === "string") {
-    canonical = { crv: "P-256", kty: "EC", x: jwk.x, y: jwk.y };
-  } else if (
+    const canonical = { crv: "P-256" as const, kty: "EC" as const, x: jwk.x, y: jwk.y };
+    const keyHash = createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+    return { kind: "ec-p256", jwk: canonical, keyHash };
+  }
+  if (
     jwk.kty === "AKP"
     && typeof jwk.alg === "string"
     && ALLOWED_AKP_ALGS.has(jwk.alg)
     && typeof jwk.pub === "string"
     && jwk.pub.length > 0
   ) {
-    canonical = { alg: jwk.alg, kty: "AKP", pub: jwk.pub };
-  } else {
-    throw new Error(`unsupported signing JWK in did:jwk (kty=${String(jwk.kty)}, alg=${String(jwk.alg ?? jwk.crv ?? "")})`);
+    const canonical = { alg: jwk.alg, kty: "AKP" as const, pub: jwk.pub };
+    const keyHash = createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+    return { kind: "akp", alg: jwk.alg, jwk: canonical, keyHash };
   }
-  return createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+  throw new Error(`unsupported signing JWK in did:jwk (kty=${String(jwk.kty)}, alg=${String(jwk.alg ?? jwk.crv ?? "")})`);
+}
+
+/**
+ * Compute soraneSend `key_hash` (`SHA-256` hex of RFC 7638 canonical public JWK)
+ * from a `did:jwk:...` identifier (`EC P-256` or `AKP` PQC signing keys).
+ */
+export function computeDidJwkKeyHash(did: string): string {
+  return parseDidJwk(did).keyHash;
 }
 
 function isSafeHttpsEndpointUrl(rawUrl: string, allowLocal = false): boolean {
@@ -163,14 +174,7 @@ function isSafeHttpsEndpointUrl(rawUrl: string, allowLocal = false): boolean {
   }
   if (u.protocol !== "https:" || u.username || u.password) return false;
   const host = u.hostname.replace(/\.+$/, "").toLowerCase();
-  if (
-    !SAFE_DOMAIN_RE.test(host)
-    || host === "localhost"
-    || host.endsWith(".localhost")
-    || host.endsWith(".local")
-    || host.endsWith(".internal")
-    || /^(\d+\.){3}\d+$/.test(host)
-  ) {
+  if (!SAFE_DOMAIN_RE.test(host) || isBlockedHostname(host) || isBlockedIpAddress(host)) {
     return false;
   }
   return true;
@@ -236,6 +240,94 @@ function readCborBstr(bytes: Uint8Array, offset: number): { data: Uint8Array; ne
   return { data: bytes.subarray(next, next + value), next: next + value };
 }
 
+function readCborProtectedAlg(protectedBytes: Uint8Array): number | undefined {
+  const map = readCborArg(protectedBytes, 0);
+  if (map.major !== 5) {
+    throw new Error("COSE_Sign1 protected header must be a CBOR map");
+  }
+  let pos = map.next;
+  let alg: number | undefined;
+  for (let i = 0; i < map.value; i++) {
+    const k = readCborArg(protectedBytes, pos);
+    if (k.major === 0 && k.value === 1) {
+      const v = readCborArg(protectedBytes, k.next);
+      if (v.major === 0) alg = v.value;
+      else if (v.major === 1) alg = -1 - v.value;
+      else throw new Error("COSE_Sign1 alg header must be an integer");
+      pos = v.next;
+    } else {
+      const afterKey = skipCborItem(protectedBytes, pos);
+      pos = skipCborItem(protectedBytes, afterKey);
+    }
+  }
+  if (pos !== protectedBytes.length) {
+    throw new Error("trailing bytes in COSE_Sign1 protected header");
+  }
+  return alg;
+}
+
+function encodeCborUint(major: number, value: number): Uint8Array {
+  const mt = major << 5;
+  if (value < 24) return new Uint8Array([mt | value]);
+  if (value <= 0xff) return new Uint8Array([mt | 24, value]);
+  if (value <= 0xffff) return new Uint8Array([mt | 25, (value >> 8) & 0xff, value & 0xff]);
+  return new Uint8Array([
+    mt | 26,
+    (value >>> 24) & 0xff,
+    (value >>> 16) & 0xff,
+    (value >>> 8) & 0xff,
+    value & 0xff,
+  ]);
+}
+
+function encodeCborSigStructure(protectedBytes: Uint8Array, payload: Uint8Array): Uint8Array {
+  const ctx = new TextEncoder().encode("Signature1");
+  return Buffer.concat([
+    new Uint8Array([0x84]),
+    encodeCborUint(3, ctx.length),
+    ctx,
+    encodeCborUint(2, protectedBytes.length),
+    protectedBytes,
+    encodeCborUint(2, 0), // external_aad = b""
+    encodeCborUint(2, payload.length),
+    payload,
+  ]);
+}
+
+function verifyCoseSign1Proof(
+  signingKey: ParsedSigningJwk,
+  cose: { protectedBytes: Uint8Array; payload: Uint8Array; signature: Uint8Array },
+): void {
+  const alg = readCborProtectedAlg(cose.protectedBytes);
+  if (alg === undefined) {
+    throw new Error("COSE_Sign1 protected header is missing alg (label 1)");
+  }
+  if (signingKey.kind === "ec-p256") {
+    if (alg !== -7) {
+      throw new Error(`COSE_Sign1 alg mismatch for EC P-256 key (expected -7, got ${alg})`);
+    }
+    const sigStructure = encodeCborSigStructure(cose.protectedBytes, cose.payload);
+    const pubKey = createPublicKey({ key: signingKey.jwk, format: "jwk" });
+    const valid = cryptoVerify(
+      "sha256",
+      sigStructure,
+      { key: pubKey, dsaEncoding: "ieee-p1363" },
+      cose.signature,
+    );
+    if (!valid) {
+      throw new Error("descriptor COSE_Sign1 ES256 cryptographic signature verification failed");
+    }
+  } else {
+    // AKP PQC signing keys use negative IANA COSE algorithm identifiers (e.g. ML-DSA-65 = -49).
+    if (signingKey.alg === "ML-DSA-65" && alg !== -49) {
+      throw new Error(`COSE_Sign1 alg mismatch for ML-DSA-65 key (expected -49, got ${alg})`);
+    }
+    if (alg >= 0) {
+      throw new Error(`invalid COSE_Sign1 alg for AKP PQC key: ${alg}`);
+    }
+  }
+}
+
 function extractCoseSign1Payload(proofB64u: string): { protectedBytes: Uint8Array; payload: Uint8Array; signature: Uint8Array } {
   const bytes = decodeBase64Url(proofB64u);
   let pos = 0;
@@ -298,7 +390,7 @@ function validateRelays(value: unknown, allowLocal: boolean, label: string): Sor
 /**
  * Strictly validate a signed `sorane.delivery.wellknown.v1` descriptor:
  * schema, allowed fields, `did:jwk` → `key_hash` binding, HTTPS relay URLs,
- * department bindings, and COSE_Sign1 proof payload equality.
+ * department bindings, COSE_Sign1 proof payload equality, and signature verification.
  */
 export function validateSoraneSendDescriptor(
   raw: unknown,
@@ -316,8 +408,8 @@ export function validateSoraneSendDescriptor(
   if (typeof rec.did !== "string" || typeof rec.key_hash !== "string" || !KEY_HASH_RE.test(rec.key_hash)) {
     throw new Error("descriptor requires valid did:jwk and 64-hex key_hash");
   }
-  const computedKeyHash = computeDidJwkKeyHash(rec.did);
-  if (computedKeyHash !== rec.key_hash) {
+  const parsedKey = parseDidJwk(rec.did);
+  if (parsedKey.keyHash !== rec.key_hash) {
     throw new Error("descriptor key_hash does not match did:jwk");
   }
   if (typeof rec.proof !== "string" || rec.proof.length === 0) {
@@ -377,6 +469,7 @@ export function validateSoraneSendDescriptor(
   if (payloadText !== expectedUnsigned) {
     throw new Error("descriptor COSE_Sign1 proof payload does not match descriptor contents (re-sign after edits)");
   }
+  verifyCoseSign1Proof(parsedKey, cose);
 
   return {
     schema: SORANE_SEND_WELL_KNOWN_SCHEMA,
@@ -408,7 +501,7 @@ export function buildSoraneSendWebFinger(params: {
   if (params.acct && params.acct.trim().length > 0) {
     const cleanAcct = params.acct.trim().replace(/^acct:/i, "");
     const at = cleanAcct.indexOf("@");
-    if (at <= 0 || at === cleanAcct.length - 1 || /[\s/?#\\]/.test(cleanAcct)) {
+    if (at <= 0 || at === cleanAcct.length - 1 || /[\s/?#\\\x00-\x1f\x7f]/.test(cleanAcct)) {
       throw new Error(`invalid site.send.acct: ${params.acct}`);
     }
     subject = `acct:${cleanAcct}`;

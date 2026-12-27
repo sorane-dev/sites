@@ -15,7 +15,7 @@ import {
 } from "./diagrams/render-async.ts";
 import { siteLabels } from "./site-labels.ts";
 import { isSafeUrl } from "./safe-url.ts";
-import type { ArticleListEntry } from "./ssg.ts";
+import { articleFontClass, relLinkFrom, type ArticleListEntry } from "./ssg.ts";
 import {
   parseRevisionHistory,
   revisionHistoryHtml,
@@ -35,21 +35,6 @@ export interface DocsArticleResult {
 export interface ArticleNav {
   readonly prev?: { href: string; title: string };
   readonly next?: { href: string; title: string };
-}
-
-const SERIF_FONT_STYLES = new Set(["GJM", "serif", "mincho"]);
-
-function articleFontClass(concept: OkfConcept): string {
-  const font = concept.frontmatter.font;
-  if (typeof font !== "string") return "";
-  return SERIF_FONT_STYLES.has(font) ? " font-serif" : "";
-}
-
-function relLinkFrom(fromRel: string, toRel: string): string {
-  const from = fromRel.replace(/\\/g, "/");
-  const to = toRel.replace(/\\/g, "/");
-  const rel = relative(dirname(from), to).split("\\").join("/");
-  return rel.length > 0 ? rel : "./";
 }
 
 export interface DocsNavLink {

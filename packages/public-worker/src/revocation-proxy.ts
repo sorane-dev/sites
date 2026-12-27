@@ -12,12 +12,16 @@
 // - Zero trust in proxy: all returned DER blobs are cryptographically verified inside
 //   the browser's Rust/Wasm engine against pinned trust anchors.
 
+import { isBlockedHostname, isBlockedIpAddress } from "../../core/src/ip-guard.ts";
+import { readBoundedBytes, readBoundedUtf8Body } from "../../core/src/mcp-protocol.ts";
+
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const MAX_CERT_HASHES = 32;
 const MAX_OCSP_REQUESTS = 16;
 const MAX_AIA_ISSUERS = 16;
 const MAX_CRL_URLS = 16;
 const MAX_CRL_BYTES = 16 * 1024 * 1024;
+const MAX_TOTAL_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_OCSP_REQ_BYTES = 8 * 1024;
 const MAX_OCSP_RESP_BYTES = 64 * 1024;
 const MAX_AIA_CERT_BYTES = 64 * 1024;
@@ -97,6 +101,9 @@ function base64ToBytes(b64: unknown, maxBytes: number): Uint8Array {
 }
 
 export function validateUpstreamUrl(url: string): string {
+  if (/[\r\n\x00-\x1f\x7f]/.test(url)) {
+    throw new Error("Upstream URL contains control characters");
+  }
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error(`Disallowed upstream scheme: ${parsed.protocol}`);
@@ -104,22 +111,62 @@ export function validateUpstreamUrl(url: string): string {
   if (parsed.username || parsed.password) {
     throw new Error("Upstream URL must not embed credentials");
   }
+  if (!parsed.hostname || isBlockedHostname(parsed.hostname) || isBlockedIpAddress(parsed.hostname)) {
+    throw new Error(`Blocked upstream host: ${parsed.hostname}`);
+  }
   return parsed.href;
 }
 
-async function readBoundedJson(request: Request): Promise<Record<string, unknown>> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_JSON_BODY_BYTES) {
-    throw new Error("Request body exceeds size limit");
+function checkSameOriginRequest(request: Request): Response | null {
+  if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
+    return jsonResponse({ error: "Cross-site requests are not allowed" }, 403, { "Cache-Control": "no-store" });
   }
-  const parsed: unknown = JSON.parse(text);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("JSON body must be an object");
+  const origin = request.headers.get("Origin");
+  if (origin !== null) {
+    let expectedOrigin: string;
+    try {
+      expectedOrigin = new URL(request.url).origin;
+    } catch {
+      return jsonResponse({ error: "Invalid request URL" }, 400, { "Cache-Control": "no-store" });
+    }
+    if (origin !== expectedOrigin) {
+      return jsonResponse({ error: "Cross-origin requests are not allowed" }, 403, { "Cache-Control": "no-store" });
+    }
+    const contentType = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") {
+      return jsonResponse({ error: "Content-Type must be application/json" }, 415, { "Cache-Control": "no-store" });
+    }
   }
-  return parsed as Record<string, unknown>;
+  return null;
 }
 
-async function fetchAllowlistedBinary(url: string, maxBytes: number, fetcher: typeof fetch): Promise<string> {
+type BoundedJsonResult =
+  | { readonly ok: true; readonly payload: Record<string, unknown> }
+  | { readonly ok: false; readonly status: 400 | 413; readonly error: string };
+
+async function readBoundedJson(request: Request): Promise<BoundedJsonResult> {
+  const bodyRes = await readBoundedUtf8Body(request, MAX_JSON_BODY_BYTES);
+  if (!bodyRes.ok) {
+    return bodyRes.reason === "too_large"
+      ? { ok: false, status: 413, error: "Request body exceeds size limit" }
+      : { ok: false, status: 400, error: "Invalid JSON body" };
+  }
+  try {
+    const parsed: unknown = JSON.parse(bodyRes.text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, status: 400, error: "Invalid JSON body" };
+    }
+    return { ok: true, payload: parsed as Record<string, unknown> };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON body" };
+  }
+}
+
+async function fetchAllowlistedBinary(
+  url: string,
+  maxBytes: number,
+  fetcher: typeof fetch,
+): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
   const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     method: "GET",
@@ -129,13 +176,14 @@ async function fetchAllowlistedBinary(url: string, maxBytes: number, fetcher: ty
   };
   const response = await fetcher(href, init);
   if (!response.ok) {
+    await response.body?.cancel();
     throw new Error(`Upstream GET failed (${response.status})`);
   }
-  const buf = new Uint8Array(await response.arrayBuffer());
-  if (!buf.length || buf.length > maxBytes) {
-    throw new Error(`Upstream binary size out of bounds (${buf.length} bytes)`);
+  const bounded = await readBoundedBytes(response, maxBytes);
+  if (!bounded.ok || !bounded.bytes.length) {
+    throw new Error("Upstream binary size out of bounds");
   }
-  return bytesToBase64(buf);
+  return { base64: bytesToBase64(bounded.bytes), byteLength: bounded.bytes.byteLength };
 }
 
 async function postAllowlistedDer(
@@ -145,7 +193,7 @@ async function postAllowlistedDer(
   acceptType: string,
   maxRespBytes: number,
   fetcher: typeof fetch,
-): Promise<string> {
+): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
   const response = await fetcher(href, {
     method: "POST",
@@ -158,13 +206,14 @@ async function postAllowlistedDer(
     body: bodyBytes.buffer.slice(bodyBytes.byteOffset, bodyBytes.byteOffset + bodyBytes.byteLength) as ArrayBuffer,
   });
   if (!response.ok) {
+    await response.body?.cancel();
     throw new Error(`Upstream POST failed (${response.status})`);
   }
-  const buf = new Uint8Array(await response.arrayBuffer());
-  if (!buf.length || buf.length > maxRespBytes) {
-    throw new Error(`Upstream DER response size out of bounds (${buf.length} bytes)`);
+  const bounded = await readBoundedBytes(response, maxRespBytes);
+  if (!bounded.ok || !bounded.bytes.length) {
+    throw new Error("Upstream DER response size out of bounds");
   }
-  return bytesToBase64(buf);
+  return { base64: bytesToBase64(bounded.bytes), byteLength: bounded.bytes.byteLength };
 }
 
 function lookupAllowlistId(mapOrObj: AllowlistMap<string> | undefined, key: unknown): string | undefined {
@@ -265,12 +314,14 @@ export function createRevocationProxyHandler({
     if (request.method !== "POST") {
       return jsonResponse({ error: "Method Not Allowed" }, 405, { Allow: "POST", "Cache-Control": "no-store" });
     }
-    let payload: Record<string, unknown>;
-    try {
-      payload = await readBoundedJson(request);
-    } catch {
-      return jsonResponse({ error: "Invalid JSON body" }, 400, { "Cache-Control": "no-store" });
+    const originErr = checkSameOriginRequest(request);
+    if (originErr) return originErr;
+
+    const bodyResult = await readBoundedJson(request);
+    if (!bodyResult.ok) {
+      return jsonResponse({ error: bodyResult.error }, bodyResult.status, { "Cache-Control": "no-store" });
     }
+    const payload = bodyResult.payload;
 
     const hashes = Array.isArray(payload.certificates_sha256)
       ? payload.certificates_sha256
@@ -313,33 +364,42 @@ export function createRevocationProxyHandler({
       for (const u of crlUrls.slice(0, MAX_CRL_URLS)) resolvedCrlUrls.add(u);
     }
 
+    let remainingBytes = MAX_TOTAL_RESPONSE_BYTES;
     const crls: string[] = [];
     for (const url of Array.from(resolvedCrlUrls).slice(0, MAX_CRL_URLS)) {
+      if (remainingBytes <= 0) break;
       try {
-        crls.push(await fetchAllowlistedBinary(url, MAX_CRL_BYTES, fetcher));
+        const fetched = await fetchAllowlistedBinary(url, Math.min(MAX_CRL_BYTES, remainingBytes), fetcher);
+        crls.push(fetched.base64);
+        remainingBytes -= fetched.byteLength;
       } catch {
         // Individual upstream failure should not hide other valid revocation sources.
       }
     }
 
     const ocspResponses: string[] = [];
+    const seenOcsp = new Set<string>();
     for (const rawItem of ocspReqs) {
+      if (remainingBytes <= 0) break;
       if (!rawItem || typeof rawItem !== "object") continue;
       const item = rawItem as Record<string, unknown>;
       const responderUrl = lookupAllowlistId(ocspResponders, item.responder_id);
-      if (!responderUrl) continue;
+      if (!responderUrl || typeof item.responder_id !== "string" || typeof item.request_der_base64 !== "string") continue;
+      const dedupeKey = `${item.responder_id}:${item.request_der_base64}`;
+      if (seenOcsp.has(dedupeKey)) continue;
+      seenOcsp.add(dedupeKey);
       try {
         const reqDer = base64ToBytes(item.request_der_base64, MAX_OCSP_REQ_BYTES);
-        ocspResponses.push(
-          await postAllowlistedDer(
-            responderUrl,
-            reqDer,
-            "application/ocsp-request",
-            "application/ocsp-response",
-            MAX_OCSP_RESP_BYTES,
-            fetcher,
-          ),
+        const fetched = await postAllowlistedDer(
+          responderUrl,
+          reqDer,
+          "application/ocsp-request",
+          "application/ocsp-response",
+          Math.min(MAX_OCSP_RESP_BYTES, remainingBytes),
+          fetcher,
         );
+        ocspResponses.push(fetched.base64);
+        remainingBytes -= fetched.byteLength;
       } catch {
         // Client verifier explicitly marks missing OCSP as unknown/indeterminate.
       }
@@ -347,10 +407,13 @@ export function createRevocationProxyHandler({
 
     const intermediates: string[] = [];
     for (const issuerId of new Set(aiaIds)) {
+      if (remainingBytes <= 0) break;
       const issuerUrl = lookupAllowlistId(aiaIssuers, issuerId);
       if (!issuerUrl) continue;
       try {
-        intermediates.push(await fetchAllowlistedBinary(issuerUrl, MAX_AIA_CERT_BYTES, fetcher));
+        const fetched = await fetchAllowlistedBinary(issuerUrl, Math.min(MAX_AIA_CERT_BYTES, remainingBytes), fetcher);
+        intermediates.push(fetched.base64);
+        remainingBytes -= fetched.byteLength;
       } catch {
         // Ignore individual issuer fetch failures.
       }
@@ -380,12 +443,14 @@ export function createTsaProxyHandler({
     if (request.method !== "POST") {
       return jsonResponse({ error: "Method Not Allowed" }, 405, { Allow: "POST", "Cache-Control": "no-store" });
     }
-    let payload: Record<string, unknown>;
-    try {
-      payload = await readBoundedJson(request);
-    } catch {
-      return jsonResponse({ error: "Invalid JSON body" }, 400, { "Cache-Control": "no-store" });
+    const originErr = checkSameOriginRequest(request);
+    if (originErr) return originErr;
+
+    const bodyResult = await readBoundedJson(request);
+    if (!bodyResult.ok) {
+      return jsonResponse({ error: bodyResult.error }, bodyResult.status, { "Cache-Control": "no-store" });
     }
+    const payload = bodyResult.payload;
     const tsaId = payload.tsa_id;
     const tsaUrl = lookupAllowlistId(tsaResponders, tsaId);
     if (!tsaUrl || typeof tsaId !== "string") {
@@ -400,7 +465,7 @@ export function createTsaProxyHandler({
       });
     }
     try {
-      const tsrBase64 = await postAllowlistedDer(
+      const fetched = await postAllowlistedDer(
         tsaUrl,
         reqDer,
         "application/timestamp-query",
@@ -408,7 +473,7 @@ export function createTsaProxyHandler({
         MAX_TSA_RESP_BYTES,
         fetcher,
       );
-      return jsonResponse({ tsa_id: tsaId, tsr_der_base64: tsrBase64 }, 200, {
+      return jsonResponse({ tsa_id: tsaId, tsr_der_base64: fetched.base64 }, 200, {
         "Cache-Control": "no-store",
       });
     } catch {

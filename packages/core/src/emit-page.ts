@@ -5,6 +5,7 @@ import type { ParsedConcept } from "@sorane/okf";
 import { conceptToOkfMarkdown } from "@sorane/okf";
 import { buildPage } from "./ssg.ts";
 import { escapeHtml } from "./render.ts";
+import { resolveSafeUnderDir } from "./safe-path.ts";
 import { isSafeUrl } from "./safe-url.ts";
 import type { SoraneConfig } from "./config.ts";
 import { resolveOgImageUrl } from "./og-meta.ts";
@@ -90,7 +91,7 @@ export function emitPage(opts: EmitPageOptions): {
   aiMdOutRel?: string;
   canonicalUrl?: string;
 } {
-  const outAbs = join(opts.outDir, opts.outRel);
+  const outAbs = resolveSafeUnderDir(opts.outDir, opts.outRel, "page output");
   mkdirSync(dirname(outAbs), { recursive: true });
 
   const depth = opts.outRel.replace(/\\/g, "/").split("/").length - 1;
@@ -109,11 +110,13 @@ export function emitPage(opts: EmitPageOptions): {
   const okfMarkdown = writeMd || writeAiMd ? conceptToOkfMarkdown(opts.concept) : undefined;
   const mdOutRel = writeMd ? opts.outRel.replace(/\.html$/, ".md") : undefined;
   if (writeMd && mdOutRel && okfMarkdown !== undefined) {
-    writeFileSync(join(opts.outDir, mdOutRel), okfMarkdown, "utf8");
+    const mdOutAbs = resolveSafeUnderDir(opts.outDir, mdOutRel, "markdown output");
+    writeFileSync(mdOutAbs, okfMarkdown, "utf8");
   }
   const aiMdOutRel = writeAiMd ? opts.outRel.replace(/\.html$/, ".ai.md") : undefined;
   if (writeAiMd && aiMdOutRel && okfMarkdown !== undefined) {
-    writeFileSync(join(opts.outDir, aiMdOutRel), exportAiMarkdownSync(okfMarkdown), "utf8");
+    const aiMdOutAbs = resolveSafeUnderDir(opts.outDir, aiMdOutRel, "ai markdown output");
+    writeFileSync(aiMdOutAbs, exportAiMarkdownSync(okfMarkdown), "utf8");
   }
 
   const extraHead = [
