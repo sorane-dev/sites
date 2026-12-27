@@ -410,7 +410,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "0.16.0");
+    assert.equal(disarmed.report.engine_version, "1.0.0");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
@@ -423,7 +423,11 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(processed.document.title, "CDR Test");
     assert.match(processed.markdown, /# CDR Test/);
 
-    // Verify @sorane/xml v0.14+/v0.16.0 Wasm APIs: font coverage, PII redaction, semantic diff, and LTV request.
+    // Verify @sorane/xml v1.0.0 Wasm APIs: font coverage, PII redaction, semantic diff, LTV request, and PDF APIs.
+    assert.equal(typeof wasmApi.inspectPdfJson, "function");
+    assert.equal(typeof wasmApi.auditPdfSecurityJson, "function");
+    assert.equal(typeof wasmApi.renderPdfPagesSvgJson, "function");
+    assert.equal(typeof wasmApi.verifyPdfSignaturesJson, "function");
     const fontCov = JSON.parse(await wasmApi.extractFontCoverageXmlJson(SAMPLE_ALLOWANCE_XML, wasmOpts));
     assert.equal(typeof fontCov.total_chars, "number");
     assert.equal(fontCov.total_chars > 0, true);
