@@ -1,5 +1,6 @@
 import { receiveContact } from "./contact.ts";
 import { deliverContactNotifications } from "./contact-notifications.ts";
+import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocation-proxy.ts";
 
 /** A same-origin API alongside Pages; no static content or admin cookies here. */
 export default {
@@ -19,7 +20,10 @@ export default {
       const origins: unknown = JSON.parse(env.CONTACT_ORIGINS);
       if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(site) || !Array.isArray(origins) || !origins.length || origins.length>8 ||
         origins.some(value => typeof value!=="string" || new URL(value).origin!==value || !value.startsWith("https://"))) return error(503);
-      if (!origins.includes(url.origin) || url.pathname!=="/_contact" || url.search) return error(404);
+      if (!origins.includes(url.origin)) return error(404);
+      const proxyResponse = await handleZeroTrustProxyRequest(request, env as SoranePagesContactEnv & RevocationProxyEnv);
+      if (proxyResponse) return proxyResponse;
+      if (url.pathname!=="/_contact" || url.search) return error(404);
       if (request.method!=="POST") return new Response(null,{status:405,headers:{...headers,Allow:"POST"}});
       const policy = await env.DB.withSession("first-primary").prepare(`SELECT policy_digest FROM pages_contact_publication
         WHERE site_id=? AND origin=? AND enabled=1 AND EXISTS(SELECT 1 FROM site_member WHERE site_id=? AND role='owner')`)

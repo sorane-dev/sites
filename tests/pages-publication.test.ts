@@ -216,3 +216,23 @@ test("only the reviewed Cloudflare JavaScript Detection bootstrap is excluded fr
   const d = deployment(), policies = records({ site: "pages", origins: ORIGINS, formDigest: digest(FORM), enabled: true }, d.id);
   await verifyPublishedForm(d, policies, async url => new Response(FORM + (String(url).startsWith(d.url) ? "" : varied)));
 });
+
+test("verifyPublishedForm emits non-sensitive mismatch diagnostics when verification fails", async () => {
+  const d = deployment(), policies = records({ site: "pages", origins: ORIGINS, formDigest: digest(FORM), enabled: true }, d.id);
+  const diags: unknown[] = [];
+  await assert.rejects(
+    verifyPublishedForm(
+      d,
+      policies,
+      async () => new Response("<html>blocked</html>", { status: 403, headers: { "cf-mitigated": "challenge" } }),
+      { maxAttempts: 2, retryDelayMs: 0, onMismatch: (diag) => diags.push(diag) },
+    ),
+    /published_form_mismatch/,
+  );
+  assert.equal(diags.length, 1);
+  const first = diags[0] as { origin: string; status: number; cf_mitigated: string; attempts: number };
+  assert.equal(first.origin, d.url);
+  assert.equal(first.status, 403);
+  assert.equal(first.cf_mitigated, "challenge");
+  assert.equal(first.attempts, 2);
+});

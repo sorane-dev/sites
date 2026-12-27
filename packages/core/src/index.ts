@@ -95,7 +95,10 @@ export {
   type UnknownTypePolicy,
   type DiagramsConfig,
   type GovXmlConfig,
+  type GovXmlFontBundleConfig,
+  type GovXmlStrictViewerConfig,
   type GovXmlViewerConfig,
+  type GovXmlXslCatalogConfig,
   type ViewerConfig,
   type MarkLintConfig,
   type MarkLintProfile,
@@ -186,12 +189,32 @@ export {
   type BuildSendReceiptVerifierMountOptions,
 } from "./viewer/send-receipt-verifier.ts";
 export {
+  applyStrictViewerDataAttributes,
+  computeSha384Sri,
+  emitFontBundle,
+  emitStrictViewerBundle,
+  emitXslCatalog,
+  sanitizeEmbedOrigin,
+  sanitizeMountSubdir,
+  sanitizeSameOriginEndpoint,
+  type EmittedFontBundleResult,
+  type EmittedStrictViewerResult,
+  type EmittedXslCatalogResult,
+  type FontBundleChunkEntry,
+  type FontBundleManifest,
+  type XslCatalogManifest,
+  type XslCatalogManifestEntry,
+} from "./viewer/strict-viewer.ts";
+export {
   buildContactSendContentSecurityPolicy,
   buildContentSecurityPolicy,
   buildSecurityHeadersFile,
   buildStandaloneOfflineViewerContentSecurityPolicy,
+  buildStrictCspViewerContentSecurityPolicy,
   buildViewerContentSecurityPolicy,
+  extractStrictViewerEmbedOrigin,
   isStandaloneOfflineViewerHtmlHead,
+  isStrictCspViewerHtmlHead,
   type BuildSecurityHeadersOptions,
 } from "./security-headers.ts";
 export {

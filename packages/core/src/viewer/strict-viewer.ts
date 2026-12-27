@@ -1,0 +1,426 @@
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, extname, join, resolve, sep } from "node:path";
+import type {
+  GovXmlFontBundleConfig,
+  GovXmlStrictViewerConfig,
+  GovXmlXslCatalogConfig,
+} from "../config.ts";
+import { isStrictCspViewerHtmlHead } from "../security-headers.ts";
+
+const SAFE_MOUNT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/;
+const SAFE_SAME_ORIGIN_PATH_RE = /^\/(?!\/)[^\s"'<>\\\x00-\x1f\x7f]{1,256}$/;
+
+export interface XslCatalogManifestEntry {
+  readonly id: string;
+  readonly kind: "xsl" | "xml_view";
+  readonly label: string;
+  readonly url: string;
+  readonly sha384: string;
+  readonly stylesheet_href?: string;
+  readonly form_id?: string;
+  readonly root_tag?: string;
+  readonly namespace?: string;
+}
+
+export interface XslCatalogManifest {
+  readonly version: 1;
+  readonly entries: readonly XslCatalogManifestEntry[];
+}
+
+export interface FontBundleChunkEntry {
+  readonly id: string;
+  readonly url: string;
+  readonly sha384: string;
+  readonly unicode_range?: string;
+  readonly bases?: readonly string[];
+}
+
+export interface FontBundleManifest {
+  readonly family: string;
+  readonly version: string;
+  readonly chunks: readonly FontBundleChunkEntry[];
+}
+
+export interface EmittedStrictViewerResult {
+  readonly mountPath: string;
+  readonly indexWebPath: string;
+  readonly embedParentOrigin?: string;
+  readonly copiedFiles: readonly string[];
+}
+
+export interface EmittedXslCatalogResult {
+  readonly outDirRel: string;
+  readonly manifestWebPath: string;
+  readonly entryCount: number;
+}
+
+export interface EmittedFontBundleResult {
+  readonly outDirRel: string;
+  readonly manifestWebPath: string;
+  readonly chunkCount: number;
+}
+
+export function computeSha384Sri(bytes: Uint8Array): string {
+  return `sha384-${createHash("sha384").update(bytes).digest("base64")}`;
+}
+
+export function sanitizeMountSubdir(raw: string | undefined, fallback: string): string {
+  const cleaned = (raw ?? fallback).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
+  if (!cleaned || !SAFE_MOUNT_RE.test(cleaned) || cleaned.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) {
+    throw new Error(`Invalid output subdirectory: ${raw ?? fallback}`);
+  }
+  return cleaned;
+}
+
+export function sanitizeSameOriginEndpoint(raw: string | undefined, label: string): string | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!SAFE_SAME_ORIGIN_PATH_RE.test(trimmed)) {
+    throw new Error(`${label} must be a same-origin root-relative path starting with '/' (got: ${raw})`);
+  }
+  return trimmed;
+}
+
+export function sanitizeEmbedOrigin(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/[\r\n\x00-\x1f\x7f"'<>]/.test(trimmed)) {
+    throw new Error(`Invalid embed_parent_origin: ${raw}`);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid embed_parent_origin URL: ${raw}`);
+  }
+  const isLocalHttp =
+    parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  if (parsed.username || parsed.password || (parsed.protocol !== "https:" && !isLocalHttp)) {
+    throw new Error(`embed_parent_origin must be an https:// (or localhost http://) origin: ${raw}`);
+  }
+  return parsed.origin;
+}
+
+function resolveConfinedDir(rootDir: string, relDir: string, label: string): string {
+  const resolvedRoot = realpathSync(resolve(rootDir));
+  const candidate = resolve(resolvedRoot, relDir);
+  if (!existsSync(candidate)) {
+    throw new Error(`${label} directory not found: ${relDir}`);
+  }
+  const resolvedCandidate = realpathSync(candidate);
+  if (resolvedCandidate !== resolvedRoot && !resolvedCandidate.startsWith(resolvedRoot + sep)) {
+    throw new Error(`${label} directory escapes project root: ${relDir}`);
+  }
+  if (!statSync(resolvedCandidate).isDirectory()) {
+    throw new Error(`${label} path is not a directory: ${relDir}`);
+  }
+  return resolvedCandidate;
+}
+
+function escapeAttr(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+/**
+ * Safely apply zero-trust same-origin data-* attributes onto the opening `<html>` tag
+ * of a Strict-CSP `viewer-strict/index.html` without introducing inline scripts/styles
+ * or breaking external `<link>` / `<script>` SRI hashes.
+ */
+export function applyStrictViewerDataAttributes(
+  indexHtml: string,
+  attrs: Readonly<Record<string, string | undefined>>,
+): string {
+  const openTagMatch = /<html\b[^>]*>/i.exec(indexHtml);
+  if (!openTagMatch) {
+    throw new Error("Strict-CSP viewer index.html is missing an opening <html> tag.");
+  }
+  let tag = openTagMatch[0];
+  for (const [name, value] of Object.entries(attrs)) {
+    if (!value) continue;
+    const attrPattern = new RegExp(`\\s${name}="[^"]*"`, "gi");
+    tag = tag.replace(attrPattern, "");
+    tag = tag.replace(/>$/, ` ${name}="${escapeAttr(value)}">`);
+  }
+  return indexHtml.slice(0, openTagMatch.index) + tag + indexHtml.slice(openTagMatch.index + openTagMatch[0].length);
+}
+
+/**
+ * Build a deterministic SHA-384 SRI XSL / `xml_view` catalog manifest and copy catalog files
+ * into `dist/<out_dir>/`. Output format is 100% compatible with `sorane-dev/xml`'s
+ * `scripts/build-xsl-catalog.mjs` and `createXslCatalogClient`.
+ */
+export function emitXslCatalog(opts: {
+  readonly projectDir: string;
+  readonly outDir: string;
+  readonly config: GovXmlXslCatalogConfig;
+}): EmittedXslCatalogResult {
+  const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "xsl_catalog.source_dir");
+  const outDirRel = sanitizeMountSubdir(opts.config.out_dir, "api/xsl-catalog");
+  const destDir = join(opts.outDir, outDirRel);
+  mkdirSync(destDir, { recursive: true });
+
+  const normalizedBase = `/${outDirRel}`;
+  const names = readdirSync(srcDir).sort();
+  const nameSet = new Set(names);
+  const entries: XslCatalogManifestEntry[] = [];
+
+  for (const name of names) {
+    if (name === "manifest.json" || name.endsWith(".meta.json")) continue;
+    const filePath = join(srcDir, name);
+    const info = statSync(filePath);
+    if (!info.isFile()) continue;
+
+    const ext = extname(name).toLowerCase();
+    if (ext !== ".json" && ext !== ".xsl" && ext !== ".xslt") continue;
+    const stem = basename(name, extname(name));
+    const bytes = readFileSync(filePath);
+    const sha384 = computeSha384Sri(bytes);
+
+    if (ext === ".json") {
+      const view = JSON.parse(bytes.toString("utf8")) as Record<string, unknown>;
+      const root = (view.root && typeof view.root === "object" ? view.root : {}) as Record<string, unknown>;
+      const rootTag =
+        typeof root.name === "string"
+          ? root.name
+          : Array.isArray(root.names) && typeof root.names[0] === "string"
+            ? root.names[0]
+            : "";
+      const namespace = typeof root.namespace === "string" ? root.namespace : "";
+      const id = String(view.id || stem);
+      copyFileSync(filePath, join(destDir, name));
+      entries.push({
+        id,
+        kind: "xml_view",
+        label: String(view.title || id),
+        url: `${normalizedBase}/${name}`,
+        sha384,
+        form_id: id,
+        ...(rootTag ? { root_tag: rootTag } : {}),
+        ...(namespace ? { namespace } : {}),
+      });
+    } else {
+      let meta: Record<string, unknown> = {};
+      const sidecar = `${stem}.meta.json`;
+      if (nameSet.has(sidecar)) {
+        meta = JSON.parse(readFileSync(join(srcDir, sidecar), "utf8")) as Record<string, unknown>;
+      }
+      const id = String(meta.id || stem);
+      copyFileSync(filePath, join(destDir, name));
+      entries.push({
+        id,
+        kind: "xsl",
+        label: String(meta.label || id),
+        url: `${normalizedBase}/${name}`,
+        sha384,
+        stylesheet_href: String(meta.stylesheet_href || name),
+        ...(meta.form_id ? { form_id: String(meta.form_id) } : {}),
+        ...(meta.root_tag ? { root_tag: String(meta.root_tag) } : {}),
+        ...(meta.namespace ? { namespace: String(meta.namespace) } : {}),
+      });
+    }
+  }
+
+  const manifest: XslCatalogManifest = { version: 1, entries };
+  writeFileSync(join(destDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  return {
+    outDirRel,
+    manifestWebPath: `${normalizedBase}/manifest.json`,
+    entryCount: entries.length,
+  };
+}
+
+/**
+ * Validate and deploy a static Bunsen Mincho WOFF2 chunk bundle (`bunsen-manifest.json` or
+ * `manifest.json` + `.woff2` chunks) into `dist/<out_dir>/`. Verifies existing SHA-384 hashes
+ * and fills missing chunk hashes deterministically.
+ */
+export function emitFontBundle(opts: {
+  readonly projectDir: string;
+  readonly outDir: string;
+  readonly config: GovXmlFontBundleConfig;
+}): EmittedFontBundleResult {
+  const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "font_bundle.source_dir");
+  const outDirRel = sanitizeMountSubdir(opts.config.out_dir, "fonts/bunsen");
+  const destDir = join(opts.outDir, outDirRel);
+  mkdirSync(destDir, { recursive: true });
+
+  const manifestName = existsSync(join(srcDir, "bunsen-manifest.json"))
+    ? "bunsen-manifest.json"
+    : existsSync(join(srcDir, "manifest.json"))
+      ? "manifest.json"
+      : "";
+  if (!manifestName) {
+    throw new Error(`font_bundle.source_dir must contain bunsen-manifest.json or manifest.json: ${opts.config.source_dir}`);
+  }
+
+  const rawManifest = JSON.parse(readFileSync(join(srcDir, manifestName), "utf8")) as {
+    family?: unknown;
+    version?: unknown;
+    chunks?: unknown;
+  };
+  if (!Array.isArray(rawManifest.chunks)) {
+    throw new Error(`Invalid font bundle manifest (${manifestName}): missing chunks array.`);
+  }
+
+  const normalizedBase = `/${outDirRel}`;
+  const chunks: FontBundleChunkEntry[] = [];
+  for (const item of rawManifest.chunks) {
+    if (!item || typeof item !== "object") {
+      throw new Error(`Invalid chunk entry in ${manifestName}.`);
+    }
+    const entry = item as Record<string, unknown>;
+    const rawFile = typeof entry.file === "string"
+      ? entry.file
+      : typeof entry.url === "string"
+        ? basename(entry.url)
+        : "";
+    if (!rawFile || rawFile.includes("/") || rawFile.includes("\\") || rawFile.includes("..")) {
+      throw new Error(`Invalid chunk filename in ${manifestName}: ${String(rawFile)}`);
+    }
+    const chunkSrc = join(srcDir, rawFile);
+    if (!existsSync(chunkSrc) || !statSync(chunkSrc).isFile()) {
+      throw new Error(`Font bundle chunk file not found: ${rawFile}`);
+    }
+    const bytes = readFileSync(chunkSrc);
+    const actualSha384 = computeSha384Sri(bytes);
+    if (typeof entry.sha384 === "string" && entry.sha384.trim().length > 0) {
+      if (entry.sha384.trim() !== actualSha384) {
+        throw new Error(
+          `Font bundle chunk SHA-384 mismatch for ${rawFile}: expected ${entry.sha384}, got ${actualSha384}`,
+        );
+      }
+    }
+    copyFileSync(chunkSrc, join(destDir, rawFile));
+    const bases = Array.isArray(entry.bases)
+      ? entry.bases.filter((b): b is string => typeof b === "string" && b.trim().length > 0).map((b) => b.trim().toUpperCase())
+      : undefined;
+    chunks.push({
+      id: typeof entry.id === "string" && entry.id.trim() ? entry.id.trim() : basename(rawFile, extname(rawFile)),
+      url: `${normalizedBase}/${rawFile}`,
+      sha384: actualSha384,
+      ...(typeof entry.unicode_range === "string" && entry.unicode_range.trim()
+        ? { unicode_range: entry.unicode_range.trim() }
+        : {}),
+      ...(bases && bases.length > 0 ? { bases } : {}),
+    });
+  }
+
+  const outManifest: FontBundleManifest = {
+    family: typeof rawManifest.family === "string" && rawManifest.family.trim() ? rawManifest.family.trim() : "Bunsen Mincho",
+    version: typeof rawManifest.version === "string" && rawManifest.version.trim() ? rawManifest.version.trim() : "1.0",
+    chunks,
+  };
+  writeFileSync(join(destDir, manifestName), `${JSON.stringify(outManifest, null, 2)}\n`, "utf8");
+  return {
+    outDirRel,
+    manifestWebPath: `${normalizedBase}/${manifestName}`,
+    chunkCount: chunks.length,
+  };
+}
+
+const REQUIRED_STRICT_VIEWER_FILES = [
+  "index.html",
+  "viewer.css",
+  "viewer.mjs",
+  "worker.js",
+  "sorane_xml.js",
+  "sorane_xml_bg.wasm",
+] as const;
+
+const OPTIONAL_STRICT_VIEWER_FILES = [
+  "public-trust.json",
+  "licenses.txt",
+  "manifest.json",
+  "SHA256SUMS.txt",
+  "embed-sdk.mjs",
+  "embed-sdk.d.mts",
+] as const;
+
+/**
+ * Copy a pre-built Strict-CSP split `@sorane/xml` viewer bundle into `dist/<mount_path>/`
+ * and wire declared same-origin cooperation hooks (`revocation_proxy`, `tsa_proxy`,
+ * `font_bundle`, `font_proxy`, `xsl_catalog`, `audit_telemetry`, `embed_parent_origin`).
+ */
+export function emitStrictViewerBundle(opts: {
+  readonly projectDir: string;
+  readonly outDir: string;
+  readonly config: GovXmlStrictViewerConfig;
+  readonly autoFontBundlePath?: string;
+  readonly autoXslCatalogPath?: string;
+}): EmittedStrictViewerResult {
+  if (!opts.config.source_dir) {
+    throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is required when strict_viewer is enabled.");
+  }
+  const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "strict_viewer.source_dir");
+  const mountPath = sanitizeMountSubdir(opts.config.mount_path, "viewer-strict");
+  const destDir = join(opts.outDir, mountPath);
+  mkdirSync(destDir, { recursive: true });
+
+  for (const required of REQUIRED_STRICT_VIEWER_FILES) {
+    const p = join(srcDir, required);
+    if (!existsSync(p) || !statSync(p).isFile()) {
+      throw new Error(`Strict-CSP viewer bundle is missing required file "${required}" in ${opts.config.source_dir}`);
+    }
+  }
+
+  const rawIndex = readFileSync(join(srcDir, "index.html"), "utf8");
+  if (!isStrictCspViewerHtmlHead(rawIndex.slice(0, 4096))) {
+    throw new Error(
+      `strict_viewer.source_dir/index.html does not match the Strict-CSP @sorane/xml viewer contract (expected data-viewer-mode="strict-csp" and zero 'unsafe-inline').`,
+    );
+  }
+
+  const revocationProxy = sanitizeSameOriginEndpoint(opts.config.revocation_proxy, "strict_viewer.revocation_proxy");
+  const tsaProxy = sanitizeSameOriginEndpoint(opts.config.tsa_proxy, "strict_viewer.tsa_proxy");
+  const fontBundle =
+    sanitizeSameOriginEndpoint(opts.config.font_bundle, "strict_viewer.font_bundle") ?? opts.autoFontBundlePath;
+  const fontProxy = sanitizeSameOriginEndpoint(opts.config.font_proxy, "strict_viewer.font_proxy");
+  const xslCatalog =
+    sanitizeSameOriginEndpoint(opts.config.xsl_catalog, "strict_viewer.xsl_catalog") ?? opts.autoXslCatalogPath;
+  const auditTelemetry = sanitizeSameOriginEndpoint(opts.config.audit_telemetry, "strict_viewer.audit_telemetry");
+  const embedParentOrigin = sanitizeEmbedOrigin(opts.config.embed_parent_origin);
+
+  const updatedIndex = applyStrictViewerDataAttributes(rawIndex, {
+    "data-revocation-proxy": revocationProxy,
+    "data-tsa-proxy": tsaProxy,
+    "data-font-bundle": fontBundle,
+    "data-font-proxy": fontProxy,
+    "data-xsl-catalog": xslCatalog,
+    "data-audit-telemetry": auditTelemetry,
+    "data-embed-parent-origin": embedParentOrigin,
+  });
+
+  const copiedFiles: string[] = [];
+  writeFileSync(join(destDir, "index.html"), updatedIndex, "utf8");
+  copiedFiles.push("index.html");
+
+  for (const name of [...REQUIRED_STRICT_VIEWER_FILES.slice(1), ...OPTIONAL_STRICT_VIEWER_FILES]) {
+    const srcPath = join(srcDir, name);
+    if (!existsSync(srcPath) || !statSync(srcPath).isFile()) continue;
+    copyFileSync(srcPath, join(destDir, name));
+    copiedFiles.push(name);
+  }
+
+  return {
+    mountPath,
+    indexWebPath: `/${mountPath}/index.html`,
+    ...(embedParentOrigin ? { embedParentOrigin } : {}),
+    copiedFiles,
+  };
+}

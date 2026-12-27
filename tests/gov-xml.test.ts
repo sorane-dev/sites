@@ -193,8 +193,28 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 73);
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 93);
   for (const lang of [
+    "crs-xml",
+    "cbcr-xml",
+    "oecd-tax-xml",
+    "cii-xml",
+    "xrechnung-cii",
+    "facturx-xml",
+    "eforms-xml",
+    "ted-eforms",
+    "e2b-r3",
+    "icsr-xml",
+    "pmda-icsr",
+    "akn-xml",
+    "akoma-ntoso",
+    "legaldocml",
+    "eegs-xml",
+    "ontai-xml",
+    "ghg-xml",
+    "dcndl",
+    "dcndl-xml",
+    "ndl-rdf",
     "tax-cert",
     "etax-poa",
     "jp-clins",

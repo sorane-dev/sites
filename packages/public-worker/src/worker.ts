@@ -4,6 +4,7 @@ import { safePath, sha256 } from "../../ssg-worker/src/artifacts.ts";
 import { receiveContact } from "./contact.ts";
 import { handleMcpRequest } from "./mcp.ts";
 import { buildDiscoveryLinks, negotiateFilePath } from "./negotiate.ts";
+import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocation-proxy.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/, SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -97,6 +98,8 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.origin !== env.PUBLIC_ORIGIN) return error(400);
+      const proxyResponse = await handleZeroTrustProxyRequest(request, env as SoranePublicEnv & RevocationProxyEnv);
+      if (proxyResponse) return proxyResponse;
       const parts = url.pathname.slice(1).split("/");
       const preview = parts[0] === "preview";
       const contactRequest = !preview && parts.length === 2 && parts[1] === "_contact";

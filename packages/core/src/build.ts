@@ -140,7 +140,9 @@ import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-con
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import {
   buildSecurityHeadersFile,
+  extractStrictViewerEmbedOrigin,
   isStandaloneOfflineViewerHtmlHead,
+  isStrictCspViewerHtmlHead,
   type PathPolicyHeaders,
 } from "./security-headers.ts";
 import {
@@ -220,6 +222,12 @@ import {
   isGovXmlViewerView,
   resolveGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
+import {
+  emitFontBundle,
+  emitStrictViewerBundle,
+  emitXslCatalog,
+  type EmittedStrictViewerResult,
+} from "./viewer/strict-viewer.ts";
 import {
   buildSendReceiptVerifierHead,
   buildSendReceiptVerifierMount,
@@ -701,6 +709,30 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const govXmlViewerEmitted =
     hasGovXmlViewerPages || govXmlViewerConfig.enabled
       ? emitGovXmlViewerAssets({ cwd, outDir, config: govXmlViewerConfig })
+      : undefined;
+  const rawGovXmlViewerCfg =
+    typeof config.build.viewer?.gov_xml === "object" && config.build.viewer.gov_xml !== null
+      ? config.build.viewer.gov_xml
+      : undefined;
+  const emittedXslCatalog = rawGovXmlViewerCfg?.xsl_catalog
+    ? emitXslCatalog({ projectDir: cwd, outDir, config: rawGovXmlViewerCfg.xsl_catalog })
+    : undefined;
+  const emittedFontBundle = rawGovXmlViewerCfg?.font_bundle
+    ? emitFontBundle({ projectDir: cwd, outDir, config: rawGovXmlViewerCfg.font_bundle })
+    : undefined;
+  const strictViewerCfg =
+    typeof rawGovXmlViewerCfg?.strict_viewer === "object" && rawGovXmlViewerCfg.strict_viewer !== null
+      ? rawGovXmlViewerCfg.strict_viewer
+      : undefined;
+  const emittedStrictViewer: EmittedStrictViewerResult | undefined =
+    strictViewerCfg && strictViewerCfg.enabled !== false && strictViewerCfg.source_dir
+      ? emitStrictViewerBundle({
+          projectDir: cwd,
+          outDir,
+          config: strictViewerCfg,
+          autoFontBundlePath: emittedFontBundle?.manifestWebPath,
+          autoXslCatalogPath: emittedXslCatalog?.manifestWebPath,
+        })
       : undefined;
   const sendReceiptVerifierPage = contentPages.find(
     (p) =>
@@ -2859,6 +2891,37 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       }
     }
 
+    const strictViewerPaths: { path: string; embedParentOrigin?: string }[] = [];
+    const strictSeen = new Set<string>();
+    const strictCandidates = [
+      ...(emittedStrictViewer ? [emittedStrictViewer.indexWebPath.slice(1)] : []),
+      "viewer-strict/index.html",
+      `${staticDirName}/viewer-strict/index.html`,
+    ];
+    for (const rel of strictCandidates) {
+      const webPath = `/${rel.replaceAll("\\", "/")}`;
+      if (strictSeen.has(webPath)) continue;
+      const candidate = join(outDir, rel);
+      if (!existsSync(candidate)) continue;
+      try {
+        if (!statSync(candidate).isFile()) continue;
+        const head = readFileSync(candidate, "utf8").slice(0, 4096);
+        if (isStrictCspViewerHtmlHead(head)) {
+          strictSeen.add(webPath);
+          const embedParentOrigin =
+            emittedStrictViewer?.indexWebPath === webPath
+              ? emittedStrictViewer.embedParentOrigin ?? extractStrictViewerEmbedOrigin(head)
+              : extractStrictViewerEmbedOrigin(head);
+          strictViewerPaths.push({
+            path: webPath,
+            ...(embedParentOrigin ? { embedParentOrigin } : {}),
+          });
+        }
+      } catch {
+        // Ignore unreadable candidates; standard CSP remains in effect.
+      }
+    }
+
     const headersPath = join(outDir, "_headers");
     const hasSendDescriptor = existsSync(join(outDir, SORANE_SEND_WELL_KNOWN_PATH));
     const hasSendWebFinger = existsSync(join(outDir, WEBFINGER_WELL_KNOWN_PATH));
@@ -2888,6 +2951,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           pathPolicies: computedPathPolicies,
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
+          ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         }
@@ -2896,6 +2960,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
+          ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         };

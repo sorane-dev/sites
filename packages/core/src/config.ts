@@ -136,6 +136,43 @@ export interface DiagramsConfig {
   };
 }
 
+export interface GovXmlStrictViewerConfig {
+  /** Enable deploying a Strict-CSP split `@sorane/xml` viewer bundle into `dist/<mount_path>/`. */
+  readonly enabled?: boolean;
+  /** Project-relative source directory containing a built `viewer-strict` bundle (`index.html`, `viewer.mjs`, `viewer.css`, `worker.js`, `sorane_xml.js`, `sorane_xml_bg.wasm`). */
+  readonly source_dir?: string;
+  /** Output subdirectory relative to `build.out_dir` (default: `"viewer-strict"`). */
+  readonly mount_path?: string;
+  /** Optional same-origin path for CRL/OCSP/AIA revocation proxy (e.g. `"/api/revocation"`). */
+  readonly revocation_proxy?: string;
+  /** Optional same-origin path for hash-only RFC 3161 TSA proxy (e.g. `"/api/tsa"`). */
+  readonly tsa_proxy?: string;
+  /** Optional same-origin path for static Bunsen Mincho WOFF2 chunk manifest (e.g. `"/fonts/bunsen/bunsen-manifest.json"`). */
+  readonly font_bundle?: string;
+  /** Optional same-origin path for dynamic `sorane-font` subset proxy (e.g. `"/api/font-subset"`). */
+  readonly font_proxy?: string;
+  /** Optional same-origin path for signed official XSL / `xml_view` catalog manifest (e.g. `"/api/xsl-catalog/manifest.json"`). */
+  readonly xsl_catalog?: string;
+  /** Optional same-origin path for zero-content audit telemetry endpoint (e.g. `"/api/audit-telemetry"`). */
+  readonly audit_telemetry?: string;
+  /** Optional parent HTTPS origin allowed to embed this viewer via `embed-sdk.mjs` (`frame-ancestors`). */
+  readonly embed_parent_origin?: string;
+}
+
+export interface GovXmlXslCatalogConfig {
+  /** Project-relative source directory containing `.xsl`/`.xslt` (with optional `.meta.json`) and `xml_view` v2 `.json` files. */
+  readonly source_dir: string;
+  /** Output directory relative to `build.out_dir` (default: `"api/xsl-catalog"`). */
+  readonly out_dir?: string;
+}
+
+export interface GovXmlFontBundleConfig {
+  /** Project-relative source directory containing `bunsen-manifest.json` (or `manifest.json`) and `.woff2` font chunks. */
+  readonly source_dir: string;
+  /** Output directory relative to `build.out_dir` (default: `"fonts/bunsen"`). */
+  readonly out_dir?: string;
+}
+
 export interface GovXmlViewerConfig {
   /** Enable the client-side `@sorane/xml` WebAssembly viewer (auto-enabled when any page sets `view: gov-xml-viewer`). */
   readonly enabled?: boolean;
@@ -147,6 +184,12 @@ export interface GovXmlViewerConfig {
   readonly wasm_dir?: string;
   /** Optional Office viewer URL shown when a user drops DOCX/XLSX/PPTX/JTD/VSDX (default: `"https://docs.sorane.dev/"`, or `false` to hide). */
   readonly docs_url?: string | false;
+  /** Optional Strict-CSP split `@sorane/xml` viewer deployment (`viewer-strict`) with zero `'unsafe-inline'` and same-origin cooperation hooks. */
+  readonly strict_viewer?: boolean | GovXmlStrictViewerConfig;
+  /** Optional static signed XSL / `xml_view` catalog built with deterministic SHA-384 SRI `manifest.json`. */
+  readonly xsl_catalog?: GovXmlXslCatalogConfig;
+  /** Optional static Bunsen Mincho WOFF2 chunk bundle (`bunsen-manifest.json` + SHA-384 verified chunks) for full-document IVS rendering. */
+  readonly font_bundle?: GovXmlFontBundleConfig;
 }
 
 export interface ViewerConfig {

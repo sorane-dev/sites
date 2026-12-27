@@ -34,6 +34,11 @@ export interface BuildSecurityHeadersOptions {
    * offline `@sorane/xml` single-file `viewer.html` (strict `default-src 'none'; connect-src 'none'`).
    */
   readonly standaloneViewerPaths?: readonly string[];
+  /**
+   * Site-root paths (e.g. `"/viewer-strict/index.html"`) hosting the split Strict-CSP `@sorane/xml`
+   * viewer (`data-viewer-mode="strict-csp"`, zero `'unsafe-inline'`, SRI-verified scripts/styles).
+   */
+  readonly strictViewerPaths?: readonly (string | { readonly path: string; readonly embedParentOrigin?: string })[];
 }
 
 function sanitizeHeaderValue(value: string): string {
@@ -223,6 +228,83 @@ export function isStandaloneOfflineViewerHtmlHead(headChunk: string): boolean {
   );
 }
 
+/**
+ * Build a Strict-CSP Content-Security-Policy matching the split `@sorane/xml` `viewer-strict`
+ * deployment (`default-src 'none'`, zero `'unsafe-inline'`, `script-src 'self' 'wasm-unsafe-eval'`,
+ * `worker-src 'self'`, `connect-src 'self'`, `style-src 'self' blob:`, `font-src 'self' data:`).
+ * When `embedParentOrigin` is a valid HTTPS (or localhost HTTP) origin, permits framing solely by
+ * that origin; otherwise keeps `frame-ancestors 'none'`.
+ */
+export function buildStrictCspViewerContentSecurityPolicy(embedParentOrigin?: string): string {
+  const allowedOrigin = embedParentOrigin ? sanitizeRelayOrigins([embedParentOrigin])[0] : undefined;
+  return [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self'",
+    "connect-src 'self'",
+    "style-src 'self' blob:",
+    "font-src 'self' data:",
+    "img-src 'self' data:",
+    "frame-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    `frame-ancestors ${allowedOrigin ?? "'none'"}`,
+  ].join("; ");
+}
+
+/**
+ * Return true when an HTML head snippet matches the split Strict-CSP `@sorane/xml`
+ * `viewer-strict/index.html` (`data-viewer-mode="strict-csp"`, meta CSP with `default-src 'none'`,
+ * `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, and zero `'unsafe-inline'`).
+ */
+export function isStrictCspViewerHtmlHead(headChunk: string): boolean {
+  if (!/<html\b[^>]*\bdata-viewer-mode="strict-csp"/i.test(headChunk)) return false;
+  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(headChunk);
+  if (!metaMatch) return false;
+  const csp = metaMatch[1]!;
+  return (
+    !csp.includes("unsafe-inline") &&
+    csp.includes("default-src 'none'") &&
+    csp.includes("script-src 'self' 'wasm-unsafe-eval'") &&
+    csp.includes("worker-src 'self'")
+  );
+}
+
+/**
+ * Extract the pinned `data-embed-parent-origin` attribute from a Strict-CSP viewer head, if any.
+ */
+export function extractStrictViewerEmbedOrigin(headChunk: string): string | undefined {
+  const match = /<html\b[^>]*\bdata-embed-parent-origin="([^"]+)"/i.exec(headChunk);
+  if (!match) return undefined;
+  return sanitizeRelayOrigins([match[1]!])[0];
+}
+
+function expandStrictViewerLocations(rawPath: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (loc: string) => {
+    if (!loc.startsWith("/") || seen.has(loc)) return;
+    seen.add(loc);
+    out.push(loc);
+  };
+  const loc = sanitizeHeaderValue(rawPath);
+  if (!loc.startsWith("/")) return out;
+  push(loc);
+  if (loc.endsWith("/index.html")) {
+    const dir = loc.slice(0, -"/index.html".length);
+    if (dir.length > 0) {
+      push(`${dir}/`);
+      push(dir);
+    } else {
+      push("/");
+    }
+  } else if (loc.endsWith(".html") && loc !== "/index.html") {
+    push(loc.slice(0, -".html".length));
+  }
+  return out;
+}
+
 function expandViewerLocations(rawPaths: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -376,6 +458,25 @@ export function buildSecurityHeadersFile(
         "  Referrer-Policy: no-referrer",
         "  Cache-Control: no-transform",
       );
+    }
+  }
+  for (const rawTarget of opts.strictViewerPaths ?? []) {
+    const targetPath = typeof rawTarget === "string" ? rawTarget : rawTarget.path;
+    const embedOrigin = typeof rawTarget === "string" ? undefined : rawTarget.embedParentOrigin;
+    const allowedOrigin = embedOrigin ? sanitizeRelayOrigins([embedOrigin])[0] : undefined;
+    const strictCsp = buildStrictCspViewerContentSecurityPolicy(allowedOrigin);
+    for (const loc of expandStrictViewerLocations(targetPath)) {
+      const lines = [
+        "  ! Content-Security-Policy",
+        `  Content-Security-Policy: ${strictCsp}`,
+        "  ! Referrer-Policy",
+        "  Referrer-Policy: no-referrer",
+        "  Cache-Control: no-transform",
+      ];
+      if (allowedOrigin) {
+        lines.push("  ! X-Frame-Options");
+      }
+      ensurePathLines(loc).push(...lines);
     }
   }
   for (const [loc, lines] of pathHeaders.entries()) {
