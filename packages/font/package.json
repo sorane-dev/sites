@@ -1,6 +1,6 @@
 {
   "name": "@sorane/font",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Per-page WOFF2 font subsetting for sorane (bunsen WASM)",
   "type": "module",
   "license": "MIT",

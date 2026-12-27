@@ -5,7 +5,7 @@ OKF-native static site generator written in TypeScript. Markdown concepts with Y
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 
 - **Product & documentation site:** https://sorane.dev/ (built from [`website/`](website/) in this repository; mirror at https://ssg.sorane.dev/)
-- **Current release:** `v0.16.0` (pre-release: `v1.0.0-rc.1` via `npm install @sorane/cli@next`) ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
+- **Current release:** `v0.16.0` (pre-release: `v1.0.0-rc.2` via `npm install @sorane/cli@next`) ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
 
 ## Highlights
 

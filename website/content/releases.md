@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.16.0 / プレリリース v1.0.0-rc.1
+## 公開済み v0.16.0 / プレリリース v1.0.0-rc.2
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
-| `npx @sorane/cli` | **利用可能**（安定版 `0.16.0` / プレリリース `@next` `1.0.0-rc.1`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
+| `npx @sorane/cli` | **利用可能**（安定版 `0.16.0` / プレリリース `@next` `1.0.0-rc.2`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.16.0 / v1.0.0-rc.1** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.16.0 / v1.0.0-rc.2** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v1.0.0-rc.2（プレリリース）の主な変更
+
+- **本番リリース前の包括的セキュリティ監査と多層防御の強化** — YAML エイリアス爆弾・循環参照・プロトタイプ汚染対策、`ip-guard.ts` による統一 SSRF 検証（IPv6 遷移レンジ・非正規 IPv4・末尾ドット・メタデータホスト遮断）、全ファイル探索・静的資産コピー・出力先パスでの symlink 脱出防止、`soraneSend` の実 EC P-256 COSE_Sign1 署名検証、OOXML ZIP/LFH/CD 整合・XML エンティティ復号・展開サイズ上限検査、Workers CSRF/同一オリジン/ストリーミング上限強化、CI SBOM 生成の `npm sbom` 化・`.dockerignore` 強化および回帰テスト一式を追加。
+- **パッケージ横断の重複実装解消と Web Standards 共通基盤の整理** — `pages-adapter` と `public-worker` の Remote MCP / Content Negotiation / HTML エスケープ / MIME 判定をゼロ `node:*` 共通モジュールへ統合し、Markdown 走査（`walkMarkdown`）・チャンク分割・SQLite ローダー・TAR 生成・フェンス対応行スキャン・rehype 後処理の重複を解消。Node 22 / npm 12 環境でのカバレッジ・tarball 検証互換も修正。
 
 ### v1.0.0-rc.1（プレリリース）の主な変更
 
