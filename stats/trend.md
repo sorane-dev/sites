@@ -6,35 +6,34 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-27T00:30:24.067Z |
-| Commit | `96fad28` |
+| Timestamp | 2026-12-27T02:28:28.101Z |
+| Commit | `c2ba367` |
 | Version | `0.15.0` |
-| Packages LOC | 37,463 |
-| Test functions | 756 |
-| Total LOC | 67,959 |
+| Packages LOC | 38,664 |
+| Test functions | 766 |
+| Total LOC | 69,919 |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +13 |
-| Test functions | — |
-| Total LOC | +62 |
+| Packages LOC | +1,201 |
+| Test functions | +10 |
+| Total LOC | +1,960 |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 33,186 | 37,463 | +4,277 |
-| Test functions | 723 | 756 | +33 |
-| Total LOC | 60,452 | 67,959 | +7,507 |
+| Packages LOC | 34,179 | 38,664 | +4,485 |
+| Test functions | 732 | 766 | +34 |
+| Total LOC | 62,116 | 69,919 | +7,803 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-18 01:50 | `3b42fcd` | 0.7.0 | 33,186 | 723 | 60,452 | — | — |
-| 2026-12-18 03:47 | `0680b66` | 0.8.0 | 34,179 | 732 | 62,116 | — | +993 |
+| 2026-12-18 03:47 | `0680b66` | 0.8.0 | 34,179 | 732 | 62,116 | — | — |
 | 2026-12-20 01:36 | `cd19b6f` | 0.8.0 | 34,975 | 740 | 63,352 | — | +796 |
 | 2026-12-20 01:45 | `326dda8` | 0.9.0 | 34,975 | 740 | 63,359 | — | — |
 | 2026-12-20 07:04 | `7e83521` | 0.9.1 | 34,981 | 740 | 63,371 | — | +6 |
@@ -63,17 +62,18 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-26 23:03 | `19dfa1d` | 0.14.0 | 37,450 | 756 | 67,895 | — | +28 |
 | 2026-12-26 23:19 | `9df0807` | 0.14.0 | 37,450 | 756 | 67,897 | — | — |
 | 2026-12-27 00:30 | `96fad28` | 0.15.0 | 37,463 | 756 | 67,959 | — | +13 |
+| 2026-12-27 02:28 | `c2ba367` | 0.15.0 | 38,664 | 766 | 69,919 | — | +1,201 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 26,229 |
+| `@sorane/core` | 26,970 |
 | `@sorane/okf` | 3,368 |
 | `@sorane/admin-worker` | 2,980 |
+| `@sorane/public-worker` | 1,599 |
 | `@sorane/cli` | 1,328 |
 | `@sorane/search` | 1,172 |
-| `@sorane/public-worker` | 1,139 |
 | `@sorane/ssg-worker` | 900 |
 | `@sorane/font` | 347 |
 
