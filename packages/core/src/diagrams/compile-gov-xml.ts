@@ -19,13 +19,15 @@ import { assertBinaryAllowed } from "../validate-config-security.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-xml` (v0.13.0). */
+/** Built-in fence languages recognized by `sorane-xml` (v0.14.0). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",
   "egov-notice",
   "etax",
   "eltax",
+  "tax-cert",
+  "etax-poa",
   "tax-deduction",
   "kojo-xml",
   "moj-touki",
@@ -35,8 +37,11 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "myna-xml",
   "fhir-xml",
   "jp-fhir",
+  "jp-clins",
   "pmda-xml",
   "packins-xml",
+  "seijishikin",
+  "political-funds",
   "jp-pint",
   "peppol-ubl",
   "ubl-xml",
@@ -59,11 +64,15 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gsi-gml",
   "fgd-gml",
   "ksj-gml",
+  "shakensho-xml",
+  "oss-xml",
   "citygml",
   "plateau-gml",
   "kml",
   "kml-xml",
   "gpx-xml",
+  "sdmx-xml",
+  "estat-xml",
   "cyclonedx-xml",
   "spdx-xml",
   "jvn-xml",
@@ -82,6 +91,9 @@ export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "odf-xml",
   "rss-xml",
   "atom-xml",
+  "nenkin-xml",
+  "hellowork-xml",
+  "shaho-xml",
 ];
 
 const BUILTIN_LANGUAGE_SET = new Set<string>(GOV_XML_FENCE_LANGUAGES);

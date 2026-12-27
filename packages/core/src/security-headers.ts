@@ -196,6 +196,7 @@ export function buildStandaloneOfflineViewerContentSecurityPolicy(): string {
     "worker-src blob:",
     "connect-src 'none'",
     "style-src 'unsafe-inline'",
+    "font-src data:",
     "img-src data:",
     "frame-src 'self' blob:",
     "object-src 'none'",

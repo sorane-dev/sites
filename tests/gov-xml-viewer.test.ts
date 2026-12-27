@@ -133,6 +133,7 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   assert.match(offlineCsp, /default-src 'none'/);
   assert.match(offlineCsp, /connect-src 'none'/);
   assert.match(offlineCsp, /worker-src blob:/);
+  assert.match(offlineCsp, /font-src data:/);
   assert.match(offlineCsp, /frame-ancestors 'none'/);
   assert.equal(
     isStandaloneOfflineViewerHtmlHead(
@@ -244,7 +245,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/xml v0.13.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/xml v0.14.0 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
       join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_xml_bg.wasm"),
     );
@@ -388,7 +389,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
   <components>
     <component type="library">
       <name>sorane-xml</name>
-      <version>0.13.0</version>
+      <version>0.14.0</version>
     </component>
   </components>
 </bom>`;
@@ -409,7 +410,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "0.13.0");
+    assert.equal(disarmed.report.engine_version, "0.14.0");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
@@ -421,6 +422,37 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(processed.security_audit.safe, true);
     assert.equal(processed.document.title, "CDR Test");
     assert.match(processed.markdown, /# CDR Test/);
+
+    // Verify new @sorane/xml v0.14.0 Wasm APIs: font coverage, PII redaction, semantic diff, and LTV request.
+    const fontCov = JSON.parse(await wasmApi.extractFontCoverageXmlJson(SAMPLE_ALLOWANCE_XML, wasmOpts));
+    assert.equal(typeof fontCov.total_chars, "number");
+    assert.equal(fontCov.total_chars > 0, true);
+    assert.equal(Array.isArray(fontCov.unique_codepoints_hex), true);
+
+    const piiXml = `<?xml version="1.0" encoding="UTF-8"?><Notice><Title>PII Test</Title><Email>hanako@example.go.jp</Email></Notice>`;
+    const redacted = JSON.parse(
+      await wasmApi.redactDocumentJson(piiXml, { ...wasmOpts, mode: "pseudonymize" }),
+    );
+    assert.equal(redacted.pii_report?.total_findings, 1);
+    assert.match(redacted.markdown, /\[EMAIL_1\]/);
+    assert.doesNotMatch(redacted.markdown, /hanako@example\.go\.jp/);
+
+    const diffRes = JSON.parse(
+      await wasmApi.diffXmlJson(
+        `<?xml version="1.0" encoding="UTF-8"?><Notice><Title>Before</Title></Notice>`,
+        `<?xml version="1.0" encoding="UTF-8"?><Notice><Title>After</Title></Notice>`,
+        wasmOpts,
+      ),
+    );
+    assert.equal(diffRes.total_changes, 1);
+    assert.equal(diffRes.changed_count, 1);
+
+    const ltvReq = JSON.parse(
+      await wasmApi.buildLtvUpgradeRequestJson(timestampFixtureBytes, wasmOpts),
+    );
+    assert.match(ltvReq.document_sha256 ?? "", /^[0-9a-f]{64}$/);
+    assert.equal(typeof ltvReq.document_tsq_der_base64, "string");
+    assert.equal(ltvReq.document_tsq_der_base64.length > 0, true);
 
     const cleanAudit = JSON.parse(await wasmApi.auditXmlSecurityJson(SAMPLE_CYCLONEDX, wasmOpts));
     assert.equal(cleanAudit.safe, true);

@@ -6,15 +6,15 @@ profile: sorane-okf/0.1
 view: gov-xml-viewer
 ---
 
-`@sorane/xml` v0.13.0（旧 `@sorane/gov-xml` 統合版）の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP / PDF ファイルを外部送信せずに閲覧・静的セキュリティ監査・無害化（CDR）・変換・印刷できます。
+`@sorane/xml` v0.14.0（旧 `@sorane/gov-xml` 統合版）の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP / PDF ファイルを外部送信せずに閲覧・静的セキュリティ監査・無害化（CDR）・変換・印刷できます。
 
-> **単体オフライン版「公文書ビューア 0.13.0」（デジタル庁デザインシステム DADS v2・ZIP 埋め込み PDF 署名検証＆添付プレビュー・XAdES/PAdES LTV 検出・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP ツール・XXE/XSLT/XSW 静的セキュリティ監査・複数ファイル／フォルダ選択＆ドロップ・A4 自動フィット印刷・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
+> **単体オフライン版「公文書ビューア 0.14.0」（デジタル庁デザインシステム DADS v2・新規 6 行政／統計フォーマット［納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat/SDMX・年金／ハローワーク通知・JP-CLINS］・文書全体の文泉明朝フォント統合＆IVS 解析・2 文書意味差分 UI・PII 仮名化エクスポート・オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト・ZIP 埋め込み PDF 署名検証＆添付プレビュー・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP 9 ツール・XXE/XSLT/XSW 静的セキュリティ監査・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
 > - [単体オフラインビューアを開く (`static/viewer.html`)](static/viewer.html)（ファイルを保存すれば完全オフラインのローカル HTML としても利用できます）
 
 ## 主な機能
 
 - **完全ローカル処理**: ドロップまたは選択したファイルはブラウザ内の WebAssembly だけで解析され、ネットワーク送信は行われません（ページ専用 CSP で `connect-src 'self'`、単体オフライン版は `connect-src 'none'` を維持）。
-- **公文書・地理空間・セキュリティ・出版 XML に対応**: e-Gov 公文書 ZIP/XML、e-Tax (`.xtx`)・控除証明書、登記・法務局地図 XML（北上 SVG 筆界図描画）、マイナポータル CDA / JP Core FHIR、PMDA 添付文書 XML、JP PINT / Peppol UBL、EDINET XBRL / iXBRL、e-Gov 法令 XML、気象庁 XML（地震・震度・津波・火山・台風詳細）/ CAP、ISO 20022、CALS/EC、PLATEAU CityGML・基盤地図情報 GML・LandXML・ボーリング柱状図 XML・KML/GPX、CycloneDX/SPDX/JVN/SCAP・JATS/EPUB/TEI・IFCXML・DCAT RDF/XML・SAML/XACML・OOXML/ODF・RSS/Atom 等。
+- **公文書・地理空間・セキュリティ・出版 XML に対応**: e-Gov 公文書 ZIP/XML、e-Tax (`.xtx`)・納税証明書／電子委任状・控除証明書、政治資金収支報告書、電子車検証、年金・ハローワーク社会保険通知、e-Stat / SDMX-ML、登記・法務局地図 XML（北上 SVG 筆界図描画）、マイナポータル CDA / JP Core FHIR / JP-CLINS、PMDA 添付文書 XML、JP PINT / Peppol UBL、EDINET XBRL / iXBRL、e-Gov 法令 XML、気象庁 XML（地震・震度・津波・火山・台風詳細）/ CAP、ISO 20022、CALS/EC、PLATEAU CityGML・基盤地図情報 GML・LandXML・ボーリング柱状図 XML・KML/GPX、CycloneDX/SPDX/JVN/SCAP・JATS/EPUB/TEI・IFCXML・DCAT RDF/XML・SAML/XACML・OOXML/ODF・RSS/Atom 等。
 - **オフライン XXE / XSLT / XSW 静的セキュリティ監査・XMLDSig / RFC 3161 検証**: XXE・内部 DTD サブセット・危険な XSLT・XML 署名ラッピング（XSW）をブラウザ内で静的監査しつつ、XML 署名を含む文書ではダイジェスト値・署名値、XAdES `SigningCertificateV2` バインディング、埋め込み署名者証明書属性、および RFC 3161 タイムスタンプをオフライン検証して表示します（信頼アンカー未指定時は `signer_trust: not_evaluated` として明示）。
 - **純 Rust XSLT 1.0 様式プレビュー**: `.xsl` を同時ドロップまたは追加選択すると、`sandbox=""` で隔離された iframe 内にサニタイズ済み様式プレビューを生成します。
 - **印刷用 HTML / SVG / Markdown / JSON IR 出力**: 単体で印刷できる `@page` 付き HTML、サマリー／地図 SVG、Markdown、構造化 JSON IR をその場でコピー・ダウンロードできます。
