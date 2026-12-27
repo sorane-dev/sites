@@ -6,8 +6,8 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-27T14:46:02.683Z |
-| Commit | `b69cb77` |
+| Timestamp | 2026-12-27T15:08:46.707Z |
+| Commit | `929bcfa` |
 | Version | `0.16.0` |
 | Packages LOC | 38,821 |
 | Test functions | 769 |
@@ -19,22 +19,21 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 |--------|---|
 | Packages LOC | — |
 | Test functions | — |
-| Total LOC | +10 |
+| Total LOC | — |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 36,147 | 38,821 | +2,674 |
-| Test functions | 748 | 769 | +21 |
-| Total LOC | 65,438 | 71,271 | +5,833 |
+| Packages LOC | 36,741 | 38,821 | +2,080 |
+| Test functions | 753 | 769 | +16 |
+| Total LOC | 66,350 | 71,271 | +4,921 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-22 21:47 | `02c6886` | 0.10.0 | 36,147 | 748 | 65,438 | — | — |
-| 2026-12-22 22:13 | `d674ff9` | 0.10.0 | 36,741 | 753 | 66,350 | — | +594 |
+| 2026-12-22 22:13 | `d674ff9` | 0.10.0 | 36,741 | 753 | 66,350 | — | — |
 | 2026-12-23 04:23 | `7793177` | 0.10.0 | 37,083 | 754 | 66,856 | — | +342 |
 | 2026-12-23 07:19 | `cdff776` | 0.10.1 | 37,354 | 756 | 67,384 | — | +271 |
 | 2026-12-23 19:54 | `16b67d8` | 0.10.1 | 37,374 | 756 | 67,460 | — | +20 |
@@ -63,6 +62,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-27 10:10 | `3175f02` | 0.16.0 | 38,821 | 769 | 71,260 | — | — |
 | 2026-12-27 11:33 | `9c5c0ec` | 0.16.0 | 38,821 | 769 | 71,261 | — | — |
 | 2026-12-27 14:46 | `b69cb77` | 0.16.0 | 38,821 | 769 | 71,271 | — | — |
+| 2026-12-27 15:08 | `929bcfa` | 0.16.0 | 38,821 | 769 | 71,271 | — | — |
 
 ## Workspace LOC (latest)
 
