@@ -193,7 +193,7 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 93);
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 122);
   for (const lang of [
     "crs-xml",
     "cbcr-xml",
