@@ -3,14 +3,14 @@
 /**
  * Statically audit raw XML, XSL, SVG, or ZIP bytes for XXE, XInclude, XSLT,
  * encoding, ZIP, and XML Signature Wrapping (XSW) security risks.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function audit_xml_security_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.audit_xml_security_json(retptr, ptr0, len0);
@@ -22,7 +22,7 @@ export function audit_xml_security_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -35,14 +35,14 @@ export function audit_xml_security_json(bytes) {
 
 /**
  * Build a zero-upload LTV upgrade request (digests + RFC 3161 TimeStampReq DER).
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function build_ltv_upgrade_request_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.build_ltv_upgrade_request_json(retptr, ptr0, len0);
@@ -54,7 +54,7 @@ export function build_ltv_upgrade_request_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -67,19 +67,26 @@ export function build_ltv_upgrade_request_json(bytes) {
 
 /**
  * Compute a semantic diff comparing two XML documents.
- * @param {Uint8Array} before_bytes
- * @param {Uint8Array} after_bytes
+ * @param {Uint8Array | number[]} before_bytes
+ * @param {Uint8Array | number[]} after_bytes
  * @returns {string}
  */
 export function diff_xml_json(before_bytes, after_bytes) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(before_bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray8ToWasm0(after_bytes, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(before_bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(after_bytes, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.diff_xml_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -89,7 +96,7 @@ export function diff_xml_json(before_bytes, after_bytes) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -102,7 +109,7 @@ export function diff_xml_json(before_bytes, after_bytes) {
 
 /**
  * Disarm and reconstruct raw XML, SVG, or ZIP bytes using CDR and return a JSON manifest.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string | null} [options_json]
  * @returns {string}
  */
@@ -110,11 +117,18 @@ export function disarm_document_json(bytes, options_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        var ptr1 = isLikeNone(options_json) ? 0 : passStringToWasm0(options_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        var len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(options_json) ? 0 : passStringToWasm0(options_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.disarm_document_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -124,7 +138,7 @@ export function disarm_document_json(bytes, options_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -144,8 +158,8 @@ export function extract_font_coverage_html_json(html) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passStringToWasm0(html, wasm.__wbindgen_export, wasm.__wbindgen_export3);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const ptr0 = passStringToWasm0(html, wasm.__wbindgen_export, wasm.__wbindgen_export4);
         const len0 = WASM_VECTOR_LEN;
         wasm.extract_font_coverage_html_json(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -156,7 +170,7 @@ export function extract_font_coverage_html_json(html) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -169,14 +183,14 @@ export function extract_font_coverage_html_json(html) {
 
 /**
  * Extract full-document character and IVS coverage from raw XML bytes.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function extract_font_coverage_xml_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.extract_font_coverage_xml_json(retptr, ptr0, len0);
@@ -188,7 +202,7 @@ export function extract_font_coverage_xml_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -201,14 +215,14 @@ export function extract_font_coverage_xml_json(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes and return rendered HTML summary markup.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function inspect_xml_html(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.inspect_xml_html(retptr, ptr0, len0);
@@ -220,7 +234,7 @@ export function inspect_xml_html(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -233,14 +247,14 @@ export function inspect_xml_html(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes and return a JSON-serialized document summary.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function inspect_xml_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.inspect_xml_json(retptr, ptr0, len0);
@@ -252,7 +266,7 @@ export function inspect_xml_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -265,14 +279,14 @@ export function inspect_xml_json(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes and return rendered Markdown.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function inspect_xml_markdown(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.inspect_xml_markdown(retptr, ptr0, len0);
@@ -284,7 +298,7 @@ export function inspect_xml_markdown(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -297,14 +311,14 @@ export function inspect_xml_markdown(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes and return a standalone printable HTML document.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function inspect_xml_printable_html(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.inspect_xml_printable_html(retptr, ptr0, len0);
@@ -316,7 +330,7 @@ export function inspect_xml_printable_html(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -329,14 +343,14 @@ export function inspect_xml_printable_html(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes and return a summary SVG card.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function inspect_xml_svg(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.inspect_xml_svg(retptr, ptr0, len0);
@@ -348,7 +362,7 @@ export function inspect_xml_svg(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -361,7 +375,7 @@ export function inspect_xml_svg(bytes) {
 
 /**
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return HTML summary markup.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -369,11 +383,18 @@ export function inspect_xml_with_views_html(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.inspect_xml_with_views_html(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -383,7 +404,7 @@ export function inspect_xml_with_views_html(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -396,7 +417,7 @@ export function inspect_xml_with_views_html(bytes, views_json) {
 
 /**
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return JSON.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -404,11 +425,18 @@ export function inspect_xml_with_views_json(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.inspect_xml_with_views_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -418,7 +446,7 @@ export function inspect_xml_with_views_json(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -431,7 +459,7 @@ export function inspect_xml_with_views_json(bytes, views_json) {
 
 /**
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return Markdown.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -439,11 +467,18 @@ export function inspect_xml_with_views_markdown(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.inspect_xml_with_views_markdown(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -453,7 +488,7 @@ export function inspect_xml_with_views_markdown(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -466,7 +501,7 @@ export function inspect_xml_with_views_markdown(bytes, views_json) {
 
 /**
  * Inspect raw XML or ZIP bytes with custom JSON view definitions and return printable HTML.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -474,11 +509,18 @@ export function inspect_xml_with_views_printable_html(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.inspect_xml_with_views_printable_html(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -488,7 +530,7 @@ export function inspect_xml_with_views_printable_html(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -508,8 +550,8 @@ export function list_formats_json(views_json) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        var ptr0 = isLikeNone(views_json) ? 0 : passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        var ptr0 = isLikeNone(views_json) ? 0 : passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
         var len0 = WASM_VECTOR_LEN;
         wasm.list_formats_json(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -520,7 +562,7 @@ export function list_formats_json(views_json) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -533,7 +575,7 @@ export function list_formats_json(views_json) {
 
 /**
  * Match raw XML bytes against declarative JSON view definitions.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -541,11 +583,18 @@ export function match_views_json(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.match_views_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -555,7 +604,7 @@ export function match_views_json(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -568,7 +617,7 @@ export function match_views_json(bytes, views_json) {
 
 /**
  * Run the one-shot security audit, structured IR/Markdown extraction, and CDR pipeline.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string | null} [options_json]
  * @returns {string}
  */
@@ -576,11 +625,18 @@ export function process_document_json(bytes, options_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        var ptr1 = isLikeNone(options_json) ? 0 : passStringToWasm0(options_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        var len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(options_json) ? 0 : passStringToWasm0(options_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.process_document_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -590,7 +646,7 @@ export function process_document_json(bytes, options_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -603,7 +659,7 @@ export function process_document_json(bytes, options_json) {
 
 /**
  * Detect and redact or pseudonymize PII in an XML document.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string | null} [mode]
  * @returns {string}
  */
@@ -611,11 +667,18 @@ export function redact_document_json(bytes, mode) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        var ptr1 = isLikeNone(mode) ? 0 : passStringToWasm0(mode, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        var len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(mode) ? 0 : passStringToWasm0(mode, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.redact_document_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -625,7 +688,7 @@ export function redact_document_json(bytes, mode) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -638,14 +701,14 @@ export function redact_document_json(bytes, mode) {
 
 /**
  * Transform and sanitize a document ZIP package and return a JSON summary object.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function render_package_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.render_package_json(retptr, ptr0, len0);
@@ -657,7 +720,7 @@ export function render_package_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -670,7 +733,7 @@ export function render_package_json(bytes) {
 
 /**
  * Transform and sanitize a document ZIP package using custom JSON view definitions.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -678,11 +741,18 @@ export function render_package_with_views_json(bytes, views_json) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.render_package_with_views_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -692,7 +762,7 @@ export function render_package_with_views_json(bytes, views_json) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -705,19 +775,26 @@ export function render_package_with_views_json(bytes, views_json) {
 
 /**
  * Transform a single XML document using an explicit XSL stylesheet and return a JSON summary.
- * @param {Uint8Array} xml_bytes
- * @param {Uint8Array} xsl_bytes
+ * @param {Uint8Array | number[]} xml_bytes
+ * @param {Uint8Array | number[]} xsl_bytes
  * @returns {string}
  */
 export function render_xml_with_xsl_json(xml_bytes, xsl_bytes) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(xml_bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray8ToWasm0(xsl_bytes, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(xml_bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(xsl_bytes, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.render_xml_with_xsl_json(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -727,7 +804,7 @@ export function render_xml_with_xsl_json(xml_bytes, xsl_bytes) {
         var len3 = r1;
         if (r3) {
             ptr3 = 0; len3 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred4_0 = ptr3;
         deferred4_1 = len3;
@@ -740,8 +817,8 @@ export function render_xml_with_xsl_json(xml_bytes, xsl_bytes) {
 
 /**
  * Transform a single XML document using an explicit XSL stylesheet and custom JSON views.
- * @param {Uint8Array} xml_bytes
- * @param {Uint8Array} xsl_bytes
+ * @param {Uint8Array | number[]} xml_bytes
+ * @param {Uint8Array | number[]} xsl_bytes
  * @param {string} views_json
  * @returns {string}
  */
@@ -749,13 +826,21 @@ export function render_xml_with_xsl_with_views_json(xml_bytes, xsl_bytes, views_
     let deferred5_0;
     let deferred5_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArray8ToWasm0(xml_bytes, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray8ToWasm0(xsl_bytes, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
-        const len2 = WASM_VECTOR_LEN;
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArray8ToWasm0(xml_bytes, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(xsl_bytes, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_export2(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_export2(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export2(ptr0, len0 * 1, 1); }
+            throw e;
+        }
         wasm.render_xml_with_xsl_with_views_json(retptr, ptr0, len0, ptr1, len1, ptr2, len2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -765,7 +850,7 @@ export function render_xml_with_xsl_with_views_json(xml_bytes, xsl_bytes, views_
         var len4 = r1;
         if (r3) {
             ptr4 = 0; len4 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred5_0 = ptr4;
         deferred5_1 = len4;
@@ -785,8 +870,8 @@ export function validate_view_json(views_json) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export3);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const ptr0 = passStringToWasm0(views_json, wasm.__wbindgen_export, wasm.__wbindgen_export4);
         const len0 = WASM_VECTOR_LEN;
         wasm.validate_view_json(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -797,7 +882,7 @@ export function validate_view_json(views_json) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -810,14 +895,14 @@ export function validate_view_json(views_json) {
 
 /**
  * Verify the XMLDSig signature values and same-document reference digests.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {string}
  */
 export function verify_xml_signatures_json(bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.verify_xml_signatures_json(retptr, ptr0, len0);
@@ -829,7 +914,7 @@ export function verify_xml_signatures_json(bytes) {
         var len2 = r1;
         if (r3) {
             ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            throw takeFromExternrefTable0(r2);
         }
         deferred3_0 = ptr2;
         deferred3_1 = len2;
@@ -842,7 +927,7 @@ export function verify_xml_signatures_json(bytes) {
 
 /**
  * Verify XMLDSig integrity and certificate paths using offline DER inputs.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {Array<any>} trust_anchors
  * @param {Array<any>} intermediates
  * @param {Array<any>} crls
@@ -852,90 +937,82 @@ export function verify_xml_signatures_json(bytes) {
  * @returns {string}
  */
 export function verify_xml_signatures_with_trust_json(bytes, trust_anchors, intermediates, crls, ocsp_responses, verification_time_unix_seconds, require_revocation) {
-    let deferred3_0;
-    let deferred3_1;
+    let deferred5_0;
+    let deferred5_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const val2 = BigInt.asIntN(64, verification_time_unix_seconds);
+        const val3 = +require_revocation;
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
-        wasm.verify_xml_signatures_with_trust_json(retptr, ptr0, len0, addHeapObject(trust_anchors), addHeapObject(intermediates), addHeapObject(crls), addHeapObject(ocsp_responses), verification_time_unix_seconds, require_revocation);
+        wasm.verify_xml_signatures_with_trust_json(retptr, ptr0, len0, trust_anchors, intermediates, crls, ocsp_responses, val2, val3);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
         var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-        var ptr2 = r0;
-        var len2 = r1;
+        var ptr4 = r0;
+        var len4 = r1;
         if (r3) {
-            ptr2 = 0; len2 = 0;
-            throw takeObject(r2);
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(r2);
         }
-        deferred3_0 = ptr2;
-        deferred3_1 = len2;
-        return getStringFromWasm0(ptr2, len2);
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_export2(deferred5_0, deferred5_1, 1);
     }
 }
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg___wbindgen_throw_5d9e815e6fdf150f: function(arg0, arg1) {
+        __wbg___wbindgen_throw_a69a1cfc42edeaa0: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
-        __wbg_get_unchecked_363572bdd397d473: function(arg0, arg1) {
-            const ret = getObject(arg0)[arg1 >>> 0];
-            return addHeapObject(ret);
+        __wbg_get_unchecked_d336d9096ad9175f: function(arg0, arg1) {
+            const ret = arg0[arg1 >>> 0];
+            return ret;
         },
-        __wbg_instanceof_Uint8Array_598adc0fef426aa8: function(arg0) {
+        __wbg_instanceof_Uint8Array_0ac50cdf1cf32205: function(arg0) {
             let result;
             try {
-                result = getObject(arg0) instanceof Uint8Array;
+                result = arg0 instanceof Uint8Array;
             } catch (_) {
                 result = false;
             }
             const ret = result;
             return ret;
         },
-        __wbg_length_31bdaf014f5fbde2: function(arg0) {
-            const ret = getObject(arg0).length;
+        __wbg_length_b759258cbcb7eee4: function(arg0) {
+            const ret = arg0.length;
             return ret;
         },
-        __wbg_length_4e1adc0d42e23620: function(arg0) {
-            const ret = getObject(arg0).length;
+        __wbg_length_f910e4387e9c59ad: function(arg0) {
+            const ret = arg0.length;
             return ret;
         },
-        __wbg_prototypesetcall_ae9f5e7459250748: function(arg0, arg1, arg2) {
-            Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), getObject(arg2));
+        __wbg_prototypesetcall_bbd428f999d16198: function(arg0, arg1, arg2) {
+            Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbindgen_object_drop_ref: function(arg0) {
-            takeObject(arg0);
+        __wbindgen_init_externref_table: function() {
+            const table = wasm.__wbindgen_externrefs;
+            table.set(0, undefined);
+            table.set(1024, undefined);
+            table.set(1025, null);
+            table.set(1026, true);
+            table.set(1027, false);
         },
     };
     return {
         __proto__: null,
         "./sorane_xml_bg.js": import0,
     };
-}
-
-function addHeapObject(obj) {
-    if (heap_next === heap.length) heap.push(heap.length + 1);
-    const idx = heap_next;
-    heap_next = heap[idx];
-
-    heap[idx] = obj;
-    return idx;
-}
-
-function dropObject(idx) {
-    if (idx < 1028) return;
-    heap[idx] = heap_next;
-    heap_next = idx;
 }
 
 function getArrayU8FromWasm0(ptr, len) {
@@ -952,7 +1029,24 @@ function getDataViewMemory0() {
 }
 
 function getStringFromWasm0(ptr, len) {
-    return decodeText(ptr >>> 0, len);
+    ptr = ptr >>> 0;
+    if (len <= 12) {
+        const mem = getUint8ArrayMemory0();
+        const end = ptr + len;
+        let str = '';
+        let i = ptr;
+        for (; i + 4 <= end; i += 4) {
+            const a = mem[i], b = mem[i + 1], c = mem[i + 2], d = mem[i + 3];
+            if ((a | b | c | d) > 0x7F) break;
+            str += String.fromCharCode(a, b, c, d);
+        }
+        for (; i < end; i++) {
+            if (mem[i] > 0x7F) break;
+            str += String.fromCharCode(mem[i]);
+        }
+        if (i === end) return str;
+    }
+    return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
 
 let cachedUint8ArrayMemory0 = null;
@@ -962,13 +1056,6 @@ function getUint8ArrayMemory0() {
     }
     return cachedUint8ArrayMemory0;
 }
-
-function getObject(idx) { return heap[idx]; }
-
-let heap = new Array(1024).fill(undefined);
-heap.push(undefined, null, true, false);
-
-let heap_next = heap.length;
 
 function isLikeNone(x) {
     return x === undefined || x === null;
@@ -1018,24 +1105,24 @@ function passStringToWasm0(arg, malloc, realloc) {
     return ptr;
 }
 
-function takeObject(idx) {
-    const ret = getObject(idx);
-    dropObject(idx);
-    return ret;
+function takeFromExternrefTable0(idx) {
+    const value = wasm.__wbindgen_externrefs.get(idx);
+    wasm.__wbindgen_export3(idx);
+    return value;
 }
 
-let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 cachedTextDecoder.decode();
 const MAX_SAFARI_DECODE_BYTES = 2146435072;
 let numBytesDecoded = 0;
-function decodeText(ptr, len) {
-    numBytesDecoded += len;
+function decodeText(bytes) {
+    numBytesDecoded += bytes.length;
     if (numBytesDecoded >= MAX_SAFARI_DECODE_BYTES) {
-        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
         cachedTextDecoder.decode();
-        numBytesDecoded = len;
+        numBytesDecoded = bytes.length;
     }
-    return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+    return cachedTextDecoder.decode(bytes);
 }
 
 const cachedTextEncoder = new TextEncoder();
@@ -1060,6 +1147,7 @@ function __wbg_finalize_init(instance, module) {
     wasmModule = module;
     cachedDataViewMemory0 = null;
     cachedUint8ArrayMemory0 = null;
+    wasm.__wbindgen_start();
     return wasm;
 }
 
@@ -1122,9 +1210,17 @@ function initSync(module) {
     return __wbg_finalize_init(instance, module);
 }
 
+let __wbg_init_promise;
 async function __wbg_init(module_or_path) {
     if (wasm !== undefined) return wasm;
+    if (__wbg_init_promise === undefined) {
+        __wbg_init_promise = __wbg_init_once(module_or_path);
+        __wbg_init_promise.catch(() => { __wbg_init_promise = undefined; });
+    }
+    return __wbg_init_promise;
+}
 
+async function __wbg_init_once(module_or_path) {
 
     if (module_or_path !== undefined) {
         if (Object.getPrototypeOf(module_or_path) === Object.prototype) {

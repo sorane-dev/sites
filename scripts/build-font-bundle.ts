@@ -7,12 +7,15 @@
 // Modes:
 //   1. Manifest from existing WOFF2 directory:
 //      node scripts/build-font-bundle.ts <dir> [--base-url /fonts/bunsen] [--out bunsen-manifest.json]
-//   2. Split a TTF/OTF/OTC font (e.g. Bunsen Mincho) into base-grouped WOFF2 chunks + manifest:
-//      node scripts/build-font-bundle.ts --from-font BunsenMincho.ttf --out-dir fonts/bunsen \
-//        [--base-url /fonts/bunsen] [--family "Bunsen Mincho"] [--version 0.14.0] [--chunk-size 256]
+//   2. Split a TTF/OTF/OTC font (e.g. Bunsen Mincho) into tiered WOFF2 chunks + manifest:
+//      node scripts/build-font-bundle.ts --from-font BunsenMincho-VF.otc --out-dir fonts/bunsen \
+//        [--base-url /fonts/bunsen] [--family "Bunsen Mincho"] [--version 0.14.0] \
+//        [--strategy jis-tiered|sequential] [--chunk-size 512] [--subsetter wasm|hb-subset|pyftsubset]
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { subsetWoff2 } from "../packages/font/src/wasm-subsetter.ts";
@@ -246,13 +249,61 @@ function isBaseBucketCodepoint(cp: number): boolean {
   );
 }
 
+export type FontChunkStrategy = "jis-tiered" | "sequential";
+export type FontSubsetterBackend = "wasm" | "hb-subset" | "pyftsubset";
+
+let cachedJisKanjiSets: { readonly level1: ReadonlySet<number>; readonly level2: ReadonlySet<number> } | null = null;
+
+/**
+ * Derive exact JIS X 0208 Level 1 (2,965 kanji, ku 16–47) and Level 2 (3,390 kanji, ku 48–84)
+ * Unicode codepoint sets using Node's built-in WHATWG `euc-jp` decoder (zero external deps).
+ */
+export function getJisX0208KanjiSets(): { readonly level1: ReadonlySet<number>; readonly level2: ReadonlySet<number> } {
+  if (cachedJisKanjiSets) return cachedJisKanjiSets;
+  const decoder = new TextDecoder("euc-jp", { fatal: true });
+  const decodeRange = (kuStart: number, kuEnd: number): Set<number> => {
+    const out = new Set<number>();
+    for (let ku = kuStart; ku <= kuEnd; ku++) {
+      for (let ten = 1; ten <= 94; ten++) {
+        try {
+          const decoded = decoder.decode(Uint8Array.of(ku + 0xa0, ten + 0xa0));
+          const chars = Array.from(decoded);
+          if (chars.length === 1) {
+            const cp = chars[0]!.codePointAt(0);
+            if (cp !== undefined) out.add(cp);
+          }
+        } catch {
+          // Unassigned JIS X 0208 cell.
+        }
+      }
+    }
+    return out;
+  };
+  cachedJisKanjiSets = {
+    level1: decodeRange(16, 47),
+    level2: decodeRange(48, 84),
+  };
+  return cachedJisKanjiSets;
+}
+
 /**
  * Plan deterministic base-grouped chunks from a parsed OpenType cmap, co-locating
  * all IVS/SVS sequences with their base codepoint in the exact same chunk.
+ *
+ * - `"jis-tiered"` (default): groups ASCII/Kana/Symbols (`kana-ascii`), JIS X 0208 Level 1
+ *   kanji (`jis1`, 2,965 kanji covering ~98–99.5% of Japanese official documents in a single
+ *   cacheable chunk), JIS X 0208 Level 2 (`jis2-*`), and remaining rare/Ext CJK (`ext-*`).
+ *   On real BunsenMincho-VF.otc (64,992 codepoints), this reduces typical per-document fetches
+ *   from 30–50 chunks (~2.4–3.5 MB) to 2–3 chunks (~850–920 KB).
+ * - `"sequential"`: slices all non-base codepoints sequentially by Unicode codepoint order.
  */
 export function planFontChunks(
   cmap: ParsedOpenTypeCmap,
-  { chunkSize = 256, prefix = "bunsen" }: { readonly chunkSize?: number; readonly prefix?: string } = {},
+  {
+    chunkSize = 512,
+    prefix = "bunsen",
+    strategy = "jis-tiered",
+  }: { readonly chunkSize?: number; readonly prefix?: string; readonly strategy?: FontChunkStrategy } = {},
 ): readonly PlannedFontChunk[] {
   const safeChunkSize = Math.max(16, Math.min(4096, Math.floor(chunkSize)));
   const printable = cmap.codepoints.filter((cp) => cp >= 0x20 && !(cp >= 0x7f && cp <= 0x9f));
@@ -290,6 +341,37 @@ export function planFontChunks(
   if (baseBucket.length > 0) {
     chunks.push(buildPlanned("kana-ascii", `${prefix}-00.woff2`, baseBucket));
   }
+
+  if (strategy === "jis-tiered") {
+    const { level1, level2 } = getJisX0208KanjiSets();
+    const jis1Cps: number[] = [];
+    const jis2Cps: number[] = [];
+    const extCps: number[] = [];
+    for (const cp of kanjiBucket) {
+      if (level1.has(cp)) jis1Cps.push(cp);
+      else if (level2.has(cp)) jis2Cps.push(cp);
+      else extCps.push(cp);
+    }
+    if (jis1Cps.length > 0) {
+      chunks.push(buildPlanned("jis1", `${prefix}-jis1.woff2`, jis1Cps));
+    }
+    const pushTier = (tierName: string, cps: number[]) => {
+      if (cps.length === 0) return;
+      const total = Math.ceil(cps.length / safeChunkSize);
+      const width = Math.max(2, String(total).length);
+      for (let i = 0; i < cps.length; i += safeChunkSize) {
+        const idx = Math.floor(i / safeChunkSize) + 1;
+        const suffix = String(idx).padStart(width, "0");
+        chunks.push(
+          buildPlanned(`${tierName}-${suffix}`, `${prefix}-${tierName}-${suffix}.woff2`, cps.slice(i, i + safeChunkSize)),
+        );
+      }
+    };
+    pushTier("jis2", jis2Cps);
+    pushTier("ext", extCps);
+    return chunks;
+  }
+
   const padWidth = Math.max(2, String(Math.ceil(kanjiBucket.length / safeChunkSize) + 1).length);
   for (let i = 0; i < kanjiBucket.length; i += safeChunkSize) {
     const idx = Math.floor(i / safeChunkSize) + 1;
@@ -299,9 +381,69 @@ export function planFontChunks(
   return chunks;
 }
 
+function formatUnicodesArg(plan: PlannedFontChunk, ivsByBase: ReadonlyMap<number, readonly number[]>): string {
+  const tokens: string[] = [];
+  const selectors = new Set<number>();
+  for (const cp of plan.codepoints) {
+    tokens.push(`U+${cp.toString(16).toUpperCase().padStart(4, "0")}`);
+    const sels = ivsByBase.get(cp);
+    if (sels) {
+      for (const s of sels) selectors.add(s);
+    }
+  }
+  for (const sel of Array.from(selectors).sort((a, b) => a - b)) {
+    tokens.push(`U+${sel.toString(16).toUpperCase().padStart(4, "0")}`);
+  }
+  return tokens.join(",");
+}
+
+function runExternalSubsetter(
+  backend: "hb-subset" | "pyftsubset",
+  fontPath: string,
+  plan: PlannedFontChunk,
+  cmap: ParsedOpenTypeCmap,
+  faceIndex: number,
+): Uint8Array {
+  const work = mkdtempSync(join(tmpdir(), "sorane-font-subset-"));
+  try {
+    const outFile = join(work, "chunk.woff2");
+    const unicodes = formatUnicodesArg(plan, cmap.ivsByBase);
+    if (backend === "hb-subset") {
+      execFileSync(
+        "hb-subset",
+        [
+          fontPath,
+          `--face-index=${faceIndex}`,
+          `--unicodes=${unicodes}`,
+          `--output-file=${outFile}`,
+          "--layout-features=*",
+        ],
+        { stdio: ["ignore", "ignore", "pipe"] },
+      );
+    } else {
+      execFileSync(
+        "pyftsubset",
+        [
+          fontPath,
+          `--font-number=${faceIndex}`,
+          `--unicodes=${unicodes}`,
+          `--output-file=${outFile}`,
+          "--flavor=woff2",
+          "--layout-features=*",
+          "--no-ignore-missing-unicodes",
+        ],
+        { stdio: ["ignore", "ignore", "pipe"] },
+      );
+    }
+    return new Uint8Array(readFileSync(outFile));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 /**
  * Split a single TTF/OTF/OTC font into base-grouped WOFF2 chunks with co-located IVS
- * sequences and emit a SHA-384 verified `bunsen-manifest.json`.
+ * metadata and emit a SHA-384 verified `bunsen-manifest.json`.
  */
 export async function splitFontToBundle(opts: {
   readonly fontPath: string;
@@ -310,24 +452,42 @@ export async function splitFontToBundle(opts: {
   readonly family?: string;
   readonly version?: string;
   readonly chunkSize?: number;
+  readonly strategy?: FontChunkStrategy;
   readonly prefix?: string;
   readonly faceIndex?: number;
+  readonly subsetterBackend?: FontSubsetterBackend;
   readonly subsetter?: (fontBytes: Uint8Array, text: string) => Promise<Uint8Array>;
+  readonly onWarning?: (message: string) => void;
 }): Promise<FontBundleManifestSpec> {
-  const fontBytes = new Uint8Array(readFileSync(resolve(opts.fontPath)));
-  const cmap = parseOpenTypeCmap(fontBytes, opts.faceIndex ?? 0);
+  const absFont = resolve(opts.fontPath);
+  const fontBytes = new Uint8Array(readFileSync(absFont));
+  const faceIndex = opts.faceIndex ?? 0;
+  const cmap = parseOpenTypeCmap(fontBytes, faceIndex);
   const planned = planFontChunks(cmap, {
-    chunkSize: opts.chunkSize ?? 256,
+    chunkSize: opts.chunkSize ?? 512,
     prefix: opts.prefix ?? "bunsen",
+    strategy: opts.strategy ?? "jis-tiered",
   });
   const absOut = resolve(opts.outDir);
   mkdirSync(absOut, { recursive: true });
   const normalizedBase = (opts.baseUrl ?? "/fonts/bunsen").replace(/\/+$/, "");
-  const runSubset = opts.subsetter ?? subsetWoff2;
+  const backend = opts.subsetterBackend ?? "wasm";
+
+  if (!opts.subsetter && backend === "wasm" && cmap.ivsByBase.size > 0) {
+    opts.onWarning?.(
+      `Source font contains ${cmap.ivsByBase.size} IVS base characters (cmap format 14). ` +
+        `The bundled @sorane/font Wasm subsetter currently emits cmap format 12 only; ` +
+        `pass --subsetter hb-subset or --subsetter pyftsubset to preserve cmap format 14 IVS glyphs.`,
+    );
+  }
 
   const chunks: FontBundleChunkSpec[] = [];
   for (const plan of planned) {
-    const woff2 = await runSubset(fontBytes, plan.subsetText);
+    const woff2 = opts.subsetter
+      ? await opts.subsetter(fontBytes, plan.subsetText)
+      : backend === "wasm"
+        ? await subsetWoff2(fontBytes, plan.subsetText)
+        : runExternalSubsetter(backend, absFont, plan, cmap, faceIndex);
     writeFileSync(join(absOut, plan.filename), woff2);
     chunks.push({
       id: plan.id,
@@ -426,7 +586,9 @@ async function main() {
   let baseUrl = "/fonts/bunsen";
   let family = "";
   let version = "";
-  let chunkSize = 256;
+  let chunkSize = 512;
+  let strategy: FontChunkStrategy = "jis-tiered";
+  let subsetterBackend: FontSubsetterBackend = "wasm";
   let faceIndex = 0;
   let outPath = "";
   for (let i = 0; i < argv.length; i++) {
@@ -436,14 +598,26 @@ async function main() {
     else if (arg === "--base-url") baseUrl = argv[++i] ?? baseUrl;
     else if (arg === "--family") family = argv[++i] ?? "";
     else if (arg === "--version") version = argv[++i] ?? "";
-    else if (arg === "--chunk-size") chunkSize = Number.parseInt(argv[++i] ?? "256", 10);
-    else if (arg === "--face") faceIndex = Number.parseInt(argv[++i] ?? "0", 10);
+    else if (arg === "--chunk-size") chunkSize = Number.parseInt(argv[++i] ?? "512", 10);
+    else if (arg === "--strategy") {
+      const val = argv[++i] ?? "";
+      if (val !== "jis-tiered" && val !== "sequential") {
+        throw new Error(`Invalid --strategy: ${val} (expected jis-tiered or sequential)`);
+      }
+      strategy = val;
+    } else if (arg === "--subsetter") {
+      const val = argv[++i] ?? "";
+      if (val !== "wasm" && val !== "hb-subset" && val !== "pyftsubset") {
+        throw new Error(`Invalid --subsetter: ${val} (expected wasm, hb-subset, or pyftsubset)`);
+      }
+      subsetterBackend = val;
+    } else if (arg === "--face") faceIndex = Number.parseInt(argv[++i] ?? "0", 10);
     else if (arg === "--out") outPath = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") {
       console.log(
         "Usage:\n" +
           "  node scripts/build-font-bundle.ts <woff2-dir> [--base-url /fonts/bunsen] [--out bunsen-manifest.json]\n" +
-          "  node scripts/build-font-bundle.ts --from-font <font.ttf|otf|otc> --out-dir <dir> [--base-url /fonts/bunsen] [--chunk-size 256] [--family 'Bunsen Mincho']",
+          "  node scripts/build-font-bundle.ts --from-font <font.ttf|otf|otc> --out-dir <dir> [--base-url /fonts/bunsen] [--strategy jis-tiered|sequential] [--chunk-size 512] [--subsetter wasm|hb-subset|pyftsubset] [--family 'Bunsen Mincho']",
       );
       return;
     } else if (!dir) {
@@ -462,7 +636,10 @@ async function main() {
       outDir,
       baseUrl,
       chunkSize,
+      strategy,
       faceIndex,
+      subsetterBackend,
+      onWarning: (msg) => process.stderr.write(`[build-font-bundle] ${msg}\n`),
       ...(family ? { family } : {}),
       ...(version ? { version } : {}),
     });

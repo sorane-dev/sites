@@ -42,7 +42,7 @@ function createMockStrictViewerDir(dir: string) {
   writeFileSync(join(dir, "public-trust.json"), "{}\n", "utf8");
 }
 
-test("GOV_XML_FENCE_LANGUAGES includes all 93 sorane-xml v0.15.1 fence languages", () => {
+test("GOV_XML_FENCE_LANGUAGES includes all 93 sorane-xml v0.16.0 fence languages", () => {
   assert.equal(GOV_XML_FENCE_LANGUAGES.length, 93);
   for (const lang of [
     "crs-xml",
@@ -398,11 +398,29 @@ test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-loca
     assert.deepEqual(parsed.ivsByBase.get(0x8fba), [0xe0101]);
     assert.deepEqual(parsed.ivsByBase.get(0x9ad9), [0xe0100]);
 
-    const plans = planFontChunks(parsed, { chunkSize: 16 });
-    assert.equal(plans.length, 1);
-    assert.deepEqual(plans[0]?.ivsBases, ["8FBA", "9AD9"]);
-    assert.ok(plans[0]?.subsetText.includes(String.fromCodePoint(0x8fba, 0xe0101)));
-    assert.ok(plans[0]?.subsetText.includes(String.fromCodePoint(0x9ad9, 0xe0100)));
+    const { getJisX0208KanjiSets } = await import("../scripts/build-font-bundle.ts");
+    const jis = getJisX0208KanjiSets();
+    assert.equal(jis.level1.size, 2965);
+    assert.equal(jis.level2.size, 3390);
+    assert.ok(jis.level1.has(0x8fba), "辺 (U+8FBA) must be in JIS X 0208 Level 1");
+    assert.ok(!jis.level1.has(0x9ad9) && !jis.level2.has(0x9ad9), "髙 (U+9AD9) must fall into ext tier");
+
+    // Default jis-tiered strategy separates JIS Level 1 (辺) from ext (髙) while keeping IVS co-located
+    const tieredPlans = planFontChunks(parsed, { chunkSize: 16 });
+    assert.equal(tieredPlans.length, 2);
+    assert.equal(tieredPlans[0]?.id, "jis1");
+    assert.deepEqual(tieredPlans[0]?.ivsBases, ["8FBA"]);
+    assert.ok(tieredPlans[0]?.subsetText.includes(String.fromCodePoint(0x8fba, 0xe0101)));
+    assert.equal(tieredPlans[1]?.id, "ext-01");
+    assert.deepEqual(tieredPlans[1]?.ivsBases, ["9AD9"]);
+    assert.ok(tieredPlans[1]?.subsetText.includes(String.fromCodePoint(0x9ad9, 0xe0100)));
+
+    // Sequential strategy keeps both in a single slice
+    const seqPlans = planFontChunks(parsed, { chunkSize: 16, strategy: "sequential" });
+    assert.equal(seqPlans.length, 1);
+    assert.deepEqual(seqPlans[0]?.ivsBases, ["8FBA", "9AD9"]);
+    assert.ok(seqPlans[0]?.subsetText.includes(String.fromCodePoint(0x8fba, 0xe0101)));
+    assert.ok(seqPlans[0]?.subsetText.includes(String.fromCodePoint(0x9ad9, 0xe0100)));
 
     // 3. Reference examples/xml-catalog emits valid SHA-384 SRI manifest
     const catOut = join(work, "catalog-dist");
@@ -416,3 +434,70 @@ test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-loca
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test("embed_mode: strict-embed embeds strict_viewer via same-origin iframe and emits frame-ancestors 'self'", async () => {
+  const work = mkdtempSync(join(tmpdir(), "sorane-strict-embed-"));
+  try {
+    mkdirSync(join(work, "content"), { recursive: true });
+    createMockStrictViewerDir(join(work, "vendor/viewer-strict"));
+    const config = mergeConfig({
+      site: { ...DEFAULT_CONFIG.site, title: "Strict Embed Test", description: "Test", base_url: "https://strict-embed.example", lang: "ja" },
+      build: {
+        ...DEFAULT_CONFIG.build,
+        content_dir: "content",
+        out_dir: "dist",
+        permalink: "{{slug}}.html",
+        security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            strict_viewer: {
+              source_dir: "vendor/viewer-strict",
+              mount_path: "viewer-strict",
+            },
+          },
+        },
+      },
+    });
+    writeFileSync(
+      join(work, "content/index.md"),
+      `---
+type: article
+title: Home
+description: Home
+---
+
+# Home
+`,
+      "utf8",
+    );
+    writeFileSync(
+      join(work, "content/xml-strict.md"),
+      `---
+type: article
+title: 公文書ビューア (Strict-CSP)
+description: Strict-CSP embedded viewer
+view: gov-xml-viewer
+embed_mode: strict-embed
+---
+
+# Strict-CSP 埋め込み
+`,
+      "utf8",
+    );
+
+    await runBuild({ cwd: work, config });
+    const pageHtml = readFileSync(join(work, "dist/xml-strict.html"), "utf8");
+    assert.ok(pageHtml.includes('data-sorane-strict-embed="true"'));
+    assert.ok(pageHtml.includes('src="./viewer-strict/index.html"'));
+    assert.ok(!pageHtml.includes('data-sorane-gov-xml-viewer="true"'));
+
+    const headers = readFileSync(join(work, "dist/_headers"), "utf8");
+    assert.ok(headers.includes("/viewer-strict/index.html\n"));
+    assert.ok(headers.includes("frame-ancestors 'self'"));
+    assert.ok(headers.includes("  X-Frame-Options: SAMEORIGIN"));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+

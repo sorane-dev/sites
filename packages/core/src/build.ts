@@ -218,8 +218,10 @@ import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml
 import {
   buildGovXmlViewerHead,
   buildGovXmlViewerMount,
+  buildStrictEmbedViewerMount,
   emitGovXmlViewerAssets,
   isGovXmlViewerView,
+  isStrictEmbedViewerMode,
   resolveGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
 import {
@@ -746,6 +748,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     emitSendReceiptVerifierAssets(outDir);
   }
   const viewerPagePaths: string[] = [];
+  let hasSameOriginStrictEmbed = false;
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
   const glossary = collectGlossaryReferences(contentPages.map((source) => ({
     source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
@@ -1225,12 +1228,21 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           // Optional standalone viewer detection is non-fatal.
         }
       }
-      const mountHtml = buildGovXmlViewerMount(rootPrefix, {
-        lang: pageLang,
-        hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
-        docsUrl: pageDocsUrl,
-        ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
-      });
+      const useStrictEmbed = isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
+      if (useStrictEmbed) {
+        hasSameOriginStrictEmbed = true;
+      }
+      const mountHtml = useStrictEmbed && emittedStrictViewer
+        ? buildStrictEmbedViewerMount(rootPrefix, {
+            strictViewerMountPath: emittedStrictViewer.mountPath,
+            lang: pageLang,
+          })
+        : buildGovXmlViewerMount(rootPrefix, {
+            lang: pageLang,
+            hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
+            docsUrl: pageDocsUrl,
+            ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
+          });
       bodyHtml =
         `<article class="article">` +
         `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
@@ -2910,7 +2922,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           strictSeen.add(webPath);
           const embedParentOrigin =
             emittedStrictViewer?.indexWebPath === webPath
-              ? emittedStrictViewer.embedParentOrigin ?? extractStrictViewerEmbedOrigin(head)
+              ? emittedStrictViewer.embedParentOrigin ??
+                extractStrictViewerEmbedOrigin(head) ??
+                (hasSameOriginStrictEmbed ? "'self'" : undefined)
               : extractStrictViewerEmbedOrigin(head);
           strictViewerPaths.push({
             path: webPath,
