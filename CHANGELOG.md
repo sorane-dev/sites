@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-27
+
+### Added
+
+- **`sorane-dev/xml` v0.14.0 の新規公文書・統計 XML フェンス 12 言語を追加（計 73 言語）** — [compile-gov-xml.ts](packages/core/src/diagrams/compile-gov-xml.ts) の組み込み XML フェンス言語を 61 から 73 へ拡張（`tax-cert`, `etax-poa`, `jp-clins`, `seijishikin`, `political-funds`, `shakensho-xml`, `oss-xml`, `sdmx-xml`, `estat-xml`, `nenkin-xml`, `hellowork-xml`, `shaho-xml`）。
+
+### Changed
+
+- **`sorane-dev/xml` v0.14.0 追随および同梱 Wasm・単体オフライン `viewer.html` 更新** — `.github/workflows/soranemark.yml` の `sorane-dev/xml` 固定コミットを `a4f477e42a5127c40bf5d2d8d17f8d3e9d182ab1`（`v0.14.0`）へ更新し、同梱 `@sorane/xml` Wasm（`extractFontCoverageXmlJson` / `extractFontCoverageHtmlJson` / `redactDocumentJson` / `diffXmlJson` / `buildLtvUpgradeRequestJson` 追加）および単体オフライン `viewer.html`（`SHA256SUMS.txt` 照合済み。新規 6 行政・統計フォーマット、文書全体の文泉明朝フォント統合・IVS カバレッジ、2 文書意味差分 UI、PII 仮名化エクスポート UI、オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト、WebMCP 9 ツール対応）へ差し替え。
+- **単体オフライン `viewer.html` 用 CSP に `font-src data:` を追加** — [security-headers.ts](packages/core/src/security-headers.ts) の `buildStandaloneOfflineViewerContentSecurityPolicy()` を `viewer.html` v0.14.0 のメタ CSP と整合させ、データ URI 埋め込み／ローカル選択の文泉明朝フォント読み込みを許可（`default-src 'none'; connect-src 'none'` は維持）。
+
 ## [0.14.0] - 2026-12-26
 
 ### Changed

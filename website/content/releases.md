@@ -5,18 +5,23 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.14.0
+## 公開済み v0.15.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.14.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.15.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.15.0 の主な変更
+
+- **`sorane-dev/xml` v0.14.0 追随・組み込み XML フェンス 73 言語対応** — 固定先を `v0.14.0`（`a4f477e`）へ更新し、納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat / SDMX・年金／ハローワーク社会保険通知・厚労省 JP-CLINS の 12 フェンス言語を追加（計 73 言語）。
+- **公文書ビューア v0.14.0 更新・`font-src data:` CSP 整合** — 同梱 `@sorane/xml` Wasm および単体オフライン [`viewer.html`](static/viewer.html) を公式 `v0.14.0` ビルド（文書全体の文泉明朝フォント統合＆IVS カバレッジ、2 文書意味差分 UI、PII 検出・仮名化エクスポート UI、オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト、WebMCP 9 ツール対応）へ更新し、単体ビューア用 `_headers` CSP に `font-src data:` を追加。
 
 ### v0.14.0 の主な変更
 

@@ -193,8 +193,20 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
 }
 
 test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 61);
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 73);
   for (const lang of [
+    "tax-cert",
+    "etax-poa",
+    "jp-clins",
+    "seijishikin",
+    "political-funds",
+    "shakensho-xml",
+    "oss-xml",
+    "sdmx-xml",
+    "estat-xml",
+    "nenkin-xml",
+    "hellowork-xml",
+    "shaho-xml",
     "moj-map",
     "chizu-xml",
     "edinet-xbrl",

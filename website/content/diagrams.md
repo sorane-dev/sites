@@ -71,7 +71,7 @@ build:
 
 ## 公文書・構造化 XML フェンス（`sorane-xml`）
 
-`build.diagrams.gov_xml` を有効にすると、`sorane-xml` v0.13.0+（`SORANE_XML_BIN`、旧 `SORANE_GOV_XML_BIN` 互換）を使って 61 の組み込み XML 言語フェンス（`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `plateau-gml`, `gsi-gml`, `landxml`, `boring-xml`, `cyclonedx-xml`, `spdx-xml`, `jats-xml`, `dcat-xml`, `saml-xml` 等）および `views_dir` で定義した独自 `xml_view` 言語をビルド時に静的 HTML / SVG へ描画します。
+`build.diagrams.gov_xml` を有効にすると、`sorane-xml` v0.14.0+（`SORANE_XML_BIN`、旧 `SORANE_GOV_XML_BIN` 互換）を使って 73 の組み込み XML 言語フェンス（`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-cert`, `etax-poa`, `jp-clins`, `seijishikin`, `political-funds`, `shakensho-xml`, `sdmx-xml`, `estat-xml`, `nenkin-xml`, `hellowork-xml`, `shaho-xml`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `plateau-gml`, `gsi-gml`, `landxml`, `boring-xml`, `cyclonedx-xml`, `spdx-xml`, `jats-xml`, `dcat-xml`, `saml-xml` 等）および `views_dir` で定義した独自 `xml_view` 言語をビルド時に静的 HTML / SVG へ描画します。
 
 ```yaml
 build:
