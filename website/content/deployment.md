@@ -167,3 +167,17 @@ Cloudflare には名前が似た製品が2つあります。**ゾーンの HTTP 
 2. `templates/cloudflare/logpush/setup-r2.sh` でジョブ作成
 
 詳細: [design/access-logs.md](https://github.com/sorane-dev/sites/blob/main/design/access-logs.md)
+
+## Cloudflare WAF / Bot Fight Mode 併用時のデプロイ検証設定
+
+`Deploy Sorane product site`（`.github/workflows/pages.yml`）は、Pages 公開直後に GitHub Actions ランナーから本番カスタムドメインの `/contact.html` および `/build-evidence/*` を取得してハッシュ検証します。ゾーンで Bot Fight Mode や Managed Challenge が有効な場合、ランナーからの検証リクエストが `403`（`cf-mitigated: challenge`）でブロックされることがあります。
+
+この場合、GitHub リポジトリシークレットと Cloudflare WAF Custom Rule を組み合わせることで、一般アクセスへの防御を緩めずに検証リクエストのみ許可できます。
+
+1. ランダムな 32 バイト以上のトークンを生成し、GitHub Actions Secrets に `SORANE_DEPLOY_VERIFY_TOKEN` として登録します（`deploy-pages.ts` はカスタムドメイン検証時のみ `X-Sorane-Deploy-Verify` ヘッダを付与し、`*.pages.dev` には送信しません）。
+2. Cloudflare ダッシュボードの **Security → WAF → Custom rules** で、アクション **Skip**（Super Bot Fight Mode / Managed rules 等を対象）のルールを作成します：
+
+```text
+(http.request.uri.path in {"/contact.html" "/contact"} or starts_with(http.request.uri.path, "/build-evidence/"))
+and http.request.headers["x-sorane-deploy-verify"][0] eq "<SORANE_DEPLOY_VERIFY_TOKEN>"
+```

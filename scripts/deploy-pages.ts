@@ -34,10 +34,12 @@ async function run() {
   const actor = process.env.GITHUB_RUN_ID && /^\d+$/.test(process.env.GITHUB_RUN_ID)
     ? `github-actions:${process.env.GITHUB_RUN_ID}:${process.env.GITHUB_RUN_ATTEMPT ?? "1"}` : "local-operator";
   const client = cloudflareClient(process.env.CLOUDFLARE_API_TOKEN ?? "", config.account_id, db.database_id);
+  const verifyToken = process.env.SORANE_DEPLOY_VERIFY_TOKEN?.trim() || undefined;
   const result = await publishPages({ ...client, verify: (d, policies) => verifyPublishedForm(d, policies, fetch, {
     maxAttempts: 10,
     retryDelayMs: 2000,
     onMismatch: (diag) => console.error(JSON.stringify({ verify_mismatch: diag })),
+    ...(verifyToken ? { verifyHeader: { name: "X-Sorane-Deploy-Verify", value: verifyToken } } : {}),
   }), deploy: async onCreated => {
     const directory = mkdtempSync(join(tmpdir(), "sorane-pages-release-"));
     const output = join(directory, "wrangler.ndjson");

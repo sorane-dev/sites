@@ -8,3 +8,4 @@ export {
   type FontRoles,
   type FontSourceSpec,
 } from "./processor.ts";
+export { subsetWoff2 } from "./wasm-subsetter.ts";

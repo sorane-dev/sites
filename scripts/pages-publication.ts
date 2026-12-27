@@ -299,6 +299,8 @@ export type VerifyPublishedFormOptions = {
   maxAttempts?: number;
   retryDelayMs?: number;
   onMismatch?: (diagnostic: VerifyMismatchDiagnostic) => void;
+  /** Optional header sent only to custom production origins (`policies`) to satisfy an operator WAF Skip rule. */
+  verifyHeader?: { name: string; value: string };
 };
 
 export async function verifyPublishedForm(
@@ -310,8 +312,20 @@ export async function verifyPublishedForm(
   production(d);
   const maxAttempts = Math.max(1, Math.min(20, Math.floor(options.maxAttempts ?? 6)));
   const retryDelayMs = Math.max(0, Math.min(10000, Math.floor(options.retryDelayMs ?? 2000)));
+  let extraHeader: [string, string] | undefined;
+  if (options.verifyHeader) {
+    const { name, value } = options.verifyHeader;
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(name) || !value || value.length > 256 || /[\r\n\x00-\x1f\x7f]/.test(value)) {
+      throw new Error("invalid_verify_header");
+    }
+    extraHeader = [name, value];
+  }
   for (const origin of [d.url, ...policies.map(p => p.origin)]) {
     const policy = policies.find(p => p.origin === origin) ?? policies[0];
+    const reqHeaders: Record<string, string> = { "Cache-Control": "no-cache" };
+    if (extraHeader && origin !== d.url) {
+      reqHeaders[extraHeader[0]] = extraHeader[1];
+    }
     let verified = false;
     let lastDiag: VerifyMismatchDiagnostic = {
       origin,
@@ -320,7 +334,7 @@ export async function verifyPublishedForm(
     };
     for (let attempt = 0; attempt < maxAttempts && !verified; attempt++) {
       try {
-        const response = await fetchImpl(origin + "/contact.html", { headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(15000) });
+        const response = await fetchImpl(origin + "/contact.html", { headers: reqHeaders, signal: AbortSignal.timeout(15000) });
         const raw = await response.text();
         const html = withoutPagesTransforms(raw);
         const receivedDigest = digest(html);
