@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ja" data-viewer-mode="strict-csp">
+<html lang="ja" data-viewer-mode="strict-csp" data-public-trust-integrity="sha384-XzG678OS8a3dfsBMnMLRGgNqAaK35zqJNj+PsSjrDZAlhIqwkKoFb/6OzfZ0L3ME">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0017c1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src data:; img-src data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230017c1'/%3E%3Cpath d='M8 5.5h9.5l5 5v16H8z' fill='%23fff'/%3E%3Cpath d='M17.5 5.5v5h5z' fill='%23c5d7fb'/%3E%3Crect x='10.5' y='13.5' width='9' height='2' rx='1' fill='%230017c1'/%3E%3Crect x='10.5' y='17.5' width='6.5' height='2' rx='1' fill='%230017c1'/%3E%3Ccircle cx='22.5' cy='22.5' r='6' fill='%23259d63' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M19.8 22.5l1.9 1.9 3.6-3.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>公文書ビューア</title>
-  <link rel="stylesheet" href="./viewer.css" integrity="sha384-TuNbcSx4AhK8w8+yImUTQ6vsUYov4NlGaur51LqO1/BTTh4yY3aWedKkOZxeewZC" crossorigin="anonymous">
+  <link rel="stylesheet" href="./viewer.css" integrity="sha384-TS2l9fvVHYxlR4++m8Xl5s1fwOvdM9kk9avFWvoumtrpDdtYEImTu1d1GHitLIcZ" crossorigin="anonymous">
 </head>
 <body>
   <a class="skip-link" href="#drop-zone">本文へスキップ</a>
@@ -41,7 +41,7 @@
         <select id="preview-select"></select>
       </label>
     </div>
-    <a id="pdf-open" class="button" target="_blank" rel="noopener noreferrer" hidden>PDFを別タブで開く</a>
+    <a id="pdf-open" class="button" target="_blank" rel="noopener noreferrer" title="ブラウザの設定により、別タブで表示するかダウンロードします" hidden>PDFを開く</a>
     <button id="print-document" class="button" type="button" title="表示中の文書を印刷またはPDFとして保存（元の電子署名は引き継がれません）" hidden>印刷 / PDF</button>
     <a id="save-pdf" class="button" hidden>PDFを保存</a>
     <button id="toggle-details" class="button details-toggle" type="button" aria-expanded="false" aria-controls="details-panel"><span id="toggle-details-icon" class="status-icon" aria-hidden="true" hidden></span><span id="toggle-details-label">詳細</span></button>
@@ -61,19 +61,20 @@
           </svg>
           <strong>ここに文書・フォルダをドロップ</strong>
           <span class="empty-formats">XML (+XSL複数選択) / フォルダ / GML / XTX / XBRL / ZIP / PDF</span>
-          <span class="empty-note">ファイルはブラウザ内のみで処理され、外部に送信されません</span>
+          <span class="empty-note">文書はブラウザ内で処理します。ビューアは原本をサーバーに送信しません。</span>
+          
           <div id="sample-demos" class="sample-demos" aria-label="サンプル文書で試す">
             <span class="sample-demos-label">手元にファイルがない場合はサンプルで試す（完全オフライン処理）</span>
             <div class="sample-demos-grid">
-              <button type="button" class="button sample-btn" data-sample-id="political-funds">政治資金収支報告書 XML</button>
-              <button type="button" class="button sample-btn" data-sample-id="moj-map">法務局地図 XML（筆界図）</button>
+              <button type="button" class="button sample-btn" data-sample-id="jma-disaster">気象庁 防災情報 XML（震源・震度）</button>
+              <button type="button" class="button sample-btn" data-sample-id="moj-map">法務局地図 XML（紀尾井町1番）</button>
               <button type="button" class="button sample-btn" data-sample-id="pii-ivs-notice">PII 墨塗り &amp; IVS 外字デモ</button>
-              <button type="button" class="button sample-btn" data-sample-id="law-diff">改正前後 2 文書 Diff デモ</button>
+              <button type="button" class="button sample-btn" data-sample-id="law-diff">デジタル庁設置法 改正前後 Diff</button>
             </div>
           </div>
         </div>
       </div>
-      <iframe id="preview-frame" title="文書の内容" sandbox="allow-same-origin allow-modals allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
+      <iframe id="preview-frame" title="文書の内容" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" hidden></iframe>
       <iframe id="pdf-frame" title="PDFの内容" referrerpolicy="no-referrer" hidden></iframe>
       <div id="preview-message" class="stage-message"></div>
       <div class="activity">
@@ -123,14 +124,14 @@
           <dl id="metadata" class="result-rows"></dl>
         </details>
         <details id="cdr-ai-tools" class="settings" hidden>
-          <summary>無害化（CDR）・AI連携</summary>
-          <p class="setting-note">元のXML・SVG・ZIPから危険な構文（DTD/XXE・XInclude・外部参照・スクリプト等）を除去して安全に再構築します。電子署名は再構築により無効化されるため、署名検証は元のファイルで行ってください。</p>
-          <form id="cdr-disarm-form" class="setting-actions" toolname="disarm_current_document_form" tooldescription="Disarm and reconstruct the currently loaded XML, SVG, or ZIP document using Content Disarm and Reconstruction (CDR)." toolautosubmit>
+          <summary>無害化（CDR）・エクスポート</summary>
+          <p class="setting-note">XML・SVG・ZIP から選択したプロファイルに従って不要な要素を取り除き、別ファイルを作成します。電子署名は元のファイルで検証してください。</p>
+          <form id="cdr-disarm-form" class="setting-actions">
             <label>無害化プロファイル
               <select id="disarm-profile" name="profile">
                 <option value="gov_document" selected>公文書向け（安全なローカルXSLT参照を保持）</option>
                 <option value="strict">厳格（LGWAN・外部システム連携向け）</option>
-                <option value="ai_ingest">AI・WebMCP取り込み向け（コメント・PI除去）</option>
+                <option value="ai_ingest">AI 取り込み向け（コメント・PI除去）</option>
               </select>
             </label>
             <div class="cdr-actions">
@@ -209,6 +210,15 @@
       </div>
     </aside>
   </main>
-  <script type="module" src="./viewer.mjs" integrity="sha384-joOFwJqXsmzmjmHTrvv7eerqt/SZZ0stK6Fnua1ByBoh1G+u9HC9fDmtKdTmNsW+" crossorigin="anonymous"></script>
+  <dialog id="external-link-dialog" aria-labelledby="external-link-title" aria-describedby="external-link-note external-link-url">
+    <h2 id="external-link-title">外部サイトを開きますか？</h2>
+    <p id="external-link-note">文書に記載されたリンクです。URL に含まれる情報が送信される場合があります。宛先を確認してください。</p>
+    <p id="external-link-url" dir="ltr"></p>
+    <div class="cdr-actions">
+      <button id="external-link-cancel" type="button" class="button" autofocus>キャンセル</button>
+      <a id="external-link-open" class="button primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">別タブで開く</a>
+    </div>
+  </dialog>
+  <script type="module" src="./viewer.mjs" integrity="sha384-sTKGthkIlJFT6rc27GdkuEWXpX9+fZHLRDx4v+H3+yJpauQrFrVMVs5yCPtohgRg" crossorigin="anonymous"></script>
 </body>
 </html>

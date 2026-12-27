@@ -8,7 +8,7 @@ view: gov-xml-viewer
 
 `@sorane/xml` v0.16.0（旧 `@sorane/gov-xml` 統合版）の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP / PDF ファイルを外部送信せずに閲覧・静的セキュリティ監査・無害化（CDR）・変換・印刷できます。
 
-> **単体オフライン版「公文書ビューア 0.16.0」（デジタル庁デザインシステム DADS v2・ワンクリック体験サンプル 4 本［政治資金収支報告書／法務局地図 SVG／PII 仮名化＆IVS／法令 2 文書意味差分］・公式 Draft 2020-12 JSON Schema 8 本・国内外新規 7 公文書フォーマット［EEGS 環境・エネルギー報告・国立国会図書館 DC-NDL・PMDA/ICH E2B(R3) ICSR・OECD 国際税務交換 CRS/CbCR/Pillar Two・EU eForms・UN/CEFACT CII・OASIS Akoma Ntoso］および 6 行政／統計フォーマット［納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat/SDMX・年金／ハローワーク通知・JP-CLINS］・文書全体の文泉明朝フォント統合＆IVS 解析・2 文書意味差分 UI・PII 仮名化エクスポート・オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト・ZIP 埋め込み PDF 署名検証＆添付プレビュー・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP 9 ツール・XXE/XSLT/XSW 静的セキュリティ監査・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
+> **単体オフライン版「公文書ビューア 0.16.0」（デジタル庁デザインシステム DADS v2・ワンクリック体験サンプル 4 本［気象庁 防災情報 XML（実データ）／法務局 登記所備付地図 XML・千代田区紀尾井町1番（実データ）／PII 仮名化＆行政事務標準文字 IVS／デジタル庁設置法 改正前後 2 文書意味差分（実データ）］・公式 Draft 2020-12 JSON Schema 8 本・国内外新規 7 公文書フォーマット［EEGS 環境・エネルギー報告・国立国会図書館 DC-NDL・PMDA/ICH E2B(R3) ICSR・OECD 国際税務交換 CRS/CbCR/Pillar Two・EU eForms・UN/CEFACT CII・OASIS Akoma Ntoso］および 6 行政／統計フォーマット［納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat/SDMX・年金／ハローワーク通知・JP-CLINS］・文書全体の文泉明朝フォント統合＆IVS 解析・2 文書意味差分 UI・PII 仮名化エクスポート・オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト・ZIP 埋め込み PDF 署名検証＆添付プレビュー・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP 9 ツール・XXE/XSLT/XSW 静的セキュリティ監査・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
 > - [単体オフラインビューアを開く (`static/viewer.html`)](static/viewer.html)（ファイルを保存すれば完全オフラインのローカル HTML としても利用できます）
 > - [Strict-CSP 分割版ビューアを開く (`xml-viewer-strict.html`)](xml-viewer-strict.html)（`'unsafe-inline'` ゼロ・SHA-384 SRI・静的 XSL カタログ連携の埋め込みデモ / [単独タブ `viewer-strict/`](viewer-strict/index.html)）
 
@@ -33,4 +33,12 @@ view: gov-xml-viewer
 - [`xsl-catalog-manifest.schema.json`](schemas/xsl-catalog-manifest.schema.json) — SHA-384 署名付き XSL / `xml_view` カタログマニフェスト
 - [`font-bundle-manifest.schema.json`](schemas/font-bundle-manifest.schema.json) — 文泉明朝 WOFF2 チャンクバンドルマニフェスト
 - [`xml-view.schema.json`](schemas/xml-view.schema.json) — 宣言的 `xml_view` v2 フォーマット定義
+
+## 同梱サンプルデータの出典
+
+- **法務局 登記所備付地図 XML**: 「登記所備付地図データ東京都千代田区」（法務省）（[G空間情報センター](https://front.geospatial.jp/moj-chizu-xml-readme/)、`13101-0100-6.xml`）をもとに紀尾井町1番（東京ガーデンテラス紀尾井町・住居表示 紀尾井町1-3 所在街区、54筆）を抜粋して作成。
+- **e-Gov 法令 XML**: [e-Gov法令検索](https://laws.e-gov.go.jp/)（デジタル庁）より取得した「デジタル庁設置法（令和三年法律第三十六号）」（2026年10月1日施行版および2026年11月2日施行・防災庁設置法施行に伴う改正版）。
+- **気象庁 防災情報 XML**: [気象庁 防災情報XMLフォーマット 情報提供ページ](https://www.data.jma.go.jp/developer/xml/data/20261227065046_0_VXSE53_010000.xml)（震源・震度に関する情報、2026年12月27日発表）。
+- **EDINET 有価証券報告書 XBRL**: 金融庁 EDINET 公開有価証券報告書「トヨタ自動車株式会社（EDINETコード E02144・証券コード 72030）第121期（2025年3月期・2025年6月18日提出・書類管理番号 S100VWVY）」XBRL インスタンスより DEI 及び主要連結財務数値（IFRS）を抜粋。
+- **JP PINT インボイス・PII 墨塗りテスト**: 企業間請求書およびマイナンバー等の個人情報は非公開・法令規制対象のため、JP PINT 仕様準拠のテストデータおよびチェックディジット適合の架空番号（実在の行政事務標準文字 IVS 異体字を含む）を使用しています。
 
