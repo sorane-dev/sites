@@ -62,6 +62,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
+
       - name: Check out the product site
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -135,6 +138,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Download built site artifact
         if: inputs.rollback_deployment == '' && inputs.sync_current != true

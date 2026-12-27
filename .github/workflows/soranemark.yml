@@ -61,6 +61,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
+      - run: npm run build:packages
       - name: Build sorane-render
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/mark-target
