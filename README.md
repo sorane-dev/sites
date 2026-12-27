@@ -12,7 +12,7 @@ Japanese product name: **空音** (sorane). CLI and npm packages keep the `soran
 - **OKF v0.3 & `sorane-okf/0.1`–`0.3`** — Supports `article`, `index`, `dataset`, `reference`, `glossary`, `glossary-term`, and `faq` with trust/lifecycle metadata, AI content disclosure, shared topics, and structured `validate --json` checks.
 - **Machine-readable outputs** — Per-page `.md` alternates, AI-ready `*.ai.md`, `catalog.jsonld`, `llms.txt`, OKF bundles, SQLite/FTS5 **OKFC** knowledge packs (`okf/site.okfc`, `okf/units/*.okfc`, `okf/registry.json`), and FAQ CSV/JSON exports.
 - **Open data & usage policy** — DCAT-AP 3.0.1 / EU HVD (`catalog-dcat.jsonld`, `catalog-dcat.ttl`), Frictionless Data Package v2 (`datapackage.json`), W3C CSVW, and single-source Usage Policy IR (`site.usage_policy` → ODRL 2.2, W3C TDMRep, `Content-Signal`, C2PA/IPTC).
-- **Rich diagrams, typesetting & official XML** — Optional `soraneMark` v0.14.0+ native fences (`sorane-render`), browserless Pure Rust PDF export (`sorane-typeset` v0.3.1+), Mermaid, and `sorane-xml` v0.14.0+ (`sorane-dev/xml`, 73 built-in XML fence languages).
+- **Rich diagrams, typesetting & official XML** — Optional `soraneMark` v0.14.0+ native fences (`sorane-render`), browserless Pure Rust PDF export (`sorane-typeset` v0.3.2+, `sorane-dev/typeset`), Mermaid, and `sorane-xml` v0.14.0+ (`sorane-dev/xml`, 73 built-in XML fence languages).
 - **Privacy-first in-browser views & `soraneSend`** — Built-in WebAssembly official XML/ZIP viewer (`view: gov-xml-viewer`) with offline XXE/XSLT/XSW static security audit and XMLDSig/RFC 3161 verification, `soraneSend` PQC E2EE contact discovery & forms (`site.send`), and offline 3-layer PQC receipt verification (`view: send-receipt-verifier`).
 - **Search, WebMCP, PWA & fonts** — Zero-backend FTS5 search with offline Service Worker support, experimental native WebMCP tools, opt-in on-device AI answers, installable PWA output, per-page WOFF2 font subsetting, and shared Design Systems (`tokens.yaml`).
 - **Cloudflare hosting & Workers** — Strict `_headers` / CSP generation, Cloudflare Pages Functions adapter (`@sorane/core/pages-adapter`) for RFC 9110 Content Negotiation and read-only Remote MCP (`/_mcp`), native contact inbox, and an experimental Artifacts/Mikaki Workers build pipeline.
@@ -194,7 +194,7 @@ build:
 
 The native renderer handles its supported fences (prompts, packet diagrams, structured data previews, security callouts, etc.) and emits `assets/sorane-mark.css` (overridable via `templates/default/assets/sorane-mark.css`). Ordinary code remains selectable code; `mermaid.mode: off` keeps Mermaid as source; when `native: true`, client-side Mermaid assets are skipped so no diagram runtime ships to the browser.
 
-Optional integrations with `soraneMark` v0.14.0+ / `sorane-typeset` v0.3.1+ / `sorane-xml` v0.14.0+ (`sorane-dev/xml`):
+Optional integrations with `soraneMark` v0.14.0+ / `sorane-typeset` v0.3.2+ (`sorane-dev/typeset`) / `sorane-xml` v0.14.0+ (`sorane-dev/xml`):
 
 - **Pure Rust PDF export**: `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard pdf-a2b|pdf-ua1|pdf-a2b-ua1]` uses `sorane-typeset` (`SORANE_TYPESET_BIN`) for browserless PDF export.
 - **Document linting**: `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr|standards]` (or `build.quality.mark_lint`) runs `sorane-render --lint-json` (and optional `--verify-decisions-json`).
