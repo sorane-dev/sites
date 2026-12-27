@@ -273,7 +273,7 @@ export function isStrictCspViewerHtmlHead(headChunk: string): boolean {
   return (
     !csp.includes("unsafe-inline") &&
     csp.includes("default-src 'none'") &&
-    csp.includes("script-src 'self' 'wasm-unsafe-eval'") &&
+    /(?:^|;\s*)script-src\s+'self'(?:\s+'wasm-unsafe-eval')?(?:;|$)/.test(csp) &&
     csp.includes("worker-src 'self'")
   );
 }

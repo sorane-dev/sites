@@ -1,6 +1,6 @@
 {
   "mode": "strict-csp",
-  "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'",
+  "csp": "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src data:; img-src data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
   "revocation_proxy": null,
   "tsa_proxy": null,
   "font_bundle": null,
@@ -8,21 +8,22 @@
   "xsl_catalog": null,
   "audit_telemetry": null,
   "embed_parent_origin": null,
+  "webmcp": false,
   "files": {
     "index.html": {
-      "bytes": 16211,
-      "sha256": "8b3b3a75fd5c0cd5734838fd3e681d6014636fa44d9491b4feb6fa4da1ca6981",
-      "integrity": "sha384-sJXuHXonDAai0Hu5C/ldhCplKKxq4Aahx9eaDnwn7DjksAyCI9BHzAKxBrrCARCy"
+      "bytes": 16855,
+      "sha256": "e8a4611255d3efdf2feda522d711290a0d302f8360d0e467f01b7f1192864f93",
+      "integrity": "sha384-SbbI+jvOzfnX+RExdbb51A5uogZDgA5B0BQrsZC9LYncz0E25xNoPA4dWaJ4HuXB"
     },
     "viewer.css": {
-      "bytes": 22321,
-      "sha256": "c0435f1eb04543f80b237cc565806c2f54a3c2aa4918053e5b313dc59d6c0502",
-      "integrity": "sha384-TuNbcSx4AhK8w8+yImUTQ6vsUYov4NlGaur51LqO1/BTTh4yY3aWedKkOZxeewZC"
+      "bytes": 23355,
+      "sha256": "56780b3323757c1e4141bd5867e0fe47ceb0e51c69797436095a8b17701563a9",
+      "integrity": "sha384-TS2l9fvVHYxlR4++m8Xl5s1fwOvdM9kk9avFWvoumtrpDdtYEImTu1d1GHitLIcZ"
     },
     "viewer.mjs": {
-      "bytes": 165431,
-      "sha256": "de28e09f830ed8b4b944500cc3d9e425f845cd5aeeda2c668d95ab79897c62bb",
-      "integrity": "sha384-joOFwJqXsmzmjmHTrvv7eerqt/SZZ0stK6Fnua1ByBoh1G+u9HC9fDmtKdTmNsW+"
+      "bytes": 696949,
+      "sha256": "9d617e534f487232d991abbd733e19a3d9c9549ffde226875d97ab710a7dab3a",
+      "integrity": "sha384-sTKGthkIlJFT6rc27GdkuEWXpX9+fZHLRDx4v+H3+yJpauQrFrVMVs5yCPtohgRg"
     },
     "worker.js": {
       "bytes": 6363,

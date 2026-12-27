@@ -73,6 +73,10 @@ test("GOV_XML_FENCE_LANGUAGES includes all 93 sorane-xml v0.16.0 fence languages
 test("Strict-CSP viewer head detection and _headers generation enforce zero unsafe-inline", () => {
   assert.equal(isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX), true);
   assert.equal(
+    isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self'")),
+    true,
+  );
+  assert.equal(
     isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")),
     false,
   );
