@@ -227,6 +227,7 @@ import {
 import {
   emitFontBundle,
   emitStrictViewerBundle,
+  emitXmlSchemas,
   emitXslCatalog,
   type EmittedStrictViewerResult,
 } from "./viewer/strict-viewer.ts";
@@ -721,6 +722,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     : undefined;
   const emittedFontBundle = rawGovXmlViewerCfg?.font_bundle
     ? emitFontBundle({ projectDir: cwd, outDir, config: rawGovXmlViewerCfg.font_bundle })
+    : undefined;
+  const emittedXmlSchemas = rawGovXmlViewerCfg?.emit_schemas
+    ? emitXmlSchemas({
+        outDir,
+        outSubdir:
+          typeof rawGovXmlViewerCfg.emit_schemas === "object"
+            ? rawGovXmlViewerCfg.emit_schemas.out_dir
+            : undefined,
+      })
     : undefined;
   const strictViewerCfg =
     typeof rawGovXmlViewerCfg?.strict_viewer === "object" && rawGovXmlViewerCfg.strict_viewer !== null
@@ -2966,6 +2976,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
           ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
+          ...(emittedXmlSchemas ? { xmlSchemasOutDir: emittedXmlSchemas.outDirRel } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         }
@@ -2975,6 +2986,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
           ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
           ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
+          ...(emittedXmlSchemas ? { xmlSchemasOutDir: emittedXmlSchemas.outDirRel } : {}),
           ...(sendWellKnown ? { sendWellKnown } : {}),
           ...(contactSendPage ? { contactSendPage } : {}),
         };

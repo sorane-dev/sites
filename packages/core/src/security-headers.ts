@@ -39,6 +39,8 @@ export interface BuildSecurityHeadersOptions {
    * viewer (`data-viewer-mode="strict-csp"`, zero `'unsafe-inline'`, SRI-verified scripts/styles).
    */
   readonly strictViewerPaths?: readonly (string | { readonly path: string; readonly embedParentOrigin?: string })[];
+  /** Site-root subdirectory (e.g. `"schemas"`) hosting official Draft 2020-12 JSON Schemas with public CORS headers. */
+  readonly xmlSchemasOutDir?: string;
 }
 
 function sanitizeHeaderValue(value: string): string {
@@ -489,6 +491,18 @@ export function buildSecurityHeadersFile(
         lines.push("  ! X-Frame-Options");
       }
       ensurePathLines(loc).push(...lines);
+    }
+  }
+  if (opts.xmlSchemasOutDir) {
+    const cleanedDir = sanitizeHeaderValue(opts.xmlSchemasOutDir).replace(/^\/+|\/+$/g, "");
+    if (cleanedDir && !cleanedDir.includes("..")) {
+      ensurePathLines(`/${cleanedDir}/*`).push(
+        "  Content-Type: application/schema+json; charset=utf-8",
+        "  Access-Control-Allow-Origin: *",
+        "  ! Cross-Origin-Resource-Policy",
+        "  Cross-Origin-Resource-Policy: cross-origin",
+        "  Cache-Control: public, max-age=3600",
+      );
     }
   }
   for (const [loc, lines] of pathHeaders.entries()) {

@@ -190,6 +190,8 @@ export interface GovXmlViewerConfig {
   readonly xsl_catalog?: GovXmlXslCatalogConfig;
   /** Optional static Bunsen Mincho WOFF2 chunk bundle (`bunsen-manifest.json` + SHA-384 verified chunks) for full-document IVS rendering. */
   readonly font_bundle?: GovXmlFontBundleConfig;
+  /** Emit the 8 official `@sorane/xml` Draft 2020-12 JSON Schemas to `dist/schemas/` (or custom `out_dir`) with CORS headers. */
+  readonly emit_schemas?: boolean | { readonly out_dir?: string };
 }
 
 export interface ViewerConfig {

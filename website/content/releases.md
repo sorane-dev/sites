@@ -5,18 +5,24 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.15.0
+## 公開済み v0.16.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
 | `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.15.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.16.x** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v0.16.0 の主な変更
+
+- **`sorane-dev/xml` v0.16.0・組み込み XML フェンス 93 言語・公式 JSON Schema 配信対応** — 固定先を `v0.16.0`（`e8f7c23`）へ、`sorane-typeset` を `v0.3.2`（`b605283`）へ更新し、国内外公文書 7 形式の 20 言語を追加（計 93 言語）。同梱 `@sorane/xml` Wasm および [`viewer.html`](static/viewer.html)（ワンクリック体験サンプル 4 本搭載）を `v0.16.0` へ更新し、`emit_schemas: true` による Draft 2020-12 公式 JSON Schema 8 本の [`/schemas/`](schemas/index.json) 配信（CORS 付き）を追加。
+- **Strict-CSP 分割ビューア（`viewer-strict`）・`embed_mode: strict-embed`・署名付き XSL カタログ・JIS 階層文泉明朝チャンク分割** — `'unsafe-inline'` ゼロの `strict_viewer`、`xsl_catalog`、`font_bundle`、および [`xml-viewer-strict.html`](xml-viewer-strict.html)（`embed_mode: strict-embed`）の自動結線・`_headers` 生成・Playwright E2E を統合。`scripts/build-font-bundle.ts` で JIS X 0208 階層分割（`--strategy jis-tiered`）を既定化。
+- **オプトイン失効・ハッシュ限定 TSA プロキシ v2 & WAF デプロイ検証トークン** — `@sorane/public-worker` に環境変数オプトインの `/api/revocation`・`/api/tsa` プロキシを統合し、Pages デプロイ検証に `SORANE_DEPLOY_VERIFY_TOKEN`（`X-Sorane-Deploy-Verify`）と非機密診断ログを追加。
 
 ### v0.15.0 の主な変更
 

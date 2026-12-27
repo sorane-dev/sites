@@ -38,6 +38,16 @@ build:
   static_dir: static
   diagrams:
     enabled: true
+  viewer:
+    gov_xml:
+      enabled: true
+      emit_schemas: true
+      xsl_catalog:
+        source_dir: xml-catalog
+        out_dir: api/xsl-catalog
+      strict_viewer:
+        source_dir: vendor/viewer-strict
+        mount_path: viewer-strict
   blog:
     archives: true
     tags: false
@@ -56,6 +66,7 @@ docs:
     - configuration.html
     - diagrams.html
     - xml-viewer.html
+    - xml-viewer-strict.html
     - section: OKF・オープンデータ
     - okf-profile.html
     - open-data-harvesting.html

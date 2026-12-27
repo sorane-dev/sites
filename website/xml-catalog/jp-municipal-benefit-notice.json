@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "id": "jp-municipal-benefit-notice",
+  "label": "自治体 給付金支給決定通知書 XML",
+  "title": "給付金支給決定通知書",
+  "priority": 40,
+  "fence_languages": ["municipal-benefit-xml"],
+  "title_path": ["Header", "NoticeTitle"],
+  "root": {
+    "name": "BenefitNotice",
+    "namespace_prefix": "https://sorane.dev/schema/jp-municipal-benefit"
+  },
+  "fields": [
+    { "label": "通知番号", "path": ["Header", "NoticeNumber"] },
+    { "label": "通知年月日", "path": ["Header", "IssuedDate"] },
+    { "label": "自治体名", "path": ["Issuer", "Municipality"] },
+    { "label": "受給者氏名", "path": ["Recipient", "Name"] },
+    { "label": "支給決定額", "path": ["Payment", "Amount"] },
+    { "label": "振込予定日", "path": ["Payment", "ScheduledDate"] }
+  ]
+}

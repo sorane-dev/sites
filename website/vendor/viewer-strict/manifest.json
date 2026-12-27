@@ -1,0 +1,53 @@
+{
+  "mode": "strict-csp",
+  "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'",
+  "revocation_proxy": null,
+  "tsa_proxy": null,
+  "font_bundle": null,
+  "font_proxy": null,
+  "xsl_catalog": null,
+  "audit_telemetry": null,
+  "embed_parent_origin": null,
+  "files": {
+    "index.html": {
+      "bytes": 16211,
+      "sha256": "8b3b3a75fd5c0cd5734838fd3e681d6014636fa44d9491b4feb6fa4da1ca6981",
+      "integrity": "sha384-sJXuHXonDAai0Hu5C/ldhCplKKxq4Aahx9eaDnwn7DjksAyCI9BHzAKxBrrCARCy"
+    },
+    "viewer.css": {
+      "bytes": 22321,
+      "sha256": "c0435f1eb04543f80b237cc565806c2f54a3c2aa4918053e5b313dc59d6c0502",
+      "integrity": "sha384-TuNbcSx4AhK8w8+yImUTQ6vsUYov4NlGaur51LqO1/BTTh4yY3aWedKkOZxeewZC"
+    },
+    "viewer.mjs": {
+      "bytes": 165431,
+      "sha256": "de28e09f830ed8b4b944500cc3d9e425f845cd5aeeda2c668d95ab79897c62bb",
+      "integrity": "sha384-joOFwJqXsmzmjmHTrvv7eerqt/SZZ0stK6Fnua1ByBoh1G+u9HC9fDmtKdTmNsW+"
+    },
+    "worker.js": {
+      "bytes": 6363,
+      "sha256": "c33ec706a49c6868ca373f3a76d9809815a80f0b6ece8858c1e47c6f7c2b41a5",
+      "integrity": "sha384-mas/XdgeS/8pwVwqHR5AfYaGDC/G5bnUQf6Z3A/2oAQJpf0GFzxottzlx7l6nA2e"
+    },
+    "sorane_xml.js": {
+      "bytes": 60516,
+      "sha256": "e70d211d44f96f7f096f1e42fb21a8d5b2b7013dbcbc9ee65441022ef989ca4a",
+      "integrity": "sha384-EUzkDyeyzWbuPF9yvYfY1jrH/msRbf4BDI/NnvHlnPO5TM+9oDebaYP/RKByxUK1"
+    },
+    "sorane_xml_bg.wasm": {
+      "bytes": 3585457,
+      "sha256": "69e5666879e2801e589cf63a65e2f09e03bfcf14ffe588ea806396592ee98fc3",
+      "integrity": "sha384-9BVj6iScmeQT2jV9VUZX0Zml5xM3Qfx09q3006CQL2/yAUygKYaW9aSkUMgB22lS"
+    },
+    "public-trust.json": {
+      "bytes": 21309,
+      "sha256": "7f84b6605615f8a28c352601da86846607f151e7ed9bea056a66139834b6690b",
+      "integrity": "sha384-XzG678OS8a3dfsBMnMLRGgNqAaK35zqJNj+PsSjrDZAlhIqwkKoFb/6OzfZ0L3ME"
+    },
+    "licenses.txt": {
+      "bytes": 10803,
+      "sha256": "fa953271f8be4f80d746addba84412d222bcfc8695f3dd50c90958bdf2339728",
+      "integrity": "sha384-ssujXf0XiRo7D89QeaCrpeO5Xao94S5eOM+O6uaNqy4E4geBHlN7CAZIP/XxZMU0"
+    }
+  }
+}

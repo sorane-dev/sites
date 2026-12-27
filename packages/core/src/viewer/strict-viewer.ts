@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
   GovXmlFontBundleConfig,
   GovXmlStrictViewerConfig,
@@ -424,3 +425,60 @@ export function emitStrictViewerBundle(opts: {
     copiedFiles,
   };
 }
+
+export interface EmittedXmlSchemasResult {
+  readonly outDirRel: string;
+  readonly files: readonly string[];
+}
+
+function bundledXmlSchemasDir(): string {
+  return fileURLToPath(new URL("../../assets/gov-xml-viewer/schemas", import.meta.url).href);
+}
+
+/**
+ * Emit the 8 bundled official `@sorane/xml` Draft 2020-12 JSON Schemas into `dist/<out_dir>/`
+ * (default: `dist/schemas/*.schema.json`) so canonical `$id` URIs such as
+ * `https://sorane.dev/schemas/gov-document.schema.json` resolve directly, alongside an
+ * `index.json` directory listing with SHA-384 digests.
+ */
+export function emitXmlSchemas(opts: {
+  readonly outDir: string;
+  readonly outSubdir?: string;
+}): EmittedXmlSchemasResult {
+  const srcDir = bundledXmlSchemasDir();
+  const outDirRel = sanitizeMountSubdir(opts.outSubdir, "schemas");
+  const destDir = join(opts.outDir, outDirRel);
+  mkdirSync(destDir, { recursive: true });
+
+  const schemaNames = readdirSync(srcDir)
+    .filter((name) => name.endsWith(".schema.json"))
+    .sort();
+  const catalogEntries: { id: string; title: string; file: string; url: string; sha384: string }[] = [];
+
+  for (const name of schemaNames) {
+    const srcPath = join(srcDir, name);
+    if (!statSync(srcPath).isFile()) continue;
+    const bytes = readFileSync(srcPath);
+    const parsed = JSON.parse(bytes.toString("utf8")) as { $id?: string; title?: string };
+    copyFileSync(srcPath, join(destDir, name));
+    catalogEntries.push({
+      id: typeof parsed.$id === "string" ? parsed.$id : `/${outDirRel}/${name}`,
+      title: typeof parsed.title === "string" ? parsed.title : name,
+      file: name,
+      url: `/${outDirRel}/${name}`,
+      sha384: computeSha384Sri(bytes),
+    });
+  }
+
+  writeFileSync(
+    join(destDir, "index.json"),
+    `${JSON.stringify({ schema_draft: "https://json-schema.org/draft/2020-12/schema", schemas: catalogEntries }, null, 2)}\n`,
+    "utf8",
+  );
+
+  return {
+    outDirRel,
+    files: [...schemaNames, "index.json"],
+  };
+}
+
