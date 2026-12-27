@@ -11,9 +11,9 @@
   "webmcp": false,
   "files": {
     "index.html": {
-      "bytes": 19898,
-      "sha256": "3d98915227adc518d7a61899d65a7d730efd3415ff1717e913750d324cb82f38",
-      "integrity": "sha384-ao+XmUxk0O/EC+8dnOyYLeRt2wyagndLqCb6KXzluKdHV/kU9gv9AUa6NMIoKWwm"
+      "bytes": 21172,
+      "sha256": "41c10696eca6d66ee388fb6c286c6d05bdf84b87e4d10cb4023bd0764a6b8a6d",
+      "integrity": "sha384-KIHtYnwOW0+d8rGTKyiRwB0JN5wjNhFlFYeQGtcgcmGkrFjji305EHRfVs3lZPVJ"
     },
     "viewer.css": {
       "bytes": 25360,
@@ -21,24 +21,24 @@
       "integrity": "sha384-rRgNFE8rvWoIt79Or+2PQKqPt+pamexsetyrTgD2DkM8Eej9wDsmc7EOd4S8OuxY"
     },
     "viewer.mjs": {
-      "bytes": 903490,
-      "sha256": "10fe11e3dfbdf7a1fd0bfa1bf0893dc08c68d63d73d6f0b092f329365e62d22d",
-      "integrity": "sha384-DJIWvrN39J2m4AZSaS4OlFhKK8NAYr62meCJulZ1TC8zGDTRUqM+N7IQ3N6Q106m"
+      "bytes": 968210,
+      "sha256": "5d3d19fea6a5c51bbf2bd52c3ef9d9e3b38f51475a955e14e18e56820795e580",
+      "integrity": "sha384-3LwPMibvIYHdTO3LoXozPTrbLGx4CcYyjyVE+IRt6r6ayv54Bzm85rR7IaXWKhQI"
     },
     "worker.js": {
-      "bytes": 8988,
-      "sha256": "0e70bbbb2a78f3be00f6d1fb1184c332ac28d7f841876a84ecfce629af357625",
-      "integrity": "sha384-Rlfj1GLCsBLt1Lh5wNj3BpZ27AEC6U3X/8AKXTM6M4htU3VNhVwHfevFkdWMoLdi"
+      "bytes": 9640,
+      "sha256": "8973f4f6c4baba4c599575a5cf5b84a70bc4b9fa815768080078f91d5d0e01ba",
+      "integrity": "sha384-unL/y9Lu78f7dTyvGP2UlRpm/7shbZ/xaAUDYwiUEJ2jHp9Ohhj5rgXhQh6yUZbW"
     },
     "sorane_xml.js": {
-      "bytes": 67980,
-      "sha256": "5ea09c874788766b742f554e5b8579ab9bd8c46d3ffae7303fa4a2b379ec0f69",
-      "integrity": "sha384-yQekRdDKwQ0djwKllaMu6NWAVtrFhnhFozGejNMT+ESuSDcAYIkvqoDoeBor2A1c"
+      "bytes": 63482,
+      "sha256": "a799aabb0d59c3c3b0680d753b334cb1529ab69c1fea1c5594d1937e6f61bd5e",
+      "integrity": "sha384-GcW4iqiTXuBDYUf9aYACZxkcA/e6wZhKVSdFlGBqt8HRlznajhIuDEyBI0QLcsLH"
     },
     "sorane_xml_bg.wasm": {
-      "bytes": 3694493,
-      "sha256": "587ca5d34f6d807e71e646b0c536405dd299b30c18e0956e0b89f224e775d6f0",
-      "integrity": "sha384-ErQohfuHzKagRYBRpWoFpCj4r9yWt78tUT1JMEj3G5txiwriipIwB30ct/DvOMxO"
+      "bytes": 4132722,
+      "sha256": "e8dacefb915dae2b865f682a146f32b48fb7f74ef9fd5626c3692bb80c5574cf",
+      "integrity": "sha384-3PUwB1qiBB5X8MTU5XjdwNhGXVedTgi5emeAlK/uOCXhgZxybVc62Nbx3xyVvcqD"
     },
     "public-trust.json": {
       "bytes": 21309,
