@@ -687,7 +687,7 @@ build:
 
 - ` ```mermaid ` … `mode: client`（既定）ではクライアント描画（`sorane-mermaid-loader.mjs` を条件付き読み込み）
 - `mermaid.mode: build` … `@mermaid-js/mermaid-cli`（mmdc + Chromium）でビルド時 SVG（`assets/diagrams/mermaid/{hash}.svg`）。クライアント loader は不要
-- `gov_xml` … `gov-xml` / `egov-xml` / `egov-law-xml` / `etax` / `tax-cert` / `etax-poa` / `jp-clins` / `seijishikin` / `shakensho-xml` / `sdmx-xml` / `nenkin-xml` / `jp-pint` / `moj-touki` / `moj-map` / `edinet-xbrl` / `ixbrl` / `pmda-xml` / `plateau-gml` / `gsi-gml` / `landxml` / `boring-xml` / `cyclonedx-xml` / `spdx-xml` / `jats-xml` / `dcat-xml` / `saml-xml` / `jma-xml` 等の 73 言語と `views_dir` で定義した独自 `fence_languages` をビルド時に静的 HTML・SVG へ変換し、`assets/sorane-mark.css` を同梱します（`layout=table|svg|markdown|source`、`source=full` 対応。XSLT `layout=form` の sandbox `<iframe>` 出力は `build.security.strict_html: false` かつ `allow_embeds: true` 時のみ有効、それ以外は `layout=table` へフォールバック）
+- `gov_xml` … `gov-xml` / `egov-xml` / `egov-law-xml` / `akn-xml` / `etax` / `tax-cert` / `etax-poa` / `crs-xml` / `cbcr-xml` / `jp-clins` / `e2b-r3` / `pmda-icsr` / `seijishikin` / `shakensho-xml` / `sdmx-xml` / `eegs-xml` / `nenkin-xml` / `jp-pint` / `cii-xml` / `eforms-xml` / `dcndl` / `moj-touki` / `moj-map` / `edinet-xbrl` / `ixbrl` / `pmda-xml` / `plateau-gml` / `gsi-gml` / `landxml` / `boring-xml` / `cyclonedx-xml` / `spdx-xml` / `jats-xml` / `dcat-xml` / `saml-xml` / `jma-xml` 等の 93 言語と `views_dir` で定義した独自 `fence_languages` をビルド時に静的 HTML・SVG へ変換し、`assets/sorane-mark.css` を同梱します（`layout=table|svg|markdown|source`、`source=full` 対応。XSLT `layout=form` の sandbox `<iframe>` 出力は `build.security.strict_html: false` かつ `allow_embeds: true` 時のみ有効、それ以外は `layout=table` へフォールバック）
 - `alt="..."` を info string に付けるか、`%% alt: 説明` コメントで代替テキストを指定
 - client モードではブラウザー描画、build モードでは mmdc による静的 SVG
 
@@ -695,7 +695,7 @@ build:
 
 ## 公文書 XML / ZIP ビューア（WebAssembly）
 
-ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/xml` v0.14.0 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
+ページのフロントマターに `view: gov-xml-viewer` を指定すると、同梱の `@sorane/xml` v0.15.1 WebAssembly を用いた **完全ローカル処理（サーバー送信なし）の公文書 XML / ZIP ビューア** を静的ページとして生成します（ライブデモ: [公文書 XML ビューア](xml-viewer.html) / 単体オフライン版: [viewer.html](static/viewer.html)）。
 
 ```yaml
 ---
@@ -706,7 +706,7 @@ view: gov-xml-viewer
 ---
 ```
 
-任意で `sorane.yaml` に `build.viewer.gov_xml` を指定すると、サイト独自の `xml_view` v2 JSON 定義を `assets/gov-xml-viewer/views.json` として事前同梱したり、Office 文書ドロップ時の案内先 URL（既定 `https://docs.sorane.dev/`、`false` で非表示）を調整できます。
+任意で `sorane.yaml` に `build.viewer.gov_xml` を指定すると、サイト独自の `xml_view` v2 JSON 定義を `assets/gov-xml-viewer/views.json` として事前同梱したり、Strict-CSP 分割配備版（`viewer-strict`）・署名付き XSL / `xml_view` カタログ（SHA-384 SRI `manifest.json`）・文泉明朝静的 WOFF2 チャンク（`bunsen-manifest.json`）を一括配備できます。
 
 ```yaml
 build:
@@ -715,6 +715,18 @@ build:
       views_dir: views                  # 任意の xml_view v2 JSON ディレクトリを事前同梱
       # docs_url: https://docs.sorane.dev/  # Office 形式ドロップ時の案内先（false で無効）
       # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き
+      # xsl_catalog:                    # 静的 .xsl / xml_view v2 カタログ（SHA-384 SRI manifest.json 自動生成）
+      #   source_dir: xml-catalog
+      #   out_dir: api/xsl-catalog
+      # font_bundle:                    # 文泉明朝 WOFF2 チャンク群（SHA-384 照合＆自動補完）
+      #   source_dir: fonts-bunsen
+      #   out_dir: fonts/bunsen
+      # strict_viewer:                  # Strict-CSP 分割版 viewer-strict（'unsafe-inline' ゼロ）配備＆ _headers 自動生成
+      #   source_dir: vendor/viewer-strict
+      #   mount_path: viewer-strict
+      #   revocation_proxy: /api/revocation   # 任意（public-worker のオプトイン環境変数設定時に応答）
+      #   tsa_proxy: /api/tsa                 # 任意（ハッシュ限定 RFC 3161 TSA プロキシ）
+      #   embed_parent_origin: https://portal.example.go.jp  # 任意（frame-ancestors 限定許可）
 ```
 
 ビューアページが存在する場合のみ `dist/assets/gov-xml-viewer/` と `assets/sorane-mark.css` が出力され、`dist/_headers` には **ビューアページのパス限定** で `! Content-Security-Policy` による専用 CSP（`'wasm-unsafe-eval'`・`connect-src 'self'`・`frame-src 'self' blob:`）が付与されます。また `static/viewer.html` またはルート `viewer.html` に公式の単体オフライン `viewer.html` を配置した場合も、該当パス限定で厳格なオフライン CSP（`default-src 'none'; connect-src 'none'; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'`）が自動付与され、他ページの厳格な CSP には影響しません。

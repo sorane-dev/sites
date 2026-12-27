@@ -17,6 +17,7 @@ import {
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
 import { escapeHtml } from "../render.ts";
 import type { ValidateFinding } from "../validate-site.ts";
+import { sanitizeEmbedOrigin, sanitizeMountSubdir, sanitizeSameOriginEndpoint } from "./strict-viewer.ts";
 
 export const DEFAULT_VIEWER_DOCS_URL = "https://docs.sorane.dev/";
 export const GOV_XML_VIEWER_ASSETS_SUBDIR = "assets/gov-xml-viewer";
@@ -399,6 +400,67 @@ export function validateGovXmlViewerConfig(opts: {
         category: "gov_xml",
         message: err instanceof Error ? err.message : String(err),
       });
+    }
+  }
+
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+    const cfg = raw as GovXmlViewerConfig;
+    if (cfg.xsl_catalog) {
+      try {
+        resolveConfinedProjectDir(opts.cwd, cfg.xsl_catalog.source_dir, "build.viewer.gov_xml.xsl_catalog.source_dir");
+        sanitizeMountSubdir(cfg.xsl_catalog.out_dir, "api/xsl-catalog");
+      } catch (err) {
+        findings.push({
+          severity: "error",
+          category: "gov_xml",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    if (cfg.font_bundle) {
+      try {
+        const fontDir = resolveConfinedProjectDir(opts.cwd, cfg.font_bundle.source_dir, "build.viewer.gov_xml.font_bundle.source_dir");
+        sanitizeMountSubdir(cfg.font_bundle.out_dir, "fonts/bunsen");
+        if (!existsSync(join(fontDir, "bunsen-manifest.json")) && !existsSync(join(fontDir, "manifest.json"))) {
+          findings.push({
+            severity: "error",
+            category: "gov_xml",
+            message: "build.viewer.gov_xml.font_bundle.source_dir must contain bunsen-manifest.json or manifest.json",
+          });
+        }
+      } catch (err) {
+        findings.push({
+          severity: "error",
+          category: "gov_xml",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    if (typeof cfg.strict_viewer === "object" && cfg.strict_viewer !== null && cfg.strict_viewer.enabled !== false) {
+      const sv = cfg.strict_viewer;
+      try {
+        if (!sv.source_dir) {
+          throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is required");
+        }
+        const svDir = resolveConfinedProjectDir(opts.cwd, sv.source_dir, "build.viewer.gov_xml.strict_viewer.source_dir");
+        if (!existsSync(join(svDir, "index.html"))) {
+          throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is missing index.html");
+        }
+        sanitizeMountSubdir(sv.mount_path, "viewer-strict");
+        sanitizeSameOriginEndpoint(sv.revocation_proxy, "build.viewer.gov_xml.strict_viewer.revocation_proxy");
+        sanitizeSameOriginEndpoint(sv.tsa_proxy, "build.viewer.gov_xml.strict_viewer.tsa_proxy");
+        sanitizeSameOriginEndpoint(sv.font_bundle, "build.viewer.gov_xml.strict_viewer.font_bundle");
+        sanitizeSameOriginEndpoint(sv.font_proxy, "build.viewer.gov_xml.strict_viewer.font_proxy");
+        sanitizeSameOriginEndpoint(sv.xsl_catalog, "build.viewer.gov_xml.strict_viewer.xsl_catalog");
+        sanitizeSameOriginEndpoint(sv.audit_telemetry, "build.viewer.gov_xml.strict_viewer.audit_telemetry");
+        sanitizeEmbedOrigin(sv.embed_parent_origin);
+      } catch (err) {
+        findings.push({
+          severity: "error",
+          category: "gov_xml",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 

@@ -4,6 +4,17 @@ All notable changes to sorane are documented here. Versioning follows [SemVer](h
 
 ## [Unreleased]
 
+### Added
+
+- **`sorane-dev/xml` v0.15.1 の新規国内外公文書 XML フェンス 20 言語を追加（計 93 言語）** — [compile-gov-xml.ts](packages/core/src/diagrams/compile-gov-xml.ts) に EEGS（`eegs-xml`, `ontai-xml`, `ghg-xml`）、国立国会図書館 DC-NDL（`dcndl`, `dcndl-xml`, `ndl-rdf`）、PMDA/ICH E2B(R3) ICSR（`e2b-r3`, `icsr-xml`, `pmda-icsr`）、OECD 国際税務交換（`crs-xml`, `cbcr-xml`, `oecd-tax-xml`）、EU eForms（`eforms-xml`, `ted-eforms`）、UN/CEFACT CII（`cii-xml`, `xrechnung-cii`, `facturx-xml`）、OASIS Akoma Ntoso（`akn-xml`, `akoma-ntoso`, `legaldocml`）の 20 言語を追加。
+- **Strict-CSP 分割配備ビューア（`viewer-strict`）・署名付き XSL カタログ・文泉明朝静的フォントバンドルのビルド統合** — [strict-viewer.ts](packages/core/src/viewer/strict-viewer.ts) / [security-headers.ts](packages/core/src/security-headers.ts) / [build.ts](packages/core/src/build.ts) により、`build.viewer.gov_xml.strict_viewer`・`xsl_catalog`（SHA-384 SRI `manifest.json` 自動生成）・`font_bundle`（`bunsen-manifest.json` 検証＆自動補完）の静的出力・自動結線および `dist/_headers` への `'unsafe-inline'` ゼロ Strict-CSP（`embed_parent_origin` 限定 `frame-ancestors` 対応）自動付与を実装。併せて [build-font-bundle.ts](scripts/build-font-bundle.ts) CLI を追加。
+- **`@sorane/public-worker` へのオプトイン失効・ハッシュ限定 TSA プロキシ v2 統合** — [revocation-proxy.ts](packages/public-worker/src/revocation-proxy.ts) を追加し、`worker.ts` および `pages-contact.ts` でホワイトリスト環境変数が明示設定された場合のみ同一オリジン `/api/revocation`（CRL/OCSP/AIA・時刻）・`/api/tsa`（RFC 3161）へ安全に応答（未設定時は従来通り 404）。
+
+### Changed
+
+- **`sorane-dev/xml` v0.15.1 追随** — `.github/workflows/soranemark.yml` の固定コミットおよび同梱 `@sorane/xml` Wasm・単体オフライン `viewer.html` を公式 `v0.15.1` リリース成果物へ更新。
+- **Pages デプロイ検証の非機密診断強化と伝播待ち余裕拡張** — [pages-publication.ts](scripts/pages-publication.ts) / [deploy-pages.ts](scripts/deploy-pages.ts) の `verifyPublishedForm` で `published_form_mismatch` 発生時に本文・認証情報を含まない診断メタデータ（オリジン・HTTP ステータス・`cf-mitigated`・ダイジェスト先頭・試行回数）を出力し、本番デプロイ時のリトライ上限を 10 回へ拡張。
+
 ## [0.15.0] - 2026-12-27
 
 ### Added

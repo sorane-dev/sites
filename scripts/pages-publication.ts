@@ -280,20 +280,82 @@ export function cloudflareClient(token: string, account: string, database: strin
   };
 }
 
-export async function verifyPublishedForm(d: Deployment, policies: Publication[], fetchImpl: typeof fetch = fetch) {
+export type VerifyMismatchDiagnostic = {
+  origin: string;
+  attempts: number;
+  status?: number;
+  cf_mitigated?: string | null;
+  cf_cache_status?: string | null;
+  received_digest_prefix?: string;
+  expected_digest_prefix: string;
+  form_present?: boolean;
+  body_bytes?: number;
+  has_cf_cv?: boolean;
+  has_beacon?: boolean;
+  error?: string;
+};
+
+export type VerifyPublishedFormOptions = {
+  maxAttempts?: number;
+  retryDelayMs?: number;
+  onMismatch?: (diagnostic: VerifyMismatchDiagnostic) => void;
+};
+
+export async function verifyPublishedForm(
+  d: Deployment,
+  policies: Publication[],
+  fetchImpl: typeof fetch = fetch,
+  options: VerifyPublishedFormOptions = {},
+) {
   production(d);
+  const maxAttempts = Math.max(1, Math.min(20, Math.floor(options.maxAttempts ?? 6)));
+  const retryDelayMs = Math.max(0, Math.min(10000, Math.floor(options.retryDelayMs ?? 2000)));
   for (const origin of [d.url, ...policies.map(p => p.origin)]) {
     const policy = policies.find(p => p.origin === origin) ?? policies[0];
     let verified = false;
-    for (let attempt = 0; attempt < 6 && !verified; attempt++) {
+    let lastDiag: VerifyMismatchDiagnostic = {
+      origin,
+      attempts: 0,
+      expected_digest_prefix: policy.form_digest.slice(0, 12),
+    };
+    for (let attempt = 0; attempt < maxAttempts && !verified; attempt++) {
       try {
         const response = await fetchImpl(origin + "/contact.html", { headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(15000) });
-        const html = withoutPagesTransforms(await response.text());
+        const raw = await response.text();
+        const html = withoutPagesTransforms(raw);
+        const receivedDigest = digest(html);
+        const present = formPresent(html);
         const missing = policy.form_digest === digest("") && policy.enabled === 0;
-        verified = missing ? !formPresent(html) : response.ok && digest(html) === policy.form_digest && (!policy.enabled || formPresent(html));
-      } catch { /* A transient edge response must not activate an unverified form. */ }
-      if (!verified && attempt < 5) await new Promise(resolve => setTimeout(resolve, 2000));
+        verified = missing ? !present : response.ok && receivedDigest === policy.form_digest && (!policy.enabled || present);
+        if (!verified) {
+          lastDiag = {
+            origin,
+            attempts: attempt + 1,
+            status: response.status,
+            cf_mitigated: response.headers?.get("cf-mitigated") ?? null,
+            cf_cache_status: response.headers?.get("cf-cache-status") ?? null,
+            received_digest_prefix: receivedDigest.slice(0, 12),
+            expected_digest_prefix: policy.form_digest.slice(0, 12),
+            form_present: present,
+            body_bytes: raw.length,
+            has_cf_cv: raw.includes("__CF$cv$params"),
+            has_beacon: raw.includes("cloudflareinsights.com/beacon.min.js"),
+          };
+        }
+      } catch (err) {
+        // A transient edge response must not activate an unverified form.
+        lastDiag = {
+          origin,
+          attempts: attempt + 1,
+          expected_digest_prefix: policy.form_digest.slice(0, 12),
+          error: err instanceof Error ? err.name : "fetch_error",
+        };
+      }
+      if (!verified && attempt < maxAttempts - 1 && retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
     }
-    if (!verified) throw new Error("published_form_mismatch");
+    if (!verified) {
+      options.onMismatch?.(lastDiag);
+      throw new Error("published_form_mismatch");
+    }
   }
 }

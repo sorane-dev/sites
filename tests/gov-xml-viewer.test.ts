@@ -410,7 +410,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "0.14.0");
+    assert.equal(disarmed.report.engine_version, "0.15.1");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
@@ -423,7 +423,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(processed.document.title, "CDR Test");
     assert.match(processed.markdown, /# CDR Test/);
 
-    // Verify new @sorane/xml v0.14.0 Wasm APIs: font coverage, PII redaction, semantic diff, and LTV request.
+    // Verify @sorane/xml v0.14+/v0.15.1 Wasm APIs: font coverage, PII redaction, semantic diff, and LTV request.
     const fontCov = JSON.parse(await wasmApi.extractFontCoverageXmlJson(SAMPLE_ALLOWANCE_XML, wasmOpts));
     assert.equal(typeof fontCov.total_chars, "number");
     assert.equal(fontCov.total_chars > 0, true);
@@ -478,6 +478,13 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(Array.isArray(formats), true);
     for (const expectedId of [
       "site-allowance-view",
+      "eegs-env-report",
+      "ndl-dcndl",
+      "pmda-icsr",
+      "oecd-tax-exchange",
+      "eu-eforms",
+      "uncefact-cii",
+      "akoma-ntoso",
       "moj-cadastral-map",
       "edinet-xbrl",
       "pmda-packins",
