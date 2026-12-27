@@ -237,7 +237,9 @@ import {
   emitSendReceiptVerifierAssets,
   isSendReceiptVerifierView,
 } from "./viewer/send-receipt-verifier.ts";
-import { resolveThemeAssetDir } from "./theme-assets.ts";
+import { emitThemeAssets, resolveThemeCss } from "./theme-assets.ts";
+import { tarBytes } from "./tar.ts";
+export { tarBytes, resolveThemeCss };
 import {
   docsNavFor,
   docsNavLinks,
@@ -444,69 +446,6 @@ function articleNavFor(
   return { prev, next };
 }
 
-/** @internal Exported for unit tests (OKF bundle tar header limits). */
-export function tarBytes(entries: Array<{ path: string; content: string }>): Buffer {
-  const blocks: Buffer[] = [];
-  for (const entry of entries) {
-    if (
-      /[\x00-\x1f\x7f]/.test(entry.path) ||
-      entry.path.startsWith("/") ||
-      entry.path.includes("\\") ||
-      entry.path.split("/").includes("..")
-    ) {
-      throw new Error(`unsafe bundle tar entry path: ${entry.path}`);
-    }
-    if (Buffer.byteLength(entry.path, "utf8") > 100) {
-      throw new Error(`bundle path exceeds tar name limit (100): ${entry.path}`);
-    }
-    const content = Buffer.from(entry.content, "utf8");
-    const header = Buffer.alloc(512, 0);
-    header.write(entry.path, 0, "utf8");
-    header.write("0000644\0", 100, "ascii");
-    header.write("0000000\0", 108, "ascii");
-    header.write("0000000\0", 116, "ascii");
-    header.write(content.length.toString(8).padStart(11, "0") + "\0", 124, "ascii");
-    header.write("0".padStart(11, "0") + "\0", 136, "ascii");
-    header.write("        ", 148, "ascii");
-    header.write("ustar\0", 257, "ascii");
-    let checksum = 0;
-    for (let i = 0; i < 512; i++) checksum += header[i]!;
-    header.write(checksum.toString(8).padStart(6, "0") + "\0 ", 148, "ascii");
-    blocks.push(header, content);
-    const pad = (512 - (content.length % 512)) % 512;
-    if (pad > 0) blocks.push(Buffer.alloc(pad, 0));
-  }
-  blocks.push(Buffer.alloc(1024, 0));
-  return Buffer.concat(blocks);
-}
-
-/** サイト cwd または親ディレクトリからテーマ CSS を探す（monorepo の website/ 等）。 */
-function resolveThemeAssetFile(cwd: string, filename: string): string | null {
-  const rel = join("templates", "default", "assets", filename);
-  let dir = resolve(cwd);
-  for (let depth = 0; depth < 6; depth++) {
-    const candidate = join(dir, rel);
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
-}
-
-export function resolveThemeCss(cwd: string): string | null {
-  return resolveThemeAssetFile(cwd, "main.css");
-}
-
-const DEFAULT_CSS = `/* sorane default */
-:root { color-scheme: light; --text: #1a1a1a; --muted: #555; --link: #0b57d0; }
-body { font-family: system-ui, sans-serif; line-height: 1.7; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: var(--text); }
-a { color: var(--link); }
-h1 { line-height: 1.25; }
-.article-meta { color: var(--muted); font-size: 0.9rem; }
-.article-list { padding-left: 1.25rem; }
-article pre { overflow-x: auto; }
-`;
 
 export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const startedAt = performance.now();
@@ -2693,41 +2632,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     }
   }
 
-  const templateCss = resolveThemeCss(cwd);
-  if (templateCss) {
-    copyFileSync(templateCss, join(outDir, "assets/main.css"));
-  } else {
-    writeFileSync(join(outDir, "assets/main.css"), DEFAULT_CSS, "utf8");
-  }
-  const emittedMarkStylesheet =
-    markStylesheet ?? (hasGovXmlViewerPages ? "assets/sorane-mark.css" : undefined);
-  if (emittedMarkStylesheet) {
-    const templateMarkCss = resolveThemeAssetFile(cwd, "sorane-mark.css");
-    const markCssDest = join(outDir, emittedMarkStylesheet);
-    if (templateMarkCss) {
-      copyFileSync(templateMarkCss, markCssDest);
-    } else {
-      const bundledMarkCss = readFileSync(
-        new URL("./diagrams/sorane-mark.css", import.meta.url),
-        "utf8",
-      );
-      writeFileSync(markCssDest, bundledMarkCss, "utf8");
-    }
-  }
-  if (designSystemStylesheet) {
-    writeFileSync(join(outDir, designSystemStylesheet), designSystemCss + "\n", "utf8");
-  }
-  const templatePrintCss = resolveThemeAssetFile(cwd, "print.css");
-  if (templatePrintCss) {
-    copyFileSync(templatePrintCss, join(outDir, "assets/print.css"));
-  }
-
-  if (hasAnyDisclosure) {
-    const aiLabelsSrc = resolveThemeAssetDir(cwd, "ai-labels");
-    if (aiLabelsSrc) {
-      cpSync(aiLabelsSrc, join(outDir, "assets/ai-labels"), { recursive: true });
-    }
-  }
+  emitThemeAssets({
+    cwd,
+    outDir,
+    markStylesheet,
+    hasGovXmlViewerPages,
+    designSystemStylesheet,
+    designSystemCss: designSystemCss ?? undefined,
+    hasAnyDisclosure,
+  });
 
   emitDiagramAssets({
     cwd,

@@ -1,6 +1,6 @@
 {
   "name": "@sorane/search",
-  "version": "0.16.0",
+  "version": "1.0.0-rc.1",
   "description": "FTS search indexing for sorane sites",
   "type": "module",
   "license": "MIT",
@@ -12,25 +12,30 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src",
+    "dist",
     "assets",
-    "scripts"
+    "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "sorane-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
     "./assets/ai-answer.mjs": "./assets/ai-answer.mjs",
     "./assets/search.mjs": "./assets/search.mjs",
     "./assets/webmcp.css": "./assets/webmcp.css",
     "./assets/webmcp.mjs": "./assets/webmcp.mjs"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18.0"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "0.16.0",
+    "@sorane/okf": "1.0.0-rc.1",
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {

@@ -146,6 +146,12 @@ export {
   type ValidateFinding,
 } from "./validate-site.ts";
 export {
+  validateSoraneYamlConfig,
+  KNOWN_SORANE_YAML_TOP_KEYS,
+  VALID_SORANE_PRESETS,
+  type ConfigValidationFinding,
+} from "./validate-config.ts";
+export {
   exportAiMarkdownSync,
   type AiMarkdownExportOptions,
 } from "./diagrams/ai-markdown.ts";
@@ -285,6 +291,7 @@ export {
   stripDuplicateTitleHeading,
 } from "./render.ts";
 export { isSafeUrl } from "./safe-url.ts";
+export { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 export { buildCatalogJsonLd, type CatalogEntry } from "./catalog.ts";
 export {
   buildCsvwFiles,

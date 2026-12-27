@@ -23,11 +23,16 @@ export function loadSoraneConfig(cwd: string): SoraneConfig {
   const doc = raw as Record<string, unknown>;
   const okf = normalizeOkfConfig(doc.okf as SoraneConfig["okf"] | undefined);
   const preset = doc.preset;
-  const presetId =
-    typeof preset === "string" &&
-    (preset === "blog" || preset === "okf-site" || preset === "gov")
-      ? preset
-      : undefined;
+  let presetId: "blog" | "okf-site" | "gov" | undefined;
+  if (preset !== undefined) {
+    if (preset === "blog" || preset === "okf-site" || preset === "gov") {
+      presetId = preset;
+    } else {
+      throw new Error(
+        `invalid preset "${String(preset)}" in sorane.yaml (expected: blog | okf-site | gov)`,
+      );
+    }
+  }
 
   return mergeConfig({
     preset: presetId,

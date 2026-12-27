@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sorane.dev/schemas/sorane-config.schema.json",
+  "title": "Sorane Site Configuration (sorane.yaml)",
+  "description": "Configuration schema for sorane.yaml in sorane-dev/sites 1.x.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "preset": {
+      "type": "string",
+      "enum": ["blog", "okf-site", "gov"],
+      "description": "Built-in site preset controlling machine-readable outputs, quality gates, and security defaults."
+    },
+    "design_system": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project-local DesignSystems/<name>/tokens.yaml shared with soraneDocs."
+    },
+    "site": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "base_url": { "type": "string" },
+        "lang": { "type": "string", "minLength": 2 },
+        "og_image": { "type": "string" },
+        "favicon": { "type": "string" },
+        "google_analytics_id": { "type": "string", "pattern": "^G-[A-Z0-9]+$" },
+        "organization": { "type": "object" },
+        "contact": { "type": "object" },
+        "footer": { "type": "object" },
+        "findability": { "type": "object" },
+        "i18n": { "type": "object" },
+        "emergency": { "type": "object" },
+        "hosting": { "type": "object" },
+        "open_data": { "type": "object" },
+        "usage_policy": { "type": "object" },
+        "send": { "type": "object" },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "websub_hub": { "type": "string", "format": "uri" },
+        "license": { "type": "string" },
+        "license_page": { "type": "string" },
+        "copyright": { "type": "string" },
+        "copyright_since": { "type": "integer", "minimum": 1970 },
+        "copyright_holder": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "build": {
+      "type": "object",
+      "properties": {
+        "content_dir": { "type": "string", "minLength": 1 },
+        "out_dir": { "type": "string", "minLength": 1 },
+        "permalink": { "type": "string", "minLength": 1 },
+        "static_dir": { "type": "string" },
+        "pwa": { "type": "object" },
+        "blog": {
+          "type": "object",
+          "properties": {
+            "page_size": { "type": "integer", "minimum": 1 },
+            "index_archive_limit": { "type": "integer", "minimum": 0 },
+            "featured_mode": { "type": "string", "enum": ["excerpt", "full", "off"] },
+            "excerpt_length": { "type": "integer", "minimum": 1 },
+            "show_list_descriptions": { "type": "boolean" },
+            "archives": { "type": "boolean" },
+            "tags": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "topics": { "type": "object" },
+        "ai_disclosure": { "type": "object" },
+        "diagrams": { "type": "object" },
+        "viewer": { "type": "object" },
+        "image_metadata": { "type": "object" },
+        "c2pa": { "type": "object" },
+        "quality": { "type": "object" },
+        "outputs": {
+          "type": "object",
+          "properties": {
+            "md_alternate": { "type": "boolean" },
+            "ai_markdown": { "type": "boolean" },
+            "okf_bundle": { "type": "boolean" },
+            "okfc": { "type": "boolean" },
+            "glossary_bundle": { "type": "boolean" },
+            "faq_data": { "type": "boolean" },
+            "catalog": { "type": "boolean" },
+            "llms_txt": { "type": "boolean" },
+            "feed": { "type": "boolean" },
+            "sitemap": { "type": "boolean" },
+            "robots": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "okfc": { "type": "object" },
+        "redirects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 },
+              "status": { "type": "integer", "enum": [301, 302, 303, 307, 308] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "security": {
+          "type": "object",
+          "properties": {
+            "strict_html": { "type": "boolean" },
+            "allow_embeds": { "type": "boolean" },
+            "search_snippet_only": { "type": "boolean" },
+            "redirect_same_origin": { "type": "boolean" },
+            "allow_custom_binaries": { "type": "boolean" },
+            "emit_security_headers": { "type": "boolean" },
+            "csp_profile": { "type": "string", "enum": ["standard", "strict"] },
+            "link_scheme_check": {
+              "oneOf": [
+                { "type": "boolean" },
+                { "type": "string", "enum": ["warn", "error"] }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "fonts": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "cache_dir": { "type": "string" },
+        "skip_key": { "type": "string" },
+        "roles": {
+          "type": "object",
+          "required": ["body"],
+          "properties": {
+            "body": { "type": "array", "items": { "type": "string" } },
+            "heading": { "type": "array", "items": { "type": "string" } },
+            "code": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+              "source": { "type": "string", "minLength": 1 },
+              "weight": { "type": "string" },
+              "embed": { "type": "string", "enum": ["subset", "static"] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "search": {
+      "type": "object",
+      "properties": {
+        "index": { "type": "string" },
+        "webmcp": {
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "read_page": { "type": "boolean" },
+                "mark_chunks_dir": { "type": "string" },
+                "datasets": { "type": "boolean" },
+                "knowledge_packs": { "type": "boolean" },
+                "contact": { "type": "boolean" },
+                "indicator": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "ai_answer": {
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "max_sources": { "type": "integer", "minimum": 1, "maximum": 10 },
+                "query_expansion": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "docs": {
+      "type": "object",
+      "properties": {
+        "nav": { "type": "array" },
+        "index_layout": { "type": "string", "enum": ["landing", "hub"] }
+      },
+      "additionalProperties": false
+    },
+    "okf": {
+      "type": "object",
+      "properties": {
+        "default_profile": {
+          "type": "string",
+          "enum": ["sorane-okf/0.1", "sorane-okf/0.2", "sorane-okf/0.3"]
+        },
+        "unknown_type": {
+          "type": "string",
+          "enum": ["error", "warn", "fallback"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "kototoi": {
+      "type": "object",
+      "description": "Optional external kototoi passkey contact form integration section."
+    }
+  }
+}

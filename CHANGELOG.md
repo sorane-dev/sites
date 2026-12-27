@@ -2,6 +2,26 @@
 
 All notable changes to sorane are documented here. Versioning follows [SemVer](https://semver.org/).
 
+## [1.0.0-rc.1] - 2026-12-27
+
+### Added
+
+- **Compiled ESM `.js` + `.d.ts` npm distribution (`scripts/build-packages.ts`)** — All 5 publishable workspaces (`@sorane/font`, `@sorane/okf`, `@sorane/search`, `@sorane/core`, `@sorane/cli`) now compile to ESM JavaScript and TypeScript declarations under `dist/` with `"sorane-source"` dev conditions, enabling plain Node.js `import` (including `@sorane/core/pages-adapter`) and CLI execution without requiring `tsx` at runtime.
+- **Official Draft 2020-12 JSON Schemas for `sorane.yaml` and `validate --json`** — Added [`packages/core/schemas/sorane-config.schema.json`](packages/core/schemas/sorane-config.schema.json) and [`packages/core/schemas/validate-report.schema.json`](packages/core/schemas/validate-report.schema.json) (exported via `@sorane/core/schemas/*`), plus [`validateSoraneYamlConfig`](packages/core/src/validate-config.ts) (`category: "config"`) catching unknown top-level keys, invalid `preset` values, and malformed section types.
+- **CLI v1 UX (`--version`, `--help`, `sorane init`)** — Added `-V` / `--version`, `-h` / `--help` (exit `0`), complete subcommand help (`office-render` included), and [`sorane init`](packages/cli/src/init-cmd.ts) to scaffold starter sites (`--preset blog|okf-site|gov`).
+- **v1.0 stability policy, contract tests, OSS governance & package READMEs** — Added [`docs/v1-stability-policy.md`](docs/v1-stability-policy.md), [`tests/public-api-v1-contract.test.ts`](tests/public-api-v1-contract.test.ts), [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), dedicated `README.md` files for all 5 npm workspaces, and [`scripts/check-schemas-sync.ts`](scripts/check-schemas-sync.ts) / [`scripts/update-homebrew-formula.ts`](scripts/update-homebrew-formula.ts).
+- **`@sorane/xml` v1.0.0 sync, 8 real-data viewer samples, unified 3D viewer & pure-Rust PDF rendering (PR #96–#99)** — Replaced synthetic XML samples with real Japanese open data (JMA, MOJ Map, PLATEAU Kioicho 3D, J-LandXML Kioizaka 3D, GSI DEM10B Mt. Fuji 3D, Hybrid PDF/A-3 + JP PINT, PII/IVS, Digital Agency Act diff), pure-Rust PDF-to-SVG rendering / security audit / CDR, WebMCP 10th tool & server handoff (`sorane.handoff.v1`).
+
+### Changed
+
+- **Node.js 24 LTS baseline (`engines.node: ">=22.18.0"`) & prerelease pipeline** — Unified CI and Docker on Node 24 LTS; updated `.github/workflows/release.yml` so hyphenated prerelease tags publish to npm under `--tag next` and set `prerelease: true` on GitHub Releases; updated `.github/workflows/soranemark.yml` pins to `sorane-dev/mark` v0.16.0, `sorane-dev/xml` v1.0.0, and `sorane-dev/typeset` v0.4.0.
+- **Modularized core build helpers** — Extracted `tarBytes` (`packages/core/src/tar.ts`) and `emitThemeAssets` (`packages/core/src/theme-assets.ts`) from `packages/core/src/build.ts`, and moved shared `heading-slug` helpers into `@sorane/okf`.
+
+### Fixed
+
+- **Bundled default-theme & search assets in standalone npm/Docker installs** — Bundled `templates/default/assets/*` (`main.css`, `print.css`, `sorane-mark.css`, `ai-labels/*.svg`, `diagrams/sorane-mermaid-loader.mjs`) inside `@sorane/core/assets/default-theme/` with `workerd`-safe fallback resolution; fixed `@sorane/search` `vendor-web.ts` asset resolution outside the monorepo; eliminated cross-package relative imports in `@sorane/search` and `@sorane/cli`.
+- **Schema drift, Dockerfile label, CLI `prepublishOnly`, and CI coverage stats** — Synced `website/static/profile/sorane-okf-0.3.schema.json` with `packages/okf/profile/sorane-okf-0.3.schema.json`; fixed `Dockerfile` `org.opencontainers.image.source` URL; moved `prepublishOnly` inside `scripts` in `packages/cli/package.json`; fixed `coverage-lcov` artifact download path in `.github/workflows/test.yml`.
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

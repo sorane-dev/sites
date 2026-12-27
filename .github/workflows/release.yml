@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: |
@@ -40,6 +40,9 @@ jobs:
             sleep $((i * 15))
           done
           exit 1
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Typecheck
         run: npm run typecheck
@@ -53,8 +56,8 @@ jobs:
       - name: Verify the FAQ site installed from npm tarballs
         run: npm run test:packed-faq
 
-      - name: CBOM drift gate
-        run: npm run cbom-check
+      - name: CBOM and schema drift gate
+        run: npm run cbom-check && npm run schemas:check
 
       - name: npm audit
         run: npm audit --audit-level=high
@@ -72,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Trusted Publisher requires npm CLI >= 11.5.1 (Node 23 ships npm 10.x).
+      # Trusted Publisher requires npm CLI >= 11.5.1 (Node 24 ships npm 11.x+).
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
@@ -86,6 +89,9 @@ jobs:
             sleep $((i * 15))
           done
           exit 1
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       # Trusted Publisher (OIDC): configure each @sorane/* on npmjs.com → release.yml
       # Or set GitHub Actions secret NPM_TOKEN (granular publish token).
@@ -109,18 +115,23 @@ jobs:
           failed=0
           skipped_new=0
           for ws in @sorane/font @sorane/okf @sorane/search @sorane/core @sorane/cli; do
-            published="$(npm view "$ws" version 2>/dev/null || true)"
             target="$(node -p "require('./packages/${ws#@sorane/}/package.json').version")"
+            published="$(npm view "${ws}@${target}" version 2>/dev/null || true)"
+            any_published="$(npm view "$ws" version 2>/dev/null || true)"
             if [[ "$published" == "$target" ]]; then
               echo "skip ${ws}@${target} (already on npm)"
               continue
             fi
-            if [[ -z "${published}" && -z "${NPM_TOKEN:-}" ]]; then
+            if [[ -z "${any_published}" && -z "${NPM_TOKEN:-}" ]]; then
               echo "::warning::skip ${ws}@${target} — package not on npm yet; create it once with NPM_TOKEN or manual publish, then enable Trusted Publisher"
               skipped_new=1
               continue
             fi
-            if ! npm publish -w "$ws" --provenance --access public; then
+            dist_tag_args=()
+            if [[ "$target" == *-* ]]; then
+              dist_tag_args=(--tag next)
+            fi
+            if ! npm publish -w "$ws" --provenance --access public "${dist_tag_args[@]}"; then
               echo "::error::failed to publish ${ws}@${target}"
               failed=1
               continue
@@ -197,11 +208,14 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
-      # Pack needs package metadata only; skip package postinstall scripts.
+      # Pack needs TypeScript devDependency to emit dist/ without running native postinstall scripts.
       - name: Install dependencies
         run: npm ci --ignore-scripts
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Pack workspace tarballs + sha256 + sha384
         shell: bash
@@ -314,7 +328,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -415,6 +429,7 @@ jobs:
         with:
           fail_on_unmatched_files: true
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             artifacts/*.tgz
             artifacts/*.tgz.sha256

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   cbom-check:
-    name: cbom drift gate
+    name: cbom & schema drift gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -19,8 +19,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
       - run: npm run cbom-check
+      - run: npm run schemas:check
 
   release-workflow-lint:
     name: release.yml lint (actionlint)
@@ -50,7 +51,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
       - run: npm ci
       - run: npm audit --audit-level=high
 
@@ -63,10 +64,13 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Typecheck
         run: npm run typecheck
@@ -109,7 +113,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci
@@ -118,7 +122,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: coverage-lcov
-          path: coverage
+          path: .
 
       - name: Collect stats snapshot
         run: |
@@ -168,10 +172,13 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
@@ -180,7 +187,7 @@ jobs:
         run: |
           PUPPETEER_EXECUTABLE_PATH="$(node -e "const {chromium}=require('@playwright/test'); process.stdout.write(chromium.executablePath())")"
           export PUPPETEER_EXECUTABLE_PATH
-          node --test tests/mermaid-build.test.ts tests/build-mermaid-build.test.ts
+          npm run test:mermaid-build
 
       - name: Playwright E2E
         run: npm run test:e2e
@@ -194,7 +201,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci
@@ -203,7 +210,7 @@ jobs:
         run: bash scripts/install-c2patool.sh
 
       - name: C2PA unit + integration tests
-        run: node --test tests/c2pa-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts
+        run: npm run test:c2pa
 
   image-metadata:
     runs-on: ubuntu-latest
@@ -214,7 +221,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         # IPTC tests do not need onnxruntime postinstall (avoids flaky NuGet downloads).

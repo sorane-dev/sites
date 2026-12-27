@@ -142,3 +142,4 @@ export {
   type OkfcRegistry,
   type OkfcRegistryBundle,
 } from "./okfc-registry.ts";
+export { SlugLedger, slugifyHeading } from "./heading-slug.ts";

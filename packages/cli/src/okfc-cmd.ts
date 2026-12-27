@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { resolveSafeUnderDir } from "../../core/src/safe-path.ts";
+import { resolveSafeUnderDir } from "@sorane/core";
 import {
   buildOkfcRegistry,
   okfcRegistryToJson,

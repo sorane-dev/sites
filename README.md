@@ -5,21 +5,21 @@ OKF-native static site generator written in TypeScript. Markdown concepts with Y
 Japanese product name: **空音** (sorane). CLI and npm packages keep the `sorane` identifier.
 
 - **Product & documentation site:** https://sorane.dev/ (built from [`website/`](website/) in this repository; mirror at https://ssg.sorane.dev/)
-- **Current release:** `v0.16.0` ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
+- **Current release:** `v0.16.0` (pre-release: `v1.0.0-rc.1` via `npm install @sorane/cli@next`) ([Releases](https://github.com/sorane-dev/sites/releases) · [Changelog](CHANGELOG.md))
 
 ## Highlights
 
 - **OKF v0.3 & `sorane-okf/0.1`–`0.3`** — Supports `article`, `index`, `dataset`, `reference`, `glossary`, `glossary-term`, and `faq` with trust/lifecycle metadata, AI content disclosure, shared topics, and structured `validate --json` checks.
 - **Machine-readable outputs** — Per-page `.md` alternates, AI-ready `*.ai.md`, `catalog.jsonld`, `llms.txt`, OKF bundles, SQLite/FTS5 **OKFC** knowledge packs (`okf/site.okfc`, `okf/units/*.okfc`, `okf/registry.json`), and FAQ CSV/JSON exports.
 - **Open data & usage policy** — DCAT-AP 3.0.1 / EU HVD (`catalog-dcat.jsonld`, `catalog-dcat.ttl`), Frictionless Data Package v2 (`datapackage.json`), W3C CSVW, and single-source Usage Policy IR (`site.usage_policy` → ODRL 2.2, W3C TDMRep, `Content-Signal`, C2PA/IPTC).
-- **Rich diagrams, typesetting & official XML** — Optional `soraneMark` v0.14.0+ native fences (`sorane-render`), browserless Pure Rust PDF export (`sorane-typeset` v0.3.2+, `sorane-dev/typeset`), Mermaid, and `sorane-xml` v0.14.0+ (`sorane-dev/xml`, 73 built-in XML fence languages).
-- **Privacy-first in-browser views & `soraneSend`** — Built-in WebAssembly official XML/ZIP viewer (`view: gov-xml-viewer`) with offline XXE/XSLT/XSW static security audit and XMLDSig/RFC 3161 verification, `soraneSend` PQC E2EE contact discovery & forms (`site.send`), and offline 3-layer PQC receipt verification (`view: send-receipt-verifier`).
+- **Rich diagrams, typesetting & official XML** — Optional `soraneMark` v0.16.0+ native fences (`sorane-render`), browserless Pure Rust PDF export (`sorane-typeset` v0.4.0+, `sorane-dev/typeset`), Mermaid, and `sorane-xml` v1.0.0 (`sorane-dev/xml`, 93 built-in XML fence languages + official Draft 2020-12 JSON Schemas).
+- **Privacy-first in-browser views & `soraneSend`** — Built-in WebAssembly official XML/ZIP/PDF viewer (`view: gov-xml-viewer`, Strict-CSP `viewer-strict`, `embed_mode: strict-embed`, signed XSL catalog, JIS-tiered Bunsen font bundle) with offline XXE/XSLT/XSW/PDF security audit, CDR disarming, and XMLDSig/XAdES/PAdES/RFC 3161 verification, plus `soraneSend` PQC E2EE contact discovery & forms (`site.send`) and offline 3-layer PQC receipt verification (`view: send-receipt-verifier`).
 - **Search, WebMCP, PWA & fonts** — Zero-backend FTS5 search with offline Service Worker support, experimental native WebMCP tools, opt-in on-device AI answers, installable PWA output, per-page WOFF2 font subsetting, and shared Design Systems (`tokens.yaml`).
 - **Cloudflare hosting & Workers** — Strict `_headers` / CSP generation, Cloudflare Pages Functions adapter (`@sorane/core/pages-adapter`) for RFC 9110 Content Negotiation and read-only Remote MCP (`/_mcp`), native contact inbox, and an experimental Artifacts/Mikaki Workers build pipeline.
 
 ## Requirements
 
-- **Node.js >= 23.6** (TypeScript sources run natively without a compile step)
+- **Node.js `>=22.18.0`** (**Node.js 24 LTS** recommended; published `@sorane/*` npm packages ship compiled ESM `.js` + `.d.ts` and work in plain Node.js without `tsx`)
 
 ## Quick start
 
@@ -27,6 +27,7 @@ Japanese product name: **空音** (sorane). CLI and npm packages keep the `soran
 
 ```bash
 npm install @sorane/cli
+npx sorane init my-site --preset okf-site
 npx sorane validate --cwd ./my-site --json
 npx sorane build --cwd ./my-site --clean
 ```
@@ -48,6 +49,7 @@ If a command needs a missing optional package, sorane prints the install command
 git clone https://github.com/sorane-dev/sites.git
 cd sites
 npm ci
+npm run build:packages
 npm test
 npm run build -- --cwd examples/minimal --clean
 npm run stats                  # project size / test ratio snapshot
@@ -55,13 +57,16 @@ npm run stats                  # project size / test ratio snapshot
 
 ### Start a new site (AI-assisted)
 
-Copy [`template/site/`](template/site/) into your own repository. It includes `AGENTS.md` (for Cursor, Claude Code, Antigravity, Codex, etc.), `CLAUDE.md`, `GEMINI.md`, `/sorane-content` skill instructions, and a sample CI workflow. See [AI onboarding](https://sorane.dev/ai-onboarding.html).
+Run `npx sorane init my-site` for a clean starter, or copy [`template/site/`](template/site/) into your repository for AI-assisted authoring (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `/sorane-content` skill instructions, and a sample CI workflow). See [AI onboarding](https://sorane.dev/ai-onboarding.html).
 
 ## CLI
 
 Site projects keep Markdown content under `content/` and configure builds with `sorane.yaml`.
 
 ```bash
+npx @sorane/cli --version
+npx @sorane/cli --help
+npx @sorane/cli init [dir] [--preset blog|okf-site|gov] [--title <title>] [--force]
 npx @sorane/cli build [--cwd <dir>] [--clean] [--skip-c2pa] [--drafts] [--preview]
 npx @sorane/cli watch [--cwd <dir>] [--clean] [--drafts] [--preview]
 npx @sorane/cli preview [--cwd <dir>] [--port 4321] [--watch]
@@ -194,16 +199,16 @@ build:
 
 The native renderer handles its supported fences (prompts, packet diagrams, structured data previews, security callouts, etc.) and emits `assets/sorane-mark.css` (overridable via `templates/default/assets/sorane-mark.css`). Ordinary code remains selectable code; `mermaid.mode: off` keeps Mermaid as source; when `native: true`, client-side Mermaid assets are skipped so no diagram runtime ships to the browser.
 
-Optional integrations with `soraneMark` v0.14.0+ / `sorane-typeset` v0.3.2+ (`sorane-dev/typeset`) / `sorane-xml` v0.14.0+ (`sorane-dev/xml`):
+Optional integrations with `soraneMark` v0.16.0+ / `sorane-typeset` v0.4.0+ (`sorane-dev/typeset`) / `sorane-xml` v1.0.0 (`sorane-dev/xml`):
 
 - **Pure Rust PDF export**: `sorane export --format pdf --engine <auto|typeset|vivliostyle> [--pdf-standard pdf-a2b|pdf-ua1|pdf-a2b-ua1]` uses `sorane-typeset` (`SORANE_TYPESET_BIN`) for browserless PDF export.
 - **Document linting**: `sorane validate --mark-lint [--mark-lint-profile gov-accessible|agent-skill|madr|standards]` (or `build.quality.mark_lint`) runs `sorane-render --lint-json` (and optional `--verify-decisions-json`).
 - **AI-ready Markdown**: `build.outputs.ai_markdown: true` emits `*.ai.md` via `sorane-render --ai-markdown` while leaving OKF `*.md` alternates intact.
-- **Official & structured XML fences**: `build.diagrams.gov_xml` (`true` or `{ views_dir, views, binary }`) integrates `sorane-xml` (`SORANE_XML_BIN`, with legacy `SORANE_GOV_XML_BIN` fallback) to render 73 built-in XML fence languages (`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-cert`, `etax-poa`, `tax-deduction`, `jp-clins`, `seijishikin`, `political-funds`, `shakensho-xml`, `oss-xml`, `sdmx-xml`, `estat-xml`, `nenkin-xml`, `hellowork-xml`, `shaho-xml`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `myna-xml`, `fhir-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `cap-xml`, `jpo-xml`, `boring-xml`, `cals-xml`, `landxml`, `gsi-gml`, `plateau-gml`, `kml`, `gpx-xml`, `cyclonedx-xml`, `spdx-xml`, `jvn-xml`, `scap-xml`, `jats-xml`, `epub-opf`, `tei-xml`, `ifc-xml`, `dcat-xml`, `saml-xml`, `xacml-xml`, `ooxml-xml`, `odf-xml`, `rss-xml`, `atom-xml`, plus custom `xml_view` `fence_languages`) with `layout=table|svg|markdown|source` (`layout=form` requires `build.security.strict_html: false` and `allow_embeds: true`) and `source=full`, and validates configured `views_dir`/`views` definitions during `sorane validate`.
+- **Official & structured XML fences**: `build.diagrams.gov_xml` (`true` or `{ views_dir, views, binary }`) integrates `sorane-xml` (`SORANE_XML_BIN`, with legacy `SORANE_GOV_XML_BIN` fallback) to render **93 built-in XML fence languages** (`gov-xml`, `egov-xml`, `egov-law-xml`, `etax`, `eltax`, `tax-cert`, `etax-poa`, `tax-deduction`, `jp-clins`, `seijishikin`, `political-funds`, `shakensho-xml`, `oss-xml`, `sdmx-xml`, `estat-xml`, `nenkin-xml`, `hellowork-xml`, `shaho-xml`, `eegs-xml`, `dcndl`, `e2b-r3`, `crs-xml`, `cbcr-xml`, `eforms-xml`, `cii-xml`, `akn-xml`, `moj-touki`, `moj-map`, `edinet-xbrl`, `ixbrl`, `pmda-xml`, `myna-xml`, `fhir-xml`, `jp-pint`, `peppol-ubl`, `iso20022`, `jma-xml`, `cap-xml`, `jpo-xml`, `boring-xml`, `cals-xml`, `landxml`, `gsi-gml`, `plateau-gml`, `kml`, `gpx-xml`, `cyclonedx-xml`, `spdx-xml`, `jvn-xml`, `scap-xml`, `jats-xml`, `epub-opf`, `tei-xml`, `ifc-xml`, `dcat-xml`, `saml-xml`, `xacml-xml`, `ooxml-xml`, `odf-xml`, `rss-xml`, `atom-xml`, plus custom `xml_view` `fence_languages`) with `layout=table|svg|markdown|source` (`layout=form` requires `build.security.strict_html: false` and `allow_embeds: true`) and `source=full`, and validates configured `views_dir`/`views` definitions during `sorane validate`.
 
 ### Built-in privacy-first views & `soraneSend`
 
-- **Official XML / ZIP viewer (`view: gov-xml-viewer`)**: Page frontmatter `view: gov-xml-viewer` (plus optional `build.viewer.gov_xml` config) emits a 100% local, privacy-first Japanese official XML / ZIP browser viewer powered by bundled `@sorane/xml` v0.14.0 WebAssembly (`assets/gov-xml-viewer/`). Features include structured inspection across 36 official/statistical/enterprise formats, geospatial/cadastral SVG previews (MOJ map, GSI/FGD GML, PLATEAU CityGML, LandXML, KML/GPX, borehole logs), EDINET XBRL/iXBRL, PMDA package inserts, security/SBOM/publishing/enterprise XML, offline XXE/XSLT/XSW static security audit (`auditXmlSecurityJson`), CDR disarming (`disarmDocumentJson`) & one-shot pipeline (`processDocumentJson`), client-side PII redaction/pseudonymization (`redactDocumentJson`), semantic XML diff (`diffXmlJson`), full-document Bunsen Mincho / IVS coverage (`extractFontCoverageXmlJson`), offline XMLDSig / XAdES・PAdES LTV + RFC 3161 timestamp verification & zero-upload LTV requests (`buildLtvUpgradeRequestJson`), standalone printable HTML export, pure-Rust XSLT 1.0 sandboxed form preview, SVG/Markdown/JSON IR tabs, custom `xml_view` v2 JSON support, and scoped per-path CSP overrides in `_headers` (including automatic offline `default-src 'none'; connect-src 'none'; font-src data:` CSP for self-contained `viewer.html`).
+- **Official XML / ZIP / PDF viewer (`view: gov-xml-viewer`, `viewer-strict`, `embed_mode: strict-embed`)**: Page frontmatter `view: gov-xml-viewer` (plus optional `build.viewer.gov_xml` config) emits a 100% local, privacy-first browser viewer powered by bundled `@sorane/xml` v1.0.0 WebAssembly (`assets/gov-xml-viewer/`). Features include structured inspection across 46 official/statistical/enterprise/PDF formats, interactive 3D & 2D geospatial/cadastral previews (MOJ map, GSI/FGD GML & DEM, PLATEAU CityGML, J-LandXML, KML/GPX, borehole logs), pure-Rust PDF-to-SVG rendering & PDF security audit/CDR, EDINET XBRL/iXBRL, PMDA/E2B(R3), OECD/EU/OASIS formats, offline XXE/XSLT/XSW static security audit (`auditXmlSecurityJson`), CDR disarming (`disarmDocumentJson`), PII redaction (`redactDocumentJson`), semantic XML diff (`diffXmlJson`), full-document Bunsen Mincho / IVS coverage (`extractFontCoverageXmlJson`), offline XMLDSig / XAdES・PAdES LTV + RFC 3161 timestamp verification, standalone printable HTML export, pure-Rust XSLT 1.0 sandboxed form preview, WebMCP 10 tools & server handoff (`sorane.handoff.v1`), Strict-CSP split deployment (`strict_viewer`), signed XSL catalog (`xsl_catalog`), JIS-tiered Bunsen font bundles (`font_bundle`), official Draft 2020-12 JSON Schema hosting (`emit_schemas`), and scoped per-path CSP overrides in `_headers`.
 - **`soraneSend` organization discovery (`site.send`)**: Integrates [soraneSend](https://github.com/sorane-dev/send) (`{ descriptor, webfinger, acct }`): validates signed `sorane.delivery.wellknown.v1` descriptors (`did:jwk` ↔ `key_hash` binding, department bindings, HTTPS relay SSRF guard, COSE_Sign1 proof payload match) during `sorane validate` and `sorane build`, emits `/.well-known/sorane-send.json` and RFC 7033 `/.well-known/webfinger`, and appends scoped CORS / `Cross-Origin-Resource-Policy: cross-origin` / `Content-Type` rules in `_headers`.
 - **PQC E2EE contact form (`site.contact.form.transport: "sorane-send"`)**: With optional `department` and `allow_attachments: true`, turns the static contact page into a zero-knowledge, browser-side post-quantum E2EE (`X-Wing` + ephemeral `ML-DSA-65`) submission form backed by `site.send`. Pins organization/department `key_hash`, `did`, and HTTPS relay URL from the verified descriptor, emits the CSP-strict client bundle (`assets/contact-send-*.mjs`), allows downloading the signed L1 `SubmissionReceiptCredential` JSON, avoids D1 plaintext storage, and emits a scoped per-path `connect-src` CSP override in `_headers` for only the pinned relay origin(s).
 - **Offline PQC receipt verifier (`view: send-receipt-verifier`)**: Emits a 100% offline, strict-CSP in-browser PQC receipt verifier (`assets/send-receipt-verifier/`) for 3-layer `sorane.delivery.receipt_bundle.v1` JSON bundles and standalone L1/L2/L3 W3C receipt credentials (`ML-DSA-65` / `gov-pqc-2027` + PQC timestamp verification, optional local original-document `doc_sha256` matching, automatic site organization DID cross-check when `site.send` is enabled, and `soraneMark`-compatible Markdown / printable HTML certificate export) with zero external network calls and automatic linking from `transport: "sorane-send"` contact pages.
@@ -363,6 +368,7 @@ npm run publish:workspaces
 ## Development checks
 
 ```bash
+npm run build:packages
 npm test
 npm run typecheck
 npm run workers:types
@@ -370,6 +376,7 @@ npm run workers:check
 npm run test:coverage
 npm run test:e2e
 npm run cbom-check
+npm run schemas:check
 npm run test:packed-faq
 ```
 
@@ -383,7 +390,8 @@ Coverage uses one configuration, `.c8rc.json`, for the gate, LCOV, and JSON summ
 
 ## Documentation index
 
-- **User docs (`sorane.dev`)**: [`website/content/`](website/content/) (`getting-started.md`, `features.md`, `cli.md`, `configuration.md`, `diagrams.md`, `xml-viewer.md`, `okf-profile.md`, `open-data-harvesting.md`, `ai-disclosure.md`, `ai-onboarding.md`, `deployment.md`, `releases.md`, `supply-chain.md`)
+- **User docs (`sorane.dev`)**: [`website/content/`](website/content/) (`getting-started.md`, `features.md`, `cli.md`, `configuration.md`, `diagrams.md`, `xml-viewer.md`, `xml-viewer-strict.md`, `okf-profile.md`, `open-data-harvesting.md`, `ai-disclosure.md`, `ai-onboarding.md`, `deployment.md`, `releases.md`, `supply-chain.md`)
+- **Governance & stability**: [`docs/v1-stability-policy.md`](docs/v1-stability-policy.md) · [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **Topic guides (`docs/`)**: [`shared-topics.md`](docs/shared-topics.md) · [`native-contact.md`](docs/native-contact.md) · [`release-verification.md`](docs/release-verification.md) · [`artifacts-mikaki-development.md`](docs/artifacts-mikaki-development.md)
 - **Workers & hosting**: [`packages/admin-worker/README.md`](packages/admin-worker/README.md) · [`packages/ssg-worker/README.md`](packages/ssg-worker/README.md) · [`packages/public-worker/README.md`](packages/public-worker/README.md) · [`templates/cloudflare/README.md`](templates/cloudflare/README.md) · [`deployment/production/README.md`](deployment/production/README.md)
 - **Templates & examples**: [`template/site/`](template/site/) · [`examples/minimal/`](examples/minimal/) · [`examples/open-data/`](examples/open-data/) · [`examples/faq-site/`](examples/faq-site/)

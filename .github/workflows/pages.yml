@@ -57,10 +57,13 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Check out the product site
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -125,7 +128,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "23"
+          node-version: "24"
 
       - name: Verify Cloudflare Pages authentication
         env:
@@ -135,6 +138,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build publishable packages (ESM + d.ts)
+        run: npm run build:packages
 
       - name: Download built site artifact
         if: inputs.rollback_deployment == '' && inputs.sync_current != true

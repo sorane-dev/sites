@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sorane.dev/schemas/validate-report.schema.json",
+  "title": "Sorane Validate JSON Report (sorane validate --json)",
+  "description": "Output contract for `sorane validate --json` and `validateSiteContent()` in sorane-dev/sites 1.x.",
+  "type": "object",
+  "required": ["schema_version", "ok", "error_count", "warning_count", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "error_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "warning_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "ok", "findings"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string", "minLength": 1 },
+          "ok": { "type": "boolean" },
+          "type": { "type": "string" },
+          "profile": { "type": "string" },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["severity", "category", "message"],
+              "additionalProperties": false,
+              "properties": {
+                "severity": {
+                  "type": "string",
+                  "enum": ["error", "warning"]
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "config",
+                    "okf",
+                    "diagram",
+                    "heading",
+                    "image",
+                    "link",
+                    "table",
+                    "date",
+                    "revision",
+                    "faq",
+                    "glossary",
+                    "reference",
+                    "dataset",
+                    "design_system",
+                    "i18n",
+                    "lang",
+                    "redirect",
+                    "policy",
+                    "mark",
+                    "gov_xml"
+                  ]
+                },
+                "message": { "type": "string" },
+                "where": { "type": "string" },
+                "instancePath": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

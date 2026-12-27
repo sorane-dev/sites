@@ -22,6 +22,10 @@ try {
     filter: (path) => !["dist", ".sorane", "node_modules"].includes(path.split(/[\\/]/).pop() ?? ""),
   });
   writeFileSync(join(fixture, "package.json"), '{"private":true}\n');
+  execFileSync(process.execPath, [resolve(repo, "scripts/build-packages.ts")], {
+    cwd: repo,
+    stdio: "inherit",
+  });
   const tarballs = ["font", "okf", "search", "core", "cli"].map((name) => {
     const [result] = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "-w", `@sorane/${name}`,
       "--pack-destination", root], repo)) as [{ filename: string }];
@@ -29,6 +33,7 @@ try {
   });
   npm(["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], fixture);
 
+  // Verify plain Node.js ESM imports work from node_modules WITHOUT tsx or any loader.
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { existsSync, realpathSync } from "node:fs";
@@ -45,19 +50,27 @@ try {
     assert.equal(typeof webmcp.registerSearchTool, "function");
     const aiAnswer = await import("@sorane/search/assets/ai-answer.mjs");
     assert.equal(typeof aiAnswer.setupAiAnswer, "function");
-    const resolvedAdapter = realpathSync(fileURLToPath(import.meta.resolve("@sorane/core/pages-adapter")));
-    assert.equal(existsSync(resolvedAdapter), true, \`missing adapter: \${resolvedAdapter}\`);
-  `], { cwd: fixture, encoding: "utf8" });
 
-  execFileSync(process.execPath, ["--import", "tsx/esm", "--input-type=module", "-e", `
-    import assert from "node:assert/strict";
+    const core = await import("@sorane/core");
+    assert.equal(typeof core.runBuild, "function");
+    assert.equal(typeof core.validateSiteContent, "function");
     const pagesAdapter = await import("@sorane/core/pages-adapter");
     assert.equal(typeof pagesAdapter.createPagesMiddleware, "function");
     assert.equal(typeof pagesAdapter.handlePagesRequest, "function");
+    const okf = await import("@sorane/okf");
+    assert.equal(typeof okf.parseConcept, "function");
+    assert.equal(typeof okf.validateSource, "function");
+    const search = await import("@sorane/search");
+    assert.equal(typeof search.buildSearchIndex, "function");
+    assert.equal(typeof search.copySearchScript, "function");
+    const font = await import("@sorane/font");
+    assert.equal(typeof font.createFontProcessor, "function");
   `], { cwd: fixture, encoding: "utf8" });
 
   const cliPath = join(fixture, "node_modules/@sorane/cli/bin/sorane.mjs");
   const cli = (...args: string[]) => execFileSync(process.execPath, [cliPath, ...args], { cwd: fixture, encoding: "utf8" });
+  assert.match(cli("--version"), /^sorane \d+\.\d+\.\d+/);
+  assert.match(cli("--help"), /usage: sorane/);
   const output = (path: string) => readFileSync(join(fixture, "dist", path), "utf8");
   function build() {
     cli("validate");
@@ -65,6 +78,10 @@ try {
     cli("build", "--clean");
   }
   function verify(answer: string) {
+    assert.ok(output("assets/main.css").length > 5000, "full bundled main.css is emitted outside monorepo");
+    assert.ok(output("assets/print.css").length > 100, "bundled print.css is emitted outside monorepo");
+    assert.ok(output("assets/search.mjs").length > 100, "bundled search.mjs is copied from @sorane/search");
+    assert.ok(output("sw.js").includes("assets/search.mjs"), "offline search SW is emitted from npm install");
     const stylesheet = output("faq.html").match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
     assert.ok(stylesheet, "FAQ links to the compiled design tokens");
     assert.match(output(stylesheet), /--link: #164a8a;/);

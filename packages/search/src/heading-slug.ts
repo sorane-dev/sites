@@ -1,1 +1,1 @@
-export { SlugLedger, slugifyHeading } from "../../core/src/heading-slug.ts";
+export { SlugLedger, slugifyHeading } from "@sorane/okf";

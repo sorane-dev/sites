@@ -5,18 +5,24 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.16.0
+## 公開済み v0.16.0 / プレリリース v1.0.0-rc.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
-| `npx @sorane/cli` | **利用可能** | サイトビルド・検証（検索は `@sorane/search` を追加） |
+| `npx @sorane/cli` | **利用可能**（安定版 `0.16.0` / プレリリース `@next` `1.0.0-rc.1`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.16.x** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v0.16.0 / v1.0.0-rc.1** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v1.0.0-rc.1（プレリリース）の主な変更
+
+- **公開 5 パッケージの ESM `.js` + `.d.ts` ビルド配布 & 既定テーマ／検索資産同梱** — `@sorane/cli` / `@sorane/core` / `@sorane/okf` / `@sorane/search` / `@sorane/font` をビルド済み ESM + 型定義として配布し、`tsx` なしの素の Node.js（Node 24 LTS / `>=22.18.0`）から直接 `import`・実行できるよう改善。モノレポ外インストール時の `main.css`・`print.css`・AI 開示アイコン・Mermaid ローダー・検索スクリプト欠落バグを解消。
+- **公式 JSON Schema（`sorane.yaml` / `validate --json`）・CLI UX（`--version` / `--help` / `sorane init`）・v1 安定性ポリシー** — Draft 2020-12 スキーマ 2 本（`@sorane/core/schemas/*`）と未知キー・不正 `preset` 検査、スターター生成コマンド `sorane init`、`docs/v1-stability-policy.md`・`SECURITY.md`・`CONTRIBUTING.md`・全パッケージ README・v1 契約テストを追加。
+- **`@sorane/xml` v1.0.0 追随（実データサンプル 8 本・統一 3D ビューア・純 Rust PDF→SVG / 監査 / CDR・WebMCP 10 ツール）** — PLATEAU 紀尾井町・J-LandXML 紀尾井坂・基盤地図情報 DEM10B 富士山の 3D 表示とハイブリッド PDF/A-3（JP PINT 埋込）を含む実データサンプルおよび Strict-CSP ビューアを同期し、CI 外部ピンを `sorane-dev/mark` v0.16.0 / `sorane-dev/xml` v1.0.0 / `sorane-dev/typeset` v0.4.0 へ更新。
 
 ### v0.16.0 の主な変更
 

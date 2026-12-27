@@ -22,4 +22,5 @@ blob-report/
 .tools/
 out/
 stats/latest.json
-
+packages/*/dist/
+packages/*/tsconfig.build.tmp.json

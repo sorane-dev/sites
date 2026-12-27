@@ -1,6 +1,6 @@
 {
   "name": "@sorane/core",
-  "version": "0.16.0",
+  "version": "1.0.0-rc.1",
   "description": "OKF-native static site build engine for sorane",
   "type": "module",
   "license": "MIT",
@@ -12,21 +12,34 @@
   "homepage": "https://sorane.dev/sites",
   "bugs": "https://github.com/sorane-dev/sites/issues",
   "files": [
-    "src",
-    "assets"
+    "dist",
+    "assets",
+    "schemas",
+    "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./pages-adapter": "./src/pages-adapter.ts"
+    ".": {
+      "sorane-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./pages-adapter": {
+      "sorane-source": "./src/pages-adapter.ts",
+      "types": "./dist/pages-adapter.d.ts",
+      "import": "./dist/pages-adapter.js",
+      "default": "./dist/pages-adapter.js"
+    },
+    "./schemas/*": "./schemas/*"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18.0"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "0.16.0",
+    "@sorane/okf": "1.0.0-rc.1",
     "iconv-lite": "^0.7.3",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-parse": "^9.0.1",
@@ -42,8 +55,8 @@
   },
   "optionalDependencies": {
     "@mermaid-js/mermaid-cli": "~12.2.0",
-    "@sorane/font": "0.16.0",
-    "@sorane/search": "0.16.0",
+    "@sorane/font": "1.0.0-rc.1",
+    "@sorane/search": "1.0.0-rc.1",
     "mermaid": "~12.4.1"
   }
 }
