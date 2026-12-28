@@ -2,6 +2,23 @@
 
 All notable changes to sorane are documented here. Versioning follows [SemVer](https://semver.org/).
 
+## [1.0.0] - 2026-12-28
+
+First stable `1.x` release of **sorane** (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`), establishing the SemVer stability contract in [`docs/v1-stability-policy.md`](docs/v1-stability-policy.md) and bundling all improvements since `1.0.0-rc.2`.
+
+### Added
+
+- **Expanded Japanese public XML formats (`@sorane/xml` v1.1.0, 122 built-in fence languages)** — Synced Group A & B Japanese public XML formats, official schemas, Wasm bundles, and viewer assets (`PR #102`, `PR #103`).
+
+### Changed
+
+- **Ecosystem `1.x` alignment & dependency refresh** — Pinned `.github/workflows/soranemark.yml` to `sorane-dev/mark` `v1.0.0`, `sorane-dev/typeset` `v1.0.0`, and `sorane-dev/xml` `v1.1.0`; refreshed npm, GitHub Actions, `actionlint`, and `c2patool` dependencies (`PR #104`, `PR #107`).
+- **Modularized `packages/core/src/build.ts`** — Extracted path-policy header collection, standalone/strict viewer CSP discovery, and `_headers` emission into `packages/core/src/build-security-headers.ts`, unified synthetic list-page generation, and deduplicated `@sorane/search` dynamic imports (`PR #107`).
+
+### Fixed
+
+- **PDF viewer toolbar, Adobe-Japan1 text extraction & ZIP-attached PDF SVG rendering** — Synced viewer pagination bundles, PDF toolbar cleanup, Adobe-Japan1 text extraction, and ZIP-attached PDF SVG rendering fixes (`PR #105`, `PR #106`).
+
 ## [1.0.0-rc.2] - 2026-12-27
 
 ### Security
