@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Install c2patool Linux x86_64 binary to /usr/local/bin (CI).
 set -euo pipefail
-C2PA_VER="${C2PA_VER:-0.26.67}"
-C2PA_SHA256="${C2PA_SHA256:-4aaa5c5f377d7b492f822f81beda586dd2a1b6c36db033a07fc23249d51bc19a}"
+C2PA_VER="${C2PA_VER:-0.27.23}"
+C2PA_SHA256="${C2PA_SHA256:-7b8a09f85eeb4c8fe96ce00ffb6985209ebbb05fc39d6c13224a8b33547ba2a4}"
 ARCHIVE="c2patool-v${C2PA_VER}-x86_64-unknown-linux-gnu.tar.gz"
 URL="https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v${C2PA_VER}/${ARCHIVE}"
 tmpdir="$(mktemp -d)"
