@@ -140,12 +140,13 @@ import { loadMarkPassages } from "./webmcp-passages.ts";
 import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
 import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
 import {
-  buildSecurityHeadersFile,
-  extractStrictViewerEmbedOrigin,
   isStandaloneOfflineViewerHtmlHead,
-  isStrictCspViewerHtmlHead,
   type PathPolicyHeaders,
 } from "./security-headers.ts";
+import {
+  collectPathPolicyHeaders,
+  emitSiteSecurityHeaders,
+} from "./build-security-headers.ts";
 import {
   breadcrumbItemsForPage,
   buildBreadcrumbJsonLd,
@@ -1865,6 +1866,43 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     }
   }
 
+  async function emitSyntheticListPage(page: {
+    readonly outRel: string;
+    readonly title: string;
+    readonly bodyHtml: string;
+    readonly fontLang: string;
+    readonly lang?: string;
+    readonly localeId?: string;
+    readonly recordList?: boolean;
+  }): Promise<void> {
+    const concept = syntheticConcept(page.title);
+    const rootPrefix = rootPrefixFromRel(page.outRel);
+    const fontCss = await fontCssFor(concept, rootPrefix, page.fontLang, page.bodyHtml);
+    const chrome = headerSearchFor(rootPrefix, { isSearch: false });
+    emitPage({
+      ...pageEmitBase,
+      cwd,
+      config,
+      outDir,
+      outRel: page.outRel,
+      concept,
+      bodyHtml: page.bodyHtml,
+      baseUrl,
+      fontCss,
+      ...(page.lang !== undefined ? { lang: page.lang } : {}),
+      ...(page.localeId !== undefined ? { localeId: page.localeId } : {}),
+      showArchiveNav: showArchiveInHeader,
+      searchPath: searchNavPath,
+      headerSearchHtml: chrome.headerSearchHtml,
+      extraHead: chrome.extraHead,
+    });
+    builtPages += 1;
+    siteEntries.push({ url: page.outRel, lastmod: undefined, isIndex: false });
+    if (page.recordList && page.lang) {
+      recordGeneratedList(page.outRel, concept.title, page.lang, page.bodyHtml);
+    }
+  }
+
   // --- Phase C: 派生ブログページ（index がある場合、ロケール別）---
   if (indexParsed) {
     const localesToEmit: Array<{ localeId: string; lang: string }> = [
@@ -1901,122 +1939,55 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       for (let i = 1; i < localeArchivePages.length; i++) {
         const pageNum = i + 1;
         const outRel = `${pathPrefix}page/${pageNum}.html`;
-        const bodyHtml = renderArchiveListBody(
-          `${config.site.title} — ${labels.pageNumber} ${pageNum}`,
-          undefined,
-          localeArchivePages[i]!,
-          {
-            fromRel: outRel,
-            page: pageNum,
-            totalPages: localeArchivePages.length,
-            showOnLists: siteAiFlags.showOnLists,
-            lang,
-          },
-        );
-        const concept = syntheticConcept(
-          `${config.site.title} — ${labels.pageNumber} ${pageNum}`,
-        );
-        const rootPrefix = rootPrefixFromRel(outRel);
-        const fontCss = await fontCssFor(concept, rootPrefix, lang, bodyHtml);
-        const pageChrome = headerSearchFor(rootPrefix, { isSearch: false });
-        emitPage({
-          ...pageEmitBase,
-          cwd,
-          config,
-          outDir,
+        const title = `${config.site.title} — ${labels.pageNumber} ${pageNum}`;
+        const bodyHtml = renderArchiveListBody(title, undefined, localeArchivePages[i]!, {
+          fromRel: outRel,
+          page: pageNum,
+          totalPages: localeArchivePages.length,
+          showOnLists: siteAiFlags.showOnLists,
+          lang,
+        });
+        await emitSyntheticListPage({
           outRel,
-          concept,
+          title,
           bodyHtml,
-          baseUrl,
-          fontCss,
+          fontLang: lang,
           lang,
           localeId,
-          showArchiveNav: showArchiveInHeader,
-          searchPath: searchNavPath,
-          headerSearchHtml: pageChrome.headerSearchHtml,
-          extraHead: pageChrome.extraHead,
+          recordList: true,
         });
-        builtPages += 1;
-        siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
-        recordGeneratedList(outRel, concept.title, lang, bodyHtml);
       }
 
       if (blogOpts.archives) {
         const byYear = groupByYear(localeArticles);
         const byMonth = groupByYearMonth(localeArticles);
         const archiveIndexRel = `${pathPrefix}archive/index.html`;
-
-        const archiveIndexHtml = renderYearArchiveIndexBody(
-          config.site.title,
-          byYear,
-          archiveIndexRel,
-          lang,
-        );
-        const archiveIndexConcept = syntheticConcept(
-          `${config.site.title} — ${labels.yearArchiveIndex}`,
-        );
-        const archiveIndexFontCss = await fontCssFor(
-          archiveIndexConcept,
-          rootPrefixFromRel(archiveIndexRel),
-          lang,
-          archiveIndexHtml,
-        );
-        const archiveIndexChrome = headerSearchFor(rootPrefixFromRel(archiveIndexRel), {
-          isSearch: false,
-        });
-        emitPage({
-          ...pageEmitBase,
-          cwd,
-          config,
-          outDir,
+        await emitSyntheticListPage({
           outRel: archiveIndexRel,
-          concept: archiveIndexConcept,
-          bodyHtml: archiveIndexHtml,
-          baseUrl,
-          fontCss: archiveIndexFontCss,
+          title: `${config.site.title} — ${labels.yearArchiveIndex}`,
+          bodyHtml: renderYearArchiveIndexBody(
+            config.site.title,
+            byYear,
+            archiveIndexRel,
+            lang,
+          ),
+          fontLang: lang,
           lang,
           localeId,
-          showArchiveNav: showArchiveInHeader,
-          searchPath: searchNavPath,
-          headerSearchHtml: archiveIndexChrome.headerSearchHtml,
-          extraHead: archiveIndexChrome.extraHead,
+          recordList: true,
         });
-        builtPages += 1;
-        siteEntries.push({ url: archiveIndexRel, lastmod: undefined, isIndex: false });
-        recordGeneratedList(archiveIndexRel, archiveIndexConcept.title, lang, archiveIndexHtml);
 
         for (const year of [...byYear.keys()].sort((a, b) => b.localeCompare(a))) {
           const yearOutRel = `${pathPrefix}archive/${year}.html`;
-          const yearHtml = renderMonthListForYear(year, byMonth, yearOutRel, lang);
-          const yearTitle = lang.startsWith("ja") ? `${year}年` : year;
-          const yearConcept = syntheticConcept(yearTitle);
-          const yearFontCss = await fontCssFor(
-            yearConcept,
-            rootPrefixFromRel(yearOutRel),
-            lang,
-            yearHtml,
-          );
-          const yearChrome = headerSearchFor(rootPrefixFromRel(yearOutRel), { isSearch: false });
-          emitPage({
-            ...pageEmitBase,
-            cwd,
-            config,
-            outDir,
+          await emitSyntheticListPage({
             outRel: yearOutRel,
-            concept: yearConcept,
-            bodyHtml: yearHtml,
-            baseUrl,
-            fontCss: yearFontCss,
+            title: lang.startsWith("ja") ? `${year}年` : year,
+            bodyHtml: renderMonthListForYear(year, byMonth, yearOutRel, lang),
+            fontLang: lang,
             lang,
             localeId,
-            showArchiveNav: showArchiveInHeader,
-            searchPath: searchNavPath,
-            headerSearchHtml: yearChrome.headerSearchHtml,
-            extraHead: yearChrome.extraHead,
+            recordList: true,
           });
-          builtPages += 1;
-          siteEntries.push({ url: yearOutRel, lastmod: undefined, isIndex: false });
-          recordGeneratedList(yearOutRel, yearConcept.title, lang, yearHtml);
         }
 
         for (const ym of [...byMonth.keys()].sort((a, b) => b.localeCompare(a))) {
@@ -2024,87 +1995,48 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
           const [y, m] = ym.split("-");
           const monthOutRel = `${pathPrefix}archive/${ym}.html`;
           const monthTitle = lang.startsWith("ja") ? `${y}年${m}月` : `${y}-${m}`;
-          const bodyHtml = renderArchiveListBody(monthTitle, undefined, monthArticles, {
-            fromRel: monthOutRel,
-            showOnLists: siteAiFlags.showOnLists,
-            lang,
-          });
-          const monthConcept = syntheticConcept(monthTitle);
-          const monthFontCss = await fontCssFor(
-            monthConcept,
-            rootPrefixFromRel(monthOutRel),
-            lang,
-            bodyHtml,
-          );
-          const monthChrome = headerSearchFor(rootPrefixFromRel(monthOutRel), { isSearch: false });
-          emitPage({
-            ...pageEmitBase,
-            cwd,
-            config,
-            outDir,
+          await emitSyntheticListPage({
             outRel: monthOutRel,
-            concept: monthConcept,
-            bodyHtml,
-            baseUrl,
-            fontCss: monthFontCss,
+            title: monthTitle,
+            bodyHtml: renderArchiveListBody(monthTitle, undefined, monthArticles, {
+              fromRel: monthOutRel,
+              showOnLists: siteAiFlags.showOnLists,
+              lang,
+            }),
+            fontLang: lang,
             lang,
             localeId,
-            showArchiveNav: showArchiveInHeader,
-            searchPath: searchNavPath,
-            headerSearchHtml: monthChrome.headerSearchHtml,
-            extraHead: monthChrome.extraHead,
+            recordList: true,
           });
-          builtPages += 1;
-          siteEntries.push({ url: monthOutRel, lastmod: undefined, isIndex: false });
-          recordGeneratedList(monthOutRel, monthConcept.title, lang, bodyHtml);
         }
       }
 
       if (blogOpts.tags) {
-        const byTag = groupByTag(topics ? localeArticles.map(a => ({
-          ...a, tags: topics.archiveTags(a.tags),
-        })) : localeArticles);
+        const byTag = groupByTag(
+          topics
+            ? localeArticles.map((a) => ({
+                ...a,
+                tags: topics.archiveTags(a.tags),
+              }))
+            : localeArticles,
+        );
         for (const [tagSlug, tagged] of byTag) {
           const label = tagged[0]?.tags?.find((t) => slugifyTag(t) === tagSlug) ?? tagSlug;
           const tagOutRel = `${pathPrefix}tag/${tagSlug}.html`;
-          const bodyHtml = renderArchiveListBody(
-            `${labels.tagTitle}: ${label}`,
-            undefined,
-            tagged,
-            {
+          const tagTitle = `${labels.tagTitle}: ${label}`;
+          await emitSyntheticListPage({
+            outRel: tagOutRel,
+            title: tagTitle,
+            bodyHtml: renderArchiveListBody(tagTitle, undefined, tagged, {
               fromRel: tagOutRel,
               showOnLists: siteAiFlags.showOnLists,
               lang,
-            },
-          );
-          const tagConcept = syntheticConcept(`${labels.tagTitle}: ${label}`);
-          const tagFontCss = await fontCssFor(
-            tagConcept,
-            rootPrefixFromRel(tagOutRel),
-            lang,
-            bodyHtml,
-          );
-          const tagChrome = headerSearchFor(rootPrefixFromRel(tagOutRel), { isSearch: false });
-          emitPage({
-            ...pageEmitBase,
-            cwd,
-            config,
-            outDir,
-            outRel: tagOutRel,
-            concept: tagConcept,
-            bodyHtml,
-            baseUrl,
-            fontCss: tagFontCss,
+            }),
+            fontLang: lang,
             lang,
             localeId,
-            showArchiveNav: showArchiveInHeader,
-            searchPath: searchNavPath,
-            headerSearchHtml: tagChrome.headerSearchHtml,
-            extraHead: tagChrome.extraHead,
+            recordList: true,
           });
-          builtPages += 1;
-          siteEntries.push({ url: tagOutRel, lastmod: undefined, isIndex: false });
-          recordGeneratedList(tagOutRel, tagConcept.title, lang, bodyHtml);
         }
       }
     }
@@ -2112,18 +2044,15 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   const topicPages = topics?.pages(config.site.lang) ?? [];
   for (const { title, outRel, bodyHtml } of topicPages) {
-    if (siteEntries.some(entry => entry.url === outRel)) throw new Error("Topic URL collision: " + outRel);
-    const concept = syntheticConcept(title);
-    const root = rootPrefixFromRel(outRel);
-    const chrome = headerSearchFor(root, { isSearch: false });
-    emitPage({
-      ...pageEmitBase, cwd, config, outDir, outRel, concept, bodyHtml, baseUrl,
-      fontCss: await fontCssFor(concept, root, config.site.lang, bodyHtml),
-      showArchiveNav: showArchiveInHeader, searchPath: searchNavPath,
-      headerSearchHtml: chrome.headerSearchHtml, extraHead: chrome.extraHead,
+    if (siteEntries.some((entry) => entry.url === outRel)) {
+      throw new Error("Topic URL collision: " + outRel);
+    }
+    await emitSyntheticListPage({
+      outRel,
+      title,
+      bodyHtml,
+      fontLang: config.site.lang,
     });
-    builtPages += 1;
-    siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
   }
 
   const aiLabeledCount = articleSummaries.filter((a) => a.aiDisclosure).length;
@@ -2678,156 +2607,37 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     process.stdout.write(`[sorane] redirects: ${redirectRules.length} rule(s) → _redirects\n`);
   }
 
-  const computedPathPolicies: PathPolicyHeaders[] = [];
-  if (siteUsagePolicy.enabled) {
-    const seenLocations = new Set<string>();
-    const addPolicy = (item: PathPolicyHeaders) => {
-      if (seenLocations.has(item.location)) return;
-      if (
-        item.tdmReservation === undefined &&
-        !item.tdmPolicy &&
-        !item.contentSignal
-      ) {
-        return;
-      }
-      seenLocations.add(item.location);
-      computedPathPolicies.push(item);
-    };
-    for (const p of pagePolicyEntries) {
-      if (!p.effective.overridden) continue;
-      addPolicy({
-        location: p.outRel.startsWith("/") ? p.outRel : `/${p.outRel}`,
-        tdmReservation: siteUsagePolicy.emitTdmrep
-          ? resolveTdmReservation(p.effective.directives)
-          : undefined,
-        tdmPolicy: siteUsagePolicy.emitTdmrep
-          ? resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, p.effective, p.slug)
-          : undefined,
-        contentSignal: siteUsagePolicy.emitContentSignal
-          ? formatContentSignal(p.effective.directives)
-          : undefined,
-      });
-    }
-    for (const r of siteUsagePolicy.rules) {
-      const eff = resolveEffectivePagePolicy(siteUsagePolicy, r.location, undefined);
-      addPolicy({
-        location: r.location,
-        tdmReservation: siteUsagePolicy.emitTdmrep
-          ? resolveTdmReservation(eff.directives)
-          : undefined,
-        tdmPolicy: siteUsagePolicy.emitTdmrep
-          ? resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, eff)
-          : undefined,
-        contentSignal: siteUsagePolicy.emitContentSignal
-          ? formatContentSignal(eff.directives)
-          : undefined,
-      });
-    }
-  }
+  const computedPathPolicies = collectPathPolicyHeaders({
+    siteUsagePolicy,
+    pagePolicyEntries,
+    baseUrl,
+  });
 
-  if (security.emit_security_headers) {
-    const standaloneViewerPaths: string[] = [];
-    for (const rel of ["viewer.html", `${staticDirName}/viewer.html`]) {
-      const candidate = join(outDir, rel);
-      if (!existsSync(candidate)) continue;
-      try {
-        if (!statSync(candidate).isFile()) continue;
-        const head = readFileSync(candidate, "utf8").slice(0, 2048);
-        if (isStandaloneOfflineViewerHtmlHead(head)) {
-          standaloneViewerPaths.push(`/${rel.replaceAll("\\", "/")}`);
-        }
-      } catch {
-        // Ignore unreadable candidates; standard CSP remains in effect.
-      }
-    }
-
-    const strictViewerPaths: { path: string; embedParentOrigin?: string }[] = [];
-    const strictSeen = new Set<string>();
-    const strictCandidates = [
-      ...(emittedStrictViewer ? [emittedStrictViewer.indexWebPath.slice(1)] : []),
-      "viewer-strict/index.html",
-      `${staticDirName}/viewer-strict/index.html`,
-    ];
-    for (const rel of strictCandidates) {
-      const webPath = `/${rel.replaceAll("\\", "/")}`;
-      if (strictSeen.has(webPath)) continue;
-      const candidate = join(outDir, rel);
-      if (!existsSync(candidate)) continue;
-      try {
-        if (!statSync(candidate).isFile()) continue;
-        const head = readFileSync(candidate, "utf8").slice(0, 4096);
-        if (isStrictCspViewerHtmlHead(head)) {
-          strictSeen.add(webPath);
-          const embedParentOrigin =
-            emittedStrictViewer?.indexWebPath === webPath
-              ? emittedStrictViewer.embedParentOrigin ??
-                extractStrictViewerEmbedOrigin(head) ??
-                (hasSameOriginStrictEmbed ? "'self'" : undefined)
-              : extractStrictViewerEmbedOrigin(head);
-          strictViewerPaths.push({
-            path: webPath,
-            ...(embedParentOrigin ? { embedParentOrigin } : {}),
-          });
-        }
-      } catch {
-        // Ignore unreadable candidates; standard CSP remains in effect.
-      }
-    }
-
-    const headersPath = join(outDir, "_headers");
-    const hasSendDescriptor = existsSync(join(outDir, SORANE_SEND_WELL_KNOWN_PATH));
-    const hasSendWebFinger = existsSync(join(outDir, WEBFINGER_WELL_KNOWN_PATH));
-    const sendWellKnown =
-      hasSendDescriptor || hasSendWebFinger
-        ? { descriptor: hasSendDescriptor, webfinger: hasSendWebFinger }
-        : undefined;
-    const contactSendPage =
-      contact?.transport === "sorane-send"
-        ? {
-            path: `/${contact.page.replace(/^\/+/, "")}`,
-            relayOrigins: contact.send.relayOrigins,
-          }
-        : undefined;
-    const policyHeaderOpts = siteUsagePolicy.enabled
-      ? {
-          googleAnalyticsScriptHash: analytics?.scriptHash,
-          tdmReservation: siteUsagePolicy.emitTdmrep ? siteTdmReservation : undefined,
-          tdmPolicy: siteUsagePolicy.emitTdmrep ? siteTdmPolicy : undefined,
-          contentSignal: siteUsagePolicy.emitContentSignal ? siteContentSignal : undefined,
-          odrlPolicyUrl: siteUsagePolicy.emitOdrl
-            ? baseUrl.length > 0
-              ? `${baseUrl}/${ODRL_POLICY_FILENAME}`
-              : `/${ODRL_POLICY_FILENAME}`
-            : resolveExplicitPolicyUrl(baseUrl, siteUsagePolicy.policyUrl),
-          websubHub: config.site.websub_hub,
-          pathPolicies: computedPathPolicies,
-          ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
-          ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
-          ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
-          ...(emittedXmlSchemas ? { xmlSchemasOutDir: emittedXmlSchemas.outDirRel } : {}),
-          ...(sendWellKnown ? { sendWellKnown } : {}),
-          ...(contactSendPage ? { contactSendPage } : {}),
-        }
-      : {
-          googleAnalyticsScriptHash: analytics?.scriptHash,
-          ...(config.site.websub_hub ? { websubHub: config.site.websub_hub } : {}),
-          ...(viewerPagePaths.length > 0 ? { viewerPaths: viewerPagePaths } : {}),
-          ...(standaloneViewerPaths.length > 0 ? { standaloneViewerPaths } : {}),
-          ...(strictViewerPaths.length > 0 ? { strictViewerPaths } : {}),
-          ...(emittedXmlSchemas ? { xmlSchemasOutDir: emittedXmlSchemas.outDirRel } : {}),
-          ...(sendWellKnown ? { sendWellKnown } : {}),
-          ...(contactSendPage ? { contactSendPage } : {}),
-        };
-    const headers = buildSecurityHeadersFile(security, policyHeaderOpts);
-    writeFileSync(headersPath, headers, "utf8");
-    process.stdout.write("[sorane] security headers → _headers\n");
-  }
+  emitSiteSecurityHeaders({
+    outDir,
+    staticDirName,
+    baseUrl,
+    security,
+    siteUsagePolicy,
+    computedPathPolicies,
+    siteTdmReservation,
+    siteTdmPolicy,
+    siteContentSignal,
+    googleAnalyticsScriptHash: analytics?.scriptHash,
+    websubHub: config.site.websub_hub,
+    viewerPagePaths,
+    emittedStrictViewer,
+    hasSameOriginStrictEmbed,
+    emittedXmlSchemas,
+    contact,
+    onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
+  });
 
   // An incremental build may no longer emit a search UI at all.
   rmSync(join(outDir, "assets/webmcp-content.json"), { force: true });
   if (searchPageRel || headerSearchEnabled || (webmcpEnabled && searchPackageAvailable)) {
     try {
-      const { emitSearchAssets } = await import("@sorane/search");
+      const { emitSearchAssets, searchChunksFromKnowledgeIr } = await import("@sorane/search");
       const emitted = new Set(siteEntries.map(entry => entry.url));
       const searchEligible = parsed.filter((p) =>
         !isSystemPage(p.concept) && !isNotFoundSource(p.relPath) && !isRedirectPage(p.concept.frontmatter) &&
@@ -2849,7 +2659,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         })),
         { sourcePathByConceptId: searchPathById },
       );
-      const { searchChunksFromKnowledgeIr } = await import("@sorane/search");
       const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs || webmcpFeatures.mark_chunks_dir
         ? buildWebMcpContent(searchIr, {
           webmcp, metadataBySource,

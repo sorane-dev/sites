@@ -42,19 +42,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sorane-dev/mark
-          ref: b9c9f6532729a0bec64eec0764182dbf357fd15f # v0.16.0
+          ref: bb624f4518105fdeea3bb9492218e1070a52b571 # v1.0.0
           path: .deps/mark
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sorane-dev/xml
-          ref: e144e4ee41c2b8582f69637a0a67022dc1dce557 # v1.0.0
+          ref: f680a62b8208f8190602c6c9adb09053ed22c768 # v1.1.0
           path: .deps/xml
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sorane-dev/typeset
-          ref: 2b7d587929332d7be3b4c52e80ff916b424a5d8f # v0.4.0
+          ref: 6a7179ec150c4f2585c24040e8defdf72fd29915 # v1.0.0
           path: .deps/typeset
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
