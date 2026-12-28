@@ -6,37 +6,36 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-27T23:38:21.930Z |
-| Commit | `1edd387` |
-| Version | `1.0.0-rc.1` |
-| Packages LOC | 39,212 |
-| Test functions | 778 |
-| Total LOC | 72,285 |
-| Line coverage | 90.0% |
+| Timestamp | 2026-12-28T00:22:06.978Z |
+| Commit | `70e15f3` |
+| Version | `1.0.0-rc.2` |
+| Packages LOC | 39,014 |
+| Test functions | 789 |
+| Total LOC | 72,618 |
+| Line coverage | 90.3% |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +29 |
-| Test functions | — |
-| Total LOC | +50 |
-| Coverage | 0.0% |
+| Packages LOC | -198 |
+| Test functions | +11 |
+| Total LOC | +333 |
+| Coverage | +0.3% |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 37,374 | 39,212 | +1,838 |
-| Test functions | 756 | 778 | +22 |
-| Total LOC | 67,460 | 72,285 | +4,825 |
+| Packages LOC | 37,392 | 39,014 | +1,622 |
+| Test functions | 756 | 789 | +33 |
+| Total LOC | 67,521 | 72,618 | +5,097 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-23 19:54 | `16b67d8` | 0.10.1 | 37,374 | 756 | 67,460 | — | — |
-| 2026-12-24 03:08 | `ba3d45f` | 0.10.1 | 37,392 | 756 | 67,521 | — | +18 |
+| 2026-12-24 03:08 | `ba3d45f` | 0.10.1 | 37,392 | 756 | 67,521 | — | — |
 | 2026-12-24 20:58 | `d813842` | 0.10.1 | 37,392 | 756 | 67,539 | — | — |
 | 2026-12-24 21:06 | `7367415` | 0.10.1 | 37,392 | 756 | 67,539 | — | — |
 | 2026-12-24 21:11 | `d38b09c` | 0.11.0 | 37,392 | 756 | 67,545 | — | — |
@@ -65,17 +64,18 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-27 15:45 | `addd436` | 1.0.0-rc.1 | 39,183 | 778 | 72,235 | 90.0 | +362 |
 | 2026-12-27 22:19 | `9fc72fd` | 1.0.0-rc.1 | 39,183 | 778 | 72,235 | 90.0 | — |
 | 2026-12-27 23:38 | `1edd387` | 1.0.0-rc.1 | 39,212 | 778 | 72,285 | 90.0 | +29 |
+| 2026-12-28 00:22 | `70e15f3` | 1.0.0-rc.2 | 39,014 | 789 | 72,618 | 90.3 | -198 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 27,295 |
-| `@sorane/okf` | 3,394 |
-| `@sorane/admin-worker` | 2,980 |
-| `@sorane/public-worker` | 1,599 |
-| `@sorane/cli` | 1,517 |
-| `@sorane/search` | 1,179 |
-| `@sorane/ssg-worker` | 900 |
-| `@sorane/font` | 348 |
+| `@sorane/core` | 27,448 |
+| `@sorane/okf` | 3,400 |
+| `@sorane/admin-worker` | 2,976 |
+| `@sorane/cli` | 1,491 |
+| `@sorane/public-worker` | 1,201 |
+| `@sorane/search` | 1,168 |
+| `@sorane/ssg-worker` | 974 |
+| `@sorane/font` | 356 |
 
