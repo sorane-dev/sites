@@ -20,7 +20,7 @@ import { assertFileConfined } from "../safe-path.ts";
 import type { ValidateFinding } from "../validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
-/** Built-in fence languages recognized by `sorane-xml` (v0.16.0). */
+/** Built-in fence languages recognized by `sorane-xml` (v1.1.0). */
 export const GOV_XML_FENCE_LANGUAGES: readonly string[] = [
   "gov-xml",
   "egov-xml",

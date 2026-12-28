@@ -5,18 +5,24 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v0.16.0 / プレリリース v1.0.0-rc.2
+## 公開済み v1.0.0
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
-| `npx @sorane/cli` | **利用可能**（安定版 `0.16.0` / プレリリース `@next` `1.0.0-rc.2`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
+| `npx @sorane/cli` | **利用可能**（安定版 `1.0.0`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v0.16.0 / v1.0.0-rc.2** | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v1.0.0** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+
+### v1.0.0 の主な変更
+
+- **正式 1.0.0 安定版リリース（SemVer 安定性ポリシー確定）** — 公開 5 パッケージの ESM `.js` + `.d.ts` 配布（Node.js `>=22.18.0` / Node 24 LTS ベースライン）、公式 Draft 2020-12 JSON Schema、`v1.0.0-rc.1`・`rc.2` の多層セキュリティ強化、および `sorane-dev/mark` `v1.0.0`・`sorane-dev/typeset` `v1.0.0`・`sorane-dev/xml` `v1.1.0` 連携を統合して安定版として公開。
+- **`@sorane/xml` v1.1.0 同期・公文書 XML 122 言語拡張・PDF ビューア改善** — 日本の公文書 XML フォーマット（Group A / B）の追加により組み込み XML フェンスを 122 言語へ拡張し、Adobe-Japan1 PDF テキスト抽出・ZIP 添付 PDF SVG 描画・ビューアツールバーとページネーションの修正を反映。
+- **ビルドエンジン整理・依存最新化** — `packages/core/src/build.ts` からセキュリティヘッダ・パスポリシー生成（`build-security-headers.ts`）と合成リストページ出力を整理し、npm / GitHub Actions / `actionlint` / `c2patool` 依存を最新化。
 
 ### v1.0.0-rc.2（プレリリース）の主な変更
 

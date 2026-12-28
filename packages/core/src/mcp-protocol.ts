@@ -5,7 +5,7 @@
 
 export const MAX_MCP_BODY = 16384;
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
-export const DEFAULT_MCP_SERVER_VERSION = "1.0.0-rc.2";
+export const DEFAULT_MCP_SERVER_VERSION = "1.0.0";
 
 export const CLOUDFLARE_RESERVED_PATHS = new Set([
   "_headers",
