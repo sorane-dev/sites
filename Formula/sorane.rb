@@ -1,8 +1,8 @@
 class Sorane < Formula
   desc "OKF-native static site generator"
   homepage "https://sorane.dev"
-  url "https://registry.npmjs.org/@sorane/cli/-/cli-0.16.0.tgz"
-  sha256 "b2e34aecd82ca3eb2ffcd2bb82058fde4b8e563d1c61cdb76e5c31b2109acc36"
+  url "https://registry.npmjs.org/@sorane/cli/-/cli-1.0.0.tgz"
+  sha256 "33eb03d5d4db31314aabc9f509d4a0f0577a74b251e53464546958accb377299"
   license "MIT"
 
   depends_on "node"
@@ -14,6 +14,7 @@ class Sorane < Formula
   end
 
   test do
-    assert_match "usage: sorane", shell_output("#{bin}/sorane 2>&1")
+    assert_match "usage: sorane", shell_output("#{bin}/sorane --help")
+    assert_match "1.0.0", shell_output("#{bin}/sorane --version")
   end
 end
