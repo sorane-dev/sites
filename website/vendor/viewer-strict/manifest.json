@@ -12,8 +12,8 @@
   "files": {
     "index.html": {
       "bytes": 21769,
-      "sha256": "20588d7853dbf2bd29c37d8dd4133fc2bf0ec074f0b848a875ba59b79097db1d",
-      "integrity": "sha384-wMgaeV9wwqUC+c3fYz9OsHGQ+r/0lT+rrVNA4j2Xcr39bsgV73UWuW/bzR8CndjM"
+      "sha256": "2ddc29f9119e53e818d8d89a90b52733cc27aed0fac6cbfb6d0e459b35527f96",
+      "integrity": "sha384-vpVTyFiMIC8jYwVSTKcZXrorBrNpbsm/XvCtY+neqL50uWc5TZ/R36LBXhxE1vyu"
     },
     "viewer.css": {
       "bytes": 26183,
@@ -21,9 +21,9 @@
       "integrity": "sha384-f0FfRCvXbBTEV67cFRA0oXWgCJSKfXS3BAan5OeYvgFqAwmTSNvL0A58HKP9OvCe"
     },
     "viewer.mjs": {
-      "bytes": 1065695,
-      "sha256": "8c940579cbeacb320f8327a4116b072e745e2750ca9e411a08563900c809231d",
-      "integrity": "sha384-mkemP+hqP00JJrdpkWa4mnFyXvii6e8KTQBZfgVXko/E4bcfVnjMi3SXq7/5MvQH"
+      "bytes": 1066513,
+      "sha256": "ace4e6c5bb60ad1ef304602954f51026556b1fc2562c6e4df9e723b9241b5a62",
+      "integrity": "sha384-A4hmFHUe8+m4wfj0FJZcp55YCekAz0aC2QCciff8Zh1sznbNYQ2AkUVS3f8kiLqk"
     },
     "worker.js": {
       "bytes": 10522,
@@ -36,9 +36,9 @@
       "integrity": "sha384-GcW4iqiTXuBDYUf9aYACZxkcA/e6wZhKVSdFlGBqt8HRlznajhIuDEyBI0QLcsLH"
     },
     "sorane_xml_bg.wasm": {
-      "bytes": 4599327,
-      "sha256": "376f9891aa308a7832552476c4ee13e06066880b883e232e4b7b80b68e18db4c",
-      "integrity": "sha384-FBqWr8f8bYyOCkw5sAT2QTmNMJVPHsTvvMiZ2eda3vqtgcT4u84GQeN91uznwCkE"
+      "bytes": 4667711,
+      "sha256": "0be629a6a577d2d58dca41fac98ed5aadb65d9ec9c252c89979839a8357316cd",
+      "integrity": "sha384-meVGMolPKOIZzV92ZZER9wWzgzGQ8gT/pYDcjmZt4NUWretfviMR8ZBQsOjcR+/4"
     },
     "public-trust.json": {
       "bytes": 21309,
@@ -46,9 +46,9 @@
       "integrity": "sha384-XzG678OS8a3dfsBMnMLRGgNqAaK35zqJNj+PsSjrDZAlhIqwkKoFb/6OzfZ0L3ME"
     },
     "licenses.txt": {
-      "bytes": 10803,
-      "sha256": "fa953271f8be4f80d746addba84412d222bcfc8695f3dd50c90958bdf2339728",
-      "integrity": "sha384-ssujXf0XiRo7D89QeaCrpeO5Xao94S5eOM+O6uaNqy4E4geBHlN7CAZIP/XxZMU0"
+      "bytes": 12496,
+      "sha256": "218dca3bd759f66fcb2346cb128fa1c72e98221fa4d26a4fca534a993cf39f3e",
+      "integrity": "sha384-0umKwJJBHyahsXmpMRCU13HqbKKOpqtL1SbTdz5twsFs78pxJXbY3HqhtGfnAQ/H"
     }
   }
 }
