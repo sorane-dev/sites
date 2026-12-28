@@ -42,8 +42,8 @@ function createMockStrictViewerDir(dir: string) {
   writeFileSync(join(dir, "public-trust.json"), "{}\n", "utf8");
 }
 
-test("GOV_XML_FENCE_LANGUAGES includes all 93 sorane-xml v0.16.0 fence languages", () => {
-  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 93);
+test("GOV_XML_FENCE_LANGUAGES includes all 122 sorane-xml fence languages", () => {
+  assert.equal(GOV_XML_FENCE_LANGUAGES.length, 122);
   for (const lang of [
     "crs-xml",
     "cbcr-xml",
@@ -65,6 +65,27 @@ test("GOV_XML_FENCE_LANGUAGES includes all 93 sorane-xml v0.16.0 fence languages
     "dcndl",
     "dcndl-xml",
     "ndl-rdf",
+    "nta-houjin",
+    "nta-invoice-api",
+    "geps-xml",
+    "jacic-bid",
+    "myna-record",
+    "icba-xml",
+    "diet-xml",
+    "jpcoar-xml",
+    "ead-xml",
+    "ectd-xml",
+    "naccs-xml",
+    "ephyto-xml",
+    "prtr-xml",
+    "jwnet-xml",
+    "radiation-xml",
+    "bridge-inspection",
+    "waterml-xml",
+    "iwxxm-xml",
+    "kakenhi-xml",
+    "kaigo-life",
+    "election-xml",
   ]) {
     assert.ok(GOV_XML_FENCE_LANGUAGES.includes(lang), `missing fence language: ${lang}`);
   }

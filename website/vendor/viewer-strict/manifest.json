@@ -36,9 +36,9 @@
       "integrity": "sha384-GcW4iqiTXuBDYUf9aYACZxkcA/e6wZhKVSdFlGBqt8HRlznajhIuDEyBI0QLcsLH"
     },
     "sorane_xml_bg.wasm": {
-      "bytes": 4185630,
-      "sha256": "8c8f313c4602438efd05f2b4796d850f895a84eb27c8eafbaae4dd30d029d17e",
-      "integrity": "sha384-VF+QG47Cp9AD2CGv+jnQhy5hb5Ccc4NfTj9+AHprYs0/iwKJc2jEv+pxJ4ZWEmYS"
+      "bytes": 4281324,
+      "sha256": "87f66f00ca151bdf3a7858cdc4486f9346c691a1fe68e049e1a96aac60c964d0",
+      "integrity": "sha384-fR3gB/hXYq0ySaIBK7WWBK8bY7VIukMU8RoA1gxH5fSpEqjN6Bo5b0ZEXPtXglnQ"
     },
     "public-trust.json": {
       "bytes": 21309,
