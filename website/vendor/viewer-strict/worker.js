@@ -51,6 +51,7 @@ self.onmessage = async ({ data }) => {
     trustError,
     usesPublicTrust,
     activePresets,
+    sampleTrustLabel,
     previewNeeded,
   } = data;
   try {
@@ -209,6 +210,15 @@ self.onmessage = async ({ data }) => {
       }
       return;
     }
+    if (mode === "preview_pdf") {
+      try {
+        const pdfPreview = preview(bytes, "pdf");
+        self.postMessage({ mode, preview: pdfPreview });
+      } catch (error) {
+        self.postMessage({ mode, previewError: errorText(error) });
+      }
+      return;
+    }
     if (mode === "render_pdf_page") {
       try {
         if (typeof wasm_bindgen.render_pdf_page_svg !== "function") {
@@ -222,7 +232,7 @@ self.onmessage = async ({ data }) => {
       }
       return;
     }
-    const result = { kind, usesPublicTrust, activePresets };
+    const result = { kind, usesPublicTrust, activePresets, sampleTrustLabel };
     try {
       result.securityAudit = auditSecurity(bytes, kind);
     } catch (error) {

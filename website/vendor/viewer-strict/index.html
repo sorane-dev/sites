@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src data:; img-src data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230017c1'/%3E%3Cpath d='M8 5.5h9.5l5 5v16H8z' fill='%23fff'/%3E%3Cpath d='M17.5 5.5v5h5z' fill='%23c5d7fb'/%3E%3Crect x='10.5' y='13.5' width='9' height='2' rx='1' fill='%230017c1'/%3E%3Crect x='10.5' y='17.5' width='6.5' height='2' rx='1' fill='%230017c1'/%3E%3Ccircle cx='22.5' cy='22.5' r='6' fill='%23259d63' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M19.8 22.5l1.9 1.9 3.6-3.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>公文書ビューア</title>
-  <link rel="stylesheet" href="./viewer.css" integrity="sha384-nB9FQgYceXVur3EDCZePqVH/7Ljozp3aCEpPVJq3Ks+k8+g2UlxHT62GjtWs42Ke" crossorigin="anonymous">
+  <link rel="stylesheet" href="./viewer.css" integrity="sha384-f0FfRCvXbBTEV67cFRA0oXWgCJSKfXS3BAan5OeYvgFqAwmTSNvL0A58HKP9OvCe" crossorigin="anonymous">
 </head>
 <body>
   <a class="skip-link" href="#drop-zone">本文へスキップ</a>
@@ -41,9 +41,7 @@
         <select id="preview-select"></select>
       </label>
     </div>
-    <a id="pdf-open" class="button" target="_blank" rel="noopener noreferrer" title="ブラウザの設定により、別タブで表示するかダウンロードします" hidden>PDFを開く</a>
     <button id="print-document" class="button" type="button" title="表示中の文書を印刷またはPDFとして保存（元の電子署名は引き継がれません）" hidden>印刷 / PDF</button>
-    <a id="save-pdf" class="button" hidden>PDFを保存</a>
     <button id="toggle-details" class="button details-toggle" type="button" aria-expanded="false" aria-controls="details-panel"><span id="toggle-details-icon" class="status-icon" aria-hidden="true" hidden></span><span id="toggle-details-label">詳細</span></button>
   </header>
   <main id="workspace" class="workspace">
@@ -74,6 +72,7 @@
               <button type="button" class="button sample-btn" data-sample-id="pii-ivs-notice">PII 墨塗り &amp; IVS 外字デモ</button>
               <button type="button" class="button sample-btn" data-sample-id="law-diff">デジタル庁設置法 改正前後 Diff</button>
               <button type="button" class="button sample-btn" data-sample-id="hybrid-pdf-invoice">PDF/A-3 請求書（JP PINT 埋込）</button>
+              <button type="button" class="button sample-btn" data-sample-id="pqc-mldsa65-pdf">耐量子 PQC 署名 PDF（ML-DSA-65）</button>
             </div>
           </div>
         </div>
@@ -199,6 +198,7 @@
               <a id="download-disarm-json" class="button" download="disarm-report.json" hidden>CDRレポート (JSON)</a>
               <a id="download-disarm-sarif" class="button" download="disarm-report.sarif.json" hidden>SARIFを保存</a>
               <a id="download-markdown" class="button" hidden>AI向けMarkdownを保存</a>
+              <a id="download-original-pdf" class="button" hidden>原本PDFを保存</a>
               <button id="run-redact" type="button" class="button" disabled>PII仮名化エクスポート</button>
               <a id="download-redacted-md" class="button" download="redacted.md" hidden>仮名化Markdownを保存</a>
               <a id="download-redacted-json" class="button" download="redacted-pii.json" hidden>仮名化レポート (JSON)</a>
@@ -281,6 +281,6 @@
       <a id="external-link-open" class="button primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">別タブで開く</a>
     </div>
   </dialog>
-  <script type="module" src="./viewer.mjs" integrity="sha384-VePQUDF3ktWRQpyAOrIwbWaU/EUzacVmR8dJkuKW7N0Mjb/inyjGVrbHwFnkPdQ0" crossorigin="anonymous"></script>
+  <script type="module" src="./viewer.mjs" integrity="sha384-mkemP+hqP00JJrdpkWa4mnFyXvii6e8KTQBZfgVXko/E4bcfVnjMi3SXq7/5MvQH" crossorigin="anonymous"></script>
 </body>
 </html>
