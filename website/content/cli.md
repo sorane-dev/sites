@@ -190,3 +190,28 @@ Office 文書（`.docx` / `.xlsx` / `.pptx`）を PDF や画像へ変換する�
 npx @sorane/cli office-render <file.docx|xlsx|pptx> \
   [--format pdf|png|pdf-image] [--out <dir>] [--width <px>] [--slides <range>]
 ```
+
+## sorane verify-viewer
+
+公開サイト（URL）またはビルド済みディレクトリ（`dist/`）上の WASM ビューア配備（`viewer-manifest.json` / `site-viewer-manifest.json`）を外部から独立検証します。ホストページ侵害（T3）に対する独立監査と、分離署名（`sorane-viewer-signature/1`、Ed25519 / ML-DSA-65 / ML-DSA-87 対応）の発行・照合を 1 コマンドで行えます。
+
+```bash
+# 公開 URL またはローカル dist/ の全アセット・SHA-384 ピン・Strict-CSP ヘッダ・分離署名を検証
+npx @sorane/cli verify-viewer <url-or-dir> \
+  [--manifest <path-or-url>] \
+  [--expected-manifest-sha384 <sha384-...>] \
+  [--expected-wasm-sha384 <sha384-...>] \
+  [--approved-sums-sha256 <64-hex>] \
+  [--signature <path-or-url>] \
+  [--public-key <pub.pem>] [--key-alg Ed25519|ML-DSA-65|ML-DSA-87] \
+  [--no-csp-check] [--json]
+
+# マニフェストへ Ed25519 分離署名サイドカー（*.sig.json）を発行
+npx @sorane/cli verify-viewer --sign dist/viewer-strict/site-viewer-manifest.json \
+  --sign-key release-ed25519.priv.pem --key-id sorane-release-2026
+```
+
+- マニフェスト記載の全ファイルのサイズ・SHA-384・SHA-256 を実体照合し、1 バイトでも不一致があれば終了コード `1`（fail-closed）で停止します。
+- HTTP(S) の `strict-csp` 対象では `index.html`（`'unsafe-inline'`・`'unsafe-eval'`・`'wasm-unsafe-eval'` 禁止、`default-src 'none'`・`object-src 'none'` 必須）および `worker.js` の `Content-Security-Policy` ヘッダも同時に監査します。
+- 詳細は [WASM ビューアの真正性と Blob 検証の仕組み](viewer-authenticity.html) を参照してください。
+
