@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHmac, generateKeyPairSync } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import {
+  buildViewerIntegrityManifest,
+  computeSha256Hex,
+  computeSha384Sri,
+  signViewerManifest,
+  verifyViewerDeployment,
+  verifyViewerManifestSignature,
+  VIEWER_SIGNATURE_SCHEMA,
+  VIEWER_VERIFY_REPORT_SCHEMA,
+} from "../packages/core/src/index.ts";
+
+function makeEd25519Pair() {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  return {
+    publicKeyPem: publicKey.export({ type: "spki", format: "pem" }) as string,
+    privateKeyPem: privateKey.export({ type: "pkcs8", format: "pem" }) as string,
+  };
+}
+
+test("signViewerManifest & verifyViewerManifestSignature: Ed25519 pass, fail-closed tamper, and hybrid Ed25519 + ML-DSA-87", async () => {
+  const bytesA = new TextEncoder().encode("console.log('viewer');\n");
+  const wasmBytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+  const built = buildViewerIntegrityManifest({
+    viewerId: "@sorane/xml-viewer",
+    mode: "strict-csp",
+    protocolVersion: 2,
+    wasmFile: "sorane_xml_bg.wasm",
+    files: {
+      "viewer.mjs": bytesA,
+      "sorane_xml_bg.wasm": wasmBytes,
+    },
+  });
+  const manifestBytes = new TextEncoder().encode(built.json);
+  const trusted = makeEd25519Pair();
+  const attacker = makeEd25519Pair();
+
+  // 1. Valid Ed25519 detached signature verifies against pinned public key
+  const envelope = await signViewerManifest(manifestBytes, [
+    { alg: "Ed25519", keyId: "sorane-release-2026", privateKeyPem: trusted.privateKeyPem },
+  ]);
+  assert.equal(envelope.schema, VIEWER_SIGNATURE_SCHEMA);
+  const ok = await verifyViewerManifestSignature(manifestBytes, envelope, [
+    { alg: "Ed25519", keyId: "sorane-release-2026", publicKey: trusted.publicKeyPem },
+  ]);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.verifiedSignatures, [{ alg: "Ed25519", keyId: "sorane-release-2026" }]);
+
+  // 2. 1-byte manifest tamper fails closed
+  const tamperedManifest = new Uint8Array(manifestBytes);
+  tamperedManifest[tamperedManifest.length - 1] ^= 0x01;
+  const tamperedRes = await verifyViewerManifestSignature(tamperedManifest, envelope, [
+    { alg: "Ed25519", publicKey: trusted.publicKeyPem },
+  ]);
+  assert.equal(tamperedRes.ok, false);
+  assert.ok(tamperedRes.errors.some((e) => /mismatch/.test(e)));
+
+  // 3. Unpinned attacker key fails closed even with self-consistent signature
+  const attackerEnv = await signViewerManifest(manifestBytes, [
+    { alg: "Ed25519", keyId: "sorane-release-2026", privateKeyPem: attacker.privateKeyPem },
+  ]);
+  const unpinnedRes = await verifyViewerManifestSignature(manifestBytes, attackerEnv, [
+    { alg: "Ed25519", publicKey: trusted.publicKeyPem },
+  ]);
+  assert.equal(unpinnedRes.ok, false);
+  assert.ok(unpinnedRes.errors.some((e) => /matched any pinned trusted public key/.test(e)));
+
+  // 4. Hybrid Ed25519 + ML-DSA-87 envelope with custom verifier and requireAllAlgorithms
+  const syntheticPqcPub = Buffer.from("synthetic-mldsa87-spki-public-key-v1").toString("base64");
+  const syntheticPqcSecret = "synthetic-mldsa87-test-secret";
+  const hybridEnv = await signViewerManifest(manifestBytes, [
+    { alg: "Ed25519", keyId: "release-ed25519", privateKeyPem: trusted.privateKeyPem },
+    {
+      alg: "ML-DSA-87",
+      keyId: "release-mldsa87",
+      publicKey: syntheticPqcPub,
+      sign: (payload) => new Uint8Array(createHmac("sha384", syntheticPqcSecret).update(payload).digest()),
+    },
+  ]);
+  const customVerify = (alg: string, payload: Uint8Array, sig: Uint8Array) => {
+    if (alg !== "ML-DSA-87") return false;
+    const expected = new Uint8Array(createHmac("sha384", syntheticPqcSecret).update(payload).digest());
+    return expected.length === sig.length && expected.every((b, idx) => b === sig[idx]);
+  };
+  const hybridOk = await verifyViewerManifestSignature(
+    manifestBytes,
+    hybridEnv,
+    [
+      { alg: "Ed25519", keyId: "release-ed25519", publicKey: trusted.publicKeyPem },
+      { alg: "ML-DSA-87", keyId: "release-mldsa87", publicKey: syntheticPqcPub },
+    ],
+    { requireAllAlgorithms: ["Ed25519", "ML-DSA-87"], customVerify },
+  );
+  assert.equal(hybridOk.ok, true);
+  assert.equal(hybridOk.verifiedSignatures.length, 2);
+
+  // Requiring ML-DSA-87 against an Ed25519-only envelope fails closed
+  const hybridMissing = await verifyViewerManifestSignature(
+    manifestBytes,
+    envelope,
+    [{ alg: "Ed25519", publicKey: trusted.publicKeyPem }],
+    { requireAllAlgorithms: ["Ed25519", "ML-DSA-87"], customVerify },
+  );
+  assert.equal(hybridMissing.ok, false);
+  assert.ok(hybridMissing.errors.some((e) => /ML-DSA-87/.test(e)));
+});
+
+test("verifyViewerDeployment verifies live HTTP Strict-CSP viewer, signature, pins, and fails closed on CSP or asset tamper", async () => {
+  const indexBytes = new TextEncoder().encode("<!doctype html><html data-wasm-integrity=\"sha384-test\"></html>\n");
+  const workerBytes = new TextEncoder().encode("// strict worker\n");
+  const wasmBytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x2a]);
+  const sumsText = `${computeSha256Hex(wasmBytes)}  sorane_xml_bg.wasm\n`;
+  const sumsBytes = new TextEncoder().encode(sumsText);
+
+  const built = buildViewerIntegrityManifest({
+    viewerId: "@sorane/xml-viewer-strict",
+    mode: "strict-csp",
+    protocolVersion: 2,
+    wasmFile: "sorane_xml_bg.wasm",
+    provenance: {
+      repo: "sorane-dev/xml",
+      approved_sums_sha256: computeSha256Hex(sumsBytes),
+    },
+    files: {
+      "index.html": indexBytes,
+      "worker.js": workerBytes,
+      "sorane_xml_bg.wasm": wasmBytes,
+      "SHA256SUMS.txt": sumsBytes,
+    },
+  });
+  const manifestBytes = new TextEncoder().encode(built.json);
+  const keys = makeEd25519Pair();
+  const sigEnv = await signViewerManifest(manifestBytes, [
+    { alg: "Ed25519", keyId: "release-key-1", privateKeyPem: keys.privateKeyPem },
+  ]);
+  const sigBytes = new TextEncoder().encode(JSON.stringify(sigEnv));
+
+  const makeMockFetch = (overrides?: { htmlCsp?: string; tamperWasm?: boolean }): typeof fetch => {
+    const base = "https://sorane.example/viewer-strict/";
+    const files = new Map<string, { bytes: Uint8Array; csp?: string }>([
+      [`${base}site-viewer-manifest.json`, { bytes: manifestBytes }],
+      [`${base}site-viewer-manifest.json.sig.json`, { bytes: sigBytes }],
+      [
+        `${base}index.html`,
+        {
+          bytes: indexBytes,
+          csp:
+            overrides?.htmlCsp ??
+            "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'self'",
+        },
+      ],
+      [
+        `${base}worker.js`,
+        {
+          bytes: workerBytes,
+          csp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'",
+        },
+      ],
+      [
+        `${base}sorane_xml_bg.wasm`,
+        {
+          bytes: overrides?.tamperWasm
+            ? new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0xff])
+            : wasmBytes,
+        },
+      ],
+      [`${base}SHA256SUMS.txt`, { bytes: sumsBytes }],
+    ]);
+    return (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const entry = files.get(url);
+      if (!entry) return new Response("Not Found", { status: 404 });
+      const headers = new Headers();
+      if (entry.csp) headers.set("Content-Security-Policy", entry.csp);
+      return new Response(Buffer.from(entry.bytes), { status: 200, headers });
+    }) as typeof fetch;
+  };
+
+  // 1. Clean live deployment passes everything
+  const okReport = await verifyViewerDeployment({
+    target: "https://sorane.example",
+    expectedManifestSha384: built.sha384,
+    expectedWasmSha384: computeSha384Sri(wasmBytes),
+    approvedSumsSha256: computeSha256Hex(sumsBytes),
+    trustedKeys: [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
+    fetchImpl: makeMockFetch(),
+  });
+  assert.equal(okReport.schema, VIEWER_VERIFY_REPORT_SCHEMA);
+  assert.equal(okReport.ok, true);
+  assert.equal(okReport.signatureVerified, true);
+  assert.equal(okReport.filesChecked, 4);
+  assert.equal(okReport.filesFailed, 0);
+  assert.equal(okReport.cspAudits.length, 2);
+  assert.equal(okReport.cspAudits.every((c) => c.ok), true);
+
+  // 2. Weakened HTML CSP ('unsafe-inline' or 'wasm-unsafe-eval' on HTML) fails closed
+  const badCsp = await verifyViewerDeployment({
+    target: "https://sorane.example",
+    trustedKeys: [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
+    fetchImpl: makeMockFetch({ htmlCsp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'" }),
+  });
+  assert.equal(badCsp.ok, false);
+  assert.ok(badCsp.errors.some((e) => /wasm-unsafe-eval/.test(e)));
+
+  // 3. Tampered WASM binary fails closed
+  const badWasm = await verifyViewerDeployment({
+    target: "https://sorane.example",
+    trustedKeys: [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
+    fetchImpl: makeMockFetch({ tamperWasm: true }),
+  });
+  assert.equal(badWasm.ok, false);
+  assert.equal(badWasm.filesFailed, 1);
+  assert.ok(badWasm.errors.some((e) => /sorane_xml_bg\.wasm/.test(e)));
+});
+
+test("CLI `sorane verify-viewer` signs and verifies a local dist bundle and exits non-zero on tamper", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sorane-verify-viewer-cli-"));
+  try {
+    const viewerDir = join(dir, "viewer-strict");
+    mkdirSync(viewerDir, { recursive: true });
+    const indexBytes = new TextEncoder().encode("<!doctype html><html></html>\n");
+    const wasmBytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+    writeFileSync(join(viewerDir, "index.html"), indexBytes);
+    writeFileSync(join(viewerDir, "sorane_xml_bg.wasm"), wasmBytes);
+    const built = buildViewerIntegrityManifest({
+      viewerId: "@sorane/xml-viewer-strict",
+      mode: "strict-csp",
+      protocolVersion: 2,
+      wasmFile: "sorane_xml_bg.wasm",
+      files: {
+        "index.html": indexBytes,
+        "sorane_xml_bg.wasm": wasmBytes,
+      },
+    });
+    const manifestPath = join(viewerDir, "site-viewer-manifest.json");
+    writeFileSync(manifestPath, built.json, "utf8");
+
+    const keys = makeEd25519Pair();
+    const privPath = join(dir, "release-ed25519.priv.pem");
+    const pubPath = join(dir, "release-ed25519.pub.pem");
+    writeFileSync(privPath, keys.privateKeyPem, "utf8");
+    writeFileSync(pubPath, keys.publicKeyPem, "utf8");
+
+    const cliBin = resolve(import.meta.dirname, "../packages/cli/dist/main.js");
+    // Sign manifest via CLI
+    execFileSync(
+      process.execPath,
+      [cliBin, "verify-viewer", "--sign", manifestPath, "--sign-key", privPath, "--key-id", "ci-key-1"],
+      { encoding: "utf8" },
+    );
+
+    // Verify local dist dir via CLI --json
+    const stdout = execFileSync(
+      process.execPath,
+      [
+        cliBin,
+        "verify-viewer",
+        dir,
+        "--expected-manifest-sha384",
+        built.sha384,
+        "--public-key",
+        pubPath,
+        "--json",
+      ],
+      { encoding: "utf8" },
+    );
+    const report = JSON.parse(stdout) as { ok: boolean; signatureVerified: boolean; filesChecked: number };
+    assert.equal(report.ok, true);
+    assert.equal(report.signatureVerified, true);
+    assert.equal(report.filesChecked, 2);
+
+    // Tamper WASM and confirm CLI exits non-zero
+    writeFileSync(join(viewerDir, "sorane_xml_bg.wasm"), new Uint8Array([0xde, 0xad, 0xbe, 0xef]));
+    assert.throws(() => {
+      execFileSync(
+        process.execPath,
+        [cliBin, "verify-viewer", dir, "--public-key", pubPath, "--json"],
+        { encoding: "utf8", stdio: "pipe" },
+      );
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

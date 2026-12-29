@@ -23,12 +23,13 @@ function readCliVersion(): string {
 }
 
 const USAGE_TEXT =
-  "usage: sorane <init|build|validate|policy|index|search|export|import|okfc|office-render|watch|preview> [options]\n" +
+  "usage: sorane <init|build|validate|verify-viewer|policy|index|search|export|import|okfc|office-render|watch|preview> [options]\n" +
   "  init          [dir] [--preset blog|okf-site|gov] [--title <title>] [--force]\n" +
   "  build         --cwd <dir> [--clean] [--skip-c2pa] [--drafts] [--preview]\n" +
   "  watch         --cwd <dir> [--clean] [--drafts] [--preview]\n" +
   "  preview       --cwd <dir> [--port 4321] [--watch]\n" +
   "  validate      --cwd <dir> [--json] [--mark-lint] [--mark-lint-profile <gov-accessible|agent-skill|madr|standards>]\n" +
+  "  verify-viewer <url-or-dir> [--manifest <path-or-url>] [--expected-manifest-sha384 <sri>] [--expected-wasm-sha384 <sri>] [--signature <path-or-url>] [--public-key <pem>] [--json]\n" +
   "  policy        --cwd <dir> [--path <url-or-file>] [--json]\n" +
   "  index         --cwd <dir> [--index <path>] [--force] [--drafts] [--yes]\n" +
   "  search        <query> [--cwd <dir>] [--okfc <path>] [--prefer-index] [--index <path>] [--type …] [--tag <slug>] [--k 10] [--json]\n" +
@@ -75,6 +76,11 @@ async function main(): Promise<void> {
     case "validate":
       await runValidateCmd(rest);
       break;
+    case "verify-viewer": {
+      const { runVerifyViewerCmd } = await import("./verify-viewer-cmd.ts");
+      await runVerifyViewerCmd(rest);
+      break;
+    }
     case "policy": {
       const { runPolicyCmd } = await import("./policy-cmd.ts");
       await runPolicyCmd(rest);

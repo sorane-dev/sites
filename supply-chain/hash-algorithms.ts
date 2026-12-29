@@ -138,6 +138,32 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
       "Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process.",
     pqcMigrationTarget: "CNSA 2.0 / ML-DSA-87 once standardized in C2PA specification & c2patool",
   },
+  {
+    bomRef: "sorane-crypto-ed25519",
+    name: "Ed25519",
+    assetType: "algorithm",
+    primitive: "signature",
+    oid: "1.3.101.112",
+    role: "viewer-manifest-signature",
+    description:
+      "Detached Ed25519 signing and verification for sorane-viewer-signature/1 viewer manifests (pairable with ML-DSA-65/87 in hybrid envelopes).",
+    nistQuantumSecurityLevel: 0,
+    pqcMigrationTarget: "Hybrid Ed25519 + ML-DSA-87 (FIPS 204 / CNSA 2.0)",
+    scopePath: "packages/core/src/viewer/viewer-signature.ts",
+  },
+  {
+    bomRef: "sorane-crypto-mldsa87",
+    name: "ML-DSA-87",
+    assetType: "algorithm",
+    primitive: "signature",
+    oid: "2.16.840.1.101.3.4.3.19",
+    role: "viewer-manifest-signature-pqc",
+    description:
+      "Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer manifest signature envelope support via native Node 24+ crypto or custom verifier.",
+    nistQuantumSecurityLevel: 5,
+    pqcMigrationTarget: "CNSA 2.0 compliant target algorithm",
+    scopePath: "packages/core/src/viewer/viewer-signature.ts",
+  },
 ] as const;
 
 export const BANNED_HASH_ALGORITHMS = new Set([

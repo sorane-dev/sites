@@ -624,12 +624,12 @@ requirements:
     owner: admin-worker-docs
     notes: admin-worker の SORANE_DOCS_* ピン留め＋Pre-handoff Gate と sorane-dev/docs host-loader.ts / ibisoffice-host.ts 拡張アテステーション双方で検証済
   - id: REQ-VA-06
-    title: 独立監査用マニフェスト（改変前後ダイジェスト）および単体オフライン HTML 導線
+    title: 独立監査用マニフェスト（改変前後ダイジェスト）・分離署名・独立検証 CLI・単体オフライン HTML 導線
     decisions: ["ADR-VA-01"]
-    tests: ["tests/strict-viewer.test.ts"]
+    tests: ["tests/strict-viewer.test.ts", "tests/verify-viewer.test.ts"]
     status: verified
     owner: release-ops
-    notes: site-viewer-manifest.json に upstream_index_sha384 と emitted_index_sha384 を双方記録
+    notes: site-viewer-manifest.json（upstream/emitted 双方）＋ sorane-viewer-signature/1（Ed25519 / ML-DSA-65/87）＋ sorane verify-viewer CLI で独立検証
 ```
 
 ### 8.2 用語集（`terms`）
@@ -654,6 +654,6 @@ requirements:
 :::steps 段階的実装ロードマップ
 1. **Phase 1（完了 — `sorane-dev/sites` PR #111・#112 マージ済）**: `viewer-integrity.ts`（`sorane-viewer-manifest/1`）・組み込み `gov-xml-viewer` の SHA-384 検証＋Pre-handoff Gate＋ヘルプ兼サンプル XML・`strict_viewer` ピン留め・`strict-embed-host.mjs`・`admin-worker` の `X-Sorane-Blob-SHA384` / `outputSha384` / `MessageChannel` モード・`sorane-mark` 実行可能設計書。
 2. **Phase 2（完了 — `sorane-dev/xml` PR #47・`sorane-dev/pdf` PR #5 マージ済）**: Strict-CSP 全 Worker 経路（XML / ZIP / PDF）での SHA-384 検証強制・Embed Protocol v2（`MessageChannel` + `sessionNonce` + `input_sha384` + `viewer_attestation`）・独立 `@sorane/pdf` ローダーの `wasmIntegrity` / `wasmModule`。
-3. **Phase 3（実装完了 — `sorane-dev/docs` ＆ `sorane-dev/sites` 統合）**: `sorane-dev/docs` の `wasm-loader.ts` / `chunked-fetch.ts` / `host-loader.ts` / `ibisoffice-host.ts` における後方互換 `ViewerAttestation`・`inputSha384` / `outputSha384` 検証、および `sorane-dev/sites` `admin-worker` の `SORANE_DOCS_*` エイリアス＋マニフェスト／WASM ピン留め Pre-handoff Gate。
-4. **Phase 4（次フェーズ — 署名付きマニフェスト＆独立 CLI 検証）**: Ed25519 / ML-DSA 署名付きマニフェスト（Model B: Opaque Sandbox）、および統合 CLI `sorane verify-viewer <url>`。
+3. **Phase 3（完了 — `sorane-dev/sites` PR #113 マージ済・`sorane-dev/docs` PR #637）**: `sorane-dev/docs` の `wasm-loader.ts` / `chunked-fetch.ts` / `host-loader.ts` / `ibisoffice-host.ts` における後方互換 `ViewerAttestation`・`inputSha384` / `outputSha384` 検証、および `sorane-dev/sites` `admin-worker` の `SORANE_DOCS_*` エイリアス＋マニフェスト／WASM ピン留め Pre-handoff Gate。
+4. **Phase 4（実装完了 — 分離署名＆独立検証 CLI）**: アルゴリズムアジャイル分離署名（`sorane-viewer-signature/1`、Ed25519 ネイティブ＋ML-DSA-65/87 ハイブリッド対応、CBOM 登録済）および独立配備検証 CLI `sorane verify-viewer <url-or-dir>`（全アセット照合・ピン留め・分離署名検証・Strict-CSP ヘッダ監査）。
 :::

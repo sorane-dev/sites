@@ -240,6 +240,27 @@ export {
   type ViewerManifestFileEntry,
 } from "./viewer/viewer-integrity.ts";
 export {
+  VIEWER_SIGNATURE_SCHEMA,
+  buildViewerSignaturePayload,
+  signViewerManifest,
+  verifyViewerManifestSignature,
+  type SignViewerManifestEntryInput,
+  type TrustedViewerPublicKey,
+  type VerifyViewerSignatureOptions,
+  type ViewerManifestSignatureEntry,
+  type ViewerManifestSignatureEnvelope,
+  type ViewerSignatureAlgorithm,
+  type ViewerSignatureVerificationResult,
+} from "./viewer/viewer-signature.ts";
+export {
+  VIEWER_VERIFY_REPORT_SCHEMA,
+  verifyViewerDeployment,
+  type VerifiedViewerFileReport,
+  type VerifyViewerDeploymentOptions,
+  type VerifyViewerDeploymentReport,
+  type ViewerCspAuditReport,
+} from "./viewer/verify-viewer.ts";
+export {
   buildContactSendContentSecurityPolicy,
   buildContentSecurityPolicy,
   buildSecurityHeadersFile,
