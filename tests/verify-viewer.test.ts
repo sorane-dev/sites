@@ -348,3 +348,154 @@ test("verifyViewerDeployment audits local dist/_headers Strict-CSP split (HTML v
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("viewer-signature and verify-viewer fail closed on malformed envelopes, pins, paths, and CLI errors", async () => {
+  const { verifyViewerManifestSignatureSync } = await import("@sorane/core");
+  const { runVerifyViewerCmd } = await import("../packages/cli/src/verify-viewer-cmd.ts");
+  const keys = makeEd25519Pair();
+  const payloadBytes = new TextEncoder().encode('{"schema":"sorane-viewer-manifest/1","files":{}}\n');
+
+  // 1. Envelope & sync verifier edge cases
+  const noKeys = verifyViewerManifestSignatureSync(payloadBytes, {}, []);
+  assert.equal(noKeys.ok, false);
+  const nonObj = verifyViewerManifestSignatureSync(payloadBytes, null, [{ alg: "Ed25519", publicKey: keys.publicKeyPem }]);
+  assert.equal(nonObj.ok, false);
+  const badSchema = verifyViewerManifestSignatureSync(
+    payloadBytes,
+    { schema: "wrong/1", manifest_schema: "wrong/1", manifest_sha384: "bad", signatures: [] },
+    [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
+  );
+  assert.equal(badSchema.ok, false);
+  assert.ok(badSchema.errors.length >= 4);
+
+  const signed = await signViewerManifest(payloadBytes, [
+    { alg: "Ed25519", keyId: "k1", privateKeyPem: keys.privateKeyPem },
+  ]);
+  const badSigBytes = {
+    ...signed,
+    signatures: [{ ...signed.signatures[0]!, signature_b64: Buffer.alloc(64, 0).toString("base64") }],
+  };
+  const syncBadSig = verifyViewerManifestSignatureSync(payloadBytes, badSigBytes, [
+    { alg: "Ed25519", publicKey: keys.publicKeyPem },
+  ]);
+  assert.equal(syncBadSig.ok, false);
+  assert.ok(syncBadSig.errors.some((e) => /Invalid cryptographic signature/.test(e)));
+
+  const missingHybrid = verifyViewerManifestSignatureSync(
+    payloadBytes,
+    signed,
+    [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
+    { requireAllAlgorithms: ["Ed25519", "ML-DSA-87"] },
+  );
+  assert.equal(missingHybrid.ok, false);
+  assert.ok(missingHybrid.errors.some((e) => /Required signature algorithm not satisfied: ML-DSA-87/.test(e)));
+
+  // 2. verifyViewerDeployment input pin format & malformed manifest fail-closed paths
+  const badPins = await verifyViewerDeployment({
+    target: "/nonexistent-dir",
+    expectedManifestSha384: "not-sha384",
+    expectedWasmSha384: "not-sha384",
+    approvedSumsSha256: "not-sha256",
+  });
+  assert.equal(badPins.ok, false);
+  assert.equal(badPins.errors.length, 3);
+
+  const missingDir = await verifyViewerDeployment({ target: join(tmpdir(), "sorane-does-not-exist-xyz") });
+  assert.equal(missingDir.ok, false);
+
+  const dir = mkdtempSync(join(tmpdir(), "sorane-verify-edge-"));
+  try {
+    // Malformed JSON manifest
+    const badJsonPath = join(dir, "bad.json");
+    writeFileSync(badJsonPath, "{not-json", "utf8");
+    const badJsonReport = await verifyViewerDeployment({ target: badJsonPath });
+    assert.equal(badJsonReport.ok, false);
+
+    // Unsafe path + wrong schema + signature without trustedKeys
+    const unsafeManifestPath = join(dir, "viewer-manifest.json");
+    writeFileSync(
+      unsafeManifestPath,
+      JSON.stringify({
+        schema: "wrong-schema/1",
+        viewer_id: "test",
+        mode: "embedded",
+        protocol_version: 1,
+        wasm_file: "a.wasm",
+        wasm_sha384: `sha384-${"A".repeat(64)}`,
+        provenance: { approved_sums_sha256: "b".repeat(64) },
+        files: { "../escape.txt": { bytes: 1, sha384: `sha384-${"A".repeat(64)}`, sha256: "a".repeat(64) } },
+      }),
+      "utf8",
+    );
+    const unsafeReport = await verifyViewerDeployment({
+      target: dir,
+      expectedManifestSha384: `sha384-${"C".repeat(64)}`,
+      expectedWasmSha384: `sha384-${"D".repeat(64)}`,
+      approvedSumsSha256: "e".repeat(64),
+      signature: "fake.sig.json",
+    });
+    assert.equal(unsafeReport.ok, false);
+    assert.ok(unsafeReport.errors.some((e) => /Unsafe relative file path/.test(e)));
+    assert.ok(unsafeReport.errors.some((e) => /without any trusted public key/.test(e)));
+
+    // 3. CLI human-readable output & help/error paths directly in-process
+    const origOut = process.stdout.write.bind(process.stdout);
+    const origErr = process.stderr.write.bind(process.stderr);
+    const origExitCode = process.exitCode;
+    let capturedOut = "";
+    let capturedErr = "";
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      capturedOut += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+      return true;
+    }) as typeof process.stdout.write;
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      capturedErr += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      await runVerifyViewerCmd(["--help"]);
+      assert.ok(capturedOut.includes("sorane verify-viewer"));
+
+      capturedErr = "";
+      process.exitCode = undefined;
+      await runVerifyViewerCmd([]);
+      assert.equal(process.exitCode, 1);
+      assert.ok(capturedErr.includes("usage:"));
+
+      await assert.rejects(() => runVerifyViewerCmd(["--unknown-flag"]), /Unknown option/);
+      await assert.rejects(() => runVerifyViewerCmd(["--key-alg", "RSA"]), /Unsupported signature algorithm/);
+
+      capturedOut = "";
+      capturedErr = "";
+      process.exitCode = undefined;
+      await runVerifyViewerCmd([dir]);
+      assert.equal(process.exitCode, 1);
+      assert.ok(capturedOut.includes("FAILED"));
+      assert.ok(capturedErr.includes("ERROR:"));
+
+      // Valid bundle human-readable CLI output
+      const okDir = join(dir, "ok-site");
+      mkdirSync(join(okDir, "viewer-strict"), { recursive: true });
+      const indexBytes = new TextEncoder().encode("<!doctype html><html></html>\n");
+      writeFileSync(join(okDir, "viewer-strict/index.html"), indexBytes);
+      const built = buildViewerIntegrityManifest({
+        viewerId: "@sorane/xml-strict-viewer",
+        mode: "strict-csp",
+        protocolVersion: 2,
+        files: { "index.html": indexBytes },
+      });
+      writeFileSync(join(okDir, "viewer-strict/site-viewer-manifest.json"), built.json, "utf8");
+      capturedOut = "";
+      process.exitCode = undefined;
+      await runVerifyViewerCmd([okDir, "--no-csp-check"]);
+      assert.notEqual(process.exitCode, 1);
+      assert.ok(capturedOut.includes("OK"));
+    } finally {
+      process.stdout.write = origOut;
+      process.stderr.write = origErr;
+      process.exitCode = origExitCode;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

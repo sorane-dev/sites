@@ -122,7 +122,8 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
 
   if (!target) {
     process.stderr.write(USAGE);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const trustedKeys: TrustedViewerPublicKey[] = publicKeyPaths.map((p) => ({
@@ -160,6 +161,6 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
   }
 
   if (!report.ok) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
