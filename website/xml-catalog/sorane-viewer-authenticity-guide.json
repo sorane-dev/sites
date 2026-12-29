@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "id": "sorane-viewer-authenticity-guide",
+  "label": "soraneSites ビューア真正性ガイド XML (xml_view v2)",
+  "title": "WASM ビューア真正性・Blob 検証ガイド",
+  "priority": 40,
+  "fence_languages": ["sorane-viewer-authenticity"],
+  "title_path": ["Header", "Title"],
+  "root": {
+    "namespace_prefix": "https://sorane.dev/schema/viewer-authenticity/",
+    "names": ["ViewerAuthenticityGuide"]
+  },
+  "entries": [
+    { "kind": "field", "path": ["Header", "Schema"], "label": "マニフェストスキーマ", "metadata": true },
+    { "kind": "field", "path": ["Header", "HashAlgorithm"], "label": "暗号学的ハッシュ", "metadata": true },
+    { "kind": "field", "path": ["Header", "Scope"], "label": "適用対象", "metadata": true },
+    { "kind": "field", "path": ["Header", "Summary"], "label": "概要" },
+    {
+      "kind": "table",
+      "path": ["Layers", "Layer"],
+      "title": "4 層真正性防御モデル",
+      "columns": [
+        { "path": ["Id"], "label": "層" },
+        { "path": ["Name"], "label": "名称" },
+        { "path": ["Mechanism"], "label": "検証メカニズム" },
+        { "path": ["ProtectsAgainst"], "label": "対象脅威" }
+      ]
+    },
+    {
+      "kind": "table",
+      "path": ["ExecutionModels", "Model"],
+      "title": "ビューア種別ごとの実行モデル",
+      "columns": [
+        { "path": ["Target"], "label": "対象ビューア" },
+        { "path": ["Strategy"], "label": "実行・検証方式" },
+        { "path": ["Note"], "label": "運用・境界の要点" }
+      ]
+    }
+  ]
+}

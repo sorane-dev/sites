@@ -368,16 +368,27 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       if (useStrictEmbed) {
         ctx.hasSameOriginStrictEmbed = true;
       }
+      const pageHelpUrl =
+        typeof p.concept.frontmatter.authenticity_help_url === "string"
+          ? p.concept.frontmatter.authenticity_help_url
+          : govXmlViewerConfig.authenticity_help_url;
       const mountHtml = useStrictEmbed && emittedStrictViewer
         ? buildStrictEmbedViewerMount(rootPrefix, {
             strictViewerMountPath: emittedStrictViewer.mountPath,
             lang: pageLang,
+            siteManifestIntegrity: emittedStrictViewer.siteManifestSha384,
+            ...(emittedStrictViewer.wasmSha384 ? { wasmIntegrity: emittedStrictViewer.wasmSha384 } : {}),
+            ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
           })
         : buildGovXmlViewerMount(rootPrefix, {
             lang: pageLang,
             hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
             docsUrl: pageDocsUrl,
             ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
+            ...(govXmlViewerEmitted?.integrity.manifestSha384
+              ? { manifestIntegrity: govXmlViewerEmitted.integrity.manifestSha384 }
+              : {}),
+            ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
           });
       bodyHtml =
         `<article class="article">` +
@@ -582,7 +593,27 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           ...(headerSearch.extraHead ?? []),
           ...(diagramHead ? [diagramHead] : []),
         ];
-    if (isGovXmlViewer) extraHead.push(...buildGovXmlViewerHead(rootPrefix));
+    if (isGovXmlViewer) {
+      const useStrictEmbed = isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
+      extraHead.push(
+        ...buildGovXmlViewerHead(rootPrefix, {
+          ...(govXmlViewerEmitted?.integrity.cssSha384
+            ? { cssIntegrity: govXmlViewerEmitted.integrity.cssSha384 }
+            : {}),
+          ...(govXmlViewerEmitted?.integrity.mjsSha384
+            ? { mjsIntegrity: govXmlViewerEmitted.integrity.mjsSha384 }
+            : {}),
+          ...(useStrictEmbed
+            ? {
+                strictEmbed: true,
+                ...(govXmlViewerEmitted?.integrity.strictEmbedHostSha384
+                  ? { strictEmbedHostIntegrity: govXmlViewerEmitted.integrity.strictEmbedHostSha384 }
+                  : {}),
+              }
+            : {}),
+        }),
+      );
+    }
     if (isSendReceiptVerifier) extraHead.push(...buildSendReceiptVerifierHead(rootPrefix));
     if (contact && outRel === contact.page) extraHead.push(contactStyleHead(rootPrefix));
     const pagePolicy = siteUsagePolicy.enabled

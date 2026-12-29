@@ -90,6 +90,17 @@ const STRINGS = {
     emptyPaste: "XML テキストを入力してください。",
     emptyView: "xml_view JSON を入力してください。",
     errorPrefix: "エラー: ",
+    verifyingIntegrity: "ビューアの SHA-384 整合性を検証中…",
+    integrityBadgePending: "真正性検証待機中",
+    integrityBadgeVerified: (fp) => `ビューア検証済 (${fp})`,
+    integrityBadgeFailed: "ビューア整合性検証エラー（実行停止）",
+    integrityHelpLabel: "真正性の仕組み",
+    integrityFailedTitle: "ビューアの整合性検証に失敗したため処理を停止しました",
+    integrityFailedBody: (detail) =>
+      `配信された WebAssembly またはスクリプトがビルド時の SHA-384 マニフェストと一致しません。機密文書の保護のため Blob の解析を遮断しました（詳細: ${detail}）。`,
+    integrityWasmLabel: "WASM SHA-384",
+    integrityManifestLabel: "マニフェスト SHA-384",
+    integrityInputLabel: "入力 Blob SHA-384",
   },
   en: {
     samplesLabel: "Try a sample:",
@@ -173,6 +184,17 @@ const STRINGS = {
     emptyPaste: "Please paste XML text first.",
     emptyView: "Please enter xml_view JSON first.",
     errorPrefix: "Error: ",
+    verifyingIntegrity: "Verifying viewer SHA-384 integrity…",
+    integrityBadgePending: "Authenticity pending",
+    integrityBadgeVerified: (fp) => `Viewer verified (${fp})`,
+    integrityBadgeFailed: "Viewer integrity check failed (locked)",
+    integrityHelpLabel: "How authenticity works",
+    integrityFailedTitle: "Viewer integrity verification failed — processing blocked",
+    integrityFailedBody: (detail) =>
+      `A served WebAssembly binary or script did not match the build-time SHA-384 manifest. Blob inspection has been blocked to protect sensitive documents (${detail}).`,
+    integrityWasmLabel: "WASM SHA-384",
+    integrityManifestLabel: "Manifest SHA-384",
+    integrityInputLabel: "Input Blob SHA-384",
   },
 };
 
@@ -4268,6 +4290,170 @@ const SAMPLES = [
 <!-- 出典：e-Gov法令検索（デジタル庁）デジタル庁設置法（令和三年法律第三十六号）2026年11月2日施行（防災庁設置法施行に伴う改正後） / LawRevisionID: 503AC0000000036_20261102_508AC0000000062 -->
 <Law Era="Reiwa" Lang="ja" LawType="Act" Num="036" PromulgateDay="19" PromulgateMonth="05" Year="03"><LawNum>令和三年法律第三十六号</LawNum><LawBody><LawTitle Abbrev="" AbbrevKana="" Kana="でじたるちょうせっちほう">デジタル庁設置法</LawTitle><TOC><TOCLabel>目次</TOCLabel><TOCChapter Num="1"><ChapterTitle>第一章　総則</ChapterTitle><ArticleRange>（第一条）</ArticleRange></TOCChapter><TOCChapter Num="2"><ChapterTitle>第二章　デジタル庁の設置並びに任務及び所掌事務</ChapterTitle><ArticleRange>（第二条―第四条）</ArticleRange></TOCChapter><TOCChapter Num="3"><ChapterTitle>第三章　組織</ChapterTitle><TOCSection Num="1"><SectionTitle>第一節　通則</SectionTitle><ArticleRange>（第五条）</ArticleRange></TOCSection><TOCSection Num="2"><SectionTitle>第二節　デジタル庁の長及びデジタル庁に置かれる特別な職</SectionTitle><ArticleRange>（第六条―第十二条）</ArticleRange></TOCSection><TOCSection Num="3"><SectionTitle>第三節　デジタル庁に置かれる職</SectionTitle><ArticleRange>（第十三条）</ArticleRange></TOCSection><TOCSection Num="4"><SectionTitle>第四節　デジタル社会推進会議</SectionTitle><ArticleRange>（第十四条・第十五条）</ArticleRange></TOCSection><TOCSection Num="5"><SectionTitle>第五節　雑則</SectionTitle><ArticleRange>（第十六条）</ArticleRange></TOCSection></TOCChapter><TOCChapter Num="4"><ChapterTitle>第四章　雑則</ChapterTitle><ArticleRange>（第十七条・第十八条）</ArticleRange></TOCChapter><TOCSupplProvision><SupplProvisionLabel>附則</SupplProvisionLabel></TOCSupplProvision></TOC><MainProvision><Chapter Num="1"><ChapterTitle>第一章　総則</ChapterTitle><Article Num="1"><ArticleCaption>（目的）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律は、デジタル庁の設置並びに任務及びこれを達成するため必要となる明確な範囲の所掌事務を定めるとともに、その所掌する行政事務を能率的に遂行するため必要な組織に関する事項を定めることを目的とする。</Sentence></ParagraphSentence></Paragraph></Article></Chapter><Chapter Num="2"><ChapterTitle>第二章　デジタル庁の設置並びに任務及び所掌事務</ChapterTitle><Article Num="2"><ArticleCaption>（設置）</ArticleCaption><ArticleTitle>第二条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣に、デジタル庁を置く。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="3"><ArticleCaption>（任務）</ArticleCaption><ArticleTitle>第三条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁は、次に掲げることを任務とする。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会形成基本法（令和三年法律第三十五号）第二章に定めるデジタル社会（同法第二条に規定するデジタル社会をいう。以下同じ。）の形成についての基本理念（次号において「基本理念」という。）にのっとり、デジタル社会の形成に関する内閣の事務を内閣官房と共に助けること。</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">基本理念にのっとり、デジタル社会の形成に関する行政事務の迅速かつ重点的な遂行を図ること。</Sentence></ItemSentence></Item></Paragraph></Article><Article Num="4"><ArticleCaption>（所掌事務）</ArticleCaption><ArticleTitle>第四条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁は、前条第一号の任務を達成するため、行政各部の施策の統一を図るために必要となる次に掲げる事務をつかさどる。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会の形成のための施策に関する基本的な方針に関する企画及び立案並びに総合調整に関すること。</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">関係行政機関が講ずるデジタル社会の形成のための施策の実施の推進に関すること（サイバーセキュリティ基本法（平成二十六年法律第百四号）第二十五条第一項に掲げる事務のうちサイバーセキュリティに関する施策で重要なものの実施の推進に関するものを除く。）。</Sentence></ItemSentence></Item><Item Num="3"><ItemTitle>三</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">前二号に掲げるもののほか、デジタル社会の形成のための施策に関する企画及び立案並びに総合調整に関すること。</Sentence></ItemSentence></Item></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁は、前条第二号の任務を達成するため、次に掲げる事務をつかさどる。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会の形成に関する重点計画（デジタル社会形成基本法第三十九条第一項に規定する重点計画をいう。）の作成及び推進に関すること。</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">官民データ活用推進基本計画（官民データ活用推進基本法（平成二十八年法律第百三号）第八条第一項に規定する官民データ活用推進基本計画をいう。）の作成及び推進に関すること。</Sentence></ItemSentence></Item><Item Num="3"><ItemTitle>三</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">行政手続における特定の個人又は法人その他の団体を識別するための番号、記号その他の符号の利用に関する総合的かつ基本的な政策の企画及び立案並びに推進に関すること。</Sentence></ItemSentence></Item><Item Num="4"><ItemTitle>四</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">行政手続における特定の個人を識別するための番号の利用等に関する法律（平成二十五年法律第二十七号）第二条第五項に規定する個人番号、同条第七項に規定する個人番号カード、同条第八項に規定するカード代替電磁的記録及び同条第十六項に規定する法人番号の利用並びに同法第二十一条第一項の規定による情報提供ネットワークシステムの設置及び管理に関すること（他の府省の所掌に属するものを除く。）。</Sentence></ItemSentence></Item><Item Num="5"><ItemTitle>五</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">公的給付の支給等の迅速かつ確実な実施のための預貯金口座の登録等に関する法律（令和三年法律第三十八号）の規定による公的給付支給等口座登録簿への登録及び特定公的給付の指定に関すること。</Sentence></ItemSentence></Item><Item Num="6"><ItemTitle>六</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">預貯金者の意思に基づく個人番号の利用による預貯金口座の管理等に関する法律（令和三年法律第三十九号）の規定による預貯金者の意思に基づく個人番号の利用による預貯金口座の管理及び災害時又は相続時における預貯金口座に関する情報の提供に関する制度に関すること（他の府省の所掌に属するものを除く。）。</Sentence></ItemSentence></Item><Item Num="7"><ItemTitle>七</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">情報通信技術を用いた本人確認に関する総合的かつ基本的な政策の企画及び立案並びに推進に関すること。</Sentence></ItemSentence></Item><Item Num="8"><ItemTitle>八</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">情報通信技術を用いた本人確認の信頼性の確保及び利用の促進を図る観点からの、商業登記法（昭和三十八年法律第百二十五号）第十二条の二第一項、第三項及び第八項の規定による証明に関すること。</Sentence></ItemSentence></Item><Item Num="9"><ItemTitle>九</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">電子署名及び認証業務に関する法律（平成十二年法律第百二号）第二条第一項に規定する電子署名に関すること（法務省の所掌に属するものを除く。）。</Sentence></ItemSentence></Item><Item Num="10"><ItemTitle>十</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">電子署名等に係る地方公共団体情報システム機構の認証業務に関する法律（平成十四年法律第百五十三号）第十七条第四項に規定する署名検証者及び同法第三十六条第二項に規定する利用者証明検証者に関すること（総務省の所掌に属するものを除く。）。</Sentence></ItemSentence></Item><Item Num="11"><ItemTitle>十一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">電子委任状の普及の促進に関する法律（平成二十九年法律第六十四号）第二条第一項に規定する電子委任状に関すること（総務省の所掌に属するものを除く。）。</Sentence></ItemSentence></Item><Item Num="12"><ItemTitle>十二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">複数の国の行政機関、地方公共団体その他の公共機関及び民間事業者が利用する官民データ（官民データ活用推進基本法第二条第一項に規定する官民データをいう。）に係るデータの標準化（情報通信技術を活用した行政の推進等に関する法律（平成十四年法律第百五十一号）第四条第二項第五号イに規定するデータの標準化をいう。）に係る総合的かつ基本的な政策の企画及び立案並びに推進に関すること。</Sentence></ItemSentence></Item><Item Num="13"><ItemTitle>十三</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">外部連携機能（情報通信技術を活用した行政の推進等に関する法律第四条第二項第五号ハに規定する外部連携機能をいう。）に関する総合的かつ基本的な政策の企画及び立案並びに推進に関すること。</Sentence></ItemSentence></Item><Item Num="14"><ItemTitle>十四</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">公的基礎情報データベース（デジタル社会形成基本法第三十一条に規定する公的基礎情報データベースをいう。）の整備及び利用に関する総合的かつ基本的な政策の企画及び立案並びに推進に関すること。</Sentence></ItemSentence></Item><Item Num="15"><ItemTitle>十五</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">国の行政機関、地方公共団体その他の公共機関及び公共分野の民間事業者の情報システムの整備及び管理の基本的な方針の作成及び推進に関すること。</Sentence></ItemSentence></Item><Item Num="16"><ItemTitle>十六</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">情報システム整備計画（情報通信技術を活用した行政の推進等に関する法律第四条第一項に規定する情報システム整備計画をいう。第十八号イ及びハにおいて同じ。）の作成及び推進に関すること。</Sentence></ItemSentence></Item><Item Num="17"><ItemTitle>十七</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">国の行政機関が行う情報システムの整備及び管理に関する行政各部の事業を統括し及び監理すること。</Sentence></ItemSentence></Item><Item Num="18"><ItemTitle>十八</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">国の行政機関が行う情報システム（国の安全等に関するものその他の政令で定めるものを除く。以下この号において同じ。）の整備及び管理に関する事業を、次に定めるところにより、実施すること。</Sentence></ItemSentence><Subitem1 Num="1"><Subitem1Title>イ</Subitem1Title><Subitem1Sentence><Sentence Num="1" WritingMode="vertical">国の行政機関が行う情報システムの整備及び管理に関する事業に必要な予算を、第十五号の方針及び情報システム整備計画に基づき、一括して要求し、確保すること。</Sentence></Subitem1Sentence></Subitem1><Subitem1 Num="2"><Subitem1Title>ロ</Subitem1Title><Subitem1Sentence><Sentence Num="1" WritingMode="vertical">国の行政機関が行う情報システムの整備及び管理に関する事業の実施に関する計画を定めること。</Sentence></Subitem1Sentence></Subitem1><Subitem1 Num="3"><Subitem1Title>ハ</Subitem1Title><Subitem1Sentence><Sentence Num="1" WritingMode="vertical">国の行政機関が行う情報システムの整備及び管理に関する事業について、第十五号の方針及び情報システム整備計画に基づき当該事業の全部若しくは一部を自ら執行し、又は関係行政機関に、予算を配分するとともに、同号の方針及び情報システム整備計画並びにロの計画その他必要な事項を通知することにより、当該通知の内容に基づき当該事業の全部若しくは一部を当該事業に係る支出負担行為の実施計画に関する書類の作製を含め執行させること。</Sentence></Subitem1Sentence></Subitem1></Item><Item Num="19"><ItemTitle>十九</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">国の行政機関が共用する情報システムの整備及び管理に関すること。</Sentence></ItemSentence></Item><Item Num="20"><ItemTitle>二十</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">情報通信技術を活用した行政の推進等に関する法律第十三条第三項の規定による情報交換システムの整備及び管理に関すること。</Sentence></ItemSentence></Item><Item Num="21"><ItemTitle>二十一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">情報通信技術を活用した行政の推進等に関する法律第二十三条第二項に規定する共同利用クラウド・コンピューティング・サービスの共同利用に関すること。</Sentence></ItemSentence></Item><Item Num="22"><ItemTitle>二十二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会の形成に関する関係行政機関の事務の調整に関すること。</Sentence></ItemSentence></Item><Item Num="23"><ItemTitle>二十三</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">所掌事務に係る国際協力に関すること。</Sentence></ItemSentence></Item><Item Num="24"><ItemTitle>二十四</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">前各号に掲げるもののほか、専らデジタル社会の形成を目的とする事務及び事業に関すること。</Sentence></ItemSentence></Item><Item Num="25"><ItemTitle>二十五</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">前各号に掲げるもののほか、法律（法律に基づく命令を含む。）に基づきデジタル庁に属させられた事務</Sentence></ItemSentence></Item></Paragraph></Article></Chapter><Chapter Num="3"><ChapterTitle>第三章　組織</ChapterTitle><Section Num="1"><SectionTitle>第一節　通則</SectionTitle><Article Num="5"><ArticleCaption>（組織の構成）</ArticleCaption><ArticleTitle>第五条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁の組織は、任務及びこれを達成するため必要となる明確な範囲の所掌事務を有する行政機関により系統的に構成され、かつ、デジタル社会の形成に関する内閣の課題に弾力的に対応できるものとしなければならない。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁は、内閣の統轄の下に、その政策について、自ら評価し、企画及び立案を行い、並びに内閣府、防災庁及び国家行政組織法（昭和二十三年法律第百二十号）第一条の国の行政機関と相互の調整を図るとともに、その相互の連絡を図り、全て、一体として、行政機能を発揮しなければならない。</Sentence></ParagraphSentence></Paragraph></Article></Section><Section Num="2"><SectionTitle>第二節　デジタル庁の長及びデジタル庁に置かれる特別な職</SectionTitle><Article Num="6"><ArticleCaption>（デジタル庁の長）</ArticleCaption><ArticleTitle>第六条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁の長は、内閣総理大臣とする。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁に係る事項についての内閣法（昭和二十二年法律第五号）にいう主任の大臣とし、第四条第二項に規定する事務を分担管理する。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="7"><ArticleCaption>（内閣総理大臣の権限）</ArticleCaption><ArticleTitle>第七条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁の事務を統括し、職員の服務について統督する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁に係る主任の行政事務について、法律又は政令の制定、改正又は廃止を必要と認めるときは、案をそなえて、閣議を求めなければならない。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁に係る主任の行政事務について、法律若しくは政令を施行するため、又は法律若しくは政令の特別の委任に基づいて、デジタル庁の命令としてデジタル庁令を発することができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁令には、法律の委任がなければ、罰則を設け、又は義務を課し、若しくは国民の権利を制限する規定を設けることができない。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁の所掌事務について、公示を必要とする場合においては、告示を発することができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="6"><ParagraphNum>６</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、デジタル庁の所掌事務について、命令又は示達をするため、所管の諸機関及び職員に対し、訓令又は通達を発することができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="7"><ParagraphNum>７</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">内閣総理大臣は、第三条第二号の任務を遂行するため政策について行政機関相互の調整を図る必要があると認めるときは、その必要性を明らかにした上で、関係行政機関の長に対し、必要な資料の提出及び説明を求め、並びに当該関係行政機関の政策に関し意見を述べることができる。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="8"><ArticleCaption>（デジタル大臣）</ArticleCaption><ArticleTitle>第八条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、デジタル大臣を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、国務大臣をもって充てる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、内閣総理大臣を助け、デジタル庁の事務を統括し、職員の服務について統督する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、第四条第一項に規定する事務の遂行のため必要があると認めるときは、関係行政機関の長に対し、必要な資料の提出及び説明を求めることができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、第四条第一項に規定する事務の遂行のため特に必要があると認めるときは、関係行政機関の長に対し、勧告することができる。</Sentence><Sentence Num="2" WritingMode="vertical">この場合において、関係行政機関の長は、当該勧告を十分に尊重しなければならない。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="6"><ParagraphNum>６</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、前項の規定により関係行政機関の長に対し勧告したときは、当該関係行政機関の長に対し、その勧告に基づいてとった措置について報告を求めることができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="7"><ParagraphNum>７</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣は、第五項の規定により勧告した事項に関し特に必要があると認めるときは、内閣総理大臣に対し、当該事項について内閣法第六条の規定による措置がとられるよう意見を具申することができる。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="9"><ArticleCaption>（副大臣）</ArticleCaption><ArticleTitle>第九条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、副大臣一人を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、前項の副大臣のほか、防災庁又は他省の副大臣の職を占める者をもって充てられる副大臣を置くことができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">副大臣は、デジタル大臣の命を受け、政策及び企画をつかさどり、政務を処理する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">各副大臣の行う前項の職務の範囲については、デジタル大臣の定めるところによる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">副大臣の任免は、内閣総理大臣の申出により内閣が行い、天皇がこれを認証する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="6"><ParagraphNum>６</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">副大臣は、内閣総辞職の場合においては、内閣総理大臣その他の国務大臣が全てその地位を失ったときに、これと同時にその地位を失う。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="10"><ArticleCaption>（大臣政務官）</ArticleCaption><ArticleTitle>第十条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、大臣政務官一人を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、前項の大臣政務官のほか、防災庁又は他省の大臣政務官の職を占める者をもって充てられる大臣政務官を置くことができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">大臣政務官は、デジタル大臣を助け、特定の政策及び企画に参画し、政務を処理する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">各大臣政務官の行う前項の職務の範囲については、デジタル大臣の定めるところによる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">大臣政務官の任免は、内閣総理大臣の申出により、内閣が行う。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="6"><ParagraphNum>６</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">前条第六項の規定は、大臣政務官について準用する。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="11"><ArticleCaption>（デジタル監）</ArticleCaption><ArticleTitle>第十一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、デジタル監一人を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル監は、次に掲げる職務を行う。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル庁の所掌事務に関する重要事項に関し、デジタル大臣に進言し、及びデジタル大臣の命を受けて、デジタル大臣に意見を具申すること。</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル大臣を助け、庁務を整理し、デジタル庁の各部局及び機関の事務を監督すること。</Sentence></ItemSentence></Item></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル監の任免は、内閣総理大臣の申出により、内閣が行う。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">国家公務員法（昭和二十二年法律第百二十号）第九十六条第一項、第九十八条第一項、第九十九条並びに第百条第一項及び第二項の規定は、デジタル監の服務について準用する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル監は、在任中、内閣総理大臣の許可がある場合を除き、報酬を得て他の職務に従事し、又は営利事業を営み、その他金銭上の利益を目的とする業務を行ってはならない。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="12"><ArticleCaption>（デジタル審議官）</ArticleCaption><ArticleTitle>第十二条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、デジタル審議官一人を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル審議官は、命を受け、デジタル庁の所掌事務に係る重要な政策に関する事務を総括整理する。</Sentence></ParagraphSentence></Paragraph></Article></Section><Section Num="3"><SectionTitle>第三節　デジタル庁に置かれる職</SectionTitle><Article Num="13"><ArticleTitle>第十三条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁には、その所掌事務の能率的な遂行のためその一部を所掌する職を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁には、前項の職のつかさどる職務の全部又は一部を助ける職を置くことができる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">前二項の職の設置、職務及び定数は、政令で定める。</Sentence></ParagraphSentence></Paragraph></Article></Section><Section Num="4"><SectionTitle>第四節　デジタル社会推進会議</SectionTitle><Article Num="14"><ArticleCaption>（設置及び所掌事務）</ArticleCaption><ArticleTitle>第十四条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、デジタル社会推進会議（以下この節において「会議」という。）を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">会議は、次に掲げる事務をつかさどる。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会の形成のための施策の実施を推進すること。</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">デジタル社会の形成のための施策について必要な関係行政機関相互の調整をすること。</Sentence></ItemSentence></Item></Paragraph></Article><Article Num="15"><ArticleCaption>（組織）</ArticleCaption><ArticleTitle>第十五条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">会議は、議長、副議長及び議員をもって組織する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">議長は、内閣総理大臣をもって充てる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">副議長は、内閣官房長官及びデジタル大臣をもって充てる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="4"><ParagraphNum>４</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">議員は、次に掲げる者をもって充てる。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">議長及び副議長以外の全ての国務大臣</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">内閣官房副長官、デジタル副大臣若しくは関係府省の副大臣（防災副大臣を含む。）、デジタル大臣政務官若しくは関係府省の大臣政務官（防災大臣政務官を含む。）又は国務大臣以外の関係行政機関の長のうちから、内閣総理大臣が任命する者</Sentence></ItemSentence></Item></Paragraph><Paragraph Num="5"><ParagraphNum>５</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">会議に、幹事を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="6"><ParagraphNum>６</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">幹事は、関係行政機関の職員のうちから、内閣総理大臣が任命する。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="7"><ParagraphNum>７</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">幹事は、会議の所掌事務について、議長、副議長及び議員を助ける。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="8"><ParagraphNum>８</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">前各項に定めるもののほか、会議の組織及び運営に関し必要な事項は、政令で定める。</Sentence></ParagraphSentence></Paragraph></Article></Section><Section Num="5"><SectionTitle>第五節　雑則</SectionTitle><Article Num="16"><ArticleCaption>（政令への委任）</ArticleCaption><ArticleTitle>第十六条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">前各節に定めるもののほか、デジタル庁の組織に関し必要な事項は、政令で定める。</Sentence></ParagraphSentence></Paragraph></Article></Section></Chapter><Chapter Num="4"><ChapterTitle>第四章　雑則</ChapterTitle><Article Num="17"><ArticleCaption>（職員）</ArticleCaption><ArticleTitle>第十七条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル庁に、デジタル事務官、デジタル技官その他所要の職員を置く。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル事務官は、命を受け、事務をつかさどる。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">デジタル技官は、命を受け、技術をつかさどる。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="18"><ArticleCaption>（国会への報告等）</ArticleCaption><ArticleTitle>第十八条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">政府は、第十三条第三項の規定により政令で設置される同条第一項の職につき、その新設、改正及び廃止をしたときは、その状況を次の国会に報告しなければならない。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">政府は、少なくとも毎年一回デジタル庁の組織の一覧表を官報で公示するものとする。</Sentence></ParagraphSentence></Paragraph></Article></Chapter></MainProvision><SupplProvision Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、令和三年九月一日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、附則第六十条の規定は、公布の日から施行する。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="59"><ArticleCaption>（罰則の適用に関する経過措置）</ArticleCaption><ArticleTitle>第五十九条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律の施行前にした行為に対する罰則の適用については、なお従前の例による。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="60"><ArticleCaption>（政令への委任）</ArticleCaption><ArticleTitle>第六十条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">附則第十五条、第十六条、第五十一条及び前三条に定めるもののほか、この法律の施行に関し必要な経過措置（罰則に関する経過措置を含む。）は、政令で定める。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="61"><ArticleCaption>（検討）</ArticleCaption><ArticleTitle>第六十一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">政府は、この法律の施行後十年を経過した場合において、この法律の施行の状況及びデジタル社会の形成の状況を勘案し、デジタル庁の在り方について検討を加え、必要があると認めるときは、その結果に基づいて必要な措置を講ずるものとする。</Sentence></ParagraphSentence></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和三年五月一九日法律第三八号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、公布の日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次の各号に掲げる規定は、当該各号に定める日から施行する。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">附則第十三条及び第十四条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">令和三年九月一日</Sentence></Column></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">第二章（第八条を除く。）並びに附則第七条（住民基本台帳法（昭和四十二年法律第八十一号）別表第一の十三の項の次に次のように加える改正規定を除く。）、第九条及び第十五条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">公布の日から起算して二年を超えない範囲内において政令で定める日</Sentence></Column></ItemSentence></Item></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和三年五月一九日法律第三九号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、公布の日から起算して三年を超えない範囲内において政令で定める日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次の各号に掲げる規定は、当該各号に定める日から施行する。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Sentence Num="1" WritingMode="vertical">略</Sentence></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">附則第十一条及び第十二条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">令和三年九月一日</Sentence></Column></ItemSentence></Item></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和五年六月一六日法律第六三号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、公布の日から起算して一年を超えない範囲内において政令で定める日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次の各号に掲げる規定は、当該各号に定める日から施行する。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">第一条及び第二条の規定並びに附則第七条、第十九条及び第二十条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">公布の日</Sentence></Column></ItemSentence></Item></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和六年六月七日法律第四六号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、公布の日から起算して一年三月を超えない範囲内において政令で定める日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次の各号に掲げる規定は、当該各号に定める日から施行する。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">第一条の規定（デジタル社会形成基本法第二十二条の改正規定を除く。）並びに第三条中行政手続における特定の個人を識別するための番号の利用等に関する法律の目次の改正規定（「第六条」を「第六条の二」に改める部分に限る。次号において同じ。）及び同法第一章に一条を加える改正規定並びに附則第四条、第六条、第七条及び第十二条の規定並びに附則第十三条中デジタル庁設置法（令和三年法律第三十六号）第四条第二項第一号の改正規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">公布の日</Sentence></Column></ItemSentence></Item><Item Num="2"><ItemTitle>二</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">第三条の規定（行政手続における特定の個人を識別するための番号の利用等に関する法律の目次の改正規定、同法第二条第七項の改正規定、同法第一章に一条を加える改正規定並びに同法第十六条にただし書及び各号を加える改正規定（同条ただし書に係る部分に限る。次号において同じ。）を除く。）並びに附則第八条から第十一条までの規定、附則第十三条中デジタル庁設置法第四条第二項第四号の改正規定及び附則第十五条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">公布の日から起算して一年を超えない範囲内において政令で定める日</Sentence></Column></ItemSentence></Item></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和七年一月八日法律第四号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、公布の日から起算して二月を経過した日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次条の規定は、公布の日から施行する。</Sentence></ParagraphSentence></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和七年五月二三日法律第四三号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律は、重要電子計算機に対する不正な行為による被害の防止に関する法律（令和七年法律第四十二号）の施行の日から施行する。</Sentence></ParagraphSentence></Paragraph></Article></SupplProvision><SupplProvision AmendLawNum="令和八年七月一七日法律第六二号" Extract="true"><SupplProvisionLabel>附　則</SupplProvisionLabel><Article Num="1"><ArticleCaption>（施行期日）</ArticleCaption><ArticleTitle>第一条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Function="main" Num="1" WritingMode="vertical">この法律は、防災庁設置法（令和八年法律第六十一号）の施行の日から施行する。</Sentence><Sentence Function="proviso" Num="2" WritingMode="vertical">ただし、次の各号に掲げる規定は、当該各号に定める日から施行する。</Sentence></ParagraphSentence><Item Num="1"><ItemTitle>一</ItemTitle><ItemSentence><Column Num="1"><Sentence Num="1" WritingMode="vertical">附則第八条の規定</Sentence></Column><Column Num="2"><Sentence Num="1" WritingMode="vertical">公布の日</Sentence></Column></ItemSentence></Item></Paragraph></Article><Article Num="2"><ArticleCaption>（処分等に関する経過措置）</ArticleCaption><ArticleTitle>第二条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律の施行前にこの法律による改正前のそれぞれの法律（これに基づく命令を含む。以下この条及び次条において「旧法令」という。）の規定により従前の国の機関がした認定等の処分又は通知その他の行為は、この法律の施行後は、この法律による改正後のそれぞれの法律（これに基づく命令を含む。以下この条及び次条において「新法令」という。）の相当規定により相当の国の機関がした認定等の処分又は通知その他の行為とみなす。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="2"><ParagraphNum>２</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律の施行の際現に旧法令の規定により従前の国の機関に対してされている申請、届出その他の行為は、この法律の施行後は、新法令の相当規定により相当の国の機関に対してされた申請、届出その他の行為とみなす。</Sentence></ParagraphSentence></Paragraph><Paragraph Num="3"><ParagraphNum>３</ParagraphNum><ParagraphSentence><Sentence Num="1" WritingMode="vertical">この法律の施行前に旧法令の規定により従前の国の機関に対して申請、届出その他の手続をしなければならない事項で、この法律の施行前に従前の国の機関に対してその手続がされていないものについては、この法律の施行後は、これを、新法令の相当規定により相当の国の機関に対してその手続がされていないものとみなして、新法令の規定を適用する。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="3"><ArticleCaption>（命令の効力に関する経過措置）</ArticleCaption><ArticleTitle>第三条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">旧法令の規定により発せられた内閣府設置法第七条第三項の内閣府令又は国家行政組織法第十二条第一項の省令は、この法律の施行後は、新法令の相当規定に基づいて発せられた相当の内閣府設置法第七条第三項の内閣府令、防災庁設置法第七条第三項の防災庁令又は国家行政組織法第十二条第一項の省令としての効力を有するものとする。</Sentence></ParagraphSentence></Paragraph></Article><Article Num="8"><ArticleCaption>（政令への委任）</ArticleCaption><ArticleTitle>第八条</ArticleTitle><Paragraph Num="1"><ParagraphNum /><ParagraphSentence><Sentence Num="1" WritingMode="vertical">附則第二条から前条までに定めるもののほか、この法律の施行に関し必要な経過措置（罰則に関する経過措置を含む。）は、政令で定める。</Sentence></ParagraphSentence></Paragraph></Article></SupplProvision></LawBody></Law>`,
   },
+  {
+    id: "viewer-authenticity-guide",
+    labelJa: "解説サンプル: ビューア真正性・Blob 検証の仕組み (XML + XSLT)",
+    labelEn: "Guide Sample: Viewer Authenticity & Blob Verification (XML + XSLT)",
+    filename: "sorane-viewer-authenticity-guide.xml",
+    xml: `<?xml version="1.0" encoding="UTF-8"?>
+<ViewerAuthenticityGuide xmlns="https://sorane.dev/schema/viewer-authenticity/v1">
+  <Header>
+    <Title>soraneSites WASM ビューア真正性・Blob 受け渡し検証ガイド</Title>
+    <Schema>sorane-viewer-manifest/1</Schema>
+    <HashAlgorithm>SHA-384 (CNSA 2.0) / SHA-256 (SHA256SUMS 互換)</HashAlgorithm>
+    <Scope>公文書 XML ビューア / PDF ビューア / ibisOffice 共通モデル</Scope>
+    <Summary>soraneSites ページ上で WebAssembly ビューアを呼び出し、機密 Blob の解析や受け渡しを行う際、HTML の SRI からマニフェスト・JS・WASM バイナリ・入出力 Blob までを一貫して検証する 4 層モデルを解説します。</Summary>
+  </Header>
+  <Layers>
+    <Layer>
+      <Id>Layer 1</Id>
+      <Name>ビルド時マニフェスト生成＆ハッシュピン留め</Name>
+      <Mechanism>sorane build / validate 時に viewer-manifest.json (SHA-384/SHA-256) を生成し、strict_viewer は expected_manifest_sha384 / approved_sums_sha256 と全実ファイルを照合して不一致なら fail-closed。</Mechanism>
+      <ProtectsAgainst>T1: サプライチェーン・依存アセット改ざん</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 2</Id>
+      <Name>Verified Bootstrap Chain (実行時 SHA-384 検証)</Name>
+      <Mechanism>HTML の link/script SRI を起点に、viewer-manifest.json・loader.mjs・sorane_xml.js・sorane_xml_bg.wasm を fetch(integrity, redirect:error) + SubtleCrypto SHA-384 で二重検証し、WebAssembly.compile 済みの Module のみを初期化。</Mechanism>
+      <ProtectsAgainst>T2: CDN・キャッシュ・配信経路での部分差し替え</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 3</Id>
+      <Name>Pre-handoff Gate &amp; Blob ダイジェスト紐付け</Name>
+      <Mechanism>ビューア整合性検証が完了するまで Blob の解析・受け渡しを遮断。受け渡し時は専有 MessageChannel と入力 Blob の SHA-384 を付与し、解析結果と同一入力・同一 WASM であることを照合。</Mechanism>
+      <ProtectsAgainst>T4: 未検証ビューアへの漏洩・応答すり替え</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 4</Id>
+      <Name>独立検証＆オフライン単体 HTML 導線</Name>
+      <Mechanism>ホストページ自体の侵害 (T3) はホスト内 JS だけでは防げないため、外部 verify スクリプトによる配備照合と、ローカルで SHA-256 を確認できる単体オフライン viewer.html を併用。</Mechanism>
+      <ProtectsAgainst>T3: ホストオリジン侵害に対する独立監査</ProtectsAgainst>
+    </Layer>
+  </Layers>
+  <ExecutionModels>
+    <Model>
+      <Target>公文書 XML ビューア / PDF ビューア（同一オリジン）</Target>
+      <Strategy>Same-Origin Verified Bootstrap（HTML SRI → マニフェスト → WASM compile）</Strategy>
+      <Note>Strict-CSP / connect-src 'self' または 'none' で外部送信を構造的に遮断</Note>
+    </Model>
+    <Model>
+      <Target>外部・分離ビューア（将来共通モデル）</Target>
+      <Strategy>Pull-and-Verify Opaque Sandbox（sandbox="allow-scripts" + MessageChannel）</Strategy>
+      <Note>ホストが CORS 取得・検証後に null オリジン iframe で起動し最小権限のみ委譲</Note>
+    </Model>
+    <Model>
+      <Target>ibisOffice（WebGPU / OPFS / IndexedDB 利用）</Target>
+      <Strategy>Isolated Origin + Contracted Handoff（独立配備検証 + MessageChannel + サーバ側再検証）</Strategy>
+      <Note>クロスオリジン iframe の自己申告ハッシュ単独には依存せず、外形検証とサーバ検証を重ねる</Note>
+    </Model>
+  </ExecutionModels>
+</ViewerAuthenticityGuide>`,
+    xsl: `<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet version="1.0"
+  xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+  xmlns:va="https://sorane.dev/schema/viewer-authenticity/v1">
+  <xsl:output method="html" encoding="UTF-8"/>
+  <xsl:template match="/">
+    <html lang="ja">
+      <head>
+        <style>
+          body { font-family: sans-serif; color: #0f172a; padding: 20px; line-height: 1.6; }
+          .sheet { max-width: 760px; margin: 0 auto; border: 2px solid #0f172a; padding: 20px; }
+          h1 { font-size: 18px; margin: 0 0 10px; border-bottom: 1px solid #94a3b8; padding-bottom: 8px; }
+          h2 { font-size: 14px; margin: 16px 0 8px; color: #1e293b; }
+          .summary { background: #f0fdf4; border-left: 4px solid #15803d; padding: 10px 12px; margin: 0 0 14px; font-size: 13px; }
+          .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 14px; font-size: 12.5px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+          th, td { border: 1px solid #334155; padding: 6px 8px; font-size: 12.5px; text-align: left; vertical-align: top; }
+          th { background: #f1f5f9; }
+        </style>
+      </head>
+      <body>
+        <div class="sheet">
+          <h1><xsl:value-of select="//va:Header/va:Title"/></h1>
+          <div class="summary"><xsl:value-of select="//va:Header/va:Summary"/></div>
+          <div class="meta">
+            <div>スキーマ: <strong><xsl:value-of select="//va:Header/va:Schema"/></strong></div>
+            <div>ハッシュ方式: <strong><xsl:value-of select="//va:Header/va:HashAlgorithm"/></strong></div>
+            <div>対象範囲: <strong><xsl:value-of select="//va:Header/va:Scope"/></strong></div>
+          </div>
+          <h2>4 層防御モデル</h2>
+          <table>
+            <thead>
+              <tr><th>層</th><th>名称</th><th>仕組み</th><th>対象脅威</th></tr>
+            </thead>
+            <tbody>
+              <xsl:for-each select="//va:Layers/va:Layer">
+                <tr>
+                  <td><strong><xsl:value-of select="va:Id"/></strong></td>
+                  <td><xsl:value-of select="va:Name"/></td>
+                  <td><xsl:value-of select="va:Mechanism"/></td>
+                  <td><xsl:value-of select="va:ProtectsAgainst"/></td>
+                </tr>
+              </xsl:for-each>
+            </tbody>
+          </table>
+          <h2>ビューア種別ごとの実行モデル</h2>
+          <table>
+            <thead>
+              <tr><th>対象ビューア</th><th>方式</th><th>補足</th></tr>
+            </thead>
+            <tbody>
+              <xsl:for-each select="//va:ExecutionModels/va:Model">
+                <tr>
+                  <td><strong><xsl:value-of select="va:Target"/></strong></td>
+                  <td><xsl:value-of select="va:Strategy"/></td>
+                  <td><xsl:value-of select="va:Note"/></td>
+                </tr>
+              </xsl:for-each>
+            </tbody>
+          </table>
+        </div>
+      </body>
+    </html>
+  </xsl:template>
+</xsl:stylesheet>`,
+    view: {
+      version: 2,
+      id: "sorane-viewer-authenticity-guide",
+      label: "soraneSites ビューア真正性ガイド XML (xml_view v2)",
+      title: "WASM ビューア真正性・Blob 検証ガイド",
+      priority: 40,
+      fence_languages: ["sorane-viewer-authenticity"],
+      title_path: ["Header", "Title"],
+      root: {
+        namespace_prefix: "https://sorane.dev/schema/viewer-authenticity/",
+        names: ["ViewerAuthenticityGuide"],
+      },
+      entries: [
+        { kind: "field", path: ["Header", "Schema"], label: "マニフェストスキーマ", metadata: true },
+        { kind: "field", path: ["Header", "HashAlgorithm"], label: "暗号学的ハッシュ", metadata: true },
+        { kind: "field", path: ["Header", "Scope"], label: "適用対象", metadata: true },
+        { kind: "field", path: ["Header", "Summary"], label: "概要" },
+        {
+          kind: "table",
+          path: ["Layers", "Layer"],
+          title: "4 層真正性防御モデル",
+          columns: [
+            { path: ["Id"], label: "層" },
+            { path: ["Name"], label: "名称" },
+            { path: ["Mechanism"], label: "検証メカニズム" },
+            { path: ["ProtectsAgainst"], label: "対象脅威" },
+          ],
+        },
+        {
+          kind: "table",
+          path: ["ExecutionModels", "Model"],
+          title: "ビューア種別ごとの実行モデル",
+          columns: [
+            { path: ["Target"], label: "対象ビューア" },
+            { path: ["Strategy"], label: "実行・検証方式" },
+            { path: ["Note"], label: "運用・境界の要点" },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 function isZipBytes(bytes, filename = "") {
@@ -4403,6 +4589,54 @@ function decodeBase64Bytes(base64) {
   return out;
 }
 
+const SHA384_SRI_RE = /^sha384-[A-Za-z0-9+/]{64}$/;
+
+function bytesToBase64Local(bytes) {
+  let binary = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+async function computeSha384SriBrowser(bytes) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error("SubtleCrypto is required for viewer SHA-384 verification");
+  }
+  const digest = new Uint8Array(await subtle.digest("SHA-384", bytes));
+  return `sha384-${bytesToBase64Local(digest)}`;
+}
+
+function formatShortSri(sri) {
+  if (typeof sri === "string" && sri.startsWith("sha384-") && sri.length > 20) {
+    const body = sri.slice("sha384-".length);
+    return `sha384-${body.slice(0, 8)}…${body.slice(-6)}`;
+  }
+  return String(sri || "");
+}
+
+async function fetchVerifiedBytes(url, expectedSri, label) {
+  if (typeof expectedSri !== "string" || !SHA384_SRI_RE.test(expectedSri)) {
+    throw new Error(`Invalid expected SHA-384 SRI for ${label}`);
+  }
+  const res = await fetch(url, {
+    integrity: expectedSri,
+    credentials: "same-origin",
+    redirect: "error",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${label} (HTTP ${res.status})`);
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const actual = await computeSha384SriBrowser(bytes);
+  if (actual !== expectedSri) {
+    throw new Error(`SHA-384 mismatch for ${label} (expected ${expectedSri}, got ${actual})`);
+  }
+  return bytes;
+}
+
 async function mountViewer(root) {
   const lang = root.dataset.lang === "en" ? "en" : "ja";
   const t = STRINGS[lang];
@@ -4410,6 +4644,11 @@ async function mountViewer(root) {
   const viewsUrl = root.dataset.viewsUrl ? new URL(root.dataset.viewsUrl, document.baseURI).href : "";
   const docsUrl = root.dataset.docsUrl || "";
   const standaloneViewerUrl = root.dataset.standaloneViewerUrl || "";
+  const manifestUrl = root.dataset.manifestUrl
+    ? new URL(root.dataset.manifestUrl, document.baseURI).href
+    : "";
+  const manifestIntegrity = root.dataset.manifestIntegrity || "";
+  const authenticityHelpUrl = root.dataset.authenticityHelpUrl || "";
 
   const dropzone = root.querySelector("[data-gxv-dropzone]");
   const fileInput = root.querySelector("[data-gxv-file-input]");
@@ -4418,21 +4657,53 @@ async function mountViewer(root) {
   const statusEl = root.querySelector("[data-gxv-status]");
   const noticeEl = root.querySelector("[data-gxv-notice]");
   const workspaceEl = root.querySelector("[data-gxv-workspace]");
+  const integrityBadgeEl = root.querySelector("[data-gxv-integrity-badge]");
 
   let apiPromise = null;
+  let integrityPromise = null;
+  let integrityLocked = false;
   const state = {
     bundledViews: [],
     userViews: [],
     sampleView: null,
     activeTab: "structured",
     cdrProfile: "gov_document",
-    current: null, // { name, bytes, isZip, sha256?, xslBytes?, xslName?, doc, html, svg, markdown, jsonText, formDocs, matchInfo, sigVerifications, securityAudit, cdrReport?, cdrResult? }
+    viewerIntegrity: null, // { verified, schema, manifestSha384, wasmSha384, wasmFile }
+    current: null, // { name, bytes, isZip, sha256?, inputSha384?, viewerIntegrity?, xslBytes?, xslName?, doc, html, svg, markdown, jsonText, formDocs, matchInfo, sigVerifications, securityAudit, cdrReport?, cdrResult? }
     selectedFormIndex: 0,
   };
 
   function setStatus(message, isError = false) {
     statusEl.textContent = message;
     statusEl.classList.toggle("is-error", isError);
+  }
+
+  function updateIntegrityBadge(mode, detailText = "", titleText = "") {
+    if (!integrityBadgeEl) return;
+    integrityBadgeEl.classList.remove("is-verified", "is-error");
+    if (mode === "verified") {
+      integrityBadgeEl.classList.add("is-verified");
+    } else if (mode === "error") {
+      integrityBadgeEl.classList.add("is-error");
+    }
+    integrityBadgeEl.textContent = detailText;
+    if (titleText) integrityBadgeEl.title = titleText;
+  }
+
+  function lockViewerOnIntegrityFailure(detail) {
+    integrityLocked = true;
+    dropzone?.classList.add("is-locked");
+    if (fileInput) fileInput.disabled = true;
+    for (const btn of root.querySelectorAll("[data-gxv-sample]")) {
+      btn.disabled = true;
+    }
+    updateIntegrityBadge("error", t.integrityBadgeFailed, detail);
+    showNotice(
+      t.integrityFailedTitle,
+      t.integrityFailedBody(detail),
+      authenticityHelpUrl || undefined,
+      authenticityHelpUrl ? t.integrityHelpLabel : undefined,
+    );
   }
 
   function showNotice(titleText, bodyText, linkHref, linkLabel) {
@@ -4469,41 +4740,130 @@ async function mountViewer(root) {
     return out;
   }
 
+  async function verifyViewerIntegrity() {
+    if (!manifestUrl || !manifestIntegrity) return null;
+    if (!integrityPromise) {
+      integrityPromise = (async () => {
+        setStatus(t.verifyingIntegrity);
+        const manifestBytes = await fetchVerifiedBytes(
+          manifestUrl,
+          manifestIntegrity,
+          "viewer-manifest.json",
+        );
+        const manifest = JSON.parse(new TextDecoder("utf-8").decode(manifestBytes));
+        if (!manifest || manifest.schema !== "sorane-viewer-manifest/1" || !manifest.files) {
+          throw new Error("Invalid viewer-manifest.json schema");
+        }
+        const assetBaseUrl = new URL("./", manifestUrl);
+        const files = manifest.files;
+        const loaderEntry = files["wasm/loader.mjs"];
+        if (!loaderEntry?.sha384) {
+          throw new Error("viewer-manifest.json is missing wasm/loader.mjs integrity");
+        }
+        const jsRel = files["wasm/full/sorane_xml.js"]
+          ? "wasm/full/sorane_xml.js"
+          : "wasm/full/sorane_gov_xml.js";
+        const wasmRel =
+          manifest.wasm_file ||
+          (files["wasm/full/sorane_xml_bg.wasm"]
+            ? "wasm/full/sorane_xml_bg.wasm"
+            : "wasm/full/sorane_gov_xml_bg.wasm");
+        const jsEntry = files[jsRel];
+        const wasmEntry = files[wasmRel];
+        if (!jsEntry?.sha384 || !wasmEntry?.sha384) {
+          throw new Error("viewer-manifest.json is missing @sorane/xml runtime integrity entries");
+        }
+
+        // Verify loader.mjs, glue JS, and WASM bytes via SRI + SubtleCrypto SHA-384 before execution.
+        const [, , wasmBytes] = await Promise.all([
+          fetchVerifiedBytes(new URL("wasm/loader.mjs", assetBaseUrl).href, loaderEntry.sha384, "wasm/loader.mjs"),
+          fetchVerifiedBytes(new URL(jsRel, assetBaseUrl).href, jsEntry.sha384, jsRel),
+          fetchVerifiedBytes(new URL(wasmRel, assetBaseUrl).href, wasmEntry.sha384, wasmRel),
+        ]);
+        const wasmModule = await WebAssembly.compile(wasmBytes);
+        const info = {
+          verified: true,
+          schema: manifest.schema,
+          manifestSha384: manifestIntegrity,
+          wasmSha384: wasmEntry.sha384,
+          wasmFile: wasmRel,
+          viewsSha384: files["views.json"]?.sha384 || "",
+          wasmModule,
+        };
+        state.viewerIntegrity = info;
+        updateIntegrityBadge(
+          "verified",
+          t.integrityBadgeVerified(formatShortSri(info.wasmSha384)),
+          `${t.integrityWasmLabel}: ${info.wasmSha384}\n${t.integrityManifestLabel}: ${info.manifestSha384}`,
+        );
+        return info;
+      })().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        lockViewerOnIntegrityFailure(msg);
+        throw err;
+      });
+    }
+    return integrityPromise;
+  }
+
   async function ensureApi() {
+    if (integrityLocked) {
+      throw new Error(t.integrityBadgeFailed);
+    }
     if (!apiPromise) {
       setStatus(t.loadingWasm);
-      apiPromise = import(loaderUrl)
-        .then(async (mod) => {
-          const initFn = mod.initXml ?? mod.initGovXml;
-          if (typeof initFn !== "function") {
-            throw new Error("Missing @sorane/xml Wasm initializer export");
-          }
+      apiPromise = (async () => {
+        const verified = await verifyViewerIntegrity();
+        const mod = await import(loaderUrl);
+        const initFn = mod.initXml ?? mod.initGovXml;
+        if (typeof initFn !== "function") {
+          throw new Error("Missing @sorane/xml Wasm initializer export");
+        }
+        if (verified?.wasmModule) {
+          await initFn({
+            variant: "full",
+            wasmModule: verified.wasmModule,
+            wasmIntegrity: verified.wasmSha384,
+          });
+        } else {
           await initFn({ variant: "full" });
-          setStatus(t.readyWasm);
-          return mod;
-        })
-        .catch((err) => {
-          apiPromise = null;
-          setStatus(`${t.errorPrefix}${err instanceof Error ? err.message : String(err)}`, true);
-          throw err;
-        });
+        }
+        setStatus(t.readyWasm);
+        return mod;
+      })().catch((err) => {
+        apiPromise = null;
+        setStatus(`${t.errorPrefix}${err instanceof Error ? err.message : String(err)}`, true);
+        throw err;
+      });
     }
     return apiPromise;
   }
 
-  // Load site-bundled views.json if configured.
+  // Load site-bundled views.json (with SHA-384 verification when manifest is pinned).
   if (viewsUrl) {
-    fetch(viewsUrl)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
+    (async () => {
+      try {
+        const verified = await verifyViewerIntegrity();
+        let data;
+        if (verified?.viewsSha384) {
+          const bytes = await fetchVerifiedBytes(viewsUrl, verified.viewsSha384, "views.json");
+          data = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+        } else {
+          const res = await fetch(viewsUrl, { credentials: "same-origin", redirect: "error" });
+          data = res.ok ? await res.json() : [];
+        }
         if (Array.isArray(data)) {
           state.bundledViews = data.filter((v) => v && typeof v === "object");
           renderViewPills();
         }
-      })
-      .catch(() => {
-        // Optional pre-bundled views fetch failure is non-fatal.
-      });
+      } catch {
+        // Optional pre-bundled views fetch failure is non-fatal unless manifest verification locked the viewer.
+      }
+    })();
+  } else if (manifestUrl && manifestIntegrity) {
+    verifyViewerIntegrity().catch(() => {
+      // Failure state is already surfaced via lockViewerOnIntegrityFailure.
+    });
   }
 
   // --- Sample buttons ---
@@ -5150,11 +5510,27 @@ async function mountViewer(root) {
         ];
       }
 
+      let inputSha384 = null;
+      try {
+        inputSha384 = await computeSha384SriBrowser(bytes);
+      } catch {
+        inputSha384 = null;
+      }
+
       state.current = {
         name,
         bytes,
         isZip: zip,
         sha256,
+        inputSha384,
+        viewerIntegrity: state.viewerIntegrity
+          ? {
+              schema: state.viewerIntegrity.schema,
+              manifest_sha384: state.viewerIntegrity.manifestSha384,
+              wasm_sha384: state.viewerIntegrity.wasmSha384,
+              wasm_file: state.viewerIntegrity.wasmFile,
+            }
+          : null,
         xslBytes,
         xslName,
         doc,
@@ -5257,6 +5633,16 @@ async function mountViewer(root) {
       cdrBadge.dataset.gxvCdrBadge = "true";
       cdrBadge.textContent = cdrInfo.badgeText;
       meta.appendChild(cdrBadge);
+    }
+    if (cur.inputSha384) {
+      const blobBadge = document.createElement("span");
+      blobBadge.className = "gxv-audit-badge gxv-audit-clean";
+      blobBadge.dataset.gxvBlobIntegrity = "true";
+      blobBadge.textContent = `${t.integrityInputLabel}: ${formatShortSri(cur.inputSha384)}`;
+      blobBadge.title = cur.viewerIntegrity
+        ? `${t.integrityInputLabel}: ${cur.inputSha384}\n${t.integrityWasmLabel}: ${cur.viewerIntegrity.wasm_sha384}\n${t.integrityManifestLabel}: ${cur.viewerIntegrity.manifest_sha384}`
+        : `${t.integrityInputLabel}: ${cur.inputSha384}`;
+      meta.appendChild(blobBadge);
     }
     meta.append(fileLabel, titleEl);
 

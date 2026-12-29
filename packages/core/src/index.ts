@@ -181,12 +181,15 @@ export {
   isGovXmlViewerView,
   isStrictEmbedViewerMode,
   isValidViewerDocsUrl,
+  isValidViewerHelpUrl,
   resolveGovXmlViewerConfig,
   validateGovXmlViewerConfig,
+  type BuildGovXmlViewerHeadOptions,
   type BuildGovXmlViewerMountOptions,
   type BuildStrictEmbedViewerMountOptions,
   type EmitGovXmlViewerAssetsOptions,
   type EmitGovXmlViewerAssetsResult,
+  type GovXmlViewerIntegrity,
   type ResolvedGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
 export {
@@ -198,6 +201,8 @@ export {
   type BuildSendReceiptVerifierMountOptions,
 } from "./viewer/send-receipt-verifier.ts";
 export {
+  OPTIONAL_STRICT_VIEWER_FILES,
+  REQUIRED_STRICT_VIEWER_FILES,
   applyStrictViewerDataAttributes,
   computeSha384Sri,
   emitFontBundle,
@@ -216,6 +221,24 @@ export {
   type XslCatalogManifest,
   type XslCatalogManifestEntry,
 } from "./viewer/strict-viewer.ts";
+export {
+  VIEWER_MANIFEST_SCHEMA,
+  buildViewerIntegrityManifest,
+  computeSha256Hex,
+  entryFromBytes,
+  formatShortIntegrityFingerprint,
+  isValidSha256Hex,
+  isValidSha384Sri,
+  parseSha256Sums,
+  sanitizePinnedSha256,
+  sanitizePinnedSha384,
+  verifyStrictViewerSourceBundle,
+  type BuiltViewerIntegrityManifest,
+  type StrictViewerBundleVerificationResult,
+  type ViewerIntegrityManifest,
+  type ViewerIntegrityProvenance,
+  type ViewerManifestFileEntry,
+} from "./viewer/viewer-integrity.ts";
 export {
   buildContactSendContentSecurityPolicy,
   buildContentSecurityPolicy,

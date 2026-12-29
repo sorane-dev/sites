@@ -42,12 +42,15 @@ build:
     gov_xml:
       enabled: true
       emit_schemas: true
+      authenticity_help_url: viewer-authenticity.html
       xsl_catalog:
         source_dir: xml-catalog
         out_dir: api/xsl-catalog
       strict_viewer:
         source_dir: vendor/viewer-strict
         mount_path: viewer-strict
+        expected_manifest_sha384: sha384-reAfj9wNru6RJlR1Mm8tLKEhnyR/CnSQbKifW9EMomKzzSayanbE9dGHMYORmcgc
+        approved_sums_sha256: 56321522527c84f0490388ba406046708f2789fe15b7b346587ea92c918b2d42
   blog:
     archives: true
     tags: false
@@ -67,6 +70,7 @@ docs:
     - diagrams.html
     - xml-viewer.html
     - xml-viewer-strict.html
+    - viewer-authenticity.html
     - section: OKF・オープンデータ
     - okf-profile.html
     - open-data-harvesting.html

@@ -10,7 +10,7 @@ import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest,
 import { readBoundedUtf8Body } from '../../core/src/mcp-protocol.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
-import { ibisOfficeOrigin, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
+import { ibisOfficeOrigin, ibisOfficeExpectedVersion, ibisOfficeHandoffMode, sha384Sri, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
 import { reviewPage, settingsPage, type WebhookNotice } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
 import {
@@ -249,7 +249,10 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
       const blobToken=await createOfficeBlobTicket(env,fresh,{siteId:site.id,proposalId:source.proposalId,path:targetPath});
       const blobUrl=`${env.RP_ORIGIN}/api/sites/${site.id}/office/blob?${new URLSearchParams({token:blobToken})}`;
       extraCsp=`frame-src ${ibisOrigin}`;
-      content=officeEditorPage(site,source,targetPath,ibisOrigin,blobUrl,token,crypto.randomUUID());
+      content=officeEditorPage(site,source,targetPath,ibisOrigin,blobUrl,token,crypto.randomUUID(),{
+        handoffMode:ibisOfficeHandoffMode(env),
+        expectedVersion:ibisOfficeExpectedVersion(env),
+      });
     } else {
       if(editor&&!source) fail(404,'proposal_not_found');
       content=editor?editorPage(site,source!,url.searchParams.get('path'),token,crypto.randomUUID(),editable):articleList(site,source,editable,!!ibisOrigin);
@@ -304,6 +307,7 @@ export default {
           const headers = baseHeaders(env);
           headers.set("Access-Control-Allow-Origin", ibisOrigin);
           headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
+          headers.set("Access-Control-Expose-Headers", "X-Sorane-Blob-SHA384");
           headers.set("Vary", "Origin");
           return new Response(null, { status: 204, headers });
         }
@@ -311,6 +315,7 @@ export default {
         const claims = await verifyOfficeBlobTicket(env, tokenParam, officeBlobMatch[1]);
         const headers = baseHeaders(env);
         headers.set("Access-Control-Allow-Origin", ibisOrigin);
+        headers.set("Access-Control-Expose-Headers", "X-Sorane-Blob-SHA384");
         headers.set("Vary", "Origin");
         const fileName = claims.path.slice(claims.path.lastIndexOf("/") + 1).replace(/["\\\r\n]/g, "_");
         headers.set("Content-Disposition", `inline; filename="${fileName}"`);
@@ -318,12 +323,16 @@ export default {
           const ws = await workspace(env, claims.siteId, claims.proposalId);
           const md = ws.articles.find((entry) => entry.path === claims.path);
           if (!md) fail(404, "article_not_found");
+          const mdBytes = new TextEncoder().encode(md.text);
           headers.set("Content-Type", "text/markdown; charset=utf-8");
-          return new Response(md.text, { status: 200, headers });
+          headers.set("X-Sorane-Blob-SHA384", await sha384Sri(mdBytes));
+          return new Response(mdBytes, { status: 200, headers });
         }
         const upstream = await fetchOfficeFile(env, claims.siteId, claims.proposalId, claims.path);
+        const blobBytes = new Uint8Array(await upstream.arrayBuffer());
         headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/octet-stream");
-        return new Response(upstream.body, { status: 200, headers });
+        headers.set("X-Sorane-Blob-SHA384", await sha384Sri(blobBytes));
+        return new Response(blobBytes, { status: 200, headers });
       }
       const session = await requireSession(request, env);
       if (request.method === "GET" && url.pathname === "/api/sites") return json(env, { sites: await listSites(env, session.sub) });

@@ -143,6 +143,12 @@ export interface GovXmlStrictViewerConfig {
   readonly source_dir?: string;
   /** Output subdirectory relative to `build.out_dir` (default: `"viewer-strict"`). */
   readonly mount_path?: string;
+  /** Optional pinned SHA-384 SRI digest (`sha384-...`) of upstream `manifest.json` (fail-closed at validate/build). */
+  readonly expected_manifest_sha384?: string;
+  /** Optional pinned 64-hex SHA-256 digest of upstream `SHA256SUMS.txt` (`APPROVED_SUMS_SHA256`, fail-closed at validate/build). */
+  readonly approved_sums_sha256?: string;
+  /** Verify `manifest.json` and `SHA256SUMS.txt` entries against actual bundle files (default: `true`). */
+  readonly verify_manifest?: boolean;
   /** Optional same-origin path for CRL/OCSP/AIA revocation proxy (e.g. `"/api/revocation"`). */
   readonly revocation_proxy?: string;
   /** Optional same-origin path for hash-only RFC 3161 TSA proxy (e.g. `"/api/tsa"`). */
@@ -184,6 +190,8 @@ export interface GovXmlViewerConfig {
   readonly wasm_dir?: string;
   /** Optional Office viewer URL shown when a user drops DOCX/XLSX/PPTX/JTD/VSDX (default: `"https://docs.sorane.dev/"`, or `false` to hide). */
   readonly docs_url?: string | false;
+  /** Optional site-relative or https:// help link explaining viewer authenticity verification (shown next to the verified badge). */
+  readonly authenticity_help_url?: string;
   /** Optional Strict-CSP split `@sorane/xml` viewer deployment (`viewer-strict`) with zero `'unsafe-inline'` and same-origin cooperation hooks. */
   readonly strict_viewer?: boolean | GovXmlStrictViewerConfig;
   /** Optional static signed XSL / `xml_view` catalog built with deterministic SHA-384 SRI `manifest.json`. */
