@@ -4301,7 +4301,7 @@ const SAMPLES = [
     <Title>soraneSites WASM ビューア真正性・Blob 受け渡し検証ガイド</Title>
     <Schema>sorane-viewer-manifest/1</Schema>
     <HashAlgorithm>SHA-384 (CNSA 2.0) / SHA-256 (SHA256SUMS 互換)</HashAlgorithm>
-    <Scope>公文書 XML ビューア / PDF ビューア / ibisOffice 共通モデル</Scope>
+    <Scope>公文書ビューア（XML / ZIP / PDF 一体型）・独立 @sorane/pdf・soraneDocs 共通モデル</Scope>
     <Summary>soraneSites ページ上で WebAssembly ビューアを呼び出し、機密 Blob の解析や受け渡しを行う際、HTML の SRI からマニフェスト・JS・WASM バイナリ・入出力 Blob までを一貫して検証する 4 層モデルを解説します。</Summary>
   </Header>
   <Layers>
@@ -4314,7 +4314,7 @@ const SAMPLES = [
     <Layer>
       <Id>Layer 2</Id>
       <Name>Verified Bootstrap Chain (実行時 SHA-384 検証)</Name>
-      <Mechanism>HTML の link/script SRI を起点に、viewer-manifest.json・loader.mjs・sorane_xml.js・sorane_xml_bg.wasm を fetch(integrity, redirect:error) + SubtleCrypto SHA-384 で二重検証し、WebAssembly.compile 済みの Module のみを初期化。</Mechanism>
+      <Mechanism>HTML の link/script SRI を起点に、viewer-manifest.json・loader.mjs・sorane_xml.js・sorane_xml_bg.wasm を fetch(integrity, redirect:error) + SubtleCrypto SHA-384 で二重検証し、WebAssembly.compile 済みの Module のみを初期化（PDF 描画 Worker 含む全経路で強制）。</Mechanism>
       <ProtectsAgainst>T2: CDN・キャッシュ・配信経路での部分差し替え</ProtectsAgainst>
     </Layer>
     <Layer>
@@ -4332,19 +4332,19 @@ const SAMPLES = [
   </Layers>
   <ExecutionModels>
     <Model>
-      <Target>公文書 XML ビューア / PDF ビューア（同一オリジン）</Target>
+      <Target>公文書ビューア（Strict-CSP XML/ZIP/PDF 一体型）＆独立 @sorane/pdf（同一オリジン）</Target>
       <Strategy>Same-Origin Verified Bootstrap（HTML SRI → マニフェスト → WASM compile）</Strategy>
-      <Note>Strict-CSP / connect-src 'self' または 'none' で外部送信を構造的に遮断</Note>
+      <Note>Strict-CSP は単一 sorane_xml_bg.wasm で XML/ZIP/PDF を一体処理し connect-src 'self' / 'none' で外部送信を遮断</Note>
     </Model>
     <Model>
-      <Target>外部・分離ビューア（将来共通モデル）</Target>
+      <Target>外部・分離ビューア（将来 sorane studio 共通モデル）</Target>
       <Strategy>Pull-and-Verify Opaque Sandbox（sandbox="allow-scripts" + MessageChannel）</Strategy>
       <Note>ホストが CORS 取得・検証後に null オリジン iframe で起動し最小権限のみ委譲</Note>
     </Model>
     <Model>
-      <Target>ibisOffice（WebGPU / OPFS / IndexedDB 利用）</Target>
-      <Strategy>Isolated Origin + Contracted Handoff（独立配備検証 + MessageChannel + サーバ側再検証）</Strategy>
-      <Note>クロスオリジン iframe の自己申告ハッシュ単独には依存せず、外形検証とサーバ検証を重ねる</Note>
+      <Target>soraneDocs（sorane-dev/docs・WebGPU / OPFS / IndexedDB 利用）</Target>
+      <Strategy>Isolated Origin + Contracted Handoff（wasm-loader 検証 + MessageChannel + サーバ側再検証）</Strategy>
+      <Note>AGPL 境界を守りつつ ibisoffice-host プロトコル互換で連携。自己申告ハッシュ単独には依存せず外形検証とサーバ検証を重ねる</Note>
     </Model>
   </ExecutionModels>
 </ViewerAuthenticityGuide>`,

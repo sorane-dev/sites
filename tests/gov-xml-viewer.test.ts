@@ -689,7 +689,8 @@ test("gov-xml-viewer emits SHA-384 viewer-manifest.json, SRI head tags, fail-clo
       }),
     );
     assert.match(renderedForm.html, /4 層防御モデル/);
-    assert.match(renderedForm.html, /ibisOffice/);
+    assert.match(renderedForm.html, /soraneDocs/);
+    assert.match(renderedForm.html, /XML\/ZIP\/PDF/);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
