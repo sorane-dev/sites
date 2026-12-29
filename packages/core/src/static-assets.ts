@@ -4,8 +4,10 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import {
@@ -15,10 +17,13 @@ import {
 } from "./asset-provenance.ts";
 import {
   c2patoolAvailable,
+  inspectC2paManifest,
   isC2paRasterPath,
+  isC2paSupportedPath,
   resolveC2paCredentials,
   signRasterWithC2pa,
   type C2paCredentials,
+  type C2paSiteMetadata,
 } from "./c2pa-pass.ts";
 import {
   embedIptcXmp,
@@ -29,9 +34,14 @@ import {
 import type { MarkdownImageRef } from "./markdown-image-refs.ts";
 import type { C2paConfig, ImageMetadataConfig, SecurityConfig } from "./config.ts";
 import { resolveSecurityConfig } from "./config.ts";
+import {
+  buildSiteProvenanceManifest,
+  type ProvenanceAssetRecord,
+} from "./provenance-manifest.ts";
 import { assertBinaryAllowed } from "./validate-config-security.ts";
 import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
+import { computeSha256Hex, computeSha384Sri } from "./viewer/viewer-integrity.ts";
 
 export interface StaticAssetPassOptions {
   readonly cwd: string;
@@ -42,6 +52,7 @@ export interface StaticAssetPassOptions {
   readonly c2pa?: C2paConfig;
   readonly imageMetadata?: ImageMetadataConfig;
   readonly security?: SecurityConfig;
+  readonly siteMetadata?: C2paSiteMetadata;
   readonly skipC2pa?: boolean;
   readonly inlineImages?: readonly MarkdownImageRef[];
   readonly usagePolicy?: UsagePolicyDirectives;
@@ -55,6 +66,8 @@ export interface StaticAssetPassResult {
   readonly rasterCopied: number;
   readonly metadataEmbedded: number;
   readonly inlineImagesCopied: number;
+  readonly provenanceManifestPath?: string;
+  readonly provenanceManifestSha384?: string;
 }
 
 function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): string[] {
@@ -144,6 +157,8 @@ export async function processStaticAssets(
 
   const c2paConfig = opts.c2pa;
   const skipC2pa = opts.skipC2pa === true;
+  const failOnC2paError = c2paConfig?.fail_on_error === true;
+  const emitProvenanceManifest = c2paConfig?.emit_manifest === true;
   let credentials: C2paCredentials | null = null;
   let c2paBinary = c2paConfig?.binary ?? "c2patool";
 
@@ -151,11 +166,14 @@ export async function processStaticAssets(
     assertBinaryAllowed(configShim, "build.c2pa.binary", c2paBinary, ["c2patool"]);
     credentials = resolveC2paCredentials(c2paConfig);
     if (!credentials) {
-      warn(
-        "c2pa.enabled but signing credentials missing (set certificate_path/private_key_path or SORANE_C2PA_CERT/SORANE_C2PA_KEY); static images copied unsigned",
-      );
+      const msg =
+        "c2pa.enabled but signing credentials missing (set certificate_path/private_key_path or SORANE_C2PA_CERT/SORANE_C2PA_KEY); static images copied unsigned";
+      if (failOnC2paError) throw new Error(msg);
+      warn(msg);
     } else if (!c2patoolAvailable(c2paBinary)) {
-      warn(`c2pa.enabled but ${c2paBinary} not found on PATH; static images copied unsigned`);
+      const msg = `c2pa.enabled but ${c2paBinary} not found on PATH; static images copied unsigned`;
+      if (failOnC2paError) throw new Error(msg);
+      warn(msg);
       credentials = null;
     }
   }
@@ -164,6 +182,7 @@ export async function processStaticAssets(
   let rasterCopied = 0;
   let metadataEmbedded = 0;
   let inlineImagesCopied = 0;
+  const provenanceAssets: Record<string, ProvenanceAssetRecord> = {};
 
   async function tagRaster(outAbs: string, hints: Parameters<typeof lookupAssetProvenance>[1]) {
     const entry = lookupAssetProvenance(provenance, hints);
@@ -196,27 +215,95 @@ export async function processStaticAssets(
     }
 
     const relPath = typeof hints === "string" ? hints : hints.staticRel;
-    if (!relPath || !isC2paRasterPath(relPath)) return;
-    rasterCopied += 1;
-    if (!credentials) return;
-
-    const createIntent = resolveC2paCreateIntent(entry);
-    const signed = signRasterWithC2pa(
-      existsSync(outAbs) ? outAbs : join(opts.staticSrc, relPath),
-      outAbs,
-      {
-        binary: c2paBinary,
-        embed: c2paConfig?.embed !== false,
-        createIntent,
-        credentials,
-        usagePolicy: effectiveUsagePolicy,
-      },
+    const isC2paCandidate = Boolean(
+      relPath &&
+        (c2paConfig?.enabled === true
+          ? isC2paSupportedPath(relPath, c2paConfig.formats)
+          : isC2paRasterPath(relPath)),
     );
-    if (signed.ok) {
-      rasterSigned += 1;
-      log(`c2pa: signed ${relForLog} (${createIntent})`);
-    } else {
-      warn(`c2pa: failed to sign ${relForLog}: ${signed.message ?? "unknown error"}`);
+    let c2paRecord: ProvenanceAssetRecord["c2pa"];
+
+    if (isC2paCandidate) {
+      rasterCopied += 1;
+      if (credentials) {
+        const createIntent = resolveC2paCreateIntent(entry);
+        const inputFile = existsSync(outAbs) ? outAbs : join(opts.staticSrc, relPath!);
+        const preSignSha384 = existsSync(inputFile)
+          ? computeSha384Sri(new Uint8Array(readFileSync(inputFile)))
+          : undefined;
+        const resolvedIngredients = entry?.ingredients
+          ?.filter((ing): ing is typeof ing & { readonly path: string } => typeof ing.path === "string" && ing.path.length > 0)
+          .flatMap((ing) => {
+            try {
+              const absIng = resolveSafeUnderDir(opts.cwd, ing.path, "c2pa.ingredient");
+              if (!existsSync(absIng)) return [];
+              return [{ path: absIng, title: ing.title, relationship: ing.relationship }];
+            } catch {
+              return [];
+            }
+          });
+        const signed = signRasterWithC2pa(inputFile, outAbs, {
+          binary: c2paBinary,
+          embed: c2paConfig?.embed !== false,
+          createIntent,
+          credentials,
+          usagePolicy: effectiveUsagePolicy,
+          manifestContext: {
+            entry,
+            site: opts.siteMetadata,
+            assetPath: relForLog,
+            assetSha384: preSignSha384,
+            createIntent,
+            claimGenerator: c2paConfig?.claim_generator,
+            resolvedIngredients,
+          },
+        });
+        if (signed.ok) {
+          rasterSigned += 1;
+          log(`c2pa: signed ${relForLog} (${createIntent})`);
+          if (emitProvenanceManifest) {
+            const inspected = inspectC2paManifest(outAbs, c2paBinary);
+            c2paRecord = {
+              signed: true,
+              embedded: c2paConfig?.embed !== false,
+              algorithm: inspected.algorithm ?? credentials.algorithm ?? "es256",
+              create_intent: createIntent,
+              ...(inspected.activeManifest ? { active_manifest: inspected.activeManifest } : {}),
+              cnsa20_compliant: inspected.cnsa20Compliant,
+              pqc_ready: inspected.pqcReady,
+            };
+          }
+        } else {
+          const msg = `c2pa: failed to sign ${relForLog}: ${signed.message ?? "unknown error"}`;
+          if (failOnC2paError) throw new Error(msg);
+          warn(msg);
+        }
+      }
+    }
+
+    if (emitProvenanceManifest && existsSync(outAbs) && (isC2paCandidate || entry !== undefined)) {
+      const distRel = relative(opts.outDir, outAbs).replace(/\\/g, "/");
+      const finalBytes = new Uint8Array(readFileSync(outAbs));
+      provenanceAssets[distRel] = {
+        bytes: finalBytes.byteLength,
+        sha384: computeSha384Sri(finalBytes),
+        sha256: computeSha256Hex(finalBytes),
+        ...(entry?.title ? { title: entry.title } : {}),
+        ...(entry?.author ? { author: entry.author } : {}),
+        ...(entry?.sourceUrl ? { source_url: entry.sourceUrl } : {}),
+        ...(entry?.sourceTitle ? { source_title: entry.sourceTitle } : {}),
+        ...(entry?.license ? { license: entry.license } : {}),
+        ...(entry?.digitalSourceType ? { digital_source_type: entry.digitalSourceType } : {}),
+        ...(entry?.aiDisclosureNote ? { ai_disclosure_note: entry.aiDisclosureNote } : {}),
+        ...(entry?.aiSystems ? { ai_systems: entry.aiSystems } : {}),
+        ...(entry?.ingredients ? { ingredients: entry.ingredients } : {}),
+        ...(effectiveUsagePolicy ? { usage_policy: effectiveUsagePolicy } : {}),
+        ...(c2paRecord
+          ? { c2pa: c2paRecord }
+          : isC2paCandidate
+            ? { c2pa: { signed: false, embedded: c2paConfig?.embed !== false } }
+            : {}),
+      };
     }
   }
 
@@ -238,28 +325,39 @@ export async function processStaticAssets(
     });
   }
 
-  if (!existsSync(opts.staticSrc)) {
-    if (metadataEmbedded > 0) log(`iptc-xmp: ${metadataEmbedded} image(s) tagged`);
-    if (rasterSigned > 0) log(`c2pa: ${rasterSigned} raster asset(s) signed`);
-    return { rasterSigned, rasterCopied, metadataEmbedded, inlineImagesCopied };
+  if (existsSync(opts.staticSrc)) {
+    const inlineHintsBySrc = new Map<string, MarkdownImageRef>();
+    for (const ref of opts.inlineImages ?? []) {
+      if (!inlineHintsBySrc.has(ref.srcAbs)) inlineHintsBySrc.set(ref.srcAbs, ref);
+    }
+
+    for (const abs of staticFiles) {
+      const rel = relative(opts.staticSrc, abs).replace(/\\/g, "/");
+      const outPath = join(outRoot, rel);
+      const inline = inlineHintsBySrc.get(abs);
+      await tagRaster(outPath, {
+        staticRel: rel,
+        publicPath: `${opts.staticDirName}/${rel}`,
+        markdownPath: inline?.markdownPath,
+        sourceMdRel: inline?.sourceMdRel,
+        contentRel: inline?.publicPath,
+      });
+    }
   }
 
-  const inlineHintsBySrc = new Map<string, MarkdownImageRef>();
-  for (const ref of opts.inlineImages ?? []) {
-    if (!inlineHintsBySrc.has(ref.srcAbs)) inlineHintsBySrc.set(ref.srcAbs, ref);
-  }
-
-  for (const abs of staticFiles) {
-    const rel = relative(opts.staticSrc, abs).replace(/\\/g, "/");
-    const outPath = join(outRoot, rel);
-    const inline = inlineHintsBySrc.get(abs);
-    await tagRaster(outPath, {
-      staticRel: rel,
-      publicPath: `${opts.staticDirName}/${rel}`,
-      markdownPath: inline?.markdownPath,
-      sourceMdRel: inline?.sourceMdRel,
-      contentRel: inline?.publicPath,
+  let provenanceManifestPath: string | undefined;
+  let provenanceManifestSha384: string | undefined;
+  if (emitProvenanceManifest && Object.keys(provenanceAssets).length > 0) {
+    const built = buildSiteProvenanceManifest({
+      assets: provenanceAssets,
+      site: opts.siteMetadata,
+      generator: c2paConfig?.claim_generator,
     });
+    const manifestOut = join(opts.outDir, "provenance-manifest.json");
+    writeFileSync(manifestOut, built.json, "utf8");
+    provenanceManifestPath = "provenance-manifest.json";
+    provenanceManifestSha384 = built.sha384;
+    log(`provenance: ${Object.keys(provenanceAssets).length} asset(s) → provenance-manifest.json (${built.sha384})`);
   }
 
   if (metadataEmbedded > 0) {
@@ -269,5 +367,12 @@ export async function processStaticAssets(
     log(`c2pa: ${rasterSigned} raster asset(s) signed`);
   }
 
-  return { rasterSigned, rasterCopied, metadataEmbedded, inlineImagesCopied };
+  return {
+    rasterSigned,
+    rasterCopied,
+    metadataEmbedded,
+    inlineImagesCopied,
+    ...(provenanceManifestPath ? { provenanceManifestPath } : {}),
+    ...(provenanceManifestSha384 ? { provenanceManifestSha384 } : {}),
+  };
 }

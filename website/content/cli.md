@@ -193,25 +193,49 @@ npx @sorane/cli office-render <file.docx|xlsx|pptx> \
 
 ## sorane verify-viewer
 
-公開サイト（URL）またはビルド済みディレクトリ（`dist/`）上の WASM ビューア配備（`viewer-manifest.json` / `site-viewer-manifest.json`）を外部から独立検証します。ホストページ侵害（T3）に対する独立監査と、分離署名（`sorane-viewer-signature/1`、Ed25519 / ML-DSA-65 / ML-DSA-87 対応）の発行・照合を 1 コマンドで行えます。
+公開サイト（URL）またはビルド済みディレクトリ（`dist/`）上の WASM ビューア配備（`viewer-manifest.json` / `site-viewer-manifest.json` / `assets/send-receipt-verifier/viewer-manifest.json`）を外部から独立検証します。ホストページ侵害（T3）に対する独立監査と、ハイブリッド PQC 分離署名（`sorane-viewer-signature/1`、Ed25519 + ML-DSA-65 / ML-DSA-87 対応）の鍵生成・発行・照合を 1 コマンドで行えます。
 
 ```bash
-# 公開 URL またはローカル dist/ の全アセット・SHA-384 ピン・Strict-CSP ヘッダ・分離署名を検証
+# 公開 URL またはローカル dist/ の全アセット・SHA-384 ピン・Strict-CSP ヘッダ・ハイブリッド署名を検証
 npx @sorane/cli verify-viewer <url-or-dir> \
   [--manifest <path-or-url>] \
-  [--expected-manifest-sha384 <sha384-...>] \
-  [--expected-wasm-sha384 <sha384-...>] \
+  [--expected-manifest-sha384 <sri>] \
+  [--expected-wasm-sha384 <sri>] \
   [--approved-sums-sha256 <64-hex>] \
   [--signature <path-or-url>] \
   [--public-key <pub.pem>] [--key-alg Ed25519|ML-DSA-65|ML-DSA-87] \
+  [--pqc-public-key <pqc-pub.pem>] [--pqc-alg ML-DSA-65|ML-DSA-87] \
+  [--require-alg Ed25519 --require-alg ML-DSA-87] \
   [--no-csp-check] [--json]
 
-# マニフェストへ Ed25519 分離署名サイドカー（*.sig.json）を発行
+# Ed25519 / ML-DSA-65 / ML-DSA-87 / hybrid（Ed25519 + ML-DSA-87）鍵ペアを生成
+npx @sorane/cli verify-viewer --keygen hybrid --out-dir keys/ --key-id sorane-release-2026
+
+# マニフェストへハイブリッド分離署名サイドカー（*.sig.json）を発行
 npx @sorane/cli verify-viewer --sign dist/viewer-strict/site-viewer-manifest.json \
-  --sign-key release-ed25519.priv.pem --key-id sorane-release-2026
+  --sign-key keys/sorane-release-2026-ed25519.priv.pem --key-id sorane-release-2026 \
+  --pqc-sign-key keys/sorane-release-2026-ml-dsa-87.priv.pem --pqc-alg ML-DSA-87
 ```
 
 - マニフェスト記載の全ファイルのサイズ・SHA-384・SHA-256 を実体照合し、1 バイトでも不一致があれば終了コード `1`（fail-closed）で停止します。
 - `strict-csp` 対象では、ライブ HTTP(S) 応答およびローカル `dist/_headers` の双方について `index.html`（`'unsafe-inline'`・`'unsafe-eval'`・`'wasm-unsafe-eval'` 禁止、`default-src 'none'`・`object-src 'none'` 必須）および `worker.js`（`default-src 'none'`・`object-src 'none'`・`'wasm-unsafe-eval'` 隔離）の `Content-Security-Policy` ヘッダも同時に監査します。
 - 詳細は [WASM ビューアの真正性と Blob 検証の仕組み](viewer-authenticity.html) を参照してください。
+
+## sorane verify-provenance
+
+`build.c2pa.emit_manifest: true` で出力された二層来歴マニフェスト（`dist/provenance-manifest.json`、`sorane-provenance-manifest/1`）と各メディア／文書アセット（JPEG / PNG / WebP / AVIF / SVG / PDF）、およびハイブリッド PQC 分離署名（Ed25519 + ML-DSA-65 / ML-DSA-87）・埋め込み C2PA マニフェストを独立検証します。
+
+```bash
+# 公開サイトまたはローカル dist/ の来歴マニフェスト・SHA-384・ハイブリッド PQC 署名・C2PA を検証
+npx @sorane/cli verify-provenance <url-or-dir> \
+  [--manifest <path-or-url>] \
+  [--expected-manifest-sha384 <sri>] \
+  [--signature <path-or-url>] \
+  [--public-key <ed25519-pub.pem>] \
+  [--pqc-public-key <mldsa87-pub.pem>] [--pqc-alg ML-DSA-87] \
+  [--require-alg Ed25519 --require-alg ML-DSA-87] \
+  [--verify-c2pa] [--json]
+```
+
+- C2PA 規格本体で ML-DSA が標準化されるまでの移行期においても、埋め込み C2PA 2.1（出所 URL・IPTC `digitalSourceType`・`aiSystems`・`ingredients`）と CNSA 2.0 SHA-384 ＋ ハイブリッド PQC 連署マニフェストの二層で耐量子なデータ出所検証を今すぐ運用できます。
 

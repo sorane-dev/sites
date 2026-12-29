@@ -135,8 +135,8 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
     assetType: "protocol",
     role: "provenance-delegated",
     description:
-      "Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process.",
-    pqcMigrationTarget: "CNSA 2.0 / ML-DSA-87 once standardized in C2PA specification & c2patool",
+      "Optional media & document Content Credentials (JPEG/PNG/WebP/AVIF/SVG/PDF) delegated to external SHA-256-pinned c2patool, paired with CNSA 2.0 SHA-384 + hybrid PQC sorane-provenance-manifest/1 co-signing.",
+    pqcMigrationTarget: "Dual-layer hybrid Ed25519 + ML-DSA-87 provenance co-signing today; native C2PA ML-DSA once standardized",
   },
   {
     bomRef: "sorane-crypto-ed25519",
@@ -146,9 +146,22 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
     oid: "1.3.101.112",
     role: "viewer-manifest-signature",
     description:
-      "Detached Ed25519 signing and verification for sorane-viewer-signature/1 viewer manifests (pairable with ML-DSA-65/87 in hybrid envelopes).",
+      "Detached Ed25519 keygen, signing, and verification for sorane-viewer-signature/1 viewer and provenance manifests (pairable with ML-DSA-65/87 in hybrid envelopes).",
     nistQuantumSecurityLevel: 0,
     pqcMigrationTarget: "Hybrid Ed25519 + ML-DSA-87 (FIPS 204 / CNSA 2.0)",
+    scopePath: "packages/core/src/viewer/viewer-signature.ts",
+  },
+  {
+    bomRef: "sorane-crypto-mldsa65",
+    name: "ML-DSA-65",
+    assetType: "algorithm",
+    primitive: "signature",
+    oid: "2.16.840.1.101.3.4.3.18",
+    role: "manifest-signature-pqc",
+    description:
+      "Algorithm-agile FIPS 204 ML-DSA-65 detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.",
+    nistQuantumSecurityLevel: 3,
+    pqcMigrationTarget: "FIPS 204 ML-DSA-65 / ML-DSA-87 (CNSA 2.0)",
     scopePath: "packages/core/src/viewer/viewer-signature.ts",
   },
   {
@@ -159,7 +172,7 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
     oid: "2.16.840.1.101.3.4.3.19",
     role: "viewer-manifest-signature-pqc",
     description:
-      "Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer manifest signature envelope support via native Node 24+ crypto or custom verifier.",
+      "Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.",
     nistQuantumSecurityLevel: 5,
     pqcMigrationTarget: "CNSA 2.0 compliant target algorithm",
     scopePath: "packages/core/src/viewer/viewer-signature.ts",

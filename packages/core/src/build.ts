@@ -788,6 +788,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     c2pa: config.build.c2pa,
     imageMetadata: config.build.image_metadata,
     security,
+    siteMetadata: {
+      title: config.site.title,
+      baseUrl: config.site.base_url,
+      copyrightHolder: config.site.copyright_holder,
+      license: config.site.license,
+    },
     skipC2pa: opts.skipC2pa,
     inlineImages,
     usagePolicy: siteUsagePolicy.enabled ? siteUsagePolicy.site : undefined,
