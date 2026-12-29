@@ -520,10 +520,10 @@ items:
     viewer: soraneDocs Web (sorane-dev/docs, AGPL-3.0-only)
     formats: DOCX / XLSX / PPTX / JTD / VSDX / ODF
     model: Model C (Isolated Origin + Contracted Handoff)
-    manifest_pin: 既存 wasm-loader.ts (size+sha256) + ホスト側 manifest ピン留め計画中
-    wasm_compile_gate: Partial (wasm-loader.ts 内で検証済、ホスト側ピン留め未実装)
-    blob_digest_binding: Implemented in admin-worker (X-Sorane-Blob-SHA384 / outputSha384)
-    channel_attestation: Implemented opt-in (MessageChannel + expectedVersion; 拡張 attestation 計画中)
+    manifest_pin: wasm-loader.ts / chunked-fetch.ts (SHA-384 manifest + SHA-256 WASM) + SORANE_DOCS_EXPECTED_* ピン留め
+    wasm_compile_gate: Implemented (wasm-loader.ts 検証 + host-loader.ts Pre-handoff Gate)
+    blob_digest_binding: Implemented (X-Sorane-Blob-SHA384 / load inputSha384 / saveFile & officeDraft outputSha384)
+    channel_attestation: Implemented (MessageChannel + attestationPin + ready attestation 照合)
   - id: CONF-STUDIO
     viewer: sorane studio (sorane-dev/sorane, 将来統合ワークベンチ)
     formats: Markdown / OKF / XML / PDF / Typeset / soraneDocs 連携
@@ -562,17 +562,17 @@ build:
 }
 ```
 :::
-:::tab[soraneDocs 後方互換拡張案（IBISOFFICE_HOST_PROTOCOL = 1）]
+:::tab[soraneDocs 後方互換拡張（IBISOFFICE_HOST_PROTOCOL = 1）]
 ```json
 {
-  "source": "ibisoffice",
-  "type": "connected",
-  "protocol": 1,
-  "version": "0.8.14-sorane.1",
-  "attestation": {
-    "product": "soraneDocs",
-    "manifestSha384": "sha384-...",
-    "wasmSha256": "<64-hex>"
+  "event": {
+    "type": "ready",
+    "attestation": {
+      "product": "soraneDocs",
+      "version": "0.8.14-sorane.1",
+      "manifestSha384": "sha384-...",
+      "wasmSha256": "<64-hex>"
+    }
   }
 }
 ```
@@ -617,12 +617,12 @@ requirements:
     owner: xml-sites
     notes: v1 フォールバック互換を維持しつつ自動アップグレード
   - id: REQ-VA-05
-    title: soraneDocs Blob SHA-384 整合性・MessageChannel 転送・バージョンピン留め
+    title: soraneDocs Blob SHA-384 整合性・MessageChannel 転送・バージョン／マニフェストピン留め
     decisions: ["ADR-VA-02", "DT-HANDOFF-GATE", "DT-VIEWER-ROUTING"]
-    tests: ["tests/office-integrity.test.ts", "tests/admin-editor-ui.test.ts"]
-    status: partial
+    tests: ["tests/office-integrity.test.ts", "tests/admin-editor-ui.test.ts", "sorane-dev/docs:www/test/host.test.ts"]
+    status: verified
     owner: admin-worker-docs
-    notes: admin-worker 側は実装済。soraneDocs 側 host-loader.ts の拡張 attestation と SORANE_DOCS_* エイリアスは次フェーズ
+    notes: admin-worker の SORANE_DOCS_* ピン留め＋Pre-handoff Gate と sorane-dev/docs host-loader.ts / ibisoffice-host.ts 拡張アテステーション双方で検証済
   - id: REQ-VA-06
     title: 独立監査用マニフェスト（改変前後ダイジェスト）および単体オフライン HTML 導線
     decisions: ["ADR-VA-01"]
@@ -652,7 +652,8 @@ requirements:
 ## 9. 実装状況とロードマップ
 
 :::steps 段階的実装ロードマップ
-1. **Phase 1（完了 — `sorane-dev/sites` PR #111 マージ済）**: `viewer-integrity.ts`（`sorane-viewer-manifest/1`）・組み込み `gov-xml-viewer` の SHA-384 検証＋Pre-handoff Gate＋ヘルプ兼サンプル XML・`strict_viewer` ピン留め・`strict-embed-host.mjs`・`admin-worker` の `X-Sorane-Blob-SHA384` / `outputSha384` / `MessageChannel` モード。
-2. **Phase 2（ブランチ実装・テスト完了 — `sorane-dev/xml` / `sorane-dev/pdf` PR 待機）**: Strict-CSP 全 Worker 経路（XML / ZIP / PDF）での SHA-384 検証強制・Embed Protocol v2（`MessageChannel` + `sessionNonce` + `input_sha384` + `viewer_attestation`）・独立 `@sorane/pdf` ローダーの `wasmIntegrity` / `wasmModule`。
-3. **Phase 3（次フェーズ — `soraneDocs` 統合＆独立 CLI 検証）**: `admin-worker` の `SORANE_DOCS_*` エイリアス追加、`sorane-dev/docs` `host-loader.ts` への後方互換アテステーション拡張、Ed25519 / ML-DSA 署名付きマニフェスト（Model B）、および統合 CLI `sorane verify-viewer <url>`。
+1. **Phase 1（完了 — `sorane-dev/sites` PR #111・#112 マージ済）**: `viewer-integrity.ts`（`sorane-viewer-manifest/1`）・組み込み `gov-xml-viewer` の SHA-384 検証＋Pre-handoff Gate＋ヘルプ兼サンプル XML・`strict_viewer` ピン留め・`strict-embed-host.mjs`・`admin-worker` の `X-Sorane-Blob-SHA384` / `outputSha384` / `MessageChannel` モード・`sorane-mark` 実行可能設計書。
+2. **Phase 2（完了 — `sorane-dev/xml` PR #47・`sorane-dev/pdf` PR #5 マージ済）**: Strict-CSP 全 Worker 経路（XML / ZIP / PDF）での SHA-384 検証強制・Embed Protocol v2（`MessageChannel` + `sessionNonce` + `input_sha384` + `viewer_attestation`）・独立 `@sorane/pdf` ローダーの `wasmIntegrity` / `wasmModule`。
+3. **Phase 3（実装完了 — `sorane-dev/docs` ＆ `sorane-dev/sites` 統合）**: `sorane-dev/docs` の `wasm-loader.ts` / `chunked-fetch.ts` / `host-loader.ts` / `ibisoffice-host.ts` における後方互換 `ViewerAttestation`・`inputSha384` / `outputSha384` 検証、および `sorane-dev/sites` `admin-worker` の `SORANE_DOCS_*` エイリアス＋マニフェスト／WASM ピン留め Pre-handoff Gate。
+4. **Phase 4（次フェーズ — 署名付きマニフェスト＆独立 CLI 検証）**: Ed25519 / ML-DSA 署名付きマニフェスト（Model B: Opaque Sandbox）、および統合 CLI `sorane verify-viewer <url>`。
 :::

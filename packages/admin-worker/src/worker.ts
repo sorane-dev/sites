@@ -10,7 +10,7 @@ import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest,
 import { readBoundedUtf8Body } from '../../core/src/mcp-protocol.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
-import { ibisOfficeOrigin, ibisOfficeExpectedVersion, ibisOfficeHandoffMode, sha384Sri, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
+import { ibisOfficeOrigin, ibisOfficeExpectedVersion, ibisOfficeHandoffMode, soraneDocsExpectedManifestSha384, soraneDocsExpectedWasmSha256, sha384Sri, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
 import { reviewPage, settingsPage, type WebhookNotice } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
 import {
@@ -252,6 +252,8 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
       content=officeEditorPage(site,source,targetPath,ibisOrigin,blobUrl,token,crypto.randomUUID(),{
         handoffMode:ibisOfficeHandoffMode(env),
         expectedVersion:ibisOfficeExpectedVersion(env),
+        expectedManifestSha384:soraneDocsExpectedManifestSha384(env),
+        expectedWasmSha256:soraneDocsExpectedWasmSha256(env),
       });
     } else {
       if(editor&&!source) fail(404,'proposal_not_found');
