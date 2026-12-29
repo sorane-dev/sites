@@ -1,0 +1,7 @@
+{
+  "id": "sorane-viewer-authenticity-guide-xsl",
+  "label": "soraneSites ビューア真正性ガイド 様式 XSL",
+  "stylesheet_href": "sorane-viewer-authenticity-guide.xsl",
+  "root_tag": "ViewerAuthenticityGuide",
+  "namespace": "https://sorane.dev/schema/viewer-authenticity/v1"
+}

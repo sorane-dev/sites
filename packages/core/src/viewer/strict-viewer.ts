@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -19,6 +18,15 @@ import type {
 import { escapeXml } from "../html-escape.ts";
 import { assertFileConfined, resolveConfinedPath } from "../safe-path.ts";
 import { isStrictCspViewerHtmlHead } from "../security-headers.ts";
+import {
+  buildViewerIntegrityManifest,
+  computeSha384Sri,
+  entryFromBytes,
+  verifyStrictViewerSourceBundle,
+  type ViewerManifestFileEntry,
+} from "./viewer-integrity.ts";
+
+export { computeSha384Sri };
 
 const SAFE_MOUNT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/;
 const SAFE_SAME_ORIGIN_PATH_RE = /^\/(?!\/)[^\s"'<>\\\x00-\x1f\x7f]{1,256}$/;
@@ -59,6 +67,13 @@ export interface EmittedStrictViewerResult {
   readonly indexWebPath: string;
   readonly embedParentOrigin?: string;
   readonly copiedFiles: readonly string[];
+  readonly siteManifestWebPath: string;
+  readonly siteManifestSha384: string;
+  readonly upstreamManifestSha384?: string;
+  readonly approvedSumsSha256?: string;
+  readonly wasmSha384?: string;
+  readonly verifiedManifest: boolean;
+  readonly verifiedSha256Sums: boolean;
 }
 
 export interface EmittedXslCatalogResult {
@@ -71,10 +86,6 @@ export interface EmittedFontBundleResult {
   readonly outDirRel: string;
   readonly manifestWebPath: string;
   readonly chunkCount: number;
-}
-
-export function computeSha384Sri(bytes: Uint8Array): string {
-  return `sha384-${createHash("sha384").update(bytes).digest("base64")}`;
 }
 
 export function sanitizeMountSubdir(raw: string | undefined, fallback: string): string {
@@ -326,7 +337,7 @@ export function emitFontBundle(opts: {
   };
 }
 
-const REQUIRED_STRICT_VIEWER_FILES = [
+export const REQUIRED_STRICT_VIEWER_FILES = [
   "index.html",
   "viewer.css",
   "viewer.mjs",
@@ -335,7 +346,7 @@ const REQUIRED_STRICT_VIEWER_FILES = [
   "sorane_xml_bg.wasm",
 ] as const;
 
-const OPTIONAL_STRICT_VIEWER_FILES = [
+export const OPTIONAL_STRICT_VIEWER_FILES = [
   "public-trust.json",
   "licenses.txt",
   "manifest.json",
@@ -346,8 +357,9 @@ const OPTIONAL_STRICT_VIEWER_FILES = [
 
 /**
  * Copy a pre-built Strict-CSP split `@sorane/xml` viewer bundle into `dist/<mount_path>/`
- * and wire declared same-origin cooperation hooks (`revocation_proxy`, `tsa_proxy`,
- * `font_bundle`, `font_proxy`, `xsl_catalog`, `audit_telemetry`, `embed_parent_origin`).
+ * after verifying upstream `manifest.json` / `SHA256SUMS.txt` and any operator-pinned
+ * digests (`expected_manifest_sha384`, `approved_sums_sha256`), wire declared same-origin
+ * cooperation hooks, and emit `site-viewer-manifest.json` (`sorane-viewer-manifest/1`).
  */
 export function emitStrictViewerBundle(opts: {
   readonly projectDir: string;
@@ -362,19 +374,17 @@ export function emitStrictViewerBundle(opts: {
   const projectRootReal = realpathSync(resolve(opts.projectDir));
   const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "strict_viewer.source_dir");
   const mountPath = sanitizeMountSubdir(opts.config.mount_path, "viewer-strict");
-  const destDir = join(opts.outDir, mountPath);
-  mkdirSync(destDir, { recursive: true });
 
-  for (const required of REQUIRED_STRICT_VIEWER_FILES) {
-    const p = join(srcDir, required);
-    if (!existsSync(p)) {
-      throw new Error(`Strict-CSP viewer bundle is missing required file "${required}" in ${opts.config.source_dir}`);
-    }
-    const realP = assertFileConfined(projectRootReal, p, "strict_viewer.source_dir");
-    if (!statSync(realP).isFile()) {
-      throw new Error(`Strict-CSP viewer bundle is missing required file "${required}" in ${opts.config.source_dir}`);
-    }
-  }
+  // Fail closed before creating or writing anything into dist/ if upstream digests fail verification.
+  const verified = verifyStrictViewerSourceBundle({
+    srcDir,
+    projectRootReal,
+    requiredFiles: REQUIRED_STRICT_VIEWER_FILES,
+    optionalFiles: OPTIONAL_STRICT_VIEWER_FILES,
+    expectedManifestSha384: opts.config.expected_manifest_sha384,
+    approvedSumsSha256: opts.config.approved_sums_sha256,
+    verifyManifest: opts.config.verify_manifest,
+  });
 
   const rawIndex = readFileSync(assertFileConfined(projectRootReal, join(srcDir, "index.html"), "strict_viewer.source_dir"), "utf8");
   if (!isStrictCspViewerHtmlHead(rawIndex.slice(0, 4096))) {
@@ -403,9 +413,15 @@ export function emitStrictViewerBundle(opts: {
     "data-embed-parent-origin": embedParentOrigin,
   });
 
+  const destDir = join(opts.outDir, mountPath);
+  mkdirSync(destDir, { recursive: true });
+
   const copiedFiles: string[] = [];
-  writeFileSync(join(destDir, "index.html"), updatedIndex, "utf8");
+  const emittedFileEntries: Record<string, ViewerManifestFileEntry> = {};
+  const updatedIndexBytes = Buffer.from(updatedIndex, "utf8");
+  writeFileSync(join(destDir, "index.html"), updatedIndexBytes);
   copiedFiles.push("index.html");
+  emittedFileEntries["index.html"] = entryFromBytes(updatedIndexBytes);
 
   for (const name of [...REQUIRED_STRICT_VIEWER_FILES.slice(1), ...OPTIONAL_STRICT_VIEWER_FILES]) {
     const srcPath = join(srcDir, name);
@@ -414,13 +430,38 @@ export function emitStrictViewerBundle(opts: {
     if (!statSync(realSrc).isFile()) continue;
     copyFileSync(realSrc, join(destDir, name));
     copiedFiles.push(name);
+    emittedFileEntries[name] = verified.files[name] ?? entryFromBytes(readFileSync(realSrc));
   }
+
+  const siteManifest = buildViewerIntegrityManifest({
+    viewerId: "@sorane/xml-strict-viewer",
+    mode: "strict-csp",
+    protocolVersion: 1,
+    wasmFile: "sorane_xml_bg.wasm",
+    files: emittedFileEntries,
+    provenance: {
+      repo: "sorane-dev/xml",
+      upstream_manifest_sha384: verified.upstreamManifestSha384,
+      upstream_index_sha384: verified.files["index.html"]?.sha384,
+      emitted_index_sha384: emittedFileEntries["index.html"]!.sha384,
+      approved_sums_sha256: verified.approvedSumsSha256,
+    },
+  });
+  writeFileSync(join(destDir, "site-viewer-manifest.json"), siteManifest.json, "utf8");
+  copiedFiles.push("site-viewer-manifest.json");
 
   return {
     mountPath,
     indexWebPath: `/${mountPath}/index.html`,
     ...(embedParentOrigin ? { embedParentOrigin } : {}),
     copiedFiles,
+    siteManifestWebPath: `/${mountPath}/site-viewer-manifest.json`,
+    siteManifestSha384: siteManifest.sha384,
+    ...(verified.upstreamManifestSha384 ? { upstreamManifestSha384: verified.upstreamManifestSha384 } : {}),
+    ...(verified.approvedSumsSha256 ? { approvedSumsSha256: verified.approvedSumsSha256 } : {}),
+    ...(verified.wasmSha384 ? { wasmSha384: verified.wasmSha384 } : {}),
+    verifiedManifest: verified.verifiedManifest,
+    verifiedSha256Sums: verified.verifiedSha256Sums,
   };
 }
 

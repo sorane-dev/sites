@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ViewerAuthenticityGuide xmlns="https://sorane.dev/schema/viewer-authenticity/v1">
+  <Header>
+    <Title>soraneSites WASM ビューア真正性・Blob 受け渡し検証ガイド</Title>
+    <Schema>sorane-viewer-manifest/1</Schema>
+    <HashAlgorithm>SHA-384 (CNSA 2.0) / SHA-256 (SHA256SUMS 互換)</HashAlgorithm>
+    <Scope>公文書 XML ビューア / PDF ビューア / ibisOffice 共通モデル</Scope>
+    <Summary>soraneSites ページ上で WebAssembly ビューアを呼び出し、機密 Blob の解析や受け渡しを行う際、HTML の SRI からマニフェスト・JS・WASM バイナリ・入出力 Blob までを一貫して検証する 4 層モデルを解説します。</Summary>
+  </Header>
+  <Layers>
+    <Layer>
+      <Id>Layer 1</Id>
+      <Name>ビルド時マニフェスト生成＆ハッシュピン留め</Name>
+      <Mechanism>sorane build / validate 時に viewer-manifest.json (SHA-384/SHA-256) を生成し、strict_viewer は expected_manifest_sha384 / approved_sums_sha256 と全実ファイルを照合して不一致なら fail-closed。</Mechanism>
+      <ProtectsAgainst>T1: サプライチェーン・依存アセット改ざん</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 2</Id>
+      <Name>Verified Bootstrap Chain (実行時 SHA-384 検証)</Name>
+      <Mechanism>HTML の link/script SRI を起点に、viewer-manifest.json・loader.mjs・sorane_xml.js・sorane_xml_bg.wasm を fetch(integrity, redirect:error) + SubtleCrypto SHA-384 で二重検証し、WebAssembly.compile 済みの Module のみを初期化。</Mechanism>
+      <ProtectsAgainst>T2: CDN・キャッシュ・配信経路での部分差し替え</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 3</Id>
+      <Name>Pre-handoff Gate &amp; Blob ダイジェスト紐付け</Name>
+      <Mechanism>ビューア整合性検証が完了するまで Blob の解析・受け渡しを遮断。受け渡し時は専有 MessageChannel と入力 Blob の SHA-384 を付与し、解析結果と同一入力・同一 WASM であることを照合。</Mechanism>
+      <ProtectsAgainst>T4: 未検証ビューアへの漏洩・応答すり替え</ProtectsAgainst>
+    </Layer>
+    <Layer>
+      <Id>Layer 4</Id>
+      <Name>独立検証＆オフライン単体 HTML 導線</Name>
+      <Mechanism>ホストページ自体の侵害 (T3) はホスト内 JS だけでは防げないため、外部 verify スクリプトによる配備照合と、ローカルで SHA-256 を確認できる単体オフライン viewer.html を併用。</Mechanism>
+      <ProtectsAgainst>T3: ホストオリジン侵害に対する独立監査</ProtectsAgainst>
+    </Layer>
+  </Layers>
+  <ExecutionModels>
+    <Model>
+      <Target>公文書 XML ビューア / PDF ビューア（同一オリジン）</Target>
+      <Strategy>Same-Origin Verified Bootstrap（HTML SRI → マニフェスト → WASM compile）</Strategy>
+      <Note>Strict-CSP / connect-src 'self' または 'none' で外部送信を構造的に遮断</Note>
+    </Model>
+    <Model>
+      <Target>外部・分離ビューア（将来共通モデル）</Target>
+      <Strategy>Pull-and-Verify Opaque Sandbox（sandbox="allow-scripts" + MessageChannel）</Strategy>
+      <Note>ホストが CORS 取得・検証後に null オリジン iframe で起動し最小権限のみ委譲</Note>
+    </Model>
+    <Model>
+      <Target>ibisOffice（WebGPU / OPFS / IndexedDB 利用）</Target>
+      <Strategy>Isolated Origin + Contracted Handoff（独立配備検証 + MessageChannel + サーバ側再検証）</Strategy>
+      <Note>クロスオリジン iframe の自己申告ハッシュ単独には依存せず、外形検証とサーバ検証を重ねる</Note>
+    </Model>
+  </ExecutionModels>
+</ViewerAuthenticityGuide>

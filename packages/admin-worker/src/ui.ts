@@ -52,23 +52,53 @@ const building=document.querySelector('[data-building]');if(building){let attemp
 const office=document.querySelector('[data-office-editor]');
 if(office){
   const status=office.querySelector('[data-office-status]'),csrf=office.querySelector('input[name=csrf]').value;
-  let saving=false;
+  let saving=false,channelPort=null,channelSeq=0,versionBlocked=false;
   const toBase64=buf=>{const bytes=new Uint8Array(buf);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(bin);};
+  const sha384Sri=async buf=>'sha384-'+toBase64(await crypto.subtle.digest('SHA-384',buf));
   const frame=office.querySelector('iframe');
+  const expectedVersion=office.dataset.ibisExpectedVersion||'';
+  const handoffMode=office.dataset.handoffMode||'url';
+  const saveBytes=async buf=>{
+    if(saving||versionBlocked)return;
+    if(!(buf instanceof ArrayBuffer)&&!ArrayBuffer.isView(buf)){status.textContent='保存する文書データを読み取れませんでした。';return;}
+    saving=true;status.textContent='変更案として保存しています…';
+    try{
+      const raw=buf instanceof ArrayBuffer?buf:buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength);
+      const outputSha384=await sha384Sri(raw);
+      const data=await post(office.dataset.action,csrf,{operationId:office.dataset.operationId,revision:Number(office.dataset.revision),proposalId:office.dataset.proposalId,path:office.dataset.path,base64:toBase64(raw),outputSha384});
+      location.assign(office.dataset.review+'#proposal-'+data.proposal_id);
+    }catch(e){saving=false;status.textContent=e.message;}
+  };
+  const connectChannel=async()=>{
+    if(channelPort||!frame||!frame.contentWindow||!office.dataset.blobUrl||typeof MessageChannel==='undefined')return;
+    const ch=new MessageChannel();channelPort=ch.port1;
+    ch.port1.onmessage=async ev=>{
+      const m=ev.data;if(!m||typeof m!=='object')return;
+      if(m.type==='ready'){
+        try{
+          const res=await fetch(office.dataset.blobUrl,{credentials:'same-origin',redirect:'error'});
+          if(!res.ok)throw new Error('文書データの取得に失敗しました');
+          const buf=await res.arrayBuffer();
+          const expectedHeader=res.headers.get('X-Sorane-Blob-SHA384');
+          if(expectedHeader&&await sha384Sri(buf)!==expectedHeader)throw new Error('文書データの SHA-384 整合性が一致しません');
+          ch.port1.postMessage({id:++channelSeq,method:'load',params:{name:office.dataset.fileName||office.dataset.path,bytes:buf,version:office.dataset.revision||'1'}},[buf]);
+        }catch(e){status.textContent=e instanceof Error?e.message:String(e);}
+      }else if(m.event==='closeRequested'){if(!saving)location.assign(office.dataset.back);}
+      else if(m.event==='download'&&m.bytes){await saveBytes(m.bytes);}
+    };
+    ch.port1.start?.();
+    frame.contentWindow.postMessage({source:'ibisoffice-host',type:'connect',protocol:1,capabilities:[],options:{ui:{closeButton:true,downloadButton:true}}},office.dataset.ibisOrigin,[ch.port2]);
+  };
   window.addEventListener('message',async event=>{
     if(!frame||event.source!==frame.contentWindow||event.origin!==office.dataset.ibisOrigin)return;
     const msg=event.data;
     if(!msg||msg.source!=='ibisoffice')return;
-    if(msg.type==='close'){if(!saving)location.assign(office.dataset.back);return;}
-    if(msg.type==='download'&&!saving){
-      if(!(msg.bytes instanceof ArrayBuffer)&&!ArrayBuffer.isView(msg.bytes)){status.textContent='保存する文書データを読み取れませんでした。';return;}
-      saving=true;status.textContent='変更案として保存しています…';
-      try{
-        const raw=msg.bytes instanceof ArrayBuffer?msg.bytes:msg.bytes.buffer.slice(msg.bytes.byteOffset,msg.bytes.byteOffset+msg.bytes.byteLength);
-        const data=await post(office.dataset.action,csrf,{operationId:office.dataset.operationId,revision:Number(office.dataset.revision),proposalId:office.dataset.proposalId,path:office.dataset.path,base64:toBase64(raw)});
-        location.assign(office.dataset.review+'#proposal-'+data.proposal_id);
-      }catch(e){saving=false;status.textContent=e.message;}
+    if(expectedVersion&&typeof msg.version==='string'&&msg.version!==expectedVersion){
+      versionBlocked=true;status.textContent='ibisOffice のバージョンが想定と一致しないため保存を遮断しました。';return;
     }
+    if(msg.type==='hello'&&handoffMode==='channel'){await connectChannel();return;}
+    if(msg.type==='close'){if(!saving)location.assign(office.dataset.back);return;}
+    if(msg.type==='download'){await saveBytes(msg.bytes);}
   });
 }
 `;

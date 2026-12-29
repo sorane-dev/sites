@@ -542,3 +542,169 @@ embed_mode: strict-embed
   }
 });
 
+test("strict_viewer verifies upstream manifest.json and SHA256SUMS.txt, fails closed on tamper, and emits site-viewer-manifest.json", async () => {
+  const work = mkdtempSync(join(tmpdir(), "sorane-strict-integrity-"));
+  try {
+    const { computeSha256Hex, validateGovXmlViewerConfig } = await import("@sorane/core");
+    const strictSrc = join(work, "vendor/viewer-strict");
+    createMockStrictViewerDir(strictSrc);
+
+    const names = [
+      "index.html",
+      "viewer.css",
+      "viewer.mjs",
+      "worker.js",
+      "sorane_xml.js",
+      "sorane_xml_bg.wasm",
+      "public-trust.json",
+    ];
+    const manifestFiles: Record<string, { bytes: number; sha256: string; integrity: string }> = {};
+    const sumLines: string[] = [];
+    for (const name of names) {
+      const bytes = readFileSync(join(strictSrc, name));
+      const sha256 = computeSha256Hex(bytes);
+      manifestFiles[name] = {
+        bytes: bytes.byteLength,
+        sha256,
+        integrity: computeSha384Sri(bytes),
+      };
+      sumLines.push(`${sha256}  ${name}`);
+    }
+    const manifestText = `${JSON.stringify({ mode: "strict-csp", files: manifestFiles }, null, 2)}\n`;
+    writeFileSync(join(strictSrc, "manifest.json"), manifestText, "utf8");
+    const manifestBytes = Buffer.from(manifestText, "utf8");
+    sumLines.push(`${computeSha256Hex(manifestBytes)}  manifest.json`);
+    const sumsText = `${sumLines.join("\n")}\n`;
+    writeFileSync(join(strictSrc, "SHA256SUMS.txt"), sumsText, "utf8");
+
+    const pinnedManifestSri = computeSha384Sri(manifestBytes);
+    const pinnedSumsSha256 = computeSha256Hex(Buffer.from(sumsText, "utf8"));
+
+    // 1. Valid bundle + pins pass validate and emit site-viewer-manifest.json.
+    const validCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            authenticity_help_url: "viewer-authenticity.html",
+            strict_viewer: {
+              source_dir: "vendor/viewer-strict",
+              mount_path: "viewer-strict",
+              expected_manifest_sha384: pinnedManifestSri,
+              approved_sums_sha256: pinnedSumsSha256,
+              revocation_proxy: "/api/revocation",
+            },
+          },
+        },
+      },
+    });
+    assert.deepEqual(validateGovXmlViewerConfig({ cwd: work, config: validCfg }), []);
+
+    const outDir = join(work, "dist");
+    const emitted = emitStrictViewerBundle({
+      projectDir: work,
+      outDir,
+      config: {
+        source_dir: "vendor/viewer-strict",
+        mount_path: "viewer-strict",
+        expected_manifest_sha384: pinnedManifestSri,
+        approved_sums_sha256: pinnedSumsSha256,
+        revocation_proxy: "/api/revocation",
+      },
+    });
+    assert.equal(emitted.verifiedManifest, true);
+    assert.equal(emitted.verifiedSha256Sums, true);
+    assert.equal(emitted.upstreamManifestSha384, pinnedManifestSri);
+    assert.equal(emitted.approvedSumsSha256, pinnedSumsSha256);
+    assert.equal(emitted.siteManifestWebPath, "/viewer-strict/site-viewer-manifest.json");
+    assert.ok(emitted.copiedFiles.includes("site-viewer-manifest.json"));
+
+    const siteManifest = JSON.parse(
+      readFileSync(join(outDir, "viewer-strict/site-viewer-manifest.json"), "utf8"),
+    ) as {
+      schema: string;
+      wasm_sha384: string;
+      provenance: {
+        upstream_manifest_sha384: string;
+        upstream_index_sha384: string;
+        emitted_index_sha384: string;
+        approved_sums_sha256: string;
+      };
+    };
+    assert.equal(siteManifest.schema, "sorane-viewer-manifest/1");
+    assert.equal(siteManifest.wasm_sha384, manifestFiles["sorane_xml_bg.wasm"]!.integrity);
+    assert.equal(siteManifest.provenance.upstream_manifest_sha384, pinnedManifestSri);
+    assert.equal(siteManifest.provenance.approved_sums_sha256, pinnedSumsSha256);
+    assert.notEqual(
+      siteManifest.provenance.upstream_index_sha384,
+      siteManifest.provenance.emitted_index_sha384,
+    );
+
+    // 2. strict-embed page wires SRI for strict-embed-host.mjs and site-viewer-manifest integrity.
+    mkdirSync(join(work, "content"), { recursive: true });
+    writeFileSync(join(work, "content/index.md"), "---\ntype: article\ntitle: Home\n---\n\nHi\n");
+    writeFileSync(
+      join(work, "content/xml-strict.md"),
+      "---\ntype: article\ntitle: Strict\nview: gov-xml-viewer\nembed_mode: strict-embed\n---\n\nBody\n",
+    );
+    await runBuild({ cwd: work, clean: true, config: validCfg });
+    const strictPageHtml = readFileSync(join(work, "dist/xml-strict.html"), "utf8");
+    assert.ok(strictPageHtml.includes("strict-embed-host.mjs"));
+    assert.match(strictPageHtml, /strict-embed-host\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/);
+    assert.ok(strictPageHtml.includes(`data-site-manifest-integrity="${emitted.siteManifestSha384}"`));
+    assert.ok(strictPageHtml.includes(`data-wasm-integrity="${manifestFiles["sorane_xml_bg.wasm"]!.integrity}"`));
+    assert.ok(strictPageHtml.includes(`href="./viewer-authenticity.html"`));
+
+    // 3. Wrong pinned manifest SHA-384 fails both validate and emit.
+    const wrongPinCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            strict_viewer: {
+              source_dir: "vendor/viewer-strict",
+              expected_manifest_sha384: `sha384-${"B".repeat(64)}`,
+            },
+          },
+        },
+      },
+    });
+    const wrongPinFindings = validateGovXmlViewerConfig({ cwd: work, config: wrongPinCfg });
+    assert.ok(wrongPinFindings.some((f) => /manifest\.json SHA-384 mismatch/.test(f.message)));
+    assert.throws(
+      () =>
+        emitStrictViewerBundle({
+          projectDir: work,
+          outDir: join(work, "dist-wrong-pin"),
+          config: {
+            source_dir: "vendor/viewer-strict",
+            expected_manifest_sha384: `sha384-${"B".repeat(64)}`,
+          },
+        }),
+      /manifest\.json SHA-384 mismatch/,
+    );
+
+    // 4. Tampering 1 byte of sorane_xml_bg.wasm fails closed before writing output.
+    writeFileSync(
+      join(strictSrc, "sorane_xml_bg.wasm"),
+      Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x01]),
+    );
+    const tamperFindings = validateGovXmlViewerConfig({ cwd: work, config: validCfg });
+    assert.ok(tamperFindings.some((f) => /sorane_xml_bg\.wasm/.test(f.message)));
+    assert.throws(
+      () =>
+        emitStrictViewerBundle({
+          projectDir: work,
+          outDir: join(work, "dist-tampered"),
+          config: { source_dir: "vendor/viewer-strict" },
+        }),
+      /sorane_xml_bg\.wasm/,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+

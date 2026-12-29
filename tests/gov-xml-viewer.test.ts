@@ -556,7 +556,142 @@ test("validateSiteContent validates build.viewer.gov_xml docs_url and path confi
     assert.ok(
       r2.files.flatMap((f) => f.findings).some((f) => /inside the project/i.test(f.message)),
     );
+    const badHelpUrl = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: { gov_xml: { authenticity_help_url: "javascript:alert(1)" } },
+      },
+    });
+    const r3 = validateSiteContent(cwd, badHelpUrl);
+    assert.equal(r3.ok, false);
+    assert.ok(
+      r3.files.flatMap((f) => f.findings).some((f) => /authenticity_help_url/.test(f.message)),
+    );
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+test("gov-xml-viewer emits SHA-384 viewer-manifest.json, SRI head tags, fail-closed wasmIntegrity, and parses guide sample XML", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-viewer-integrity-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    writeFileSync(
+      join(cwd, "content", "index.md"),
+      "---\ntype: article\ntitle: Home\ntimestamp: '2026-12-29'\n---\n\nHome.\n",
+    );
+    writeFileSync(
+      join(cwd, "content", "xml-viewer.md"),
+      [
+        "---",
+        "type: article",
+        "title: 公文書 XML ビューア",
+        "timestamp: '2026-12-29'",
+        "view: gov-xml-viewer",
+        "---",
+        "",
+        "ガイド本文。",
+      ].join("\n"),
+    );
+
+    const config = mergeConfig({
+      site: { ...DEFAULT_CONFIG.site, lang: "ja", title: "空音" },
+      build: {
+        ...DEFAULT_CONFIG.build,
+        diagrams: { enabled: false },
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            authenticity_help_url: "viewer-authenticity.html",
+          },
+        },
+      },
+    });
+    await runBuild({ cwd, config });
+
+    const manifestPath = join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json");
+    assert.equal(existsSync(manifestPath), true);
+    const manifestBytes = readFileSync(manifestPath);
+    const manifest = JSON.parse(manifestBytes.toString("utf8")) as {
+      schema: string;
+      viewer_id: string;
+      wasm_file: string;
+      wasm_sha384: string;
+      files: Record<string, { bytes: number; sha384: string; sha256: string }>;
+    };
+    assert.equal(manifest.schema, "sorane-viewer-manifest/1");
+    assert.equal(manifest.viewer_id, "@sorane/xml-viewer");
+    assert.equal(manifest.wasm_file, "wasm/full/sorane_xml_bg.wasm");
+    assert.match(manifest.wasm_sha384, /^sha384-[A-Za-z0-9+/]{64}$/);
+    for (const rel of [
+      "gov-xml-viewer.css",
+      "gov-xml-viewer.mjs",
+      "strict-embed-host.mjs",
+      "wasm/loader.mjs",
+      "wasm/full/sorane_xml.js",
+      "wasm/full/sorane_xml_bg.wasm",
+    ]) {
+      assert.ok(manifest.files[rel], `viewer-manifest.json missing ${rel}`);
+      assert.match(manifest.files[rel]!.sha384, /^sha384-[A-Za-z0-9+/]{64}$/);
+    }
+
+    const html = readFileSync(join(cwd, "dist", "xml-viewer.html"), "utf8");
+    const { computeSha384Sri } = await import("../packages/core/src/viewer/viewer-integrity.ts");
+    const expectedManifestSri = computeSha384Sri(manifestBytes);
+    assert.ok(html.includes(`integrity="${manifest.files["gov-xml-viewer.css"]!.sha384}" crossorigin="anonymous"`));
+    assert.ok(html.includes(`integrity="${manifest.files["gov-xml-viewer.mjs"]!.sha384}" crossorigin="anonymous"`));
+    assert.ok(html.includes(`data-manifest-url="./assets/gov-xml-viewer/viewer-manifest.json"`));
+    assert.ok(html.includes(`data-manifest-integrity="${expectedManifestSri}"`));
+    assert.ok(html.includes(`data-authenticity-help-url="./viewer-authenticity.html"`));
+    assert.ok(html.includes(`data-gxv-integrity-badge`));
+
+    // Verify loader.mjs wasmIntegrity accepts valid SHA-384 and fails closed on tampered SHA-384.
+    const loaderMod = await import(
+      new URL(`file://${join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "loader.mjs")}`).href
+    );
+    const wasmBytes = readFileSync(
+      join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_xml_bg.wasm"),
+    );
+    await loaderMod.initXml({
+      variant: "full",
+      wasmBytes,
+      wasmIntegrity: manifest.wasm_sha384,
+    });
+    const wrongSri = `sha384-${"A".repeat(64)}`;
+    await assert.rejects(
+      () => loaderMod.initXml({ variant: "full", wasmBytes, wasmIntegrity: wrongSri }),
+      /SHA-384 integrity mismatch/,
+    );
+
+    // Verify the authenticity guide XML + xml_view v2 + XSLT sample renders cleanly through real Wasm.
+    const guideXml = readFileSync(
+      join(process.cwd(), "website/static/samples/sorane-viewer-authenticity-guide.xml"),
+    );
+    const guideView = JSON.parse(
+      readFileSync(join(process.cwd(), "website/xml-catalog/sorane-viewer-authenticity-guide.json"), "utf8"),
+    );
+    const guideXsl = readFileSync(
+      join(process.cwd(), "website/xml-catalog/sorane-viewer-authenticity-guide.xsl"),
+    );
+    const inspected = JSON.parse(
+      await loaderMod.inspectXmlWithViewsJson(guideXml, [guideView], {
+        variant: "full",
+        wasmBytes,
+        wasmIntegrity: manifest.wasm_sha384,
+      }),
+    );
+    assert.match(inspected.title, /WASM ビューア真正性/);
+    const renderedForm = JSON.parse(
+      await loaderMod.renderXmlWithXslWithViewsJson(guideXml, guideXsl, [guideView], {
+        variant: "full",
+        wasmBytes,
+        wasmIntegrity: manifest.wasm_sha384,
+      }),
+    );
+    assert.match(renderedForm.html, /4 層防御モデル/);
+    assert.match(renderedForm.html, /ibisOffice/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+

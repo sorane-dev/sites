@@ -6,10 +6,16 @@ import type { ContentWorkspace } from '../../ssg-worker/src/content-workspace.ts
 import { icon } from './ui.ts';
 import type { Site } from './store.ts';
 
-type OfficeEnv = SoraneAdminEnv & { IBIS_OFFICE_ORIGIN?: string };
+type OfficeEnv = SoraneAdminEnv & {
+  IBIS_OFFICE_ORIGIN?: string;
+  IBIS_OFFICE_EXPECTED_VERSION?: string;
+  IBIS_OFFICE_HANDOFF_MODE?: string;
+};
 
 const TICKET_TTL_SECONDS = 60;
 const TICKET_TOKEN = /^[0-9a-f-]{72}$/;
+const SHA384_SRI = /^sha384-[A-Za-z0-9+/]{64}$/;
+const SAFE_VERSION = /^[A-Za-z0-9._+-]{1,64}$/;
 
 export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   const raw = (env as OfficeEnv).IBIS_OFFICE_ORIGIN;
@@ -23,6 +29,23 @@ export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   } catch {
     return null;
   }
+}
+
+export function ibisOfficeExpectedVersion(env: SoraneAdminEnv): string | null {
+  const raw = (env as OfficeEnv).IBIS_OFFICE_EXPECTED_VERSION?.trim();
+  if (!raw || !SAFE_VERSION.test(raw)) return null;
+  return raw;
+}
+
+export function ibisOfficeHandoffMode(env: SoraneAdminEnv): 'url' | 'channel' {
+  return (env as OfficeEnv).IBIS_OFFICE_HANDOFF_MODE?.trim() === 'channel' ? 'channel' : 'url';
+}
+
+export async function sha384Sri(data: BufferSource): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-384', data));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]!);
+  return `sha384-${btoa(bin)}`;
 }
 
 export async function createOfficeBlobTicket(
@@ -97,7 +120,7 @@ export async function fetchOfficeFile(env: SoraneAdminEnv, siteId: string, propo
   return response;
 }
 
-function decodeMarkdownBase64(base64: string): string {
+function decodeMarkdownBase64(base64: string): { text: string; bytes: Uint8Array } {
   if (!base64 || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
     throw new Error('invalid_editor_content');
   }
@@ -107,7 +130,7 @@ function decodeMarkdownBase64(base64: string): string {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   if (text.includes('\0')) throw new Error('invalid_editor_content');
-  return text;
+  return { text, bytes };
 }
 
 async function sha256Hex(data: BufferSource): Promise<string> {
@@ -138,6 +161,17 @@ function finalizeOfficeDraft(
   }
 }
 
+async function verifyOptionalOutputSha384(rawBytes: Uint8Array, claimed: unknown): Promise<void> {
+  if (claimed === undefined || claimed === null || claimed === '') return;
+  if (typeof claimed !== 'string' || !SHA384_SRI.test(claimed)) {
+    fail(400, 'invalid_editor_content');
+  }
+  const actual = await sha384Sri(rawBytes as BufferSource);
+  if (actual !== claimed) {
+    fail(400, 'invalid_editor_content');
+  }
+}
+
 export async function officeDraft(source: ContentWorkspace, value: Record<string, unknown>, opts?: { actor?: string }) {
   const isMd = typeof value.path === 'string' && value.path.endsWith('.md');
   const isOffice = typeof value.path === 'string' && OFFICE_EXT.test(value.path);
@@ -154,11 +188,15 @@ export async function officeDraft(source: ContentWorkspace, value: Record<string
     const existing = source.articles.find((file) => file.path === value.path);
     if (!existing) fail(404, 'article_not_found');
     let text: string;
+    let rawBytes: Uint8Array;
     try {
-      text = decodeMarkdownBase64(value.base64);
+      const decodedMd = decodeMarkdownBase64(value.base64);
+      text = decodedMd.text;
+      rawBytes = decodedMd.bytes;
     } catch {
       fail(400, 'invalid_editor_content');
     }
+    await verifyOptionalOutputSha384(rawBytes, value.outputSha384);
     if (opts?.actor) {
       const parts = extract(text);
       if (parts.frontmatter !== null) {
@@ -187,6 +225,7 @@ export async function officeDraft(source: ContentWorkspace, value: Record<string
   } catch {
     fail(400, 'invalid_editor_content');
   }
+  await verifyOptionalOutputSha384(decoded, value.outputSha384);
   const digest = await sha256Hex(decoded as BufferSource);
   return finalizeOfficeDraft(source, value.path, name, existing.before, digest, {
     path: value.path,
@@ -204,6 +243,7 @@ export function officeEditorPage(
   blobUrl: string,
   token: string,
   operationId: string,
+  opts?: { readonly handoffMode?: 'url' | 'channel'; readonly expectedVersion?: string | null },
 ): string {
   const isMd = path.endsWith('.md');
   const file = isMd
@@ -212,16 +252,26 @@ export function officeEditorPage(
   if (!file) fail(404, 'article_not_found');
   const route = `/sites/${site.id}`;
   const fileName = file.path.slice(file.path.lastIndexOf('/') + 1);
-  const iframeSrc = `${ibisOrigin}/editor.html?${new URLSearchParams({
-    download: '1',
-    close: '1',
-    origin: new URL(blobUrl).origin,
-    open: blobUrl,
-  })}`;
+  const handoffMode = opts?.handoffMode ?? 'url';
+  const expectedVersion = opts?.expectedVersion ?? null;
+  const iframeSrc =
+    handoffMode === 'channel'
+      ? `${ibisOrigin}/editor.html?${new URLSearchParams({
+          host: '1',
+          download: '1',
+          close: '1',
+          origin: new URL(blobUrl).origin,
+        })}`
+      : `${ibisOrigin}/editor.html?${new URLSearchParams({
+          download: '1',
+          close: '1',
+          origin: new URL(blobUrl).origin,
+          open: blobUrl,
+        })}`;
   return `<a class="back-link" href="${route}">${icon('arrow')}記事・文書一覧に戻る</a>
 <div class="heading-row"><div><h1>${escape(fileName)}</h1><p>ibisOffice で編集し、右上の保存（ダウンロード）ボタンから変更案に保存できます。</p></div><span class="pill neutral">${isMd ? 'Markdown' : 'Office'}</span></div>
 <div class="steps"><span><b>1</b>文書を編集</span><i></i><span><b>2</b>プレビューで確認</span><i></i><span><b>3</b>公開する</span></div>
-<div class="office-shell" data-office-editor data-ibis-origin="${escape(ibisOrigin)}" data-action="/api/sites/${site.id}/office" data-review="${route}?view=review" data-back="${route}" data-operation-id="${escape(operationId)}" data-revision="${site.revision}" data-proposal-id="${escape(source.proposalId)}" data-path="${escape(file.path)}">
+<div class="office-shell" data-office-editor data-ibis-origin="${escape(ibisOrigin)}" data-handoff-mode="${handoffMode}"${handoffMode === 'channel' ? ` data-blob-url="${escape(blobUrl)}"` : ''}${expectedVersion ? ` data-ibis-expected-version="${escape(expectedVersion)}"` : ''} data-action="/api/sites/${site.id}/office" data-review="${route}?view=review" data-back="${route}" data-operation-id="${escape(operationId)}" data-revision="${site.revision}" data-proposal-id="${escape(source.proposalId)}" data-path="${escape(file.path)}" data-file-name="${escape(fileName)}">
   ${formCsrf(token)}
   <p class="status-message" data-office-status role="status" aria-live="polite"></p>
   <iframe class="office-frame" title="${escape(fileName)} — ibisOffice" src="${escape(iframeSrc)}" sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write"></iframe>
