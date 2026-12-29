@@ -6,36 +6,35 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-28T22:24:49.792Z |
-| Commit | `f8dd7fe` |
+| Timestamp | 2026-12-29T01:35:56.409Z |
+| Commit | `649cbb5` |
 | Version | `1.0.0` |
-| Packages LOC | 39,084 |
+| Packages LOC | 39,609 |
 | Test functions | 789 |
-| Total LOC | 72,694 |
-| Line coverage | 90.3% |
+| Total LOC | 73,233 |
+| Line coverage | 90.4% |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | — |
+| Packages LOC | +525 |
 | Test functions | — |
-| Total LOC | — |
-| Coverage | 0.0% |
+| Total LOC | +539 |
+| Coverage | +0.1% |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 37,392 | 39,084 | +1,692 |
+| Packages LOC | 37,392 | 39,609 | +2,217 |
 | Test functions | 756 | 789 | +33 |
-| Total LOC | 67,784 | 72,694 | +4,910 |
+| Total LOC | 67,784 | 73,233 | +5,449 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-25 06:10 | `fb87486` | 0.12.0 | 37,392 | 756 | 67,784 | — | — |
 | 2026-12-25 07:33 | `feb5157` | 0.12.0 | 37,392 | 756 | 67,784 | — | — |
 | 2026-12-25 07:42 | `bcd15b8` | 0.12.1 | 37,392 | 756 | 67,789 | — | — |
 | 2026-12-25 11:08 | `f47fc9b` | 0.13.0 | 37,392 | 756 | 67,794 | — | — |
@@ -65,12 +64,13 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-28 16:33 | `da82302` | 1.0.0-rc.2 | 39,084 | 789 | 72,688 | 90.3 | +70 |
 | 2026-12-28 21:43 | `f54430b` | 1.0.0 | 39,084 | 789 | 72,694 | 90.3 | — |
 | 2026-12-28 22:24 | `f8dd7fe` | 1.0.0 | 39,084 | 789 | 72,694 | 90.3 | — |
+| 2026-12-29 01:35 | `649cbb5` | 1.0.0 | 39,609 | 789 | 73,233 | 90.4 | +525 |
 
 ## Workspace LOC (latest)
 
 | Workspace | Lines |
 |-----------|-------|
-| `@sorane/core` | 27,518 |
+| `@sorane/core` | 28,043 |
 | `@sorane/okf` | 3,400 |
 | `@sorane/admin-worker` | 2,976 |
 | `@sorane/cli` | 1,491 |
