@@ -136,6 +136,19 @@ export interface DiagramsConfig {
   };
 }
 
+export interface GovXmlStrictViewerTrustedKeyConfig {
+  /** Optional signer key identifier (`key_id`) to match in `sorane-viewer-signature/1`. */
+  readonly key_id?: string;
+  /** Signature algorithm (default: `"Ed25519"`). */
+  readonly algorithm?: "Ed25519" | "ML-DSA-65" | "ML-DSA-87";
+  /** Inline SPKI PEM public key (`-----BEGIN PUBLIC KEY-----...`). */
+  readonly public_key_pem?: string;
+  /** Inline base64-encoded SPKI DER public key. */
+  readonly public_key_spki_b64?: string;
+  /** Project-relative path to a SPKI PEM public key file (confined to project root). */
+  readonly public_key_file?: string;
+}
+
 export interface GovXmlStrictViewerConfig {
   /** Enable deploying a Strict-CSP split `@sorane/xml` viewer bundle into `dist/<mount_path>/`. */
   readonly enabled?: boolean;
@@ -149,6 +162,12 @@ export interface GovXmlStrictViewerConfig {
   readonly approved_sums_sha256?: string;
   /** Verify `manifest.json` and `SHA256SUMS.txt` entries against actual bundle files (default: `true`). */
   readonly verify_manifest?: boolean;
+  /** Optional detached `sorane-viewer-signature/1` filename inside `source_dir` (default: `"manifest.json.sig.json"` when `trusted_public_keys` is configured). */
+  readonly signature_file?: string;
+  /** Optional pinned release public keys for fail-closed detached signature verification over upstream `manifest.json` at validate/build. */
+  readonly trusted_public_keys?: readonly GovXmlStrictViewerTrustedKeyConfig[];
+  /** When true, every unique algorithm declared in `trusted_public_keys` must produce a valid signature (hybrid Ed25519 + ML-DSA enforcement). */
+  readonly require_all_algorithms?: boolean;
   /** Optional same-origin path for CRL/OCSP/AIA revocation proxy (e.g. `"/api/revocation"`). */
   readonly revocation_proxy?: string;
   /** Optional same-origin path for hash-only RFC 3161 TSA proxy (e.g. `"/api/tsa"`). */

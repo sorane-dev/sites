@@ -188,35 +188,55 @@ export async function signViewerManifest(
   };
 }
 
-/**
- * Verify a detached `sorane-viewer-signature/1` envelope against caller-pinned trusted public keys (fail-closed).
- * Never trusts an embedded `public_key_spki_b64` unless it byte-matches a pinned entry in `trustedKeys`.
- */
-export async function verifyViewerManifestSignature(
+interface PreparedSignatureVerification {
+  readonly actualSha384: string;
+  readonly payload: Uint8Array;
+  readonly errors: string[];
+  readonly matches: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+    readonly sigBytes: Uint8Array;
+    readonly spkiDer: Uint8Array;
+    readonly keyObj?: KeyObject;
+  }>;
+  readonly earlyReturn?: ViewerSignatureVerificationResult;
+}
+
+function prepareSignatureVerification(
   manifestBytes: Uint8Array,
   rawEnvelope: unknown,
   trustedKeys: readonly TrustedViewerPublicKey[],
-  opts?: VerifyViewerSignatureOptions,
-): Promise<ViewerSignatureVerificationResult> {
+): PreparedSignatureVerification {
   const actualSha384 = computeSha384Sri(manifestBytes);
   const errors: string[] = [];
-  const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
 
   if (trustedKeys.length === 0) {
     return {
-      ok: false,
-      manifestSha384: actualSha384,
-      verifiedSignatures,
-      errors: ["No trusted public keys provided for signature verification"],
+      actualSha384,
+      payload: new Uint8Array(),
+      errors,
+      matches: [],
+      earlyReturn: {
+        ok: false,
+        manifestSha384: actualSha384,
+        verifiedSignatures: [],
+        errors: ["No trusted public keys provided for signature verification"],
+      },
     };
   }
 
   if (!rawEnvelope || typeof rawEnvelope !== "object") {
     return {
-      ok: false,
-      manifestSha384: actualSha384,
-      verifiedSignatures,
-      errors: ["Signature envelope is not a JSON object"],
+      actualSha384,
+      payload: new Uint8Array(),
+      errors,
+      matches: [],
+      earlyReturn: {
+        ok: false,
+        manifestSha384: actualSha384,
+        verifiedSignatures: [],
+        errors: ["Signature envelope is not a JSON object"],
+      },
     };
   }
 
@@ -236,11 +256,24 @@ export async function verifyViewerManifestSignature(
     errors.push("Signature envelope contains no signatures");
   }
   if (errors.length > 0) {
-    return { ok: false, manifestSha384: actualSha384, verifiedSignatures, errors };
+    return {
+      actualSha384,
+      payload: new Uint8Array(),
+      errors,
+      matches: [],
+      earlyReturn: { ok: false, manifestSha384: actualSha384, verifiedSignatures: [], errors },
+    };
   }
 
   const parsedTrusted = trustedKeys.map(parseTrustedPublicKey);
   const payload = buildViewerSignaturePayload(manifestBytes, actualSha384);
+  const matches: Array<{
+    alg: ViewerSignatureAlgorithm;
+    keyId: string;
+    sigBytes: Uint8Array;
+    spkiDer: Uint8Array;
+    keyObj?: KeyObject;
+  }> = [];
 
   for (const sig of env.signatures!) {
     if (!sig || typeof sig !== "object") {
@@ -266,53 +299,119 @@ export async function verifyViewerManifestSignature(
         (tk.keyId === undefined || tk.keyId === sig.key_id) &&
         constantTimeBytesEqual(tk.spkiDer, envSpkiDer),
     );
-    if (!matchingKey) {
-      continue;
-    }
-    const sigBytes = new Uint8Array(Buffer.from(sig.signature_b64, "base64"));
-    let valid = false;
-    try {
-      if (opts?.customVerify && (!matchingKey.keyObj || sig.alg !== "Ed25519")) {
-        valid = await opts.customVerify(sig.alg, payload, sigBytes, matchingKey.spkiDer);
-      } else if (matchingKey.keyObj) {
-        valid = cryptoVerify(null, Buffer.from(payload), matchingKey.keyObj, Buffer.from(sigBytes));
-      } else if (opts?.customVerify) {
-        valid = await opts.customVerify(sig.alg, payload, sigBytes, matchingKey.spkiDer);
-      } else {
-        errors.push(`No verifier available for algorithm ${sig.alg} on this runtime`);
-        continue;
-      }
-    } catch (err) {
-      errors.push(`Signature verification error for ${sig.key_id}: ${err instanceof Error ? err.message : String(err)}`);
-      continue;
-    }
-    if (!valid) {
-      errors.push(`Invalid cryptographic signature for key "${sig.key_id}" (${sig.alg})`);
-    } else {
-      verifiedSignatures.push({ alg: sig.alg, keyId: sig.key_id });
-    }
+    if (!matchingKey) continue;
+    matches.push({
+      alg: sig.alg,
+      keyId: sig.key_id,
+      sigBytes: new Uint8Array(Buffer.from(sig.signature_b64, "base64")),
+      spkiDer: matchingKey.spkiDer,
+      keyObj: matchingKey.keyObj,
+    });
   }
 
+  return { actualSha384, payload, errors, matches };
+}
+
+function finalizeSignatureVerification(
+  actualSha384: string,
+  verifiedSignatures: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }>,
+  errors: string[],
+  requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[],
+): ViewerSignatureVerificationResult {
   if (verifiedSignatures.length === 0) {
     if (errors.length === 0) {
       errors.push("No signature in envelope matched any pinned trusted public key");
     }
     return { ok: false, manifestSha384: actualSha384, verifiedSignatures, errors };
   }
-
-  if (opts?.requireAllAlgorithms && opts.requireAllAlgorithms.length > 0) {
+  if (requireAllAlgorithms && requireAllAlgorithms.length > 0) {
     const verifiedAlgs = new Set(verifiedSignatures.map((s) => s.alg));
-    for (const reqAlg of opts.requireAllAlgorithms) {
+    for (const reqAlg of requireAllAlgorithms) {
       if (!verifiedAlgs.has(reqAlg)) {
         errors.push(`Required signature algorithm not satisfied: ${reqAlg}`);
       }
     }
   }
-
   return {
     ok: errors.length === 0,
     manifestSha384: actualSha384,
     verifiedSignatures,
     errors,
   };
+}
+
+/**
+ * Verify a detached `sorane-viewer-signature/1` envelope against caller-pinned trusted public keys (fail-closed).
+ * Never trusts an embedded `public_key_spki_b64` unless it byte-matches a pinned entry in `trustedKeys`.
+ */
+export async function verifyViewerManifestSignature(
+  manifestBytes: Uint8Array,
+  rawEnvelope: unknown,
+  trustedKeys: readonly TrustedViewerPublicKey[],
+  opts?: VerifyViewerSignatureOptions,
+): Promise<ViewerSignatureVerificationResult> {
+  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys);
+  if (prep.earlyReturn) return prep.earlyReturn;
+
+  const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
+  for (const m of prep.matches) {
+    let valid = false;
+    try {
+      if (opts?.customVerify && (!m.keyObj || m.alg !== "Ed25519")) {
+        valid = await opts.customVerify(m.alg, prep.payload, m.sigBytes, m.spkiDer);
+      } else if (m.keyObj) {
+        valid = cryptoVerify(null, Buffer.from(prep.payload), m.keyObj, Buffer.from(m.sigBytes));
+      } else if (opts?.customVerify) {
+        valid = await opts.customVerify(m.alg, prep.payload, m.sigBytes, m.spkiDer);
+      } else {
+        prep.errors.push(`No verifier available for algorithm ${m.alg} on this runtime`);
+        continue;
+      }
+    } catch (err) {
+      prep.errors.push(`Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    }
+    if (!valid) {
+      prep.errors.push(`Invalid cryptographic signature for key "${m.keyId}" (${m.alg})`);
+    } else {
+      verifiedSignatures.push({ alg: m.alg, keyId: m.keyId });
+    }
+  }
+  return finalizeSignatureVerification(prep.actualSha384, verifiedSignatures, prep.errors, opts?.requireAllAlgorithms);
+}
+
+/**
+ * Synchronous variant of `verifyViewerManifestSignature` using Node's native `crypto.verify`
+ * (Ed25519 on Node 22+, ML-DSA-65/87 on Node 24+). Intended for synchronous `sorane validate`
+ * and `sorane build` fail-closed signature verification.
+ */
+export function verifyViewerManifestSignatureSync(
+  manifestBytes: Uint8Array,
+  rawEnvelope: unknown,
+  trustedKeys: readonly TrustedViewerPublicKey[],
+  opts?: { readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[] },
+): ViewerSignatureVerificationResult {
+  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys);
+  if (prep.earlyReturn) return prep.earlyReturn;
+
+  const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
+  for (const m of prep.matches) {
+    if (!m.keyObj) {
+      prep.errors.push(`No native synchronous verifier available for algorithm ${m.alg} on this runtime`);
+      continue;
+    }
+    let valid = false;
+    try {
+      valid = cryptoVerify(null, Buffer.from(prep.payload), m.keyObj, Buffer.from(m.sigBytes));
+    } catch (err) {
+      prep.errors.push(`Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    }
+    if (!valid) {
+      prep.errors.push(`Invalid cryptographic signature for key "${m.keyId}" (${m.alg})`);
+    } else {
+      verifiedSignatures.push({ alg: m.alg, keyId: m.keyId });
+    }
+  }
+  return finalizeSignatureVerification(prep.actualSha384, verifiedSignatures, prep.errors, opts?.requireAllAlgorithms);
 }

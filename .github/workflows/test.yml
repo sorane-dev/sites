@@ -90,6 +90,13 @@ jobs:
       - name: Verify the FAQ site installed from npm tarballs
         run: npm run test:packed-faq
 
+      - name: Verify website WASM viewers and Strict-CSP _headers
+        run: |
+          node packages/cli/dist/main.js build --cwd website
+          node packages/cli/dist/main.js verify-viewer website/dist --manifest viewer-strict/site-viewer-manifest.json
+          node packages/cli/dist/main.js verify-viewer website/dist --manifest assets/gov-xml-viewer/viewer-manifest.json
+          rm -rf website/dist
+
       - name: Upload coverage artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

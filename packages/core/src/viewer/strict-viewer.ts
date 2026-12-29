@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import type {
   GovXmlFontBundleConfig,
   GovXmlStrictViewerConfig,
+  GovXmlStrictViewerTrustedKeyConfig,
   GovXmlXslCatalogConfig,
 } from "../config.ts";
 import { escapeXml } from "../html-escape.ts";
@@ -25,6 +26,11 @@ import {
   verifyStrictViewerSourceBundle,
   type ViewerManifestFileEntry,
 } from "./viewer-integrity.ts";
+import {
+  verifyViewerManifestSignatureSync,
+  type TrustedViewerPublicKey,
+  type ViewerSignatureAlgorithm,
+} from "./viewer-signature.ts";
 
 export { computeSha384Sri };
 
@@ -69,11 +75,14 @@ export interface EmittedStrictViewerResult {
   readonly copiedFiles: readonly string[];
   readonly siteManifestWebPath: string;
   readonly siteManifestSha384: string;
+  readonly protocolVersion: 1 | 2;
   readonly upstreamManifestSha384?: string;
   readonly approvedSumsSha256?: string;
   readonly wasmSha384?: string;
   readonly verifiedManifest: boolean;
   readonly verifiedSha256Sums: boolean;
+  readonly verifiedSignature: boolean;
+  readonly signatureKeyIds?: readonly string[];
 }
 
 export interface EmittedXslCatalogResult {
@@ -350,16 +359,126 @@ export const OPTIONAL_STRICT_VIEWER_FILES = [
   "public-trust.json",
   "licenses.txt",
   "manifest.json",
+  "manifest.json.sig.json",
   "SHA256SUMS.txt",
   "embed-sdk.mjs",
   "embed-sdk.d.mts",
 ] as const;
 
+const SAFE_SIG_BASENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+export interface StrictViewerSignatureVerificationResult {
+  readonly verifiedSignature: boolean;
+  readonly signatureFileName?: string;
+  readonly signatureKeyIds: readonly string[];
+}
+
+/**
+ * Fail-closed verification of a detached `sorane-viewer-signature/1` envelope over upstream
+ * `manifest.json` inside `strict_viewer.source_dir` against operator-pinned `trusted_public_keys`.
+ */
+export function verifyStrictViewerTrustedSignature(opts: {
+  readonly projectDir: string;
+  readonly projectRootReal: string;
+  readonly srcDir: string;
+  readonly signatureFile?: string;
+  readonly trustedPublicKeys?: readonly GovXmlStrictViewerTrustedKeyConfig[];
+  readonly requireAllAlgorithms?: boolean;
+}): StrictViewerSignatureVerificationResult {
+  const hasTrustedKeys = Array.isArray(opts.trustedPublicKeys) && opts.trustedPublicKeys.length > 0;
+  const hasSigFile = typeof opts.signatureFile === "string" && opts.signatureFile.trim().length > 0;
+  if (!hasTrustedKeys && !hasSigFile) {
+    return { verifiedSignature: false, signatureKeyIds: [] };
+  }
+  if (!hasTrustedKeys) {
+    throw new Error(
+      "build.viewer.gov_xml.strict_viewer.signature_file requires at least one entry in trusted_public_keys",
+    );
+  }
+  const sigFileName = hasSigFile ? opts.signatureFile!.trim() : "manifest.json.sig.json";
+  if (!SAFE_SIG_BASENAME_RE.test(sigFileName) || sigFileName.includes("..")) {
+    throw new Error(`Invalid strict_viewer.signature_file filename: ${sigFileName}`);
+  }
+  const manifestPath = join(opts.srcDir, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(
+      "build.viewer.gov_xml.strict_viewer.trusted_public_keys is configured, but source_dir is missing manifest.json",
+    );
+  }
+  const realManifestPath = assertFileConfined(opts.projectRootReal, manifestPath, "strict_viewer.source_dir");
+  const manifestBytes = new Uint8Array(readFileSync(realManifestPath));
+
+  const sigPath = join(opts.srcDir, sigFileName);
+  if (!existsSync(sigPath)) {
+    throw new Error(
+      `strict_viewer detached signature file not found in source_dir: "${sigFileName}"`,
+    );
+  }
+  const realSigPath = assertFileConfined(opts.projectRootReal, sigPath, "strict_viewer.signature_file");
+  if (!statSync(realSigPath).isFile()) {
+    throw new Error(`strict_viewer.signature_file is not a regular file: "${sigFileName}"`);
+  }
+
+  let rawEnvelope: unknown;
+  try {
+    rawEnvelope = JSON.parse(readFileSync(realSigPath, "utf8"));
+  } catch (err) {
+    throw new Error(
+      `strict_viewer signature file "${sigFileName}" is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  const trustedKeys: TrustedViewerPublicKey[] = opts.trustedPublicKeys!.map((entry, idx) => {
+    const alg: ViewerSignatureAlgorithm = entry.algorithm ?? "Ed25519";
+    let publicKey = "";
+    if (entry.public_key_file && entry.public_key_file.trim()) {
+      const keyFilePath = resolveConfinedPath(
+        opts.projectDir,
+        entry.public_key_file.trim(),
+        `strict_viewer.trusted_public_keys[${idx}].public_key_file`,
+        "file",
+      );
+      publicKey = readFileSync(keyFilePath, "utf8").trim();
+    } else if (entry.public_key_pem && entry.public_key_pem.trim()) {
+      publicKey = entry.public_key_pem.trim();
+    } else if (entry.public_key_spki_b64 && entry.public_key_spki_b64.trim()) {
+      publicKey = entry.public_key_spki_b64.trim();
+    } else {
+      throw new Error(
+        `strict_viewer.trusted_public_keys[${idx}] must specify public_key_pem, public_key_spki_b64, or public_key_file`,
+      );
+    }
+    return {
+      ...(entry.key_id ? { keyId: entry.key_id } : {}),
+      alg,
+      publicKey,
+    };
+  });
+
+  const requiredAlgorithms = opts.requireAllAlgorithms
+    ? [...new Set(trustedKeys.map((k) => k.alg))]
+    : undefined;
+
+  const result = verifyViewerManifestSignatureSync(manifestBytes, rawEnvelope, trustedKeys, {
+    requireAllAlgorithms: requiredAlgorithms,
+  });
+  if (!result.ok) {
+    throw new Error(`strict_viewer detached signature verification failed: ${result.errors.join("; ")}`);
+  }
+
+  return {
+    verifiedSignature: true,
+    signatureFileName: sigFileName,
+    signatureKeyIds: result.verifiedSignatures.map((s) => `${s.alg}:${s.keyId}`),
+  };
+}
+
 /**
  * Copy a pre-built Strict-CSP split `@sorane/xml` viewer bundle into `dist/<mount_path>/`
- * after verifying upstream `manifest.json` / `SHA256SUMS.txt` and any operator-pinned
- * digests (`expected_manifest_sha384`, `approved_sums_sha256`), wire declared same-origin
- * cooperation hooks, and emit `site-viewer-manifest.json` (`sorane-viewer-manifest/1`).
+ * after verifying upstream `manifest.json` / `SHA256SUMS.txt`, any operator-pinned digests
+ * (`expected_manifest_sha384`, `approved_sums_sha256`), and optional detached signatures
+ * (`trusted_public_keys` / `signature_file`), wire declared same-origin cooperation hooks,
+ * and emit `site-viewer-manifest.json` (`sorane-viewer-manifest/1`).
  */
 export function emitStrictViewerBundle(opts: {
   readonly projectDir: string;
@@ -375,7 +494,7 @@ export function emitStrictViewerBundle(opts: {
   const srcDir = resolveConfinedDir(opts.projectDir, opts.config.source_dir, "strict_viewer.source_dir");
   const mountPath = sanitizeMountSubdir(opts.config.mount_path, "viewer-strict");
 
-  // Fail closed before creating or writing anything into dist/ if upstream digests fail verification.
+  // Fail closed before creating or writing anything into dist/ if upstream digests or signatures fail verification.
   const verified = verifyStrictViewerSourceBundle({
     srcDir,
     projectRootReal,
@@ -384,6 +503,14 @@ export function emitStrictViewerBundle(opts: {
     expectedManifestSha384: opts.config.expected_manifest_sha384,
     approvedSumsSha256: opts.config.approved_sums_sha256,
     verifyManifest: opts.config.verify_manifest,
+  });
+  const sigVerification = verifyStrictViewerTrustedSignature({
+    projectDir: opts.projectDir,
+    projectRootReal,
+    srcDir,
+    signatureFile: opts.config.signature_file,
+    trustedPublicKeys: opts.config.trusted_public_keys,
+    requireAllAlgorithms: opts.config.require_all_algorithms,
   });
 
   const rawIndex = readFileSync(assertFileConfined(projectRootReal, join(srcDir, "index.html"), "strict_viewer.source_dir"), "utf8");
@@ -423,7 +550,11 @@ export function emitStrictViewerBundle(opts: {
   copiedFiles.push("index.html");
   emittedFileEntries["index.html"] = entryFromBytes(updatedIndexBytes);
 
-  for (const name of [...REQUIRED_STRICT_VIEWER_FILES.slice(1), ...OPTIONAL_STRICT_VIEWER_FILES]) {
+  const copyCandidates = new Set<string>([...REQUIRED_STRICT_VIEWER_FILES.slice(1), ...OPTIONAL_STRICT_VIEWER_FILES]);
+  if (sigVerification.signatureFileName) {
+    copyCandidates.add(sigVerification.signatureFileName);
+  }
+  for (const name of copyCandidates) {
     const srcPath = join(srcDir, name);
     if (!existsSync(srcPath)) continue;
     const realSrc = assertFileConfined(projectRootReal, srcPath, "strict_viewer.source_dir");
@@ -436,7 +567,7 @@ export function emitStrictViewerBundle(opts: {
   const siteManifest = buildViewerIntegrityManifest({
     viewerId: "@sorane/xml-strict-viewer",
     mode: "strict-csp",
-    protocolVersion: 1,
+    protocolVersion: verified.protocolVersion,
     wasmFile: "sorane_xml_bg.wasm",
     files: emittedFileEntries,
     provenance: {
@@ -445,6 +576,10 @@ export function emitStrictViewerBundle(opts: {
       upstream_index_sha384: verified.files["index.html"]?.sha384,
       emitted_index_sha384: emittedFileEntries["index.html"]!.sha384,
       approved_sums_sha256: verified.approvedSumsSha256,
+      ...(sigVerification.signatureFileName ? { upstream_signature_file: sigVerification.signatureFileName } : {}),
+      ...(sigVerification.signatureKeyIds.length > 0
+        ? { upstream_signature_key_ids: sigVerification.signatureKeyIds }
+        : {}),
     },
   });
   writeFileSync(join(destDir, "site-viewer-manifest.json"), siteManifest.json, "utf8");
@@ -457,11 +592,14 @@ export function emitStrictViewerBundle(opts: {
     copiedFiles,
     siteManifestWebPath: `/${mountPath}/site-viewer-manifest.json`,
     siteManifestSha384: siteManifest.sha384,
+    protocolVersion: verified.protocolVersion,
     ...(verified.upstreamManifestSha384 ? { upstreamManifestSha384: verified.upstreamManifestSha384 } : {}),
     ...(verified.approvedSumsSha256 ? { approvedSumsSha256: verified.approvedSumsSha256 } : {}),
     ...(verified.wasmSha384 ? { wasmSha384: verified.wasmSha384 } : {}),
     verifiedManifest: verified.verifiedManifest,
     verifiedSha256Sums: verified.verifiedSha256Sums,
+    verifiedSignature: sigVerification.verifiedSignature,
+    ...(sigVerification.signatureKeyIds.length > 0 ? { signatureKeyIds: sigVerification.signatureKeyIds } : {}),
   };
 }
 

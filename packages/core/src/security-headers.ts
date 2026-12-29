@@ -208,8 +208,9 @@ export function isStandaloneOfflineViewerHtmlHead(headChunk: string): boolean {
 
 /**
  * Build a Strict-CSP Content-Security-Policy matching the split `@sorane/xml` `viewer-strict`
- * deployment (`default-src 'none'`, zero `'unsafe-inline'`, `script-src 'self' 'wasm-unsafe-eval'`,
- * `worker-src 'self'`, `connect-src 'self'`, `style-src 'self' blob:`, `font-src 'self' data:`).
+ * HTML document (`default-src 'none'`, zero `'unsafe-inline'`, `script-src 'self'` without
+ * `'wasm-unsafe-eval'` — WASM compilation is isolated to `worker.js` via
+ * `buildStrictCspViewerWorkerContentSecurityPolicy()`).
  * When `embedParentOrigin` is a valid HTTPS (or localhost HTTP) origin, permits framing solely by
  * that origin; otherwise keeps `frame-ancestors 'none'`.
  */
@@ -222,7 +223,7 @@ export function buildStrictCspViewerContentSecurityPolicy(embedParentOrigin?: st
         : undefined;
   return [
     "default-src 'none'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    "script-src 'self'",
     "worker-src 'self'",
     "connect-src 'self'",
     "style-src 'self' blob:",
@@ -237,9 +238,25 @@ export function buildStrictCspViewerContentSecurityPolicy(embedParentOrigin?: st
 }
 
 /**
+ * Build a Strict-CSP Content-Security-Policy for the split `@sorane/xml` `viewer-strict/worker.js`
+ * Web Worker: isolates `'wasm-unsafe-eval'` strictly to the Worker execution context while keeping
+ * `default-src 'none'`, `object-src 'none'`, `worker-src 'none'`, and `connect-src 'self'`.
+ */
+export function buildStrictCspViewerWorkerContentSecurityPolicy(): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "connect-src 'self'",
+    "worker-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+  ].join("; ");
+}
+
+/**
  * Return true when an HTML head snippet matches the split Strict-CSP `@sorane/xml`
  * `viewer-strict/index.html` (`data-viewer-mode="strict-csp"`, meta CSP with `default-src 'none'`,
- * `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, and zero `'unsafe-inline'`).
+ * `script-src 'self'` (or legacy `'wasm-unsafe-eval'`), `worker-src 'self'`, and zero `'unsafe-inline'`).
  */
 export function isStrictCspViewerHtmlHead(headChunk: string): boolean {
   if (!/<html\b[^>]*\bdata-viewer-mode="strict-csp"/i.test(headChunk)) return false;
@@ -443,6 +460,7 @@ export function buildSecurityHeadersFile(
       );
     }
   }
+  const strictWorkerCsp = buildStrictCspViewerWorkerContentSecurityPolicy();
   for (const rawTarget of opts.strictViewerPaths ?? []) {
     const targetPath = typeof rawTarget === "string" ? rawTarget : rawTarget.path;
     const embedOrigin = typeof rawTarget === "string" ? undefined : rawTarget.embedParentOrigin;
@@ -467,6 +485,22 @@ export function buildSecurityHeadersFile(
         lines.push("  ! X-Frame-Options");
       }
       ensurePathLines(loc).push(...lines);
+    }
+    const cleanTarget = sanitizeHeaderValue(targetPath);
+    if (cleanTarget.startsWith("/")) {
+      const dir = cleanTarget.endsWith("/index.html")
+        ? cleanTarget.slice(0, -"/index.html".length)
+        : cleanTarget.endsWith("/")
+          ? cleanTarget.slice(0, -1)
+          : cleanTarget.slice(0, cleanTarget.lastIndexOf("/"));
+      const workerLoc = dir ? `${dir}/worker.js` : "/worker.js";
+      ensurePathLines(workerLoc).push(
+        "  ! Content-Security-Policy",
+        `  Content-Security-Policy: ${strictWorkerCsp}`,
+        "  ! Referrer-Policy",
+        "  Referrer-Policy: no-referrer",
+        "  Cache-Control: no-transform",
+      );
     }
   }
   if (opts.xmlSchemasOutDir) {

@@ -212,6 +212,6 @@ npx @sorane/cli verify-viewer --sign dist/viewer-strict/site-viewer-manifest.jso
 ```
 
 - マニフェスト記載の全ファイルのサイズ・SHA-384・SHA-256 を実体照合し、1 バイトでも不一致があれば終了コード `1`（fail-closed）で停止します。
-- HTTP(S) の `strict-csp` 対象では `index.html`（`'unsafe-inline'`・`'unsafe-eval'`・`'wasm-unsafe-eval'` 禁止、`default-src 'none'`・`object-src 'none'` 必須）および `worker.js` の `Content-Security-Policy` ヘッダも同時に監査します。
+- `strict-csp` 対象では、ライブ HTTP(S) 応答およびローカル `dist/_headers` の双方について `index.html`（`'unsafe-inline'`・`'unsafe-eval'`・`'wasm-unsafe-eval'` 禁止、`default-src 'none'`・`object-src 'none'` 必須）および `worker.js`（`default-src 'none'`・`object-src 'none'`・`'wasm-unsafe-eval'` 隔離）の `Content-Security-Policy` ヘッダも同時に監査します。
 - 詳細は [WASM ビューアの真正性と Blob 検証の仕組み](viewer-authenticity.html) を参照してください。
 

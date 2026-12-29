@@ -89,7 +89,7 @@ threats:
     category: Spoofing
     target: ホストページ HTML 自体（soraneSites オリジン侵害）
     scenario: サイト本体の HTML 自体が書き換えられ、偽の SRI と偽のマニフェストが同時に配信される
-    mitigation: ホスト内 JS だけでは防御不可。外部検証スクリプト（verify.mjs / 将来の sorane verify-viewer）による配備照合と、手元で SHA-256 を確認できる単体オフライン viewer.html を併用
+    mitigation: ホスト内 JS だけでは防御不可。独立検証 CLI（sorane verify-viewer）による配備・Strict-CSP・分離署名照合と、手元で SHA-256 を確認できる単体オフライン viewer.html を併用
     requirement: REQ-VA-06
   - id: T4
     category: Information Disclosure
@@ -550,6 +550,10 @@ build:
         mount_path: viewer-strict
         expected_manifest_sha384: sha384-reAfj9wNru6RJlR1Mm8tLKEhnyR/CnSQbKifW9EMomKzzSayanbE9dGHMYORmcgc
         approved_sums_sha256: 56321522527c84f0490388ba406046708f2789fe15b7b346587ea92c918b2d42
+        trusted_public_keys:
+          - key_id: sorane-release-2026
+            algorithm: Ed25519
+            public_key_file: keys/sorane-release-ed25519.pub.pem
 ```
 :::
 :::tab[Strict-CSP Embed Protocol v2]
@@ -594,7 +598,7 @@ requirements:
     tests: ["tests/strict-viewer.test.ts", "tests/gov-xml-viewer.test.ts"]
     status: verified
     owner: sites-core
-    notes: viewer-integrity.ts / strict-viewer.ts で validate & build 双方を検証
+    notes: viewer-integrity.ts / strict-viewer.ts で validate & build 双方のハッシュ＋分離署名ピン留めを検証
   - id: REQ-VA-02
     title: 実行時 SHA-384 二重検証と WebAssembly.compile ゲート（XML・ZIP・PDF 全経路）
     decisions: ["ADR-VA-01", "DT-HANDOFF-GATE"]
@@ -615,7 +619,7 @@ requirements:
     tests: ["sorane-dev/xml:scripts/test-server-cooperation.mjs", "tests/strict-viewer.test.ts"]
     status: verified
     owner: xml-sites
-    notes: v1 フォールバック互換を維持しつつ自動アップグレード
+    notes: v1 フォールバック互換を維持しつつ自動アップグレード・site-viewer-manifest.json protocol_version 自動検出
   - id: REQ-VA-05
     title: soraneDocs Blob SHA-384 整合性・MessageChannel 転送・バージョン／マニフェストピン留め
     decisions: ["ADR-VA-02", "DT-HANDOFF-GATE", "DT-VIEWER-ROUTING"]
@@ -624,12 +628,12 @@ requirements:
     owner: admin-worker-docs
     notes: admin-worker の SORANE_DOCS_* ピン留め＋Pre-handoff Gate と sorane-dev/docs host-loader.ts / ibisoffice-host.ts 拡張アテステーション双方で検証済
   - id: REQ-VA-06
-    title: 独立監査用マニフェスト（改変前後ダイジェスト）・分離署名・独立検証 CLI・単体オフライン HTML 導線
+    title: 独立監査用マニフェスト（改変前後ダイジェスト）・分離署名・独立検証 CLI・Strict-CSP ヘッダ分離・単体オフライン HTML 導線
     decisions: ["ADR-VA-01"]
-    tests: ["tests/strict-viewer.test.ts", "tests/verify-viewer.test.ts"]
+    tests: ["tests/strict-viewer.test.ts", "tests/verify-viewer.test.ts", "tests/e2e/strict-viewer.spec.ts"]
     status: verified
     owner: release-ops
-    notes: site-viewer-manifest.json（upstream/emitted 双方）＋ sorane-viewer-signature/1（Ed25519 / ML-DSA-65/87）＋ sorane verify-viewer CLI で独立検証
+    notes: site-viewer-manifest.json（upstream/emitted 双方）＋ sorane-viewer-signature/1（Ed25519 / ML-DSA-65/87）＋ _headers HTML/Worker CSP 分離＋ sorane verify-viewer CLI & CI ゲート
 ```
 
 ### 8.2 用語集（`terms`）
@@ -655,5 +659,6 @@ requirements:
 1. **Phase 1（完了 — `sorane-dev/sites` PR #111・#112 マージ済）**: `viewer-integrity.ts`（`sorane-viewer-manifest/1`）・組み込み `gov-xml-viewer` の SHA-384 検証＋Pre-handoff Gate＋ヘルプ兼サンプル XML・`strict_viewer` ピン留め・`strict-embed-host.mjs`・`admin-worker` の `X-Sorane-Blob-SHA384` / `outputSha384` / `MessageChannel` モード・`sorane-mark` 実行可能設計書。
 2. **Phase 2（完了 — `sorane-dev/xml` PR #47・`sorane-dev/pdf` PR #5 マージ済）**: Strict-CSP 全 Worker 経路（XML / ZIP / PDF）での SHA-384 検証強制・Embed Protocol v2（`MessageChannel` + `sessionNonce` + `input_sha384` + `viewer_attestation`）・独立 `@sorane/pdf` ローダーの `wasmIntegrity` / `wasmModule`。
 3. **Phase 3（完了 — `sorane-dev/sites` PR #113 マージ済・`sorane-dev/docs` PR #637）**: `sorane-dev/docs` の `wasm-loader.ts` / `chunked-fetch.ts` / `host-loader.ts` / `ibisoffice-host.ts` における後方互換 `ViewerAttestation`・`inputSha384` / `outputSha384` 検証、および `sorane-dev/sites` `admin-worker` の `SORANE_DOCS_*` エイリアス＋マニフェスト／WASM ピン留め Pre-handoff Gate。
-4. **Phase 4（実装完了 — 分離署名＆独立検証 CLI）**: アルゴリズムアジャイル分離署名（`sorane-viewer-signature/1`、Ed25519 ネイティブ＋ML-DSA-65/87 ハイブリッド対応、CBOM 登録済）および独立配備検証 CLI `sorane verify-viewer <url-or-dir>`（全アセット照合・ピン留め・分離署名検証・Strict-CSP ヘッダ監査）。
+4. **Phase 4（完了 — `sorane-dev/sites` PR #114 マージ済）**: アルゴリズムアジャイル分離署名（`sorane-viewer-signature/1`、Ed25519 ネイティブ＋ML-DSA-65/87 ハイブリッド対応、CBOM 登録済）および独立配備検証 CLI `sorane verify-viewer <url-or-dir>`（全アセット照合・ピン留め・分離署名検証・Strict-CSP ヘッダ監査）。
+5. **Phase 5（実装完了 — Strict-CSP ヘッダ分離・ビルド時署名ピン留め・CI ゲート）**: `_headers` で `viewer-strict/index.html`（`script-src 'self'`）と `viewer-strict/worker.js`（`'wasm-unsafe-eval'` 隔離）の Strict-CSP を厳密分離し、`sorane.yaml` の `strict_viewer.trusted_public_keys` / `signature_file` による `validate`・`build` fail-closed 署名検証、`protocol_version: 2` 自動検出、ローカル `dist/_headers` 監査、および GitHub Actions CI 検証ゲートを統合。
 :::
