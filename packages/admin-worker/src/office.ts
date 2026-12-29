@@ -7,18 +7,27 @@ import { icon } from './ui.ts';
 import type { Site } from './store.ts';
 
 type OfficeEnv = SoraneAdminEnv & {
+  SORANE_DOCS_ORIGIN?: string;
+  SORANE_DOCS_EXPECTED_VERSION?: string;
+  SORANE_DOCS_HANDOFF_MODE?: string;
+  SORANE_DOCS_EXPECTED_MANIFEST_SHA384?: string;
+  SORANE_DOCS_EXPECTED_WASM_SHA256?: string;
   IBIS_OFFICE_ORIGIN?: string;
   IBIS_OFFICE_EXPECTED_VERSION?: string;
   IBIS_OFFICE_HANDOFF_MODE?: string;
+  IBIS_OFFICE_EXPECTED_MANIFEST_SHA384?: string;
+  IBIS_OFFICE_EXPECTED_WASM_SHA256?: string;
 };
 
 const TICKET_TTL_SECONDS = 60;
 const TICKET_TOKEN = /^[0-9a-f-]{72}$/;
 const SHA384_SRI = /^sha384-[A-Za-z0-9+/]{64}$/;
+const SHA256_HEX = /^[0-9a-fA-F]{64}$/;
 const SAFE_VERSION = /^[A-Za-z0-9._+-]{1,64}$/;
 
 export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
-  const raw = (env as OfficeEnv).IBIS_OFFICE_ORIGIN;
+  const officeEnv = env as OfficeEnv;
+  const raw = officeEnv.SORANE_DOCS_ORIGIN || officeEnv.IBIS_OFFICE_ORIGIN;
   if (!raw) return null;
   try {
     const url = new URL(raw);
@@ -31,14 +40,37 @@ export function ibisOfficeOrigin(env: SoraneAdminEnv): string | null {
   }
 }
 
+export const soraneDocsOrigin = ibisOfficeOrigin;
+
 export function ibisOfficeExpectedVersion(env: SoraneAdminEnv): string | null {
-  const raw = (env as OfficeEnv).IBIS_OFFICE_EXPECTED_VERSION?.trim();
+  const officeEnv = env as OfficeEnv;
+  const raw = (officeEnv.SORANE_DOCS_EXPECTED_VERSION ?? officeEnv.IBIS_OFFICE_EXPECTED_VERSION)?.trim();
   if (!raw || !SAFE_VERSION.test(raw)) return null;
   return raw;
 }
 
+export const soraneDocsExpectedVersion = ibisOfficeExpectedVersion;
+
 export function ibisOfficeHandoffMode(env: SoraneAdminEnv): 'url' | 'channel' {
-  return (env as OfficeEnv).IBIS_OFFICE_HANDOFF_MODE?.trim() === 'channel' ? 'channel' : 'url';
+  const officeEnv = env as OfficeEnv;
+  const raw = (officeEnv.SORANE_DOCS_HANDOFF_MODE ?? officeEnv.IBIS_OFFICE_HANDOFF_MODE)?.trim();
+  return raw === 'channel' ? 'channel' : 'url';
+}
+
+export const soraneDocsHandoffMode = ibisOfficeHandoffMode;
+
+export function soraneDocsExpectedManifestSha384(env: SoraneAdminEnv): string | null {
+  const officeEnv = env as OfficeEnv;
+  const raw = (officeEnv.SORANE_DOCS_EXPECTED_MANIFEST_SHA384 ?? officeEnv.IBIS_OFFICE_EXPECTED_MANIFEST_SHA384)?.trim();
+  if (!raw || !SHA384_SRI.test(raw)) return null;
+  return raw;
+}
+
+export function soraneDocsExpectedWasmSha256(env: SoraneAdminEnv): string | null {
+  const officeEnv = env as OfficeEnv;
+  const raw = (officeEnv.SORANE_DOCS_EXPECTED_WASM_SHA256 ?? officeEnv.IBIS_OFFICE_EXPECTED_WASM_SHA256)?.trim();
+  if (!raw || !SHA256_HEX.test(raw)) return null;
+  return raw.toLowerCase();
 }
 
 export async function sha384Sri(data: BufferSource): Promise<string> {
@@ -243,7 +275,12 @@ export function officeEditorPage(
   blobUrl: string,
   token: string,
   operationId: string,
-  opts?: { readonly handoffMode?: 'url' | 'channel'; readonly expectedVersion?: string | null },
+  opts?: {
+    readonly handoffMode?: 'url' | 'channel';
+    readonly expectedVersion?: string | null;
+    readonly expectedManifestSha384?: string | null;
+    readonly expectedWasmSha256?: string | null;
+  },
 ): string {
   const isMd = path.endsWith('.md');
   const file = isMd
@@ -254,6 +291,8 @@ export function officeEditorPage(
   const fileName = file.path.slice(file.path.lastIndexOf('/') + 1);
   const handoffMode = opts?.handoffMode ?? 'url';
   const expectedVersion = opts?.expectedVersion ?? null;
+  const expectedManifestSha384 = opts?.expectedManifestSha384 ?? null;
+  const expectedWasmSha256 = opts?.expectedWasmSha256 ?? null;
   const iframeSrc =
     handoffMode === 'channel'
       ? `${ibisOrigin}/editor.html?${new URLSearchParams({
@@ -269,11 +308,11 @@ export function officeEditorPage(
           open: blobUrl,
         })}`;
   return `<a class="back-link" href="${route}">${icon('arrow')}記事・文書一覧に戻る</a>
-<div class="heading-row"><div><h1>${escape(fileName)}</h1><p>ibisOffice で編集し、右上の保存（ダウンロード）ボタンから変更案に保存できます。</p></div><span class="pill neutral">${isMd ? 'Markdown' : 'Office'}</span></div>
+<div class="heading-row"><div><h1>${escape(fileName)}</h1><p>soraneDocs / ibisOffice で編集し、右上の保存（ダウンロード）ボタンから変更案に保存できます。</p></div><span class="pill neutral">${isMd ? 'Markdown' : 'Office'}</span></div>
 <div class="steps"><span><b>1</b>文書を編集</span><i></i><span><b>2</b>プレビューで確認</span><i></i><span><b>3</b>公開する</span></div>
-<div class="office-shell" data-office-editor data-ibis-origin="${escape(ibisOrigin)}" data-handoff-mode="${handoffMode}"${handoffMode === 'channel' ? ` data-blob-url="${escape(blobUrl)}"` : ''}${expectedVersion ? ` data-ibis-expected-version="${escape(expectedVersion)}"` : ''} data-action="/api/sites/${site.id}/office" data-review="${route}?view=review" data-back="${route}" data-operation-id="${escape(operationId)}" data-revision="${site.revision}" data-proposal-id="${escape(source.proposalId)}" data-path="${escape(file.path)}" data-file-name="${escape(fileName)}">
+<div class="office-shell" data-office-editor data-ibis-origin="${escape(ibisOrigin)}" data-handoff-mode="${handoffMode}"${handoffMode === 'channel' ? ` data-blob-url="${escape(blobUrl)}"` : ''}${expectedVersion ? ` data-ibis-expected-version="${escape(expectedVersion)}"` : ''}${expectedManifestSha384 ? ` data-expected-manifest-sha384="${escape(expectedManifestSha384)}"` : ''}${expectedWasmSha256 ? ` data-expected-wasm-sha256="${escape(expectedWasmSha256)}"` : ''} data-action="/api/sites/${site.id}/office" data-review="${route}?view=review" data-back="${route}" data-operation-id="${escape(operationId)}" data-revision="${site.revision}" data-proposal-id="${escape(source.proposalId)}" data-path="${escape(file.path)}" data-file-name="${escape(fileName)}">
   ${formCsrf(token)}
   <p class="status-message" data-office-status role="status" aria-live="polite"></p>
-  <iframe class="office-frame" title="${escape(fileName)} — ibisOffice" src="${escape(iframeSrc)}" sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write"></iframe>
+  <iframe class="office-frame" title="${escape(fileName)} — soraneDocs / ibisOffice" src="${escape(iframeSrc)}" sandbox="allow-scripts allow-same-origin allow-downloads" allow="clipboard-write"></iframe>
 </div>`;
 }
