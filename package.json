@@ -45,6 +45,7 @@
     "workers:configure": "node packages/ssg-worker/scripts/configure.ts",
     "cbom-check": "node scripts/cbom-check.ts",
     "schemas:check": "node scripts/check-schemas-sync.ts",
+    "schemas:sync": "node scripts/check-schemas-sync.ts --sync",
     "supply-chain:status": "node scripts/supply-chain-status.ts",
     "stats": "node scripts/project-stats.ts",
     "stats:json": "node scripts/project-stats.ts --json",
