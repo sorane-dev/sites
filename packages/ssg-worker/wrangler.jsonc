@@ -3,7 +3,7 @@
   "name": "sorane-build",
   "main": "dist/worker.mjs",
   "no_bundle": true,
-  "compatibility_date": "2026-10-08",
+  "compatibility_date": "2026-12-28",
   "compatibility_flags": ["nodejs_compat", "disallow_importable_env"],
   "workers_dev": false, "preview_urls": false,
   "limits": { "cpu_ms": 30000 },
@@ -12,5 +12,5 @@
   "d1_databases": [{ "binding": "DB", "database_name": "sorane-admin", "database_id": "00000000-0000-0000-0000-000000000000", "remote": false }],
   "r2_buckets": [{ "binding": "BUILDS", "bucket_name": "sorane-builds-dev", "remote": false }],
   "queues": { "consumers": [{ "queue": "sorane-build-jobs-dev", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3 }] },
-  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } }
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": true } }
 }

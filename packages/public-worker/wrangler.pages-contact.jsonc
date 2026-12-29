@@ -2,7 +2,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "sorane-pages-contact",
   "main": "src/pages-contact.ts",
-  "compatibility_date": "2026-10-10",
+  "compatibility_date": "2026-12-28",
   "compatibility_flags": ["nodejs_compat", "disallow_importable_env"],
   "workers_dev": false,
   "preview_urls": false,
@@ -10,5 +10,5 @@
   "d1_databases": [{"binding":"DB","database_name":"sorane-admin","database_id":"00000000-0000-0000-0000-000000000000","remote":false}],
   "send_email": [{"name":"NOTIFY"}],
   "triggers": {"crons":["*/5 * * * *"]},
-  "observability": {"enabled":false}
+  "observability": {"enabled":true,"logs":{"enabled":true,"invocation_logs":false},"traces":{"enabled":true}}
 }

@@ -1,12 +1,76 @@
-import { authoredRouteConflicts } from "./authored-routes.ts";
-import { TopicIndex } from "./topics.ts";
-import { splitMarkdownOnH2 } from "./markup/mdast-section-split.ts";
-import { plainTextFromHtml } from "./plain-text.ts";
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, parse, relative, resolve } from "node:path";
+import {
+  extract,
+  isBuildableContentType,
+  isOkfNonConceptReservedFile,
+  parseConcept,
+  parseYaml,
+  resolveEffectiveType,
+  walkMarkdown,
+  type OkfConcept,
+  type ParsedConcept,
+} from "@sorane/okf";
+import { parseAiDisclosure, resolveAiDisclosureFlags } from "./ai-disclosure.ts";
+import { renderArticleRelatedHtml, resolveRelatedLinks } from "./article-related.ts";
+import { loadAssetProvenance } from "./asset-provenance.ts";
+import { authoredRouteConflicts } from "./authored-routes.ts";
+import { emitContentPages } from "./build-content-pages.ts";
+import {
+  articleSummariesForLocale,
+  includePageInBuild,
+  isBlogArticle,
+  isIndexPage,
+  isSystemPage,
+  outHtmlRelForParsed,
+  slugFromRel,
+  syntheticConcept,
+  type BuildContext,
+  type CatalogInput,
+  type GeneratedListEntry,
+  type SyntheticListPageInput,
+} from "./build-context.ts";
+import { emitDerivedBlogAndTopicPages, emitNotFoundPage } from "./build-derived-pages.ts";
+import { collectPathPolicyHeaders, emitSiteSecurityHeaders } from "./build-security-headers.ts";
+import { emitSiteFeedsAndCatalogs, emitSiteSearchAssets } from "./build-site-artifacts.ts";
+import { emitIndexPages } from "./build-index-pages.ts";
+import {
+  DEFAULT_DIAGRAMS_CONFIG,
+  mergeConfig,
+  resolveSecurityConfig,
+  resolveWebMcpConfig,
+  type FeaturedMode,
+  type SoraneConfig,
+} from "./config.ts";
+import { resolveContact } from "./contact.ts";
 import { readDesignSystemCss } from "./design-system.ts";
+import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml.ts";
+import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
+import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
+import { contentHasMermaidFences, emitDiagramAssets } from "./diagrams/emit-diagram-assets.ts";
+import type { BodySectionOptions } from "./diagrams/render-body-section.ts";
+import { docsNavLinks, resolveDocsNav } from "./docs.ts";
+import { emitPage } from "./emit-page.ts";
 import { emitFaqData, type FaqDataEntry } from "./faq-data.ts";
-import { resolveContact, renderContactForm, contactStyleHead, loadContactSendScript, CONTACT_SCRIPT, CONTACT_SCRIPT_FILE, CONTACT_CSS, CONTACT_CSS_FILE } from "./contact.ts";
-import { renderSiteFooterInfo } from "./site-footer.ts";
+import { findabilityFlags, organizationFromSite } from "./findability.ts";
+import { collectGlossaryReferences } from "./glossary-references.ts";
+import type { GlossaryTermIndexEntry } from "./glossary-term-page.ts";
+import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
+import {
+  buildTranslationMap,
+  localeIdFromRelPath,
+  resolveI18nContext,
+  resolvePageLocaleInfo,
+} from "./i18n.ts";
+import { collectMarkdownImageRefs, dedupeMarkdownImageRefs } from "./markdown-image-refs.ts";
+import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
+import { isNotFoundSource } from "./not-found.ts";
+import { okfValidateOptions } from "./okf-config.ts";
+import { plainTextFromHtml } from "./plain-text.ts";
+import { resolveBuildOutputs } from "./presets.ts";
+import { isDraftFrontmatter } from "./preview-banner.ts";
+import { emitPwaAssets, removePwaAssets } from "./pwa.ts";
 import {
   collectAllRedirectRules,
   formatRedirectsFile,
@@ -15,68 +79,29 @@ import {
   validateRedirectConfigRules,
   validateRedirectFrontmatter,
 } from "./redirects.ts";
-import { assertBinaryAllowed } from "./validate-config-security.ts";
-import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
-import { resolveBuildOutputs } from "./presets.ts";
+import { rubyCharsetExtraFromBody } from "./ruby/ruby-font-extra.ts";
+import { isPathInside } from "./safe-path.ts";
+import type { PathPolicyHeaders } from "./security-headers.ts";
+import { renderSiteFooterInfo } from "./site-footer.ts";
+import { siteChromeText } from "./site-labels.ts";
+import { resolveSiteLicense } from "./site-license.ts";
+import type { SiteEntry } from "./site-meta.ts";
+import { loadAndValidateSiteSend } from "./sorane-send.ts";
 import {
-  parseConcept,
-  extract,
-  parseYaml,
-  buildBundleEntries,
-  buildOkfBundle,
-  buildBundleRootIndex,
-  isBuildableContentType,
-  isOkfNonConceptReservedFile,
-  resolveEffectiveType,
-  packOkfcFromIr,
-  buildKnowledgeIr,
-  sliceKnowledgeIr,
-  conceptIdFor,
-  buildOkfcRegistry,
-  okfcRegistryToJson,
-  walkMarkdown,
-  type ParsedConcept,
-  type OkfcRegistryBundle,
-} from "@sorane/okf";
-import { resolveOkfcBuildConfig } from "./okfc-config.ts";
-import { resolveOkfcPackPlans, toOkfcEligible } from "./okfc-units.ts";
-import {
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { gzipSync } from "node:zlib";
-import { dirname, join, parse, relative, resolve } from "node:path";
-import {
-  buildAiBadgeHtml,
-  parseAiDisclosure,
-  resolveAiDisclosureFlags,
-} from "./ai-disclosure.ts";
-import {
-  buildCatalogDcatJsonLd,
-  buildCatalogDcatTurtle,
-  hasDcatCatalogDatasets,
-} from "./catalog-dcat.ts";
-import {
-  buildCsvwFiles,
-  buildFrictionlessDataPackage,
-} from "./open-data-package.ts";
+  buildSearchHead,
+  buildSearchMount,
+  isSearchView,
+  rootPrefixFromRel,
+  type ArticleListEntry,
+} from "./ssg.ts";
+import { processStaticAssets } from "./static-assets.ts";
+import { tarBytes } from "./tar.ts";
+import { emitThemeAssets, resolveThemeCss } from "./theme-assets.ts";
+import { TopicIndex } from "./topics.ts";
 import {
   ODRL_POLICY_FILENAME,
-  TDMREP_WELL_KNOWN_PATH,
-  buildOdrlPolicyJsonLd,
-  buildTdmRepJson,
   formatContentSignal,
-  llmsUsagePolicySection,
-  policyUriForPage,
   policyUriForSite,
-  resolveEffectivePagePolicy,
   resolveExplicitPolicyUrl,
   resolveSiteUsagePolicy,
   resolveTdmPolicyUrl,
@@ -86,146 +111,16 @@ import {
   type PagePolicyEntry,
   type UsagePolicyDirectives,
 } from "./usage-policy.ts";
+import { assertBinaryAllowed } from "./validate-config-security.ts";
 import {
-  SORANE_SEND_WELL_KNOWN_PATH,
-  WEBFINGER_WELL_KNOWN_PATH,
-  loadAndValidateSiteSend,
-} from "./sorane-send.ts";
-import { buildCatalogJsonLd, buildDatasetPageJsonLd } from "./catalog.ts";
-import { resolveCatalogCreativeWorkType } from "./creative-work-type.ts";
-import { renderDatasetPageBody } from "./dataset-page.ts";
-import {
-  buildFaqPageJsonLd,
-  parseFaqBody,
-  renderFaqPageBody,
-} from "./faq-page.ts";
-import {
-  buildGlossaryPageJsonLd,
-  resolveGlossaryTerms,
-  renderGlossaryPageBody,
-} from "./glossary-page.ts";
-import {
-  buildGlossaryTermJsonLd,
-  renderGlossaryTermIndexBody,
-  renderGlossaryTermPageBody,
-  resolveGlossaryTermMeta,
-  type GlossaryTermIndexEntry,
-} from "./glossary-term-page.ts";
-import { collectGlossaryReferences } from "./glossary-references.ts";
-import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
-import {
-  discoverDirectoryIndexes,
-  directoryIndexBundlePath,
-  directoryIndexOkfMarkdown,
-  directoryIndexOutRel,
-  humanizeDirectoryLabel,
-  renderDirectoryIndexBody,
-} from "./directory-index.ts";
-import { rubyCharsetExtraFromBody } from "./ruby/ruby-font-extra.ts";
-import {
-  buildReferencePageJsonLd,
-  renderReferencePageBody,
-} from "./reference-page.ts";
-import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
-import {
-  DEFAULT_DIAGRAMS_CONFIG,
-  mergeConfig,
-  resolvePermalink,
-  resolveSecurityConfig,
-  resolveWebMcpConfig,
-  type SoraneConfig,
-} from "./config.ts";
-import { webMcpGeneratedList, type WebMcpListSection } from "./webmcp-lists.ts";
-import { loadMarkPassages } from "./webmcp-passages.ts";
-import { buildWebMcpContent, webMcpUpdated, type WebMcpPack } from "./webmcp-content.ts";
-import { buildGoogleAnalyticsTag } from "./google-analytics.ts";
-import {
-  isStandaloneOfflineViewerHtmlHead,
-  type PathPolicyHeaders,
-} from "./security-headers.ts";
-import {
-  collectPathPolicyHeaders,
-  emitSiteSecurityHeaders,
-} from "./build-security-headers.ts";
-import {
-  breadcrumbItemsForPage,
-  buildBreadcrumbJsonLd,
-  findabilityFlags,
-  llmsContactSection,
-  organizationFromSite,
-  resolveSitemapLastmod,
-} from "./findability.ts";
-import {
-  buildCloudflareOpsManifest,
-  llmsHostingSection,
-} from "./hosting-cloudflare.ts";
-import {
-  buildCreativeWorkJsonLd,
-  extractDescription,
-  renderArticleBodyWithMetaForConfig,
-  renderBlogIndexBody,
-  renderIndexBody,
-  buildSearchMount,
-  buildSearchHead,
-  isSearchView,
-  renderFeaturedExcerpt,
-  sanitizeListDescription,
-  buildWebSiteJsonLd,
-  rootPrefixFromRel,
-  relLinkFrom,
-  type ArticleListEntry,
-  type ArticleNav,
-} from "./ssg.ts";
-import type { FeaturedMode } from "./config.ts";
-import {
-  groupByTag,
-  groupByYear,
-  groupByYearMonth,
-  paginate,
-  renderArchiveListBody,
-  renderMonthListForYear,
-  renderYearArchiveIndexBody,
-  slugifyTag,
-} from "./blog-pages.ts";
-import { emitPage } from "./emit-page.ts";
-import { emitPwaAssets, removePwaAssets } from "./pwa.ts";
-import { siteChromeText, siteLabels } from "./site-labels.ts";
-import type { OkfConcept } from "@sorane/okf";
-import {
-  buildAtomFeed,
-  buildLlmsTxt,
-  buildRobotsTxt,
-  buildSitemapXml,
-  type FeedEntry,
-  type SiteEntry,
-} from "./site-meta.ts";
-import { llmsLicenseSection, resolveSiteLicense } from "./site-license.ts";
-import { isDraftFrontmatter } from "./preview-banner.ts";
-import {
-  diagramHeadForPage,
-  emptyDiagramMeta,
-  mergeDiagramMeta,
-} from "./diagrams/diagram-meta.ts";
-import {
-  contentHasMermaidFences,
-  emitDiagramAssets,
-} from "./diagrams/emit-diagram-assets.ts";
-import {
-  renderBodySectionForConfig,
-  type BodySectionOptions,
-} from "./diagrams/render-body-section.ts";
-import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
-import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
-import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml.ts";
-import {
-  buildGovXmlViewerHead,
-  buildGovXmlViewerMount,
-  buildStrictEmbedViewerMount,
   emitGovXmlViewerAssets,
   isGovXmlViewerView,
-  isStrictEmbedViewerMode,
   resolveGovXmlViewerConfig,
 } from "./viewer/gov-xml-viewer.ts";
+import {
+  emitSendReceiptVerifierAssets,
+  isSendReceiptVerifierView,
+} from "./viewer/send-receipt-verifier.ts";
 import {
   emitFontBundle,
   emitStrictViewerBundle,
@@ -233,56 +128,9 @@ import {
   emitXslCatalog,
   type EmittedStrictViewerResult,
 } from "./viewer/strict-viewer.ts";
-import {
-  buildSendReceiptVerifierHead,
-  buildSendReceiptVerifierMount,
-  emitSendReceiptVerifierAssets,
-  isSendReceiptVerifierView,
-} from "./viewer/send-receipt-verifier.ts";
-import { emitThemeAssets, resolveThemeCss } from "./theme-assets.ts";
-import { tarBytes } from "./tar.ts";
+import { webMcpGeneratedList } from "./webmcp-lists.ts";
+
 export { tarBytes, resolveThemeCss };
-import {
-  docsNavFor,
-  docsNavLinks,
-  docsSidebarHtml,
-  renderDocsArticleFromConceptWithMetaForConfig,
-  renderDocsIndexBody,
-  resolveDocsNav,
-} from "./docs.ts";
-import {
-  docsLandingCtas,
-  renderArticleRelatedHtml,
-  resolveRelatedLinks,
-} from "./article-related.ts";
-import type { DiagramRenderMeta } from "./diagrams/diagram-meta.ts";
-import { buildAssociatedMediaForArticle } from "./associated-media.ts";
-import { loadAssetProvenance } from "./asset-provenance.ts";
-import { extractExternalMarkdownImages } from "./markdown-external-images.ts";
-import {
-  collectMarkdownImageRefs,
-  dedupeMarkdownImageRefs,
-} from "./markdown-image-refs.ts";
-import { processStaticAssets } from "./static-assets.ts";
-import {
-  isNotFoundSource,
-  notFoundBodySource,
-  notFoundLabels,
-  renderCustomNotFoundBody,
-  renderDefaultNotFoundBody,
-} from "./not-found.ts";
-import {
-  buildTranslationMap,
-  translationGroupKey,
-  hreflangAlternatesForPage,
-  langForLocale,
-  localeIdFromRelPath,
-  ogLocaleAlternatesForPage,
-  resolveI18nContext,
-  resolvePageLocaleInfo,
-  type I18nContext,
-} from "./i18n.ts";
-import { okfValidateOptions } from "./okf-config.ts";
 
 export interface BuildOptions {
   readonly offlineSearch?: boolean;
@@ -304,145 +152,12 @@ export interface BuildResult {
   readonly pathPolicies?: readonly PathPolicyHeaders[];
 }
 
-function slugFromRel(relPath: string): string {
-  const base = relPath.replace(/\\/g, "/").split("/").pop() ?? relPath;
-  return base.replace(/\.md$/i, "");
-}
-
-function isIndexPage(p: ParsedConcept): boolean {
-  return p.concept.type === "index" || slugFromRel(p.relPath) === "index";
-}
-
-function outHtmlRelForParsed(
-  p: ParsedConcept,
-  config: SoraneConfig,
-  i18n: I18nContext,
-): string {
-  return resolvePageLocaleInfo(p, config, i18n).outRel;
-}
-
-function isSystemPage(concept: ParsedConcept["concept"]): boolean {
-  return concept.frontmatter.isSystem === true;
-}
-
-function isBlogArticle(concept: ParsedConcept["concept"], relPath: string): boolean {
-  return (
-    resolveEffectiveType(concept.type, concept.profile) === "article" &&
-    !isSystemPage(concept) &&
-    !isNotFoundSource(relPath) &&
-    !isSearchView(concept.frontmatter) &&
-    !isRedirectPage(concept.frontmatter) &&
-    concept.frontmatter.excludeFromList !== true
-  );
-}
-
-function includePageInBuild(
-  concept: ParsedConcept["concept"],
-  includeDrafts: boolean,
-): boolean {
-  if (!includeDrafts && isDraftFrontmatter(concept.frontmatter)) return false;
-  return true;
-}
-
-function frontmatterString(
-  frontmatter: Record<string, unknown>,
-  key: string,
-): string | undefined {
-  const v = frontmatter[key];
-  return typeof v === "string" && v.length > 0 ? v : undefined;
-}
-
-/** index.md 本文がタイトルと同じ見出しだけなら intro を出さない。 */
-async function introHtmlFromBodyWithMeta(
-  body: string,
-  title: string,
-  sectionOpts: BodySectionOptions,
-): Promise<{ readonly introHtml?: string; readonly diagrams: DiagramRenderMeta }> {
-  const trimmed = body.trim();
-  if (!trimmed) return { diagrams: emptyDiagramMeta() };
-  const onlyH1 = /^#\s+(.+?)\s*$/s.exec(trimmed);
-  if (onlyH1 && onlyH1[1]!.trim() === title.trim()) {
-    return { diagrams: emptyDiagramMeta() };
-  }
-  const section = await renderBodySectionForConfig(body, sectionOpts);
-  return { introHtml: section.html, diagrams: section.diagrams };
-}
-
-function syntheticConcept(title: string, description?: string): OkfConcept {
-  return {
-    type: "index",
-    title,
-    body: "",
-    frontmatter: {},
-    warnings: [],
-    description,
-  };
-}
-
-const DEFAULT_LOCALE_ID = "default";
-
-function localeBlogPathPrefix(localeId: string, i18n: I18nContext): string {
-  if (localeId === DEFAULT_LOCALE_ID) return "";
-  return `${i18n.locales[localeId]!.path_prefix}/`;
-}
-
-function articleSummariesForLocale(
-  parsed: readonly ParsedConcept[],
-  config: SoraneConfig,
-  i18n: I18nContext,
-  localeId: string,
-): ArticleListEntry[] {
-  return parsed
-    .filter(
-      (p) =>
-        isBlogArticle(p.concept, p.relPath) &&
-        localeIdFromRelPath(p.relPath, i18n) === localeId,
-    )
-    .map((p) => {
-      const outRel = resolvePageLocaleInfo(p, config, i18n).outRel;
-      const rawDesc =
-        p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
-      const aiDisclosure = parseAiDisclosure(p.concept.frontmatter) ?? undefined;
-      return {
-        title: p.concept.title,
-        href: outRel,
-        timestamp: p.concept.timestamp,
-        updated: frontmatterString(p.concept.frontmatter, "updated"),
-        author: frontmatterString(p.concept.frontmatter, "author"),
-        description: rawDesc ? sanitizeListDescription(rawDesc) : undefined,
-        tags: p.concept.tags,
-        aiDisclosure,
-      };
-    })
-    .sort((a, b) => (b.timestamp ?? "").localeCompare(a.timestamp ?? ""));
-}
-
-function articleNavFor(
-  href: string,
-  summaries: readonly ArticleListEntry[],
-): ArticleNav | undefined {
-  const i = summaries.findIndex((s) => s.href === href);
-  if (i < 0) return undefined;
-  const prev =
-    i > 0
-      ? { href: summaries[i - 1]!.href, title: summaries[i - 1]!.title }
-      : undefined;
-  const next =
-    i < summaries.length - 1
-      ? { href: summaries[i + 1]!.href, title: summaries[i + 1]!.title }
-      : undefined;
-  if (!prev && !next) return undefined;
-  return { prev, next };
-}
-
-
 export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const startedAt = performance.now();
   const { cwd } = opts;
   const config = mergeConfig(opts.config);
   const siteSend = loadAndValidateSiteSend(cwd, config);
   const contact = resolveContact(config, siteSend);
-  let contactRendered = false;
   const includeDrafts = opts.includeDrafts === true;
   const previewMode = opts.preview === true;
   const buildOutputs = resolveBuildOutputs(config.build.outputs);
@@ -455,7 +170,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const aiAnswer = previewMode || includeDrafts ? false : config.search.ai_answer;
   const webmcpFeatures = resolveWebMcpConfig(webmcp);
   const webmcpEnabled = webmcpFeatures.enabled;
-  const generatedLists: { outRel: string; title: string; lang: string; toolSections: WebMcpListSection[] }[] = [];
+  const generatedLists: GeneratedListEntry[] = [];
   function recordGeneratedList(outRel: string, title: string, lang: string, html: string) {
     if (webmcpFeatures.read_page) {
       generatedLists.push({ outRel, title, lang, toolSections: [webMcpGeneratedList(html, title)] });
@@ -691,8 +406,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   if (sendReceiptVerifierPage) {
     emitSendReceiptVerifierAssets(outDir);
   }
-  const viewerPagePaths: string[] = [];
-  let hasSameOriginStrictEmbed = false;
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
   const glossary = collectGlossaryReferences(contentPages.map((source) => ({
     source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
@@ -867,20 +580,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     };
   }
 
-  const siteEntries: SiteEntry[] = [];
-  const catalogInputs: Array<{
-    slug: string;
-    url: string;
-    concept: ParsedConcept["concept"];
-    localeId: string;
-    groupKey: string;
-    lang: string;
-  }> = [];
-  const pagePolicyEntries: PagePolicyEntry[] = [];
-  const pagePolicyByUrl = new Map<string, { slug: string; effective: EffectivePagePolicy }>();
-  const usagePolicyBySource = new Map<string, UsagePolicyDirectives>();
-  let builtPages = 0;
-
   async function fontCssFor(
     concept: ParsedConcept["concept"],
     rootPrefix: string,
@@ -915,1566 +614,137 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     contentDir,
     config.build.image_metadata?.manifest,
   );
-
   const topics = config.build.topics === undefined ? undefined : new TopicIndex(config.build.topics);
+
+  const siteEntries: SiteEntry[] = [];
+  const catalogInputs: CatalogInput[] = [];
+  const pagePolicyEntries: PagePolicyEntry[] = [];
+  const pagePolicyByUrl = new Map<string, { slug: string; effective: EffectivePagePolicy }>();
+  const usagePolicyBySource = new Map<string, UsagePolicyDirectives>();
+  const viewerPagePaths: string[] = [];
   const glossaryTermEntries: GlossaryTermIndexEntry[] = [];
 
-  // --- Phase A: content pages（article, dataset, reference, glossary, glossary-term, faq）---
-  for (const source of contentPages) {
-    const body = glossary.htmlBodies.get(source);
-    const p = body === undefined ? source : { ...source, concept: { ...source.concept, body } };
-    const effectiveType = resolveEffectiveType(p.concept.type, p.concept.profile);
-    const pageLocale = resolvePageLocaleInfo(p, config, i18n);
-    const { outRel, lang: pageLang } = pageLocale;
-    const groupKey = translationGroupKey(p, i18n);
-    const pageHreflang = hreflangAlternatesForPage(
-      groupKey,
-      pageLocale.localeId,
-      translationMap,
-      baseUrl,
-      i18n,
-    );
-    const pageOgLocaleAlternates = ogLocaleAlternatesForPage(
-      groupKey,
-      pageLang,
-      translationMap,
-      i18n,
-    );
-    const slug = slugFromRel(pageLocale.logicalRelPath);
-    const depth = outRel.replace(/\\/g, "/").split("/").length - 1;
-    const rootPrefix = depth > 0 ? "../".repeat(depth) : "./";
-    const isSearch =
-      effectiveType === "article" && isSearchView(p.concept.frontmatter);
-    const isGovXmlViewer =
-      effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
-    const isSendReceiptVerifier =
-      effectiveType === "article" && isSendReceiptVerifierView(p.concept.frontmatter);
-    const isDocsPage = docsMode && docsHrefSet.has(outRel);
-    const nav = isSearch
-      ? undefined
-      : isDocsPage
-        ? docsNavFor(outRel, docsNav)
-        : articleNavFor(outRel, articleSummaries);
-    const aiDisclosure = parseAiDisclosure(p.concept.frontmatter);
-    const pageAiFlags = resolveAiDisclosureFlags(
-      config.build.ai_disclosure,
-      aiDisclosure !== null,
-    );
-    const badgeHtml =
-      pageAiFlags.badges && aiDisclosure
-        ? buildAiBadgeHtml(aiDisclosure, {
-            lang: pageLang,
-            rootPrefix,
-            policyUrl: pageAiFlags.policyUrl,
-          })
-        : "";
-    let pageDiagrams = emptyDiagramMeta();
-    let bodyHtml: string;
-    let faqJsonLdItems: ReturnType<typeof parseFaqBody> | undefined;
-    let faqAnswerHtmls: string[] | undefined;
-    let glossaryResolved: ReturnType<typeof resolveGlossaryTerms> | undefined;
-    let glossaryDefinitionHtmls: string[] | undefined;
-    let termDefinitionHtml: string | undefined;
-    let glossaryTermMeta: ReturnType<typeof resolveGlossaryTermMeta> | undefined;
-    const canonicalUrl = baseUrl.length > 0 ? `${baseUrl}/${outRel}` : undefined;
-    if (topics && !isSearch && effectiveType !== "reference" && effectiveType !== "faq") {
-      topics.collect(p.concept, effectiveType, outRel);
-    }
-    if (effectiveType === "dataset") {
-      const section = await renderBodySectionForConfig(
-        p.concept.body,
-        bodySectionOpts(rootPrefix),
-      );
-      pageDiagrams = section.diagrams;
-      bodyHtml = renderDatasetPageBody(p.concept, section.html, {
-        pageUrl: canonicalUrl ?? outRel,
-        baseUrl,
-      });
-    } else if (effectiveType === "faq") {
-      const parsedFaq = parseFaqBody(p.concept.body);
-      topics?.collect(p.concept, effectiveType, outRel, parsedFaq.items.map(i => ({
-        anchorId: i.anchorId, label: i.question,
-      })));
-      faqJsonLdItems = parsedFaq;
-      const answerSections = await Promise.all(
-        parsedFaq.items.map((item) =>
-          item.answerMarkdown.length > 0
-            ? renderBodySectionForConfig(item.answerMarkdown, bodySectionOpts(rootPrefix))
-            : Promise.resolve({ html: "", diagrams: emptyDiagramMeta() }),
-        ),
-      );
-      for (const s of answerSections) {
-        pageDiagrams = mergeDiagramMeta(pageDiagrams, s.diagrams);
-      }
-      faqAnswerHtmls = answerSections.map((s) => s.html);
-      const introSection =
-        parsedFaq.preambleMarkdown.length > 0
-          ? await renderBodySectionForConfig(
-              parsedFaq.preambleMarkdown,
-              bodySectionOpts(rootPrefix),
-            )
-          : undefined;
-      if (introSection) {
-        pageDiagrams = mergeDiagramMeta(pageDiagrams, introSection.diagrams);
-      }
-      bodyHtml = renderFaqPageBody(
-        p.concept,
-        parsedFaq.items,
-        faqAnswerHtmls,
-        introSection?.html,
-        anchor => topics?.links(anchor ? outRel + "#" + anchor : outRel) ?? "",
-      );
-    } else if (effectiveType === "glossary") {
-      const resolved = resolveGlossaryTerms(p.concept.body, p.concept.frontmatter);
-      glossaryResolved = resolved;
-      const definitionSections = await Promise.all(
-        resolved.items.map((term) =>
-          term.definitionMarkdown.length > 0
-            ? renderBodySectionForConfig(
-                term.definitionMarkdown,
-                bodySectionOpts(rootPrefix),
-              )
-            : Promise.resolve({ html: "", diagrams: emptyDiagramMeta() }),
-        ),
-      );
-      for (const s of definitionSections) {
-        pageDiagrams = mergeDiagramMeta(pageDiagrams, s.diagrams);
-      }
-      glossaryDefinitionHtmls = definitionSections.map((s) => s.html);
-      const introSection =
-        resolved.source === "body" && resolved.preambleMarkdown.length > 0
-          ? await renderBodySectionForConfig(
-              resolved.preambleMarkdown,
-              bodySectionOpts(rootPrefix),
-            )
-          : undefined;
-      if (introSection) {
-        pageDiagrams = mergeDiagramMeta(pageDiagrams, introSection.diagrams);
-      }
-      bodyHtml = renderGlossaryPageBody(
-        p.concept,
-        resolved.items,
-        glossaryDefinitionHtmls,
-        introSection?.html,
-      );
-    } else if (effectiveType === "glossary-term") {
-      glossaryTermMeta = resolveGlossaryTermMeta(p.concept.frontmatter);
-      const section = await renderBodySectionForConfig(
-        stripDuplicateTitleHeading(p.concept.body, p.concept.title),
-        bodySectionOpts(rootPrefix),
-      );
-      pageDiagrams = section.diagrams;
-      termDefinitionHtml = section.html;
-      bodyHtml = renderGlossaryTermPageBody(p.concept, section.html, glossaryTermMeta, {
-        rootPrefix, lang: pageLang, badgeHtml,
-        topicLinksHtml: topics?.links(outRel),
-        references: [...(glossary.references.get(outRel)?.values() ?? [])],
-      });
-      const rawDesc =
-        p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
-      glossaryTermEntries.push({
-        title: p.concept.title,
-        href: outRel,
-        termId: glossaryTermMeta.termId,
-        parentHref: glossaryTermMeta.inDefinedTermSet,
-        description: rawDesc ? sanitizeListDescription(rawDesc) : undefined,
-      });
-    } else if (effectiveType === "reference") {
-      const markdown = stripDuplicateTitleHeading(p.concept.body, p.concept.title);
-      const sections = topics && p.concept.frontmatter.section_tags !== undefined
-        ? splitMarkdownOnH2(markdown).sections : [];
-      topics?.collect(p.concept, effectiveType, outRel, sections);
-      const parts = [topics?.links(outRel) ?? ""];
-      const renderPart = async (source: string) => {
-        if (!source.trim()) return;
-        const block = await renderBodySectionForConfig(source, bodySectionOpts(rootPrefix));
-        pageDiagrams = mergeDiagramMeta(pageDiagrams, block.diagrams);
-        parts.push(block.html);
-      };
-      if (sections.length && topics) {
-        // Keep the original Markdown (including tables and link destinations).
-        const lines = markdown.split("\n");
-        await renderPart(lines.slice(0, sections[0]!.line - 1).join("\n"));
-        for (const [i, section] of sections.entries()) {
-          const { anchorId, line, label } = section;
-          const end = (sections[i + 1]?.line ?? lines.length + 1) - 1;
-          if (!anchorId) {
-            await renderPart(lines.slice(line - 1, end).join("\n"));
-            continue;
-          }
-          parts.push(`<section class="reference-entry" id="${escapeHtml(anchorId)}"><h2>${escapeHtml(label)}</h2>`);
-          await renderPart(lines.slice(line, end).join("\n"));
-          parts.push(topics.links(outRel + "#" + anchorId), "</section>");
-        }
-      } else {
-        await renderPart(markdown);
-      }
-      bodyHtml = renderReferencePageBody(p.concept, parts.join(""));
-    } else if (isSearch) {
-      const searchIntro = p.concept.body.trim()
-        ? await renderBodySectionForConfig(p.concept.body, bodySectionOpts(rootPrefix))
-        : undefined;
-      pageDiagrams = searchIntro?.diagrams ?? emptyDiagramMeta();
-      bodyHtml =
-        buildSearchMount(rootPrefix, {
-          offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
-          lang: pageLang,
-          webmcp,
-          aiAnswer,
-          okfcHref: buildOutputs.okfc ? "okf/site.okfc" : undefined,
-        }) +
-        (searchIntro
-          ? `<div class="search-intro">${searchIntro.html}</div>`
-          : "");
-    } else if (isGovXmlViewer) {
-      const introSection = p.concept.body.trim()
-        ? await renderBodySectionForConfig(
-            stripDuplicateTitleHeading(p.concept.body, p.concept.title),
-            bodySectionOpts(rootPrefix),
-          )
-        : undefined;
-      pageDiagrams = introSection?.diagrams ?? emptyDiagramMeta();
-      const rawPageDocsUrl = p.concept.frontmatter.viewer_docs_url;
-      const pageDocsUrl =
-        rawPageDocsUrl === false
-          ? false
-          : typeof rawPageDocsUrl === "string"
-            ? rawPageDocsUrl
-            : govXmlViewerConfig.docs_url;
-      let standaloneViewerUrl: string | undefined;
-      if (staticDirForMeta) {
-        const candidate = join(staticDirForMeta, "viewer.html");
-        try {
-          if (
-            existsSync(candidate) &&
-            statSync(candidate).isFile() &&
-            isStandaloneOfflineViewerHtmlHead(readFileSync(candidate, "utf8").slice(0, 2048))
-          ) {
-            standaloneViewerUrl = `${rootPrefix}${staticDirName}/viewer.html`;
-          }
-        } catch {
-          // Optional standalone viewer detection is non-fatal.
-        }
-      }
-      const useStrictEmbed = isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
-      if (useStrictEmbed) {
-        hasSameOriginStrictEmbed = true;
-      }
-      const mountHtml = useStrictEmbed && emittedStrictViewer
-        ? buildStrictEmbedViewerMount(rootPrefix, {
-            strictViewerMountPath: emittedStrictViewer.mountPath,
-            lang: pageLang,
-          })
-        : buildGovXmlViewerMount(rootPrefix, {
-            lang: pageLang,
-            hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
-            docsUrl: pageDocsUrl,
-            ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
-          });
-      bodyHtml =
-        `<article class="article">` +
-        `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
-        (p.concept.description
-          ? `<p class="article-description">${escapeHtml(p.concept.description)}</p>`
-          : "") +
-        `</header>` +
-        mountHtml +
-        (introSection ? `<div class="gov-xml-viewer-guide">${introSection.html}</div>` : "") +
-        `</article>`;
-      viewerPagePaths.push(`/${outRel.replace(/^\/+/, "")}`);
-    } else if (isSendReceiptVerifier) {
-      const introSection = p.concept.body.trim()
-        ? await renderBodySectionForConfig(
-            stripDuplicateTitleHeading(p.concept.body, p.concept.title),
-            bodySectionOpts(rootPrefix),
-          )
-        : undefined;
-      pageDiagrams = introSection?.diagrams ?? emptyDiagramMeta();
-      const mountHtml = buildSendReceiptVerifierMount(rootPrefix, {
-        lang: pageLang,
-        siteTitle: config.site.title,
-        ...(siteSend.descriptor ? { sendDid: siteSend.descriptor.did, sendKeyHash: siteSend.descriptor.key_hash } : {}),
-      });
-      bodyHtml =
-        `<article class="article">` +
-        `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
-        (p.concept.description
-          ? `<p class="article-description">${escapeHtml(p.concept.description)}</p>`
-          : "") +
-        `</header>` +
-        mountHtml +
-        (introSection ? `<div class="srv-guide">${introSection.html}</div>` : "") +
-        `</article>`;
-    } else if (isDocsPage) {
-      const doc = await renderDocsArticleFromConceptWithMetaForConfig(
-        p.concept,
-        nav,
-        pageLang,
-        {
-          badgeHtml,
-          relatedHtml: relatedHtmlForPage(p.concept, outRel, pageLang, true),
-          ...bodySectionOpts(rootPrefix),
-        },
-      );
-      bodyHtml = doc.bodyHtml;
-      pageDiagrams = doc.diagrams;
-    } else {
-      const article = await renderArticleBodyWithMetaForConfig(p.concept, nav, {
-        badgeHtml,
-        topicLinksHtml: topics?.links(outRel),
-        relatedHtml: relatedHtmlForPage(
-          p.concept,
-          outRel,
-          pageLang,
-          false,
-        ),
-        lang: pageLang,
-        ...bodySectionOpts(rootPrefix),
-      });
-      bodyHtml = article.bodyHtml;
-      pageDiagrams = article.diagrams;
-    }
-    if (contact && outRel === contact.page) {
-      const verifierHref =
-        sendReceiptVerifierRel && sendReceiptVerifierRel !== outRel
-          ? `${rootPrefix}${sendReceiptVerifierRel}`
-          : undefined;
-      bodyHtml += renderContactForm(contact, rootPrefix, { verifierHref });
-      contactRendered = true;
-    }
-    const diagramHead = diagramHeadForPage(
-      pageDiagrams,
-      rootPrefix,
-      diagramConfig,
-    );
-
-    const updated = frontmatterString(p.concept.frontmatter, "updated");
-    if (faqData && faqJsonLdItems && faqAnswerHtmls) {
-      for (const [index, item] of faqJsonLdItems.items.entries()) {
-        if (!item.answerMarkdown.trim()) continue;
-        const anchor = item.anchorId ? `#${encodeURIComponent(item.anchorId)}` : "";
-        faqData.push({
-          page: p.concept.title,
-          question: item.question,
-          answer: plainTextFromHtml(faqAnswerHtmls[index]).trim() || item.answerMarkdown,
-          url: (canonicalUrl ?? outRel) + anchor,
-          lang: pageLang,
-          updated: updated ?? p.concept.timestamp ?? "",
-        });
-      }
-    }
-    const author = frontmatterString(p.concept.frontmatter, "author");
-    const pageImageRefs = collectMarkdownImageRefs({
-      body: p.concept.body,
-      sourceMdRel: p.relPath,
-      outHtmlRel: outRel,
-      contentDir,
-      cwd,
-      staticDirName,
-    });
-    const externalImageRefs = extractExternalMarkdownImages(p.concept.body);
-    const associatedMedia =
-      pageAiFlags.jsonLd && !isSearch
-        ? buildAssociatedMediaForArticle({
-            refs: pageImageRefs,
-            externalRefs: externalImageRefs,
-            provenance: assetProvenance,
-            baseUrl,
-          })
-        : [];
-
-    const commonJsonLd = {
-      title: p.concept.title,
-      description: p.concept.description ?? extractDescription(p.concept.body) ?? undefined,
-      url: canonicalUrl ?? outRel,
-      datePublished: p.concept.timestamp,
-      dateModified: updated ?? p.concept.timestamp,
-      author,
-      siteTitle: config.site.title,
-      lang: pageLang,
-      aiDisclosure: pageAiFlags.jsonLd && aiDisclosure ? aiDisclosure : undefined,
-      associatedMedia: associatedMedia.length > 0 ? associatedMedia : undefined,
-      organization: siteOrganization,
-      frontmatter: p.concept.frontmatter,
-    };
-
-    const jsonLd = isSearch
-      ? ""
-      : effectiveType === "dataset"
-        ? buildDatasetPageJsonLd(
-            { slug, url: canonicalUrl ?? outRel, concept: p.concept },
-            pageAiFlags.jsonLd,
-          )
-        : effectiveType === "faq" && faqJsonLdItems && faqAnswerHtmls
-          ? buildFaqPageJsonLd({
-              ...commonJsonLd,
-              items: faqJsonLdItems.items,
-              answerHtmls: faqAnswerHtmls,
-            })
-          : effectiveType === "glossary" && glossaryResolved && glossaryDefinitionHtmls
-            ? buildGlossaryPageJsonLd({
-                ...commonJsonLd,
-                terms: glossaryResolved.items,
-                definitionHtmls: glossaryDefinitionHtmls,
-              })
-            : effectiveType === "glossary-term" && glossaryTermMeta
-              ? buildGlossaryTermJsonLd({
-                  ...commonJsonLd,
-                  termId: glossaryTermMeta.termId,
-                  inDefinedTermSet:
-                    glossaryTermMeta.inDefinedTermSet &&
-                    baseUrl &&
-                    !/^(?:[a-z]+:|\/)/i.test(glossaryTermMeta.inDefinedTermSet)
-                      ? `${baseUrl}/${glossaryTermMeta.inDefinedTermSet}`
-                      : glossaryTermMeta.inDefinedTermSet,
-                  definitionHtml: termDefinitionHtml ?? "",
-                  definitionMarkdown: p.concept.body,
-                  seeAlso: glossaryTermMeta.seeAlso,
-                })
-              : effectiveType === "reference"
-                ? buildReferencePageJsonLd({
-                    ...commonJsonLd,
-                    resource: p.concept.resource,
-                    tags: p.concept.tags,
-                  })
-                : buildCreativeWorkJsonLd({
-                    ...commonJsonLd,
-                    workType: resolveCatalogCreativeWorkType(p.concept, docsMode),
-                    licenseUrl: siteLicenseUrl,
-                  });
-
-    const breadcrumbJsonLd =
-      siteFindability.breadcrumbs &&
-      !isSearch &&
-      effectiveType !== "index" &&
-      canonicalUrl
-        ? buildBreadcrumbJsonLd({
-            items: breadcrumbItemsForPage({
-              baseUrl,
-              homeTitle: config.site.title,
-              pageTitle: p.concept.title,
-              pageUrl: canonicalUrl,
-            }),
-          })
-        : "";
-
-    const fontCss = await fontCssFor(p.concept, rootPrefix, pageLang, bodyHtml);
-    const headerSearch = headerSearchFor(rootPrefix, {
-      docsLayout: isDocsPage,
-      isSearch,
-    });
-    const extraHead = isSearch
-      ? [
-          ...buildSearchHead(rootPrefix, searchHeadOptions),
-          ...(diagramHead ? [diagramHead] : []),
-        ]
-      : [
-          ...(jsonLd ? [jsonLd] : []),
-          ...(breadcrumbJsonLd ? [breadcrumbJsonLd] : []),
-          ...(headerSearch.extraHead ?? []),
-          ...(diagramHead ? [diagramHead] : []),
-        ];
-    if (isGovXmlViewer) extraHead.push(...buildGovXmlViewerHead(rootPrefix));
-    if (isSendReceiptVerifier) extraHead.push(...buildSendReceiptVerifierHead(rootPrefix));
-    if (contact && outRel === contact.page) extraHead.push(contactStyleHead(rootPrefix));
-    const pagePolicy = siteUsagePolicy.enabled
-      ? resolveEffectivePagePolicy(siteUsagePolicy, outRel, p.concept.frontmatter.usage_policy)
-      : undefined;
-    if (pagePolicy) {
-      for (const w of pagePolicy.warnings) {
-        process.stderr.write(`[sorane] ${p.relPath}: warning: ${w}\n`);
-      }
-      pagePolicyEntries.push({
-        slug,
-        outRel,
-        pageUrl: canonicalUrl ?? outRel,
-        effective: pagePolicy,
-      });
-      pagePolicyByUrl.set(canonicalUrl ?? outRel, { slug, effective: pagePolicy });
-      if (pagePolicy.overridden) {
-        usagePolicyBySource.set(p.relPath.replace(/\\/g, "/"), pagePolicy.directives);
-      }
-    }
-    const pageUsagePolicyMeta =
-      siteUsagePolicy.enabled && pagePolicy
-        ? {
-            tdmReservation: resolveTdmReservation(pagePolicy.directives),
-            tdmPolicy: resolveTdmPolicyUrl(baseUrl, siteUsagePolicy, pagePolicy, slug),
-            odrlHref: siteUsagePolicy.emitOdrl
-              ? `${rootPrefix}${ODRL_POLICY_FILENAME}`
-              : siteOdrlHref,
-          }
-        : undefined;
-    const pageUsagePolicyFooterHtml =
-      siteUsagePolicy.enabled && siteUsagePolicy.showBadge && pagePolicy
-        ? usagePolicyFooterHtml({
-            directives: pagePolicy.directives,
-            lang: pageLang,
-            odrlHref: siteUsagePolicy.emitOdrl
-              ? `${rootPrefix}${ODRL_POLICY_FILENAME}`
-              : siteOdrlHref,
-            rootPrefix,
-          })
-        : undefined;
-    emitPage({
-      ...pageEmitBase,
-      ...(isGovXmlViewer && !pageEmitBase.markStylesheet
-        ? { markStylesheet: "assets/sorane-mark.css" }
-        : {}),
-      cwd,
-      config,
-      outDir,
-      outRel,
-      concept: p.concept,
-      bodyHtml,
-      baseUrl,
-      fontCss,
-      lang: pageLang,
-      localeId: pageLocale.localeId,
-      hreflangAlternates: pageHreflang.length > 0 ? pageHreflang : undefined,
-      ogLocaleAlternates:
-        pageOgLocaleAlternates.length > 0 ? pageOgLocaleAlternates : undefined,
-      extraHead: extraHead.length > 0 ? extraHead : undefined,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      docsLayout: isDocsPage,
-      docsSidebarHtml: isDocsPage ? docsSidebarHtml(docsNav, outRel, outRel) : undefined,
-      headerSearchHtml: headerSearch.headerSearchHtml,
-      dcatCatalogLinks,
-      usagePolicyMeta: pageUsagePolicyMeta,
-      usagePolicyFooterHtml: pageUsagePolicyFooterHtml,
-    });
-    builtPages += 1;
-
-    siteEntries.push({
-      url: outRel,
-      lastmod: resolveSitemapLastmod(p.concept.timestamp, updated),
-      isIndex: false,
-    });
-    catalogInputs.push({
-      slug,
-      url: canonicalUrl ?? outRel,
-      concept: p.concept,
-      localeId: pageLocale.localeId,
-      groupKey: translationGroupKey(p, i18n),
-      lang: pageLang,
-    });
-  }
-
-  if (glossaryTermEntries.length > 0) {
-    const termsIndexRel = "glossary/terms/index.html";
-    const bundlePath = "okf/glossary.tar.gz";
-    const exportTerms = buildOutputs.glossary_bundle && !previewMode && !includeDrafts;
-    if (exportTerms) {
-      const entries = glossary.terms.map(({ source, slug }) => ({
-        slug,
-        concept: { ...source.concept, body: glossary.bundleBodies.get(source) ?? source.concept.body },
-      }));
-      if (new Set(entries.map((entry) => entry.slug)).size !== entries.length) {
-        throw new Error("glossary_bundle requires unique glossary-term filenames");
-      }
-      mkdirSync(join(outDir, "okf"), { recursive: true });
-      writeFileSync(join(outDir, bundlePath), await buildOkfBundle(entries, {
-        title: config.site.title + (config.site.lang.startsWith("ja") ? " 用語集" : " Glossary"),
-      }));
-    }
-    const termsIndexHtml = renderGlossaryTermIndexBody(
-      config.site.title,
-      glossaryTermEntries,
-      {
-        fromRel: termsIndexRel,
-        lang: config.site.lang,
-        topicsHtml: topics?.glossaryLinks(termsIndexRel, config.site.lang),
-        bundleHref: exportTerms ? relLinkFrom(termsIndexRel, bundlePath) : undefined,
-      },
-    );
-    const termsIndexConcept = syntheticConcept(
-      `${config.site.title} — ${config.site.lang.startsWith("ja") ? "用語一覧" : "Glossary terms"}`,
-    );
-    const termsIndexRoot = rootPrefixFromRel(termsIndexRel);
-    const termsIndexFontCss = await fontCssFor(
-      termsIndexConcept,
-      termsIndexRoot,
-      i18n.defaultLang,
-      termsIndexHtml,
-    );
-    const termsJsonLd = serializeJsonLdScript({
-      "@context": "https://schema.org",
-      "@type": "DefinedTermSet",
-      name: termsIndexConcept.title,
-      url: baseUrl ? `${baseUrl}/${termsIndexRel}` : "index.html",
-      hasDefinedTerm: glossaryTermEntries.map(({ href, title, termId }) => {
-        const url = baseUrl ? `${baseUrl}/${href}` : relLinkFrom(termsIndexRel, href);
-        return {
-          "@type": "DefinedTerm", name: title, url,
-          ...(termId ? { "@id": `${url}#${termId}`, termCode: termId } : {}),
-        };
-      }),
-    });
-    const termsIndexChrome = headerSearchFor(termsIndexRoot, { isSearch: false });
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel: termsIndexRel,
-      concept: termsIndexConcept,
-      bodyHtml: termsIndexHtml,
-      baseUrl,
-      fontCss: termsIndexFontCss,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      headerSearchHtml: termsIndexChrome.headerSearchHtml,
-      extraHead: [termsJsonLd, ...(termsIndexChrome.extraHead ?? [])],
-    });
-    builtPages += 1;
-    siteEntries.push({ url: termsIndexRel, lastmod: undefined, isIndex: false });
-    recordGeneratedList(termsIndexRel, termsIndexConcept.title, config.site.lang, termsIndexHtml);
-  }
-
-  const directoryIndexes = discoverDirectoryIndexes(parsed, config, i18n, {
-    reservedRelPaths: reservedFiles.map((f) => f.rel),
-  });
-  const directoryIndexBundleRows: Array<{ path: string; content: string }> = [];
-  for (const spec of directoryIndexes) {
-    const outRel = directoryIndexOutRel(spec);
-    const indexLang =
-      spec.localeId === "default"
-        ? config.site.lang
-        : (i18n.locales[spec.localeId]?.lang ?? config.site.lang);
-    const bodyHtml = renderDirectoryIndexBody(spec, config.site.title, indexLang);
-    const indexConcept = syntheticConcept(
-      `${config.site.title} — ${humanizeDirectoryLabel(spec.dirRel)}`,
-    );
-    const indexRoot = rootPrefixFromRel(outRel);
-    const indexChrome = headerSearchFor(indexRoot, { isSearch: false });
-    const indexFontCss = await fontCssFor(
-      indexConcept,
-      indexRoot,
-      indexLang,
-      bodyHtml,
-    );
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel,
-      concept: indexConcept,
-      bodyHtml,
-      baseUrl,
-      fontCss: indexFontCss,
-      lang: indexLang,
-      localeId: spec.localeId,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      headerSearchHtml: indexChrome.headerSearchHtml,
-      extraHead: indexChrome.extraHead,
-    });
-    builtPages += 1;
-    siteEntries.push({ url: outRel, lastmod: undefined, isIndex: false });
-    recordGeneratedList(outRel, indexConcept.title, indexLang, bodyHtml);
-    directoryIndexBundleRows.push({
-      path: directoryIndexBundlePath(spec),
-      content: directoryIndexOkfMarkdown(spec),
-    });
-  }
-
-  // --- Phase B: index（任意 — content/index.md がある場合のみ）---
-  const listForPagination = indexParsed && articleSummaries[0]
-    ? articleSummaries.slice(1)
-    : articleSummaries;
-  const archivePages = paginate(listForPagination, blogOpts.page_size);
-
-  if (indexParsed) {
-    const p = indexParsed;
-    const indexLocale = resolvePageLocaleInfo(p, config, i18n);
-    const indexLang = indexLocale.lang;
-    const indexGroupKey = translationGroupKey(p, i18n);
-    const indexHreflang = hreflangAlternatesForPage(
-      indexGroupKey,
-      indexLocale.localeId,
-      translationMap,
-      baseUrl,
-      i18n,
-    );
-    const indexOgLocaleAlternates = ogLocaleAlternatesForPage(
-      indexGroupKey,
-      indexLang,
-      translationMap,
-      i18n,
-    );
-    const latest = articleSummaries[0];
-    const latestParsed = latest ? parsedByHref.get(latest.href) : undefined;
-    const useBlogLayout = p.concept.type === "index";
-
-    let bodyHtml: string;
-    let indexDiagrams = emptyDiagramMeta();
-    const indexTitle = p.concept.title || config.site.title;
-    const intro = await introHtmlFromBodyWithMeta(
-      p.concept.body,
-      indexTitle,
-      bodySectionOpts("./"),
-    );
-    indexDiagrams = mergeDiagramMeta(indexDiagrams, intro.diagrams);
-
-    const indexUsesDocsLayout = docsMode && docsIndexLayout === "hub";
-    if (docsMode && useBlogLayout) {
-      bodyHtml = renderDocsIndexBody({
-        siteTitle: indexTitle,
-        description: p.concept.description ?? config.site.description,
-        profileUrl: frontmatterString(p.concept.frontmatter, "profileUrl"),
-        githubUrl: frontmatterString(p.concept.frontmatter, "githubUrl"),
-        introHtml: intro.introHtml,
-        docsNav,
-        recentArticles: articleSummaries,
-        newsLimit:
-          docsIndexLayout === "landing"
-            ? Math.min(blogOpts.index_archive_limit, 3)
-            : blogOpts.index_archive_limit,
-        archiveHref: blogOpts.archives ? "archive/index.html" : undefined,
-        lang: indexLang,
-        layout: docsIndexLayout,
-        landingCtas:
-          docsIndexLayout === "landing" ? docsLandingCtas(docsNav) : undefined,
-      });
-    } else if (useBlogLayout) {
-      const featuredMode = blogOpts.featured_mode;
-      let featuredBody = "";
-      if (latestParsed && featuredMode !== "off") {
-        if (featuredMode === "full") {
-          const featured = await renderBodySectionForConfig(
-            latestParsed.concept.body,
-            bodySectionOpts("./"),
-          );
-          featuredBody = featured.html;
-          indexDiagrams = mergeDiagramMeta(indexDiagrams, featured.diagrams);
-        } else {
-          featuredBody = renderFeaturedExcerpt(
-            latestParsed.concept,
-            blogOpts.excerpt_length,
-          );
-        }
-      }
-      bodyHtml = renderBlogIndexBody({
-        siteTitle: indexTitle,
-        description: p.concept.description ?? config.site.description,
-        showHeaderTitle: false,
-        profileUrl: frontmatterString(p.concept.frontmatter, "profileUrl"),
-        githubUrl: frontmatterString(p.concept.frontmatter, "githubUrl"),
-        introHtml: intro.introHtml,
-        lang: indexLang,
-        latestArticle:
-          latestParsed && featuredMode !== "off" && featuredBody
-            ? {
-                title: latestParsed.concept.title,
-                href: latest!.href,
-                timestamp: latestParsed.concept.timestamp,
-                updated: frontmatterString(latestParsed.concept.frontmatter, "updated"),
-                author: frontmatterString(latestParsed.concept.frontmatter, "author"),
-                bodyHtml: featuredBody,
-                aiDisclosure: latest.aiDisclosure,
-              }
-            : undefined,
-        articles: archivePages[0] ?? [],
-        archiveLimit: blogOpts.index_archive_limit,
-        showListDescriptions: blogOpts.show_list_descriptions,
-        showOnLists: siteAiFlags.showOnLists,
-        listRootPrefix: "./",
-        moreArticlesHref: archivePages.length > 1 ? "page/2.html" : undefined,
-        yearArchiveHref: blogOpts.archives ? "archive/index.html" : undefined,
-      });
-    } else {
-      bodyHtml = renderIndexBody(config.site.title, archivePages[0] ?? articleSummaries);
-    }
-
-    const fontCss = await fontCssFor(p.concept, "./", indexLang, bodyHtml);
-    const indexCanonical =
-      baseUrl.length > 0 ? `${baseUrl}/index.html` : undefined;
-    const searchActionUrl =
-      siteFindability.searchAction && searchPageRel && baseUrl.length > 0
-        ? `${baseUrl}/${searchPageRel}`
-        : undefined;
-    const indexJsonLd = buildWebSiteJsonLd({
-      title: p.concept.title || config.site.title,
-      description: p.concept.description ?? config.site.description,
-      url: indexCanonical,
-      lang: indexLang,
-      organization: siteOrganization,
-      searchUrl: searchActionUrl,
-      licenseUrl: siteLicenseUrl,
-    });
-    const indexHeaderSearch = headerSearchFor("./", {
-      docsLayout: indexUsesDocsLayout,
-    });
-    const indexDiagramHead = diagramHeadForPage(
-      indexDiagrams,
-      "./",
-      diagramConfig,
-    );
-    const indexExtraHead = [
-      indexJsonLd,
-      ...(indexHeaderSearch.extraHead ?? []),
-      ...(indexDiagramHead ? [indexDiagramHead] : []),
-    ];
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel: indexLocale.outRel,
-      concept: p.concept,
-      bodyHtml,
-      baseUrl,
-      fontCss,
-      lang: indexLang,
-      localeId: indexLocale.localeId,
-      hreflangAlternates: indexHreflang.length > 0 ? indexHreflang : undefined,
-      ogLocaleAlternates:
-        indexOgLocaleAlternates.length > 0 ? indexOgLocaleAlternates : undefined,
-      isIndex: true,
-      pageKind: "website",
-      extraHead: indexExtraHead,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      docsLayout: indexUsesDocsLayout,
-      docsSidebarHtml: indexUsesDocsLayout
-        ? docsSidebarHtml(docsNav, indexLocale.outRel, indexLocale.outRel)
-        : undefined,
-      headerSearchHtml: indexHeaderSearch.headerSearchHtml,
-    });
-    builtPages += 1;
-    siteEntries.push({ url: indexLocale.outRel, lastmod: undefined, isIndex: true });
-  }
-
-  // --- Phase B2: 非既定ロケールの index（content/en/index.md 等）---
-  if (i18n.enabled) {
-    for (const localeId of Object.keys(i18n.locales)) {
-      const localeIndex = parsed.find(
-        (p) => isIndexPage(p) && localeIdFromRelPath(p.relPath, i18n) === localeId,
-      );
-      if (!localeIndex) continue;
-
-      const pageLocale = resolvePageLocaleInfo(localeIndex, config, i18n);
-      const localeArticles: ArticleListEntry[] = articleSummariesForLocale(
-        parsed,
-        config,
-        i18n,
-        localeId,
-      );
-
-      const rootPrefix = rootPrefixFromRel(pageLocale.outRel);
-      const indexTitle = localeIndex.concept.title || config.site.title;
-      const intro = await introHtmlFromBodyWithMeta(
-        localeIndex.concept.body,
-        indexTitle,
-        bodySectionOpts(rootPrefix),
-      );
-      const useBlogLayout = localeIndex.concept.type === "index";
-      const listForLocalePagination =
-        localeArticles.length > 0 ? localeArticles.slice(1) : [];
-      const localeArchivePages = paginate(listForLocalePagination, blogOpts.page_size);
-      let bodyHtml: string;
-      if (useBlogLayout) {
-        bodyHtml = renderBlogIndexBody({
-          siteTitle: indexTitle,
-          description: localeIndex.concept.description ?? config.site.description,
-          showHeaderTitle: false,
-          introHtml: intro.introHtml,
-          lang: pageLocale.lang,
-          articles: localeArchivePages[0] ?? localeArticles,
-          archiveLimit: blogOpts.index_archive_limit,
-          showListDescriptions: blogOpts.show_list_descriptions,
-          showOnLists: siteAiFlags.showOnLists,
-          listRootPrefix: rootPrefix,
-          moreArticlesHref:
-            localeArchivePages.length > 1 ? "page/2.html" : undefined,
-          yearArchiveHref: blogOpts.archives ? "archive/index.html" : undefined,
-        });
-      } else {
-        bodyHtml = renderIndexBody(indexTitle, localeArticles);
-      }
-
-      const groupKey = translationGroupKey(localeIndex, i18n);
-      const localeHreflang = hreflangAlternatesForPage(
-        groupKey,
-        pageLocale.localeId,
-        translationMap,
-        baseUrl,
-        i18n,
-      );
-      const localeOgAlternates = ogLocaleAlternatesForPage(
-        groupKey,
-        pageLocale.lang,
-        translationMap,
-        i18n,
-      );
-      const localeCanonical =
-        baseUrl.length > 0 ? `${baseUrl}/${pageLocale.outRel}` : undefined;
-      const localeJsonLd = buildWebSiteJsonLd({
-        title: localeIndex.concept.title || config.site.title,
-        description: localeIndex.concept.description ?? config.site.description,
-        url: localeCanonical,
-        lang: pageLocale.lang,
-        organization: siteOrganization,
-        licenseUrl: siteLicenseUrl,
-      });
-      const localeDiagramHead = diagramHeadForPage(
-        intro.diagrams,
-        rootPrefix,
-        diagramConfig,
-      );
-      const localeHeaderSearch = headerSearchFor(rootPrefix, { docsLayout: false });
-      const localeFontCss = await fontCssFor(
-        localeIndex.concept,
-        rootPrefix,
-        pageLocale.lang,
-        bodyHtml,
-      );
+  const ctx: BuildContext = {
+    cwd,
+    config,
+    contentDir,
+    outDir,
+    staticDirName,
+    staticSrc,
+    staticDirForMeta,
+    baseUrl,
+    includeDrafts,
+    previewMode,
+    buildOutputs,
+    i18n,
+    translationMap,
+    parsed,
+    contentPages,
+    reservedFiles,
+    indexParsed,
+    articleSummaries,
+    parsedByHref,
+    docsNav,
+    docsMode,
+    docsIndexLayout,
+    docsHrefSet,
+    blogOpts,
+    siteOrganization,
+    siteLicense,
+    siteLicenseUrl,
+    siteUsagePolicy,
+    siteOdrlHref,
+    sitePolicyUri,
+    siteTdmReservation,
+    siteTdmPolicy,
+    siteContentSignal,
+    siteFindability,
+    siteAiFlags,
+    siteSend,
+    contact,
+    dcatCatalogEnabled,
+    dcatTurtleEnabled,
+    dcatCatalogLinks,
+    autoDistributionMeta,
+    datapackageEnabled,
+    csvwEnabled,
+    diagramConfig,
+    security,
+    pageEmitBase,
+    pwa,
+    webmcp,
+    webmcpFeatures,
+    webmcpEnabled,
+    aiAnswer,
+    searchHeadOptions,
+    searchPageRel,
+    headerSearchEnabled,
+    searchPackageAvailable,
+    searchNavPath,
+    showArchiveInHeader,
+    sourceToUrl,
+    govXmlViewerConfig,
+    govXmlViewerEmitted,
+    emittedStrictViewer,
+    sendReceiptVerifierRel,
+    glossary,
+    assetProvenance,
+    topics,
+    faqData,
+    builtPages: 0,
+    contactRendered: false,
+    hasSameOriginStrictEmbed: false,
+    viewerPagePaths,
+    siteEntries,
+    catalogInputs,
+    pagePolicyEntries,
+    pagePolicyByUrl,
+    usagePolicyBySource,
+    glossaryTermEntries,
+    generatedLists,
+    bodySectionOpts,
+    relatedHtmlForPage,
+    headerSearchFor,
+    fontCssFor,
+    recordGeneratedList,
+    emitSyntheticListPage: async (page: SyntheticListPageInput): Promise<void> => {
+      const concept = syntheticConcept(page.title);
+      const rootPrefix = rootPrefixFromRel(page.outRel);
+      const fontCss = await fontCssFor(concept, rootPrefix, page.fontLang, page.bodyHtml);
+      const chrome = headerSearchFor(rootPrefix, { isSearch: false });
       emitPage({
         ...pageEmitBase,
         cwd,
         config,
         outDir,
-        outRel: pageLocale.outRel,
-        concept: localeIndex.concept,
-        bodyHtml,
+        outRel: page.outRel,
+        concept,
+        bodyHtml: page.bodyHtml,
         baseUrl,
-        fontCss: localeFontCss,
-        lang: pageLocale.lang,
-        localeId: pageLocale.localeId,
-        hreflangAlternates: localeHreflang.length > 0 ? localeHreflang : undefined,
-        ogLocaleAlternates:
-          localeOgAlternates.length > 0 ? localeOgAlternates : undefined,
-        isIndex: true,
-        pageKind: "website",
-        extraHead: [
-          localeJsonLd,
-          ...(localeHeaderSearch.extraHead ?? []),
-          ...(localeDiagramHead ? [localeDiagramHead] : []),
-        ],
+        fontCss,
+        ...(page.lang !== undefined ? { lang: page.lang } : {}),
+        ...(page.localeId !== undefined ? { localeId: page.localeId } : {}),
         showArchiveNav: showArchiveInHeader,
         searchPath: searchNavPath,
-        headerSearchHtml: localeHeaderSearch.headerSearchHtml,
+        headerSearchHtml: chrome.headerSearchHtml,
+        extraHead: chrome.extraHead,
       });
-      builtPages += 1;
-      siteEntries.push({
-        url: pageLocale.outRel,
-        lastmod: undefined,
-        isIndex: true,
-      });
-    }
-  }
-
-  async function emitSyntheticListPage(page: {
-    readonly outRel: string;
-    readonly title: string;
-    readonly bodyHtml: string;
-    readonly fontLang: string;
-    readonly lang?: string;
-    readonly localeId?: string;
-    readonly recordList?: boolean;
-  }): Promise<void> {
-    const concept = syntheticConcept(page.title);
-    const rootPrefix = rootPrefixFromRel(page.outRel);
-    const fontCss = await fontCssFor(concept, rootPrefix, page.fontLang, page.bodyHtml);
-    const chrome = headerSearchFor(rootPrefix, { isSearch: false });
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel: page.outRel,
-      concept,
-      bodyHtml: page.bodyHtml,
-      baseUrl,
-      fontCss,
-      ...(page.lang !== undefined ? { lang: page.lang } : {}),
-      ...(page.localeId !== undefined ? { localeId: page.localeId } : {}),
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      headerSearchHtml: chrome.headerSearchHtml,
-      extraHead: chrome.extraHead,
-    });
-    builtPages += 1;
-    siteEntries.push({ url: page.outRel, lastmod: undefined, isIndex: false });
-    if (page.recordList && page.lang) {
-      recordGeneratedList(page.outRel, concept.title, page.lang, page.bodyHtml);
-    }
-  }
-
-  // --- Phase C: 派生ブログページ（index がある場合、ロケール別）---
-  if (indexParsed) {
-    const localesToEmit: Array<{ localeId: string; lang: string }> = [
-      { localeId: DEFAULT_LOCALE_ID, lang: i18n.defaultLang },
-    ];
-    if (i18n.enabled) {
-      for (const localeId of Object.keys(i18n.locales)) {
-        localesToEmit.push({ localeId, lang: langForLocale(localeId, i18n) });
+      ctx.builtPages += 1;
+      ctx.siteEntries.push({ url: page.outRel, lastmod: undefined, isIndex: false });
+      if (page.recordList && page.lang) {
+        recordGeneratedList(page.outRel, concept.title, page.lang, page.bodyHtml);
       }
-    }
+    },
+  };
 
-    for (const { localeId, lang } of localesToEmit) {
-      const pathPrefix = localeBlogPathPrefix(localeId, i18n);
-      const localeArticles = articleSummariesForLocale(
-        parsed,
-        config,
-        i18n,
-        localeId,
-      );
-      if (localeArticles.length === 0) continue;
-
-      const localeIndex =
-        localeId === DEFAULT_LOCALE_ID
-          ? indexParsed
-          : parsed.find(
-              (p) =>
-                isIndexPage(p) && localeIdFromRelPath(p.relPath, i18n) === localeId,
-            );
-      const listForLocalePagination =
-        localeIndex && localeArticles[0] ? localeArticles.slice(1) : localeArticles;
-      const localeArchivePages = paginate(listForLocalePagination, blogOpts.page_size);
-      const labels = siteLabels(lang);
-
-      for (let i = 1; i < localeArchivePages.length; i++) {
-        const pageNum = i + 1;
-        const outRel = `${pathPrefix}page/${pageNum}.html`;
-        const title = `${config.site.title} — ${labels.pageNumber} ${pageNum}`;
-        const bodyHtml = renderArchiveListBody(title, undefined, localeArchivePages[i]!, {
-          fromRel: outRel,
-          page: pageNum,
-          totalPages: localeArchivePages.length,
-          showOnLists: siteAiFlags.showOnLists,
-          lang,
-        });
-        await emitSyntheticListPage({
-          outRel,
-          title,
-          bodyHtml,
-          fontLang: lang,
-          lang,
-          localeId,
-          recordList: true,
-        });
-      }
-
-      if (blogOpts.archives) {
-        const byYear = groupByYear(localeArticles);
-        const byMonth = groupByYearMonth(localeArticles);
-        const archiveIndexRel = `${pathPrefix}archive/index.html`;
-        await emitSyntheticListPage({
-          outRel: archiveIndexRel,
-          title: `${config.site.title} — ${labels.yearArchiveIndex}`,
-          bodyHtml: renderYearArchiveIndexBody(
-            config.site.title,
-            byYear,
-            archiveIndexRel,
-            lang,
-          ),
-          fontLang: lang,
-          lang,
-          localeId,
-          recordList: true,
-        });
-
-        for (const year of [...byYear.keys()].sort((a, b) => b.localeCompare(a))) {
-          const yearOutRel = `${pathPrefix}archive/${year}.html`;
-          await emitSyntheticListPage({
-            outRel: yearOutRel,
-            title: lang.startsWith("ja") ? `${year}年` : year,
-            bodyHtml: renderMonthListForYear(year, byMonth, yearOutRel, lang),
-            fontLang: lang,
-            lang,
-            localeId,
-            recordList: true,
-          });
-        }
-
-        for (const ym of [...byMonth.keys()].sort((a, b) => b.localeCompare(a))) {
-          const monthArticles = byMonth.get(ym)!;
-          const [y, m] = ym.split("-");
-          const monthOutRel = `${pathPrefix}archive/${ym}.html`;
-          const monthTitle = lang.startsWith("ja") ? `${y}年${m}月` : `${y}-${m}`;
-          await emitSyntheticListPage({
-            outRel: monthOutRel,
-            title: monthTitle,
-            bodyHtml: renderArchiveListBody(monthTitle, undefined, monthArticles, {
-              fromRel: monthOutRel,
-              showOnLists: siteAiFlags.showOnLists,
-              lang,
-            }),
-            fontLang: lang,
-            lang,
-            localeId,
-            recordList: true,
-          });
-        }
-      }
-
-      if (blogOpts.tags) {
-        const byTag = groupByTag(
-          topics
-            ? localeArticles.map((a) => ({
-                ...a,
-                tags: topics.archiveTags(a.tags),
-              }))
-            : localeArticles,
-        );
-        for (const [tagSlug, tagged] of byTag) {
-          const label = tagged[0]?.tags?.find((t) => slugifyTag(t) === tagSlug) ?? tagSlug;
-          const tagOutRel = `${pathPrefix}tag/${tagSlug}.html`;
-          const tagTitle = `${labels.tagTitle}: ${label}`;
-          await emitSyntheticListPage({
-            outRel: tagOutRel,
-            title: tagTitle,
-            bodyHtml: renderArchiveListBody(tagTitle, undefined, tagged, {
-              fromRel: tagOutRel,
-              showOnLists: siteAiFlags.showOnLists,
-              lang,
-            }),
-            fontLang: lang,
-            lang,
-            localeId,
-            recordList: true,
-          });
-        }
-      }
-    }
-  }
-
-  const topicPages = topics?.pages(config.site.lang) ?? [];
-  for (const { title, outRel, bodyHtml } of topicPages) {
-    if (siteEntries.some((entry) => entry.url === outRel)) {
-      throw new Error("Topic URL collision: " + outRel);
-    }
-    await emitSyntheticListPage({
-      outRel,
-      title,
-      bodyHtml,
-      fontLang: config.site.lang,
-    });
-  }
-
-  const aiLabeledCount = articleSummaries.filter((a) => a.aiDisclosure).length;
-  const feedEntries: FeedEntry[] = articleSummaries.slice(0, 30).map((a) => {
-    const absUrl = baseUrl.length > 0 ? `${baseUrl}/${a.href}` : a.href;
-    const ts = a.timestamp ?? new Date().toISOString();
-    const pageFlags = resolveAiDisclosureFlags(
-      config.build.ai_disclosure,
-      a.aiDisclosure !== undefined,
-    );
-    return {
-      title: a.title,
-      url: absUrl,
-      id: absUrl,
-      updated: ts.includes("T") ? ts : `${ts}T00:00:00Z`,
-      summary: a.description,
-      digitalSourceCode:
-        pageFlags.atom && a.aiDisclosure
-          ? a.aiDisclosure.digitalSourceCode
-          : undefined,
-    };
-  });
-  if (buildOutputs.feed) {
-    writeFileSync(
-      join(outDir, "feed.xml"),
-      buildAtomFeed(feedEntries, {
-        siteTitle: config.site.title,
-        siteDescription: config.site.description,
-        baseUrl,
-        websubHub: config.site.websub_hub,
-      }),
-      "utf8",
-    );
-  }
-
-  if (buildOutputs.robots) {
-    writeFileSync(
-      join(outDir, "robots.txt"),
-      buildRobotsTxt(baseUrl, {
-        disallow: siteFindability.disallow,
-        contentSignal:
-          siteUsagePolicy.enabled && siteUsagePolicy.emitContentSignal
-            ? siteContentSignal
-            : undefined,
-      }),
-      "utf8",
-    );
-  }
-  if (buildOutputs.sitemap) {
-    writeFileSync(
-      join(outDir, "sitemap.xml"),
-      buildSitemapXml(siteEntries, baseUrl),
-      "utf8",
-    );
-  }
-  if (siteUsagePolicy.enabled && siteUsagePolicy.emitOdrl) {
-    writeFileSync(
-      join(outDir, ODRL_POLICY_FILENAME),
-      buildOdrlPolicyJsonLd({
-        baseUrl,
-        sitePolicy: siteUsagePolicy,
-        pageEntries: pagePolicyEntries,
-      }),
-      "utf8",
-    );
-  }
-  if (siteUsagePolicy.enabled && siteUsagePolicy.emitTdmrep) {
-    const tdmrepPath = join(outDir, TDMREP_WELL_KNOWN_PATH);
-    mkdirSync(dirname(tdmrepPath), { recursive: true });
-    writeFileSync(
-      tdmrepPath,
-      buildTdmRepJson({
-        baseUrl,
-        sitePolicy: siteUsagePolicy,
-        pageEntries: pagePolicyEntries,
-      }),
-      "utf8",
-    );
-  }
-  if (siteSend.enabled) {
-    const sendErrors = siteSend.findings.filter((f) => f.severity === "error");
-    if (sendErrors.length > 0) {
-      throw new Error(sendErrors.map((e) => e.message).join("; "));
-    }
-    if (siteSend.descriptorJson) {
-      const sendDescPath = join(outDir, SORANE_SEND_WELL_KNOWN_PATH);
-      mkdirSync(dirname(sendDescPath), { recursive: true });
-      writeFileSync(sendDescPath, siteSend.descriptorJson, "utf8");
-      process.stdout.write(`[sorane] send descriptor → ${SORANE_SEND_WELL_KNOWN_PATH}\n`);
-    }
-    if (siteSend.webfingerJson) {
-      const wfPath = join(outDir, WEBFINGER_WELL_KNOWN_PATH);
-      mkdirSync(dirname(wfPath), { recursive: true });
-      writeFileSync(wfPath, siteSend.webfingerJson, "utf8");
-      process.stdout.write(`[sorane] webfinger → ${WEBFINGER_WELL_KNOWN_PATH}\n`);
-    }
-  }
-  const csvwOutputs =
-    csvwEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)
-      ? buildCsvwFiles(catalogInputs, {
-          baseUrl,
-          defaultLicense: config.site.open_data?.default_license,
-          defaultLang: config.site.lang,
-          staticDir: staticDirForMeta,
-        })
-      : [];
-  const csvwRelPaths = csvwOutputs.map((c) => c.relPath);
-  for (const csvwOut of csvwOutputs) {
-    const absPath = join(outDir, csvwOut.relPath);
-    mkdirSync(dirname(absPath), { recursive: true });
-    writeFileSync(absPath, csvwOut.content, "utf8");
-  }
-
-  let datapackageWritten = false;
-  if (datapackageEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)) {
-    const dpJson = buildFrictionlessDataPackage(catalogInputs, {
-      siteTitle: config.site.title,
-      siteDescription: config.site.description,
-      baseUrl,
-      defaultLicense: config.site.open_data?.default_license,
-      publisher: siteOrganization
-        ? {
-            name: siteOrganization.name,
-            url: siteOrganization.url,
-            type: siteOrganization.type,
-          }
-        : undefined,
-      staticDir: staticDirForMeta,
-      autoDistributionMeta,
-    });
-    if (dpJson) {
-      writeFileSync(join(outDir, "datapackage.json"), dpJson, "utf8");
-      datapackageWritten = true;
-    }
-  }
-
-  const llmsExtraSections = [
-    siteLicense ? llmsLicenseSection(siteLicense, baseUrl).join("\n") : "",
-    siteUsagePolicy.enabled
-      ? llmsUsagePolicySection({ baseUrl, sitePolicy: siteUsagePolicy }).join("\n")
-      : "",
-    llmsContactSection({
-      contact: config.site.contact,
-      organization: siteOrganization,
-      baseUrl,
-    }).join("\n"),
-    llmsHostingSection(config.site, baseUrl).join("\n"),
-  ].filter((s) => s.length > 0);
-  if (buildOutputs.llms_txt) {
-    writeFileSync(
-      join(outDir, "llms.txt"),
-      buildLlmsTxt({
-        siteTitle: config.site.title,
-        siteDescription: config.site.description,
-        baseUrl,
-        aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
-        diagramsEnabled: diagramConfig.enabled !== false,
-        dcatCatalog: dcatCatalogEnabled,
-        dcatTurtle: dcatTurtleEnabled,
-        datapackage: datapackageWritten,
-        csvwFiles: csvwRelPaths,
-        mcpEnabled: config.site.mcp?.enabled === true,
-        okfc: buildOutputs.okfc,
-        extraSections: llmsExtraSections,
-      }),
-      "utf8",
-    );
-  }
-
-  const cloudflareOps = buildCloudflareOpsManifest(config.site);
-  if (cloudflareOps) {
-    const opsDir = join(outDir, "ops");
-    mkdirSync(opsDir, { recursive: true });
-    writeFileSync(
-      join(opsDir, "cloudflare.json"),
-      `${JSON.stringify(cloudflareOps, null, 2)}\n`,
-      "utf8",
-    );
-  }
-  const catalogPageUsageInfoUrl = siteUsagePolicy.enabled
-    ? (entry: { readonly slug: string; readonly url: string }) => {
-        const info = pagePolicyByUrl.get(entry.url);
-        if (info && info.effective.overridden) {
-          return policyUriForPage(baseUrl, info.slug, info.effective, siteUsagePolicy);
-        }
-        return sitePolicyUri;
-      }
-    : undefined;
-  if (buildOutputs.catalog) {
-    writeFileSync(
-      join(outDir, "catalog.jsonld"),
-      buildCatalogJsonLd(catalogInputs, config.site.title, baseUrl, {
-        machineReadable: siteAiFlags.machineReadable,
-        docsMode,
-        translationMap,
-        publisher: siteOrganization
-          ? {
-              name: siteOrganization.name,
-              url: siteOrganization.url,
-              type: siteOrganization.type,
-            }
-          : undefined,
-        usageInfoUrl: sitePolicyUri,
-        pageUsageInfoUrl: catalogPageUsageInfoUrl,
-        staticDir: staticDirForMeta,
-        autoDistributionMeta,
-      }),
-      "utf8",
-    );
-  }
-  if (dcatCatalogEnabled && buildOutputs.catalog && hasDcatCatalogDatasets(catalogInputs)) {
-    const siteContactPoint =
-      config.site.contact?.email || siteOrganization
-        ? {
-            name: siteOrganization?.name,
-            email: config.site.contact?.email,
-            url: siteOrganization?.url,
-          }
-        : undefined;
-    const dcatOpts = {
-      siteDescription: config.site.description,
-      defaultLicense: config.site.open_data?.default_license,
-      publisher: siteOrganization
-        ? {
-            name: siteOrganization.name,
-            url: siteOrganization.url,
-            type: siteOrganization.type,
-          }
-        : undefined,
-      contactPoint: siteContactPoint,
-      catalogPolicyUri: sitePolicyUri,
-      datasetPolicyUri: catalogPageUsageInfoUrl,
-      staticDir: staticDirForMeta,
-      autoDistributionMeta,
-      catalogRecords: config.site.open_data?.catalog_records === true,
-      series: config.site.open_data?.series,
-      dataServices: config.site.open_data?.data_services,
-      translationMap,
-    };
-    const dcatJson = buildCatalogDcatJsonLd(
-      catalogInputs,
-      config.site.title,
-      baseUrl,
-      dcatOpts,
-    );
-    if (dcatJson) {
-      writeFileSync(join(outDir, "catalog-dcat.jsonld"), dcatJson, "utf8");
-    }
-    if (dcatTurtleEnabled) {
-      const dcatTtl = buildCatalogDcatTurtle(
-        catalogInputs,
-        config.site.title,
-        baseUrl,
-        dcatOpts,
-      );
-      if (dcatTtl) {
-        writeFileSync(join(outDir, "catalog-dcat.ttl"), dcatTtl, "utf8");
-      }
-    }
-  }
-  if (aiLabeledCount > 0) {
-    process.stdout.write(
-      `[sorane] AI disclosure: ${aiLabeledCount} labeled article(s)\n`,
-    );
-  }
-
-  // Same publish gate as HTML / OKFC: draft: true is not a public corpus entry.
-  const bundleConcepts = parsed
-    .filter(
-      (p) =>
-        p.concept.type !== "index" &&
-        slugFromRel(p.relPath) !== "index" &&
-        !isNotFoundSource(p.relPath),
-    )
-    .map((p) => ({
-      concept: glossary.bundleBodies.has(p)
-        ? { ...p.concept, body: glossary.bundleBodies.get(p)! }
-        : p.concept,
-      slug: slugFromRel(p.relPath),
-    }));
-  const conceptBundleEntries = buildBundleEntries(bundleConcepts);
-  const rootIndexEntry = buildBundleRootIndex(bundleConcepts, {
-    title: config.site.title,
-    description: config.site.description,
-    license: config.site.open_data?.default_license,
-  });
-  const reservedBundlePaths = new Set(reservedFiles.map((f) => f.rel));
-  const bundleEntries = [
-    rootIndexEntry,
-    ...conceptBundleEntries,
-    ...reservedFiles.map((f) => ({ path: f.rel, content: f.source })),
-    ...directoryIndexBundleRows
-      .filter((row) => !reservedBundlePaths.has(row.path))
-      .map((row) => ({
-        path: row.path,
-        content: row.content,
-      })),
-  ].sort((a, b) => a.path.localeCompare(b.path));
-  if (buildOutputs.okf_bundle) {
-    writeFileSync(join(outDir, "okf/bundle.tar.gz"), gzipSync(tarBytes(bundleEntries)));
-  }
-
-  const okfcPackPlans: {
-    path: string;
-    id: string;
-    title?: string;
-  }[] = [];
-  if (contact) {
-    if (!contactRendered) throw new Error("contact_page_not_built");
-    if (contact.transport === "sorane-send") {
-      const { script, fileName } = loadContactSendScript();
-      writeFileSync(join(outDir, "assets", fileName), script, "utf8");
-    } else {
-      writeFileSync(join(outDir, "assets", CONTACT_SCRIPT_FILE), CONTACT_SCRIPT, "utf8");
-    }
-    writeFileSync(join(outDir, "assets", CONTACT_CSS_FILE), CONTACT_CSS, "utf8");
-  }
-  const webmcpPacks: WebMcpPack[] = [];
-  if (buildOutputs.okfc) {
-    const okfcCfg = resolveOkfcBuildConfig(config.build.okfc, true);
-    const eligible = toOkfcEligible(parsed, {
-      includeDrafts,
-      includePageInBuild,
-      isNotFoundSource,
-      slugFromRel,
-      conceptSlugFromRel: (source) => source.replace(/\\/g, "/").replace(/\.md$/i, ""),
-    });
-    // U1/U3: one Knowledge IR for the site (+ optional embed once), then slice per unit.
-    const pathById = new Map<string, string>();
-    for (const e of eligible) {
-      pathById.set(conceptIdFor(e.concept.type, e.slug), e.relPath);
-    }
-    let siteIr = buildKnowledgeIr(
-      eligible.map((e) => ({ concept: e.concept, slug: e.slug })),
-      { sourcePathByConceptId: pathById },
-    );
-    const plans = resolveOkfcPackPlans(eligible, okfcCfg, {
-      siteTitle: config.site.title,
-      siteDescription: config.site.description,
-      baseUrl,
-      packTool: "tool:sorane/okfc-pack@0.5",
-    });
-    const registryBundles: OkfcRegistryBundle[] = [];
-    for (const plan of plans) {
-      try {
-        const dbPath = resolveSafeUnderDir(outDir, plan.outRel, "okfc output");
-        mkdirSync(dirname(dbPath), { recursive: true });
-        const planIds = new Set(
-          plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)),
-        );
-        const ir =
-          plan.id === "site" ? siteIr : sliceKnowledgeIr(siteIr, planIds);
-        const okfcResult = await packOkfcFromIr({
-          dbPath,
-          ir,
-          meta: plan.meta,
-          fresh: true,
-        });
-        process.stdout.write(
-          `[sorane] OKFC: ${okfcResult.conceptCount} concept(s), ${okfcResult.chunkCount} chunk(s) → ${plan.outRel}\n`,
-        );
-        okfcPackPlans.push({
-          path: plan.outRel,
-          id: plan.id,
-          title: plan.meta.title,
-        });
-        webmcpPacks.push({
-          id: plan.id, path: plan.outRel, title: plan.meta.title,
-          description: plan.meta.description, concept_count: okfcResult.conceptCount,
-          pages: eligible.filter((entry) => plan.concepts.some((item) => item.concept === entry.concept))
-            .map((entry) => sourceToUrl.get(entry.relPath)).filter((url): url is string => url !== undefined),
-        });
-        registryBundles.push({
-          id: plan.id,
-          path: plan.outRel,
-          title: plan.meta.title,
-          description: plan.meta.description,
-          bundle_type: plan.meta.bundle_type,
-          bundle_uri: plan.meta.bundle_uri,
-          concept_count: okfcResult.conceptCount,
-          chunk_count: okfcResult.chunkCount,
-          packed_at: okfcResult.packedAt,
-          search: okfcResult.search,
-        });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        process.stderr.write(
-          `[sorane] warning: OKFC pack failed for ${plan.outRel}: ${msg}\n`,
-        );
-      }
-    }
-    if (okfcCfg.registry && registryBundles.length > 0) {
-      const registry = buildOkfcRegistry(registryBundles);
-      writeFileSync(
-        join(outDir, "okf/registry.json"),
-        okfcRegistryToJson(registry),
-        "utf8",
-      );
-    }
-    // Refresh llms.txt with unit OKFC links (written earlier without unit list).
-    if (buildOutputs.llms_txt) {
-      writeFileSync(
-        join(outDir, "llms.txt"),
-        buildLlmsTxt({
-          siteTitle: config.site.title,
-          siteDescription: config.site.description,
-          baseUrl,
-          aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
-          diagramsEnabled: diagramConfig.enabled !== false,
-          dcatCatalog: dcatCatalogEnabled,
-          dcatTurtle: dcatTurtleEnabled,
-          datapackage: datapackageWritten,
-          csvwFiles: csvwRelPaths,
-          mcpEnabled: config.site.mcp?.enabled === true,
-          okfc: true,
-          okfcBundles: okfcPackPlans,
-          extraSections: llmsExtraSections,
-        }),
-        "utf8",
-      );
-    }
-  }
+  // Phase A: content pages, glossary terms index, directory indexes
+  const directoryIndexBundleRows = await emitContentPages(ctx);
+  // Phase B & B2: default and locale index pages
+  await emitIndexPages(ctx);
+  // Phase C: derived blog pagination, archives, tags, and topic pages
+  const topicPages = await emitDerivedBlogAndTopicPages(ctx);
+  // Feeds, robots, sitemap, ODRL/TDMRep, catalogs, OKF/OKFC bundles, contact assets
+  const webmcpPacks = await emitSiteFeedsAndCatalogs(ctx, directoryIndexBundleRows);
 
   emitThemeAssets({
     cwd,
@@ -2494,72 +764,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
-  // --- 404.html（Cloudflare Pages 等のエラーページ）---
-  const notFoundParsed = parsed.find((p) => isNotFoundSource(p.relPath));
-  const staticNotFoundHtml = join(staticSrc, "404.html");
-
-  if (notFoundParsed) {
-    const rootPrefix = "./";
-    const section = await renderBodySectionForConfig(
-      notFoundBodySource(notFoundParsed.concept),
-      bodySectionOpts(rootPrefix),
-    );
-    const bodyHtml = renderCustomNotFoundBody(
-      notFoundParsed.concept,
-      section.html,
-      config.site.lang,
-    );
-    const fontCss = await fontCssFor(
-      notFoundParsed.concept,
-      rootPrefix,
-      i18n.defaultLang,
-      bodyHtml,
-    );
-    const notFoundChrome = headerSearchFor("./", { isSearch: false });
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel: "404.html",
-      concept: notFoundParsed.concept,
-      bodyHtml,
-      baseUrl,
-      fontCss,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      pageKind: "website",
-      headerSearchHtml: notFoundChrome.headerSearchHtml,
-      extraHead: notFoundChrome.extraHead,
-    });
-    builtPages += 1;
-  } else if (existsSync(staticNotFoundHtml)) {
-    copyFileSync(staticNotFoundHtml, join(outDir, "404.html"));
-    builtPages += 1;
-  } else {
-    const concept = syntheticConcept(
-      notFoundLabels(config.site.lang).heading,
-      config.site.description,
-    );
-    const bodyHtml = renderDefaultNotFoundBody(config.site.lang);
-    const defaultNotFoundChrome = headerSearchFor("./", { isSearch: false });
-    emitPage({
-      ...pageEmitBase,
-      cwd,
-      config,
-      outDir,
-      outRel: "404.html",
-      concept,
-      bodyHtml,
-      baseUrl,
-      showArchiveNav: showArchiveInHeader,
-      searchPath: searchNavPath,
-      pageKind: "website",
-      headerSearchHtml: defaultNotFoundChrome.headerSearchHtml,
-      extraHead: defaultNotFoundChrome.extraHead,
-    });
-    builtPages += 1;
-  }
+  // 404.html
+  await emitNotFoundPage(ctx);
 
   const inlineImageCandidates = parsed.flatMap((p) =>
     collectMarkdownImageRefs({
@@ -2627,90 +833,17 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     websubHub: config.site.websub_hub,
     viewerPagePaths,
     emittedStrictViewer,
-    hasSameOriginStrictEmbed,
+    hasSameOriginStrictEmbed: ctx.hasSameOriginStrictEmbed,
     emittedXmlSchemas,
     contact,
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
-  // An incremental build may no longer emit a search UI at all.
-  rmSync(join(outDir, "assets/webmcp-content.json"), { force: true });
-  if (searchPageRel || headerSearchEnabled || (webmcpEnabled && searchPackageAvailable)) {
-    try {
-      const { emitSearchAssets, searchChunksFromKnowledgeIr } = await import("@sorane/search");
-      const emitted = new Set(siteEntries.map(entry => entry.url));
-      const searchEligible = parsed.filter((p) =>
-        !isSystemPage(p.concept) && !isNotFoundSource(p.relPath) && !isRedirectPage(p.concept.frontmatter) &&
-        emitted.has(outHtmlRelForParsed(p, config, i18n)));
-      const searchPathById = new Map<string, string>();
-      const metadataBySource = new Map<string, { lang: string; updated?: string }>();
-      for (const p of searchEligible) {
-        const source = p.relPath.replace(/\\/g, "/");
-        searchPathById.set(
-          conceptIdFor(p.concept.type, source.replace(/\.md$/i, "")),
-          source,
-        );
-        metadataBySource.set(source, { lang: resolvePageLocaleInfo(p, config, i18n).lang, updated: webMcpUpdated(p.concept) });
-      }
-      const searchIr = buildKnowledgeIr(
-        searchEligible.map((p) => ({
-          concept: p.concept,
-          slug: p.relPath.replace(/\\/g, "/").replace(/\.md$/i, ""),
-        })),
-        { sourcePathByConceptId: searchPathById },
-      );
-      const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs || webmcpFeatures.mark_chunks_dir
-        ? buildWebMcpContent(searchIr, {
-          webmcp, metadataBySource,
-          markPassages: webmcpFeatures.mark_chunks_dir
-            ? loadMarkPassages(cwd, webmcpFeatures.mark_chunks_dir, metadataBySource.keys())
-            : undefined,
-          generatedPages: [...topicPages, ...generatedLists], siteLang: config.site.lang,
-          topicIds: topics ? href => topics.ids(href) : undefined,
-          sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
-          machineReadable: siteAiFlags.machineReadable,
-          defaultLicense: config.site.open_data?.default_license,
-          publisher: config.site.organization,
-          packs: webmcpPacks,
-        }) : undefined;
-      await emitSearchAssets({
-        outDir,
-        chunks: searchChunksFromKnowledgeIr(searchIr).map(chunk => {
-          const url = sourceToUrl.get(chunk.source);
-          return topics && url
-            ? { ...chunk, tags: topics.searchTags(url, chunk.headingSlug, chunk.tags) }
-            : chunk;
-        }),
-        contentDir,
-        machineReadable: siteAiFlags.machineReadable,
-        snippetOnly: security.search_snippet_only,
-        metadataBySource,
-        webmcpContent,
-        navigationPages: webmcpContent?.pages,
-        searchPageRel,
-        offlineServiceWorker: searchHeadOptions.offlineServiceWorker,
-        sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
-        onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
-      });
-    } catch (err) {
-      const { isOptionalModuleMissing, warnOptionalPackageMissing } = await import(
-        "./optional-dep.ts"
-      );
-      if (isOptionalModuleMissing(err)) {
-        warnOptionalPackageMissing(
-          { packageName: "@sorane/search", feature: "search page assets" },
-          cwd,
-        );
-        process.stderr.write("[sorane] skipping search assets\n");
-      } else {
-        throw err;
-      }
-    }
-  }
+  await emitSiteSearchAssets(ctx, topicPages, webmcpPacks);
 
   if (pwa) emitPwaAssets(outDir, config, searchPageRel ? [searchPageRel] : []);
   return {
-    pages: builtPages,
+    pages: ctx.builtPages,
     errors: 0,
     durationMs: performance.now() - startedAt,
     ...(computedPathPolicies.length > 0 ? { pathPolicies: computedPathPolicies } : {}),

@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 /**
- * Drift check ensuring mirrored schemas and bundled default-theme assets stay identical.
+ * Drift check (and optional --sync) ensuring mirrored schemas and bundled default-theme assets stay identical.
  *
  *   node scripts/check-schemas-sync.ts
+ *   node scripts/check-schemas-sync.ts --sync
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const SYNC = process.argv.includes("--sync");
 
 const errors: string[] = [];
+let syncedCount = 0;
 
 function compareFiles(canonicalRel: string, mirrorRel: string): void {
   const a = join(ROOT, canonicalRel);
@@ -20,13 +23,24 @@ function compareFiles(canonicalRel: string, mirrorRel: string): void {
     errors.push(`missing canonical file: ${canonicalRel}`);
     return;
   }
+  const bufA = readFileSync(a);
   if (!existsSync(b)) {
+    if (SYNC) {
+      mkdirSync(dirname(b), { recursive: true });
+      copyFileSync(a, b);
+      syncedCount += 1;
+      return;
+    }
     errors.push(`missing mirror file: ${mirrorRel} (expected copy of ${canonicalRel})`);
     return;
   }
-  const bufA = readFileSync(a);
   const bufB = readFileSync(b);
   if (!bufA.equals(bufB)) {
+    if (SYNC) {
+      copyFileSync(a, b);
+      syncedCount += 1;
+      return;
+    }
     errors.push(`drift detected: ${mirrorRel} differs from ${canonicalRel}`);
   }
 }
@@ -52,15 +66,15 @@ for (const ver of ["0.1", "0.2", "0.3"]) {
 // 2. Default theme assets: templates/default/assets/ <-> packages/core/assets/default-theme/
 const templateThemeRoot = join(ROOT, "templates/default/assets");
 const bundledThemeRoot = join(ROOT, "packages/core/assets/default-theme");
-if (!existsSync(bundledThemeRoot)) {
+if (!existsSync(bundledThemeRoot) && !SYNC) {
   errors.push("missing packages/core/assets/default-theme/");
 } else {
   const templateFiles = listFilesRecursive(templateThemeRoot).map((f) =>
     relative(templateThemeRoot, f),
   );
-  const bundledFiles = listFilesRecursive(bundledThemeRoot).map((f) =>
-    relative(bundledThemeRoot, f),
-  );
+  const bundledFiles = existsSync(bundledThemeRoot)
+    ? listFilesRecursive(bundledThemeRoot).map((f) => relative(bundledThemeRoot, f))
+    : [];
   const allRel = new Set([...templateFiles, ...bundledFiles]);
   for (const rel of [...allRel].sort()) {
     compareFiles(
@@ -81,4 +95,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write("schemas:check: ok\n");
+process.stdout.write(SYNC ? `schemas:sync: ok (${syncedCount} updated)\n` : "schemas:check: ok\n");
