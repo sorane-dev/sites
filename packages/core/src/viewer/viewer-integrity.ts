@@ -22,6 +22,8 @@ export interface ViewerIntegrityProvenance {
   readonly upstream_index_sha384?: string;
   readonly emitted_index_sha384?: string;
   readonly approved_sums_sha256?: string;
+  readonly upstream_signature_file?: string;
+  readonly upstream_signature_key_ids?: readonly string[];
 }
 
 export interface ViewerIntegrityManifest {
@@ -45,6 +47,7 @@ export interface BuiltViewerIntegrityManifest {
 export interface StrictViewerBundleVerificationResult {
   readonly verifiedManifest: boolean;
   readonly verifiedSha256Sums: boolean;
+  readonly protocolVersion: 1 | 2;
   readonly upstreamManifestSha384?: string;
   readonly approvedSumsSha256?: string;
   readonly wasmSha384?: string;
@@ -227,6 +230,7 @@ export function verifyStrictViewerSourceBundle(opts: {
   }
 
   let verifiedManifest = false;
+  let protocolVersion: 1 | 2 = 1;
   let upstreamManifestSha384: string | undefined;
   const manifestPath = join(opts.srcDir, "manifest.json");
   if (existsSync(manifestPath)) {
@@ -249,7 +253,15 @@ export function verifyStrictViewerSourceBundle(opts: {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error("strict_viewer manifest.json must be a JSON object");
       }
-      const filesObj = (parsed as { files?: unknown }).files;
+      const parsedObj = parsed as {
+        files?: unknown;
+        embed_protocol_version?: unknown;
+        protocol_version?: unknown;
+      };
+      if (parsedObj.embed_protocol_version === 2 || parsedObj.protocol_version === 2) {
+        protocolVersion = 2;
+      }
+      const filesObj = parsedObj.files;
       if (!filesObj || typeof filesObj !== "object" || Array.isArray(filesObj)) {
         throw new Error("strict_viewer manifest.json is missing a valid files object");
       }
@@ -333,6 +345,7 @@ export function verifyStrictViewerSourceBundle(opts: {
   return {
     verifiedManifest,
     verifiedSha256Sums,
+    protocolVersion,
     ...(upstreamManifestSha384 ? { upstreamManifestSha384 } : {}),
     ...(approvedSumsSha256 ? { approvedSumsSha256 } : {}),
     ...(wasmSha384 ? { wasmSha384 } : {}),

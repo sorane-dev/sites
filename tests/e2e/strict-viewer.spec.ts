@@ -185,7 +185,7 @@ boot().catch((err) => {
 <head>
   <meta charset="utf-8">
   <title>Strict-CSP Public Document Viewer</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="./viewer.css" integrity="${cssSri}" crossorigin="anonymous">
   <script type="module" src="./viewer.mjs" integrity="${mjsSri}" crossorigin="anonymous"></script>
 </head>
@@ -310,6 +310,7 @@ test.afterAll(async () => {
 });
 
 test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL catalog + WOFF2 font bundle SRI in Chromium", async ({ page }) => {
+  const { verifyViewerDeployment } = await import("@sorane/core");
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {
@@ -321,11 +322,24 @@ test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL c
   expect(response?.status()).toBe(200);
   const csp = response?.headers()["content-security-policy"] ?? "";
   expect(csp).toContain("default-src 'none'");
-  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+  expect(csp).toContain("script-src 'self';");
+  expect(csp).not.toContain("wasm-unsafe-eval");
   expect(csp).not.toContain("unsafe-inline");
   expect(csp).toContain("frame-ancestors 'self'");
   expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
   expect(response?.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+
+  const workerRes = await page.request.get(`${baseUrl}/viewer-strict/worker.js`);
+  expect(workerRes.status()).toBe(200);
+  const workerCsp = workerRes.headers()["content-security-policy"] ?? "";
+  expect(workerCsp).toContain("default-src 'none'");
+  expect(workerCsp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+  expect(workerCsp).toContain("object-src 'none'");
+
+  const verifyReport = await verifyViewerDeployment({ target: baseUrl });
+  expect(verifyReport.ok).toBe(true);
+  expect(verifyReport.cspAudits.length).toBe(2);
+  expect(verifyReport.cspAudits.every((c) => c.ok)).toBe(true);
 
   await expect(page.locator("#status")).toHaveText(/^READY:2:\d+$/);
   const result = await page.evaluate(() => (window as unknown as { __STRICT_VIEWER_RESULT__: Record<string, unknown> }).__STRICT_VIEWER_RESULT__);

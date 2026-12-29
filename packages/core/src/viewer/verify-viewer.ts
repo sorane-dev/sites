@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { assertFileConfined } from "../safe-path.ts";
 import {
   computeSha256Hex,
@@ -42,7 +42,7 @@ export interface VerifyViewerDeploymentOptions {
     signature: Uint8Array,
     publicKeySpkiDer: Uint8Array,
   ) => boolean | Promise<boolean>;
-  /** Check HTTP Strict-CSP headers on live HTTP(S) strict-csp targets (default true). */
+  /** Check HTTP Strict-CSP headers on live HTTP(S) strict-csp targets and local `_headers` files (default true). */
   readonly checkCspHeaders?: boolean;
   /** Injectable fetch implementation for testing or custom transports. */
   readonly fetchImpl?: typeof fetch;
@@ -125,8 +125,75 @@ function auditStrictCspHeader(url: string, csp: string | null, kind: "html" | "w
     if (!/\bobject-src\s+'none'/i.test(csp)) {
       findings.push(`Strict-CSP HTML page missing object-src 'none' on ${url}`);
     }
+  } else if (kind === "worker") {
+    if (!/'wasm-unsafe-eval'/i.test(csp)) {
+      findings.push(`Strict-CSP Worker missing 'wasm-unsafe-eval' for WebAssembly.compile on ${url}`);
+    }
+    if (!/\bdefault-src\s+'none'/i.test(csp)) {
+      findings.push(`Strict-CSP Worker missing default-src 'none' on ${url}`);
+    }
+    if (!/\bobject-src\s+'none'/i.test(csp)) {
+      findings.push(`Strict-CSP Worker missing object-src 'none' on ${url}`);
+    }
   }
   return { url, csp, ok: findings.length === 0, findings };
+}
+
+interface CloudflareHeaderRule {
+  readonly pattern: string;
+  readonly entries: readonly { readonly remove: boolean; readonly name: string; readonly value: string }[];
+}
+
+function parseCloudflareHeadersFile(raw: string): CloudflareHeaderRule[] {
+  const rules: CloudflareHeaderRule[] = [];
+  let current: { pattern: string; entries: { remove: boolean; name: string; value: string }[] } | null = null;
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!/^\s/.test(rawLine)) {
+      current = { pattern: trimmed, entries: [] };
+      rules.push(current);
+      continue;
+    }
+    if (!current) continue;
+    if (trimmed.startsWith("!")) {
+      const name = trimmed.slice(1).trim();
+      if (name) current.entries.push({ remove: true, name, value: "" });
+      continue;
+    }
+    const colon = trimmed.indexOf(":");
+    if (colon > 0) {
+      current.entries.push({
+        remove: false,
+        name: trimmed.slice(0, colon).trim(),
+        value: trimmed.slice(colon + 1).trim(),
+      });
+    }
+  }
+  return rules;
+}
+
+function resolveCloudflareHeader(
+  pathname: string,
+  rules: readonly CloudflareHeaderRule[],
+  headerName: string,
+): string | null {
+  const targetKey = headerName.toLowerCase();
+  let resolved: string | null = null;
+  for (const rule of rules) {
+    const matched =
+      rule.pattern === "/*"
+        ? true
+        : rule.pattern.endsWith("/*")
+          ? pathname.startsWith(rule.pattern.slice(0, -1))
+          : pathname === rule.pattern;
+    if (!matched) continue;
+    for (const entry of rule.entries) {
+      if (entry.name.toLowerCase() !== targetKey) continue;
+      resolved = entry.remove ? null : entry.value;
+    }
+  }
+  return resolved;
 }
 
 async function fetchBytesStrict(
@@ -462,6 +529,44 @@ export async function verifyViewerDeployment(
       const msg = `${relPath}: ${err instanceof Error ? err.message : String(err)}`;
       errors.push(msg);
       filesReport.push({ file: relPath, bytes: 0, sha384: "", sha256: "", ok: false, error: msg });
+    }
+  }
+
+  if (targetKind === "local" && checkCsp && parsed.mode === "strict-csp" && localBaseDir) {
+    const resolvedTarget = resolve(opts.target);
+    const headersPath = join(resolvedTarget, "_headers");
+    if (
+      existsSync(resolvedTarget) &&
+      statSync(resolvedTarget).isDirectory() &&
+      existsSync(headersPath) &&
+      statSync(headersPath).isFile()
+    ) {
+      const mountRel = relative(resolvedTarget, localBaseDir).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
+      if (!mountRel.startsWith("..")) {
+        const prefix = mountRel ? `/${mountRel}` : "";
+        const rules = parseCloudflareHeadersFile(readFileSync(headersPath, "utf8"));
+        const manifestFileNames = new Set(fileEntries.map(([name]) => name));
+        if (manifestFileNames.has("index.html")) {
+          const indexPath = `${prefix}/index.html`;
+          const audit = auditStrictCspHeader(
+            `_headers:${indexPath}`,
+            resolveCloudflareHeader(indexPath, rules, "Content-Security-Policy"),
+            "html",
+          );
+          cspAudits.push(audit);
+          if (!audit.ok) errors.push(...audit.findings);
+        }
+        if (manifestFileNames.has("worker.js")) {
+          const workerPath = `${prefix}/worker.js`;
+          const audit = auditStrictCspHeader(
+            `_headers:${workerPath}`,
+            resolveCloudflareHeader(workerPath, rules, "Content-Security-Policy"),
+            "worker",
+          );
+          cspAudits.push(audit);
+          if (!audit.ok) errors.push(...audit.findings);
+        }
+      }
     }
   }
 

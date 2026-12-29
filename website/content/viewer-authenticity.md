@@ -324,14 +324,19 @@ build:
         mount_path: viewer-strict
         expected_manifest_sha384: sha384-<64文字のBase64ダイジェスト>
         approved_sums_sha256: <64文字のSHA-256 HEXダイジェスト>
+        # オプション: 上流 manifest.json の分離署名（manifest.json.sig.json）を公開鍵ピン留めで検証
+        trusted_public_keys:
+          - key_id: sorane-release-2026
+            algorithm: Ed25519
+            public_key_file: keys/sorane-release-ed25519.pub.pem
 ```
 
-ピン留めしたハッシュとバンドル実体が 1 バイトでも異なると、`sorane validate` は `severity: "error"` を返し、`sorane build` は `dist/` へ書き出す前に即座に停止します。
+ピン留めしたハッシュや公開鍵署名とバンドル実体が 1 バイトでも異なると、`sorane validate` は `severity: "error"` を返し、`sorane build` は `dist/` へ書き出す前に即座に停止します。また、`sorane build` が出力する `_headers` では `/viewer-strict/index.html` から `'wasm-unsafe-eval'` を完全に除外し、`/viewer-strict/worker.js` にのみ WASM コンパイル権限を隔離します。
 
-サイト本体（HTML）自体の侵害（T3）まで想定する最高保証の運用では、独立 CLI の `sorane verify-viewer` で配備済みマニフェスト・全アセット・Strict-CSP ヘッダ・分離署名（`sorane-viewer-signature/1`、Ed25519 / ML-DSA-87 ハイブリッド対応）を外部検証し、あわせて [単体オフラインビューア (`static/viewer.html`)](static/viewer.html) のローカル SHA-256 確認を併用してください。
+サイト本体（HTML）自体の侵害（T3）まで想定する最高保証の運用では、独立 CLI の `sorane verify-viewer` で配備済みマニフェスト・全アセット・Strict-CSP ヘッダ（ライブ HTTP 応答およびローカル `dist/_headers` の双方）・分離署名（`sorane-viewer-signature/1`、Ed25519 / ML-DSA-87 ハイブリッド対応）を外部検証し、あわせて [単体オフラインビューア (`static/viewer.html`)](static/viewer.html) のローカル SHA-256 確認を併用してください。
 
 ```bash
-# 公開サイトまたは dist/ のビューア配備・Strict-CSP ヘッダ・分離署名を独立検証
+# 公開サイトまたはローカル dist/ のビューア配備・Strict-CSP ヘッダ・分離署名を独立検証
 npx @sorane/cli verify-viewer https://sorane.dev \
   --expected-manifest-sha384 sha384-<64文字のBase64ダイジェスト> \
   --public-key release-ed25519.pub.pem --json

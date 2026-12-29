@@ -316,3 +316,126 @@ export async function verifyViewerManifestSignature(
     errors,
   };
 }
+
+/**
+ * Synchronous variant of `verifyViewerManifestSignature` using Node's native `crypto.verify`
+ * (Ed25519 on Node 22+, ML-DSA-65/87 on Node 24+). Intended for synchronous `sorane validate`
+ * and `sorane build` fail-closed signature verification.
+ */
+export function verifyViewerManifestSignatureSync(
+  manifestBytes: Uint8Array,
+  rawEnvelope: unknown,
+  trustedKeys: readonly TrustedViewerPublicKey[],
+  opts?: { readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[] },
+): ViewerSignatureVerificationResult {
+  const actualSha384 = computeSha384Sri(manifestBytes);
+  const errors: string[] = [];
+  const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
+
+  if (trustedKeys.length === 0) {
+    return {
+      ok: false,
+      manifestSha384: actualSha384,
+      verifiedSignatures,
+      errors: ["No trusted public keys provided for signature verification"],
+    };
+  }
+  if (!rawEnvelope || typeof rawEnvelope !== "object") {
+    return {
+      ok: false,
+      manifestSha384: actualSha384,
+      verifiedSignatures,
+      errors: ["Signature envelope is not a JSON object"],
+    };
+  }
+  const env = rawEnvelope as Partial<ViewerManifestSignatureEnvelope>;
+  if (env.schema !== VIEWER_SIGNATURE_SCHEMA) {
+    errors.push(`Unsupported signature schema: ${String(env.schema)}`);
+  }
+  if (env.manifest_schema !== VIEWER_MANIFEST_SCHEMA) {
+    errors.push(`Unsupported manifest schema in signature: ${String(env.manifest_schema)}`);
+  }
+  if (typeof env.manifest_sha384 !== "string" || !isValidSha384Sri(env.manifest_sha384)) {
+    errors.push("Signature envelope has invalid manifest_sha384");
+  } else if (env.manifest_sha384 !== actualSha384) {
+    errors.push(`Signature manifest_sha384 mismatch: expected ${env.manifest_sha384}, actual ${actualSha384}`);
+  }
+  if (!Array.isArray(env.signatures) || env.signatures.length === 0) {
+    errors.push("Signature envelope contains no signatures");
+  }
+  if (errors.length > 0) {
+    return { ok: false, manifestSha384: actualSha384, verifiedSignatures, errors };
+  }
+
+  const parsedTrusted = trustedKeys.map(parseTrustedPublicKey);
+  const payload = buildViewerSignaturePayload(manifestBytes, actualSha384);
+
+  for (const sig of env.signatures!) {
+    if (!sig || typeof sig !== "object") {
+      errors.push("Malformed signature entry");
+      continue;
+    }
+    if (!SUPPORTED_ALGS.has(sig.alg)) {
+      errors.push(`Unsupported signature algorithm in envelope: ${String(sig.alg)}`);
+      continue;
+    }
+    if (typeof sig.key_id !== "string" || !SAFE_KEY_ID_RE.test(sig.key_id)) {
+      errors.push("Malformed signature key_id");
+      continue;
+    }
+    if (typeof sig.public_key_spki_b64 !== "string" || typeof sig.signature_b64 !== "string") {
+      errors.push(`Signature "${sig.key_id}" missing public_key_spki_b64 or signature_b64`);
+      continue;
+    }
+    const envSpkiDer = new Uint8Array(Buffer.from(sig.public_key_spki_b64, "base64"));
+    const matchingKey = parsedTrusted.find(
+      (tk) =>
+        tk.alg === sig.alg &&
+        (tk.keyId === undefined || tk.keyId === sig.key_id) &&
+        constantTimeBytesEqual(tk.spkiDer, envSpkiDer),
+    );
+    if (!matchingKey) {
+      continue;
+    }
+    const sigBytes = new Uint8Array(Buffer.from(sig.signature_b64, "base64"));
+    if (!matchingKey.keyObj) {
+      errors.push(`No native synchronous verifier available for algorithm ${sig.alg} on this runtime`);
+      continue;
+    }
+    let valid = false;
+    try {
+      valid = cryptoVerify(null, Buffer.from(payload), matchingKey.keyObj, Buffer.from(sigBytes));
+    } catch (err) {
+      errors.push(`Signature verification error for ${sig.key_id}: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    }
+    if (!valid) {
+      errors.push(`Invalid cryptographic signature for key "${sig.key_id}" (${sig.alg})`);
+    } else {
+      verifiedSignatures.push({ alg: sig.alg, keyId: sig.key_id });
+    }
+  }
+
+  if (verifiedSignatures.length === 0) {
+    if (errors.length === 0) {
+      errors.push("No signature in envelope matched any pinned trusted public key");
+    }
+    return { ok: false, manifestSha384: actualSha384, verifiedSignatures, errors };
+  }
+
+  if (opts?.requireAllAlgorithms && opts.requireAllAlgorithms.length > 0) {
+    const verifiedAlgs = new Set(verifiedSignatures.map((s) => s.alg));
+    for (const reqAlg of opts.requireAllAlgorithms) {
+      if (!verifiedAlgs.has(reqAlg)) {
+        errors.push(`Required signature algorithm not satisfied: ${reqAlg}`);
+      }
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    manifestSha384: actualSha384,
+    verifiedSignatures,
+    errors,
+  };
+}

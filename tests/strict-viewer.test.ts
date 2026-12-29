@@ -7,6 +7,7 @@ import {
   applyStrictViewerDataAttributes,
   buildSecurityHeadersFile,
   buildStrictCspViewerContentSecurityPolicy,
+  buildStrictCspViewerWorkerContentSecurityPolicy,
   computeSha384Sri,
   DEFAULT_CONFIG,
   emitFontBundle,
@@ -17,13 +18,15 @@ import {
   isStrictCspViewerHtmlHead,
   mergeConfig,
   runBuild,
+  signViewerManifest,
+  verifyViewerDeployment,
 } from "@sorane/core";
 
 const SAMPLE_STRICT_INDEX = `<!DOCTYPE html>
 <html lang="ja" data-viewer-mode="strict-csp">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' blob:; font-src 'self' data:; img-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="./viewer.css" integrity="sha384-test" crossorigin="anonymous">
   <script type="module" src="./viewer.mjs" integrity="sha384-test" crossorigin="anonymous"></script>
 </head>
@@ -91,10 +94,10 @@ test("GOV_XML_FENCE_LANGUAGES includes all 122 sorane-xml fence languages", () =
   }
 });
 
-test("Strict-CSP viewer head detection and _headers generation enforce zero unsafe-inline", () => {
+test("Strict-CSP viewer head detection and _headers generation isolate wasm-unsafe-eval to worker.js", () => {
   assert.equal(isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX), true);
   assert.equal(
-    isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self'")),
+    isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")),
     true,
   );
   assert.equal(
@@ -108,10 +111,17 @@ test("Strict-CSP viewer head detection and _headers generation enforce zero unsa
 
   const defaultCsp = buildStrictCspViewerContentSecurityPolicy();
   assert.ok(!defaultCsp.includes("unsafe-inline"));
-  assert.ok(defaultCsp.includes("script-src 'self' 'wasm-unsafe-eval'"));
+  assert.ok(!defaultCsp.includes("wasm-unsafe-eval"));
+  assert.ok(defaultCsp.includes("script-src 'self';"));
   assert.ok(defaultCsp.includes("worker-src 'self'"));
   assert.ok(defaultCsp.includes("font-src 'self' data:"));
   assert.ok(defaultCsp.includes("frame-ancestors 'none'"));
+
+  const workerCsp = buildStrictCspViewerWorkerContentSecurityPolicy();
+  assert.ok(!workerCsp.includes("unsafe-inline"));
+  assert.ok(workerCsp.includes("default-src 'none'"));
+  assert.ok(workerCsp.includes("script-src 'self' 'wasm-unsafe-eval'"));
+  assert.ok(workerCsp.includes("object-src 'none'"));
 
   const embedCsp = buildStrictCspViewerContentSecurityPolicy("https://portal.example.go.jp/path");
   assert.ok(embedCsp.includes("frame-ancestors https://portal.example.go.jp"));
@@ -120,13 +130,14 @@ test("Strict-CSP viewer head detection and _headers generation enforce zero unsa
   const headers = buildSecurityHeadersFile(undefined, {
     strictViewerPaths: [{ path: "/viewer-strict/index.html", embedParentOrigin: "https://portal.example.go.jp" }],
   });
-  for (const loc of ["/viewer-strict/index.html", "/viewer-strict/", "/viewer-strict"]) {
+  for (const loc of ["/viewer-strict/index.html", "/viewer-strict/", "/viewer-strict", "/viewer-strict/worker.js"]) {
     assert.ok(headers.includes(`${loc}\n`), `missing header block for ${loc}`);
   }
   assert.ok(headers.includes("frame-ancestors https://portal.example.go.jp"));
   assert.ok(headers.includes("  ! X-Frame-Options"));
   assert.ok(headers.includes("  Referrer-Policy: no-referrer"));
   assert.ok(headers.includes("  Cache-Control: no-transform"));
+  assert.ok(headers.includes(`/viewer-strict/worker.js\n  ! Content-Security-Policy\n  Content-Security-Policy: ${workerCsp}`));
 });
 
 test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified static outputs", () => {
@@ -290,6 +301,8 @@ test("buildSite integrates strict_viewer, xsl_catalog, font_bundle, and _headers
     assert.ok(headers.includes("/viewer-strict/index.html\n"));
     assert.ok(headers.includes("/viewer-strict/\n"));
     assert.ok(headers.includes("/viewer-strict\n"));
+    assert.ok(headers.includes("/viewer-strict/worker.js\n"));
+    assert.ok(headers.includes("script-src 'self'; worker-src 'self'"));
     assert.ok(headers.includes("script-src 'self' 'wasm-unsafe-eval'"));
     assert.ok(!headers.includes("unsafe-inline"));
 
@@ -702,6 +715,167 @@ test("strict_viewer verifies upstream manifest.json and SHA256SUMS.txt, fails cl
         }),
       /sorane_xml_bg\.wasm/,
     );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("strict_viewer enforces detached Ed25519 signature pinning at validate/build and auto-detects Protocol v2", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { computeSha256Hex, validateGovXmlViewerConfig } = await import("@sorane/core");
+  const work = mkdtempSync(join(tmpdir(), "sorane-strict-sig-"));
+  try {
+    const strictSrc = join(work, "vendor/viewer-strict");
+    createMockStrictViewerDir(strictSrc);
+
+    const names = [
+      "index.html",
+      "viewer.css",
+      "viewer.mjs",
+      "worker.js",
+      "sorane_xml.js",
+      "sorane_xml_bg.wasm",
+      "public-trust.json",
+    ];
+    const manifestFiles: Record<string, { bytes: number; sha256: string; integrity: string }> = {};
+    for (const name of names) {
+      const bytes = readFileSync(join(strictSrc, name));
+      manifestFiles[name] = {
+        bytes: bytes.byteLength,
+        sha256: computeSha256Hex(bytes),
+        integrity: computeSha384Sri(bytes),
+      };
+    }
+    const manifestText = `${JSON.stringify({ mode: "strict-csp", embed_protocol_version: 2, files: manifestFiles }, null, 2)}\n`;
+    const manifestBytes = Buffer.from(manifestText, "utf8");
+    writeFileSync(join(strictSrc, "manifest.json"), manifestBytes);
+
+    const releaseKeys = generateKeyPairSync("ed25519", {
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+    const wrongKeys = generateKeyPairSync("ed25519", {
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+
+    const sigEnvelope = await signViewerManifest(new Uint8Array(manifestBytes), [
+      { alg: "Ed25519", keyId: "release-2026", privateKeyPem: releaseKeys.privateKey },
+    ]);
+    writeFileSync(join(strictSrc, "manifest.json.sig.json"), `${JSON.stringify(sigEnvelope, null, 2)}\n`, "utf8");
+    mkdirSync(join(work, "keys"), { recursive: true });
+    writeFileSync(join(work, "keys/release-ed25519.pub.pem"), releaseKeys.publicKey, "utf8");
+
+    mkdirSync(join(work, "content"), { recursive: true });
+    writeFileSync(join(work, "content/index.md"), "---\ntype: article\ntitle: Home\n---\n\nHi\n");
+
+    // 1. Valid signature + public_key_file passes validate, build, emits protocol_version: 2 & passes verifyViewerDeployment including _headers
+    const validCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            strict_viewer: {
+              source_dir: "vendor/viewer-strict",
+              mount_path: "viewer-strict",
+              trusted_public_keys: [
+                {
+                  key_id: "release-2026",
+                  algorithm: "Ed25519",
+                  public_key_file: "keys/release-ed25519.pub.pem",
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    assert.deepEqual(validateGovXmlViewerConfig({ cwd: work, config: validCfg }), []);
+
+    const emitted = emitStrictViewerBundle({
+      projectDir: work,
+      outDir: join(work, "dist-direct"),
+      config: {
+        source_dir: "vendor/viewer-strict",
+        mount_path: "viewer-strict",
+        trusted_public_keys: [
+          {
+            key_id: "release-2026",
+            algorithm: "Ed25519",
+            public_key_file: "keys/release-ed25519.pub.pem",
+          },
+        ],
+      },
+    });
+    assert.equal(emitted.verifiedSignature, true);
+    assert.equal(emitted.protocolVersion, 2);
+    assert.deepEqual(emitted.signatureKeyIds, ["Ed25519:release-2026"]);
+    assert.ok(emitted.copiedFiles.includes("manifest.json.sig.json"));
+
+    await runBuild({ cwd: work, clean: true, config: validCfg });
+    const siteManifest = JSON.parse(
+      readFileSync(join(work, "dist/viewer-strict/site-viewer-manifest.json"), "utf8"),
+    ) as { protocol_version: number; provenance: { upstream_signature_file?: string; upstream_signature_key_ids?: string[] } };
+    assert.equal(siteManifest.protocol_version, 2);
+    assert.equal(siteManifest.provenance.upstream_signature_file, "manifest.json.sig.json");
+    assert.deepEqual(siteManifest.provenance.upstream_signature_key_ids, ["Ed25519:release-2026"]);
+
+    const deployReport = await verifyViewerDeployment({ target: join(work, "dist") });
+    assert.equal(deployReport.ok, true);
+    assert.equal(deployReport.cspAudits.length, 2);
+    assert.equal(deployReport.cspAudits.every((c) => c.ok), true);
+
+    // 2. Unpinned / wrong public key fails closed in both validate and emit
+    const wrongKeyCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            strict_viewer: {
+              source_dir: "vendor/viewer-strict",
+              trusted_public_keys: [{ algorithm: "Ed25519", public_key_pem: wrongKeys.publicKey }],
+            },
+          },
+        },
+      },
+    });
+    const wrongKeyFindings = validateGovXmlViewerConfig({ cwd: work, config: wrongKeyCfg });
+    assert.ok(wrongKeyFindings.some((f) => /detached signature verification failed/.test(f.message)));
+    assert.throws(
+      () =>
+        emitStrictViewerBundle({
+          projectDir: work,
+          outDir: join(work, "dist-wrong-key"),
+          config: {
+            source_dir: "vendor/viewer-strict",
+            trusted_public_keys: [{ algorithm: "Ed25519", public_key_pem: wrongKeys.publicKey }],
+          },
+        }),
+      /detached signature verification failed/,
+    );
+
+    // 3. signature_file without trusted_public_keys fails closed
+    const noKeysFindings = validateGovXmlViewerConfig({
+      cwd: work,
+      config: mergeConfig({
+        build: {
+          ...DEFAULT_CONFIG.build,
+          viewer: {
+            gov_xml: {
+              enabled: true,
+              strict_viewer: {
+                source_dir: "vendor/viewer-strict",
+                signature_file: "manifest.json.sig.json",
+              },
+            },
+          },
+        },
+      }),
+    });
+    assert.ok(noKeysFindings.some((f) => /requires at least one entry in trusted_public_keys/.test(f.message)));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

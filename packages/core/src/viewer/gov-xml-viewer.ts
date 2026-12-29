@@ -25,6 +25,7 @@ import {
   sanitizeEmbedOrigin,
   sanitizeMountSubdir,
   sanitizeSameOriginEndpoint,
+  verifyStrictViewerTrustedSignature,
 } from "./strict-viewer.ts";
 import {
   buildViewerIntegrityManifest,
@@ -676,6 +677,14 @@ export function validateGovXmlViewerConfig(opts: {
           expectedManifestSha384: sv.expected_manifest_sha384,
           approvedSumsSha256: sv.approved_sums_sha256,
           verifyManifest: sv.verify_manifest,
+        });
+        verifyStrictViewerTrustedSignature({
+          projectDir: opts.cwd,
+          projectRootReal: realpathSync(resolve(opts.cwd)),
+          srcDir: svDir,
+          signatureFile: sv.signature_file,
+          trustedPublicKeys: sv.trusted_public_keys,
+          requireAllAlgorithms: sv.require_all_algorithms,
         });
       } catch (err) {
         findings.push({
