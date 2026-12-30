@@ -269,6 +269,14 @@ export interface C2paConfig {
   readonly settings_path?: string;
   readonly algorithm?: C2paAlgorithm;
   readonly tsa_url?: string;
+  /** 対象拡張子リスト（既定: jpg, jpeg, png, webp, avif, svg, pdf） */
+  readonly formats?: readonly string[];
+  /** true の場合、c2patool 不在・認証情報不足・署名失敗時にビルドを即時中断（fail-closed） */
+  readonly fail_on_error?: boolean;
+  /** true の場合、`dist/provenance-manifest.json`（sorane-provenance-manifest/1、SHA-384 + C2PA + 出所一覧）を出力 */
+  readonly emit_manifest?: boolean;
+  /** C2PA claim_generator_info に記録する生成ツール名（既定: "sorane-sites"） */
+  readonly claim_generator?: string;
 }
 
 export type QualityGateSeverity = "warn" | "error";

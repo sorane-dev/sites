@@ -1,9 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
+import { resolveDigitalSourceType } from "@sorane/okf";
+import type { AssetProvenanceEntry } from "./asset-provenance.ts";
 import type { C2paAlgorithm, C2paConfig } from "./config.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
+import { computeSha384Sri } from "./viewer/viewer-integrity.ts";
 
 export interface C2paCredentials {
   readonly signCert: string;
@@ -13,15 +16,68 @@ export interface C2paCredentials {
   readonly tsaUrl?: string;
 }
 
+export interface C2paSiteMetadata {
+  readonly title?: string;
+  readonly baseUrl?: string;
+  readonly copyrightHolder?: string;
+  readonly license?: string;
+}
+
+export interface C2paManifestContext {
+  readonly entry?: AssetProvenanceEntry;
+  readonly site?: C2paSiteMetadata;
+  readonly assetPath?: string;
+  readonly assetSha384?: string;
+  readonly createIntent?: string;
+  readonly claimGenerator?: string;
+  readonly resolvedIngredients?: ReadonlyArray<{
+    readonly path: string;
+    readonly title?: string;
+    readonly relationship?: "parentOf" | "componentOf" | "inputTo";
+  }>;
+}
+
 export interface SignRasterOptions {
   readonly binary?: string;
   readonly embed?: boolean;
   readonly createIntent: string;
   readonly credentials: C2paCredentials;
   readonly usagePolicy?: UsagePolicyDirectives;
+  readonly manifestContext?: C2paManifestContext;
+}
+
+export interface C2paInspectionReport {
+  readonly ok: boolean;
+  readonly file: string;
+  readonly sha384?: string;
+  readonly activeManifest?: string;
+  readonly claimGenerator?: string;
+  readonly title?: string;
+  readonly signer?: string;
+  readonly algorithm?: string;
+  readonly timestamp?: string;
+  readonly cnsa20Compliant: boolean;
+  readonly pqcReady: boolean;
+  readonly validationStatus: readonly string[];
+  readonly fatalErrors: readonly string[];
 }
 
 const RASTER_RE = /\.(jpe?g|png)$/i;
+export const DEFAULT_C2PA_FORMATS = ["jpg", "jpeg", "png", "webp", "avif", "svg", "pdf"] as const;
+const ALLOWED_C2PA_FORMAT_SET = new Set<string>([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "avif",
+  "svg",
+  "pdf",
+  "mp4",
+  "mov",
+  "m4a",
+  "mp3",
+  "wav",
+]);
 const CREATE_INTENT_RE = /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/;
 const ALLOWED_C2PA_ALGORITHMS = new Set<C2paAlgorithm>([
   "es256",
@@ -35,6 +91,16 @@ const ALLOWED_C2PA_ALGORITHMS = new Set<C2paAlgorithm>([
 
 export function isC2paRasterPath(filePath: string): boolean {
   return RASTER_RE.test(filePath);
+}
+
+/** Return true when `filePath` matches an allowed C2PA media/document format (default: jpg/jpeg/png/webp/avif/svg/pdf). */
+export function isC2paSupportedPath(
+  filePath: string,
+  formats: readonly string[] = DEFAULT_C2PA_FORMATS,
+): boolean {
+  const ext = extname(filePath).replace(/^\./, "").toLowerCase();
+  if (!ext || !ALLOWED_C2PA_FORMAT_SET.has(ext)) return false;
+  return formats.some((f) => f.trim().replace(/^\./, "").toLowerCase() === ext);
 }
 
 export function resolveC2paCredentials(
@@ -103,32 +169,138 @@ function prepareSigningEnv(creds: C2paCredentials): {
   };
 }
 
-/** Build `-c` manifest JSON with optional `c2pa.training-mining` assertion from `UsagePolicyDirectives`. */
-export function buildC2paManifestConfig(usagePolicy?: UsagePolicyDirectives): string {
-  if (!usagePolicy) return '{"assertions":[]}';
-  const entries: Record<string, { use: "allowed" | "notAllowed" }> = {};
-  if (usagePolicy.ai_training !== undefined) {
-    const use = usagePolicy.ai_training === "allow" ? "allowed" : "notAllowed";
-    entries["c2pa.ai_training"] = { use };
-    entries["c2pa.ai_generative_training"] = { use };
+/**
+ * Build `-c` C2PA manifest JSON.
+ * - Without `context`: preserves backwards-compatible `c2pa.training-mining` output from `usagePolicy`.
+ * - With `context`: enriches manifest with `claim_generator_info`, `title`, `c2pa.actions`
+ *   (IPTC `digitalSourceType` URI + `softwareAgent` from `aiSystems`), `stds.schema-org.CreativeWork`
+ *   (author / license / sourceUrl), `org.sorane.provenance` (CNSA 2.0 `sha384` + origin metadata),
+ *   and `ingredients`.
+ */
+export function buildC2paManifestConfig(
+  usagePolicy?: UsagePolicyDirectives,
+  context?: C2paManifestContext,
+): string {
+  const assertions: Array<{ label: string; data: Record<string, unknown> }> = [];
+
+  if (usagePolicy) {
+    const entries: Record<string, { use: "allowed" | "notAllowed" }> = {};
+    if (usagePolicy.ai_training !== undefined) {
+      const use = usagePolicy.ai_training === "allow" ? "allowed" : "notAllowed";
+      entries["c2pa.ai_training"] = { use };
+      entries["c2pa.ai_generative_training"] = { use };
+    }
+    if (usagePolicy.tdm !== undefined) {
+      entries["c2pa.data_mining"] = {
+        use: usagePolicy.tdm === "allow" ? "allowed" : "notAllowed",
+      };
+    }
+    if (usagePolicy.ai_input !== undefined) {
+      entries["c2pa.ai_inference"] = {
+        use: usagePolicy.ai_input === "allow" ? "allowed" : "notAllowed",
+      };
+    }
+    if (Object.keys(entries).length > 0) {
+      assertions.push({ label: "c2pa.training-mining", data: { entries } });
+    }
   }
-  if (usagePolicy.tdm !== undefined) {
-    entries["c2pa.data_mining"] = {
-      use: usagePolicy.tdm === "allow" ? "allowed" : "notAllowed",
-    };
+
+  if (!context) {
+    return assertions.length === 0 ? '{"assertions":[]}' : JSON.stringify({ assertions });
   }
-  if (usagePolicy.ai_input !== undefined) {
-    entries["c2pa.ai_inference"] = {
-      use: usagePolicy.ai_input === "allow" ? "allowed" : "notAllowed",
-    };
+
+  const entry = context.entry;
+  const site = context.site;
+  const dstResolved = entry?.digitalSourceType ? resolveDigitalSourceType(entry.digitalSourceType) : undefined;
+  const dstUri = dstResolved?.uri ?? (context.createIntent ? `http://cv.iptc.org/newscodes/digitalsourcetype/${context.createIntent}` : undefined);
+
+  if (dstUri || (entry?.aiSystems && entry.aiSystems.length > 0) || entry?.aiDisclosureNote) {
+    const primaryAgent = entry?.aiSystems?.[0];
+    const softwareAgent = primaryAgent
+      ? [primaryAgent.provider, primaryAgent.name, primaryAgent.version].filter(Boolean).join(" ")
+      : undefined;
+    assertions.push({
+      label: "c2pa.actions",
+      data: {
+        actions: [
+          {
+            action: "c2pa.created",
+            ...(dstUri ? { digitalSourceType: dstUri } : {}),
+            ...(softwareAgent ? { softwareAgent } : {}),
+            ...(entry?.aiDisclosureNote ? { description: entry.aiDisclosureNote } : {}),
+          },
+        ],
+      },
+    });
   }
-  if (Object.keys(entries).length === 0) return '{"assertions":[]}';
-  return JSON.stringify({
-    assertions: [{ label: "c2pa.training-mining", data: { entries } }],
-  });
+
+  const authorName = entry?.author ?? site?.copyrightHolder;
+  const license = entry?.license ?? site?.license;
+  const sourceUrl =
+    entry?.sourceUrl ??
+    (site?.baseUrl && context.assetPath
+      ? `${site.baseUrl.replace(/\/+$/, "")}/${context.assetPath.replace(/^\/+/, "")}`
+      : undefined);
+
+  if (authorName || license || sourceUrl) {
+    assertions.push({
+      label: "stds.schema-org.CreativeWork",
+      data: {
+        "@context": "https://schema.org",
+        "@type": "CreativeWork",
+        ...(entry?.title || context.assetPath ? { name: entry?.title ?? context.assetPath } : {}),
+        ...(authorName ? { author: [{ "@type": "Organization", name: authorName }] } : {}),
+        ...(license ? { license } : {}),
+        ...(sourceUrl ? { url: sourceUrl } : {}),
+      },
+    });
+  }
+
+  if (
+    context.assetSha384 ||
+    entry?.sourceUrl ||
+    entry?.sourceTitle ||
+    (entry?.aiSystems && entry.aiSystems.length > 0) ||
+    (entry?.ingredients && entry.ingredients.length > 0)
+  ) {
+    assertions.push({
+      label: "org.sorane.provenance",
+      data: {
+        schema: "sorane-c2pa-provenance/1",
+        ...(context.assetPath ? { asset_path: context.assetPath } : {}),
+        ...(context.assetSha384 ? { sha384: context.assetSha384 } : {}),
+        ...(entry?.sourceUrl ? { source_url: entry.sourceUrl } : {}),
+        ...(entry?.sourceTitle ? { source_title: entry.sourceTitle } : {}),
+        ...(entry?.aiSystems ? { ai_systems: entry.aiSystems } : {}),
+        ...(entry?.aiDisclosureNote ? { ai_disclosure_note: entry.aiDisclosureNote } : {}),
+        ...(entry?.ingredients ? { ingredients: entry.ingredients } : {}),
+      },
+    });
+  }
+
+  const manifest: Record<string, unknown> = {
+    claim_generator_info: [
+      {
+        name: context.claimGenerator ?? "sorane-sites",
+        version: "1.0.0",
+      },
+    ],
+    ...(entry?.title || context.assetPath ? { title: entry?.title ?? context.assetPath } : {}),
+    assertions,
+  };
+
+  if (context.resolvedIngredients && context.resolvedIngredients.length > 0) {
+    manifest.ingredients = context.resolvedIngredients.map((ing) => ({
+      file_path: ing.path,
+      ...(ing.title ? { title: ing.title } : {}),
+      relationship: ing.relationship ?? "componentOf",
+    }));
+  }
+
+  return JSON.stringify(manifest);
 }
 
-/** c2patool でラスタ画像に C2PA manifest を埋め込む。失敗時は false。 */
+/** c2patool でメディア・文書に C2PA manifest を埋め込む。失敗時は ok: false。 */
 export function signRasterWithC2pa(
   inputPath: string,
   outputPath: string,
@@ -146,7 +318,7 @@ export function signRasterWithC2pa(
     const args = [
       resolvedInput,
       "-c",
-      buildC2paManifestConfig(opts.usagePolicy),
+      buildC2paManifestConfig(opts.usagePolicy, opts.manifestContext),
       "--create",
       opts.createIntent,
       "-o",
@@ -182,34 +354,92 @@ const FATAL_VALIDATION_CODES = new Set([
   "assertion.bmffHash.mismatch",
 ]);
 
-/** 出力画像に有効な C2PA manifest があるか確認（c2patool JSON / --info）。 */
-export function probeC2paManifest(
+/** Structured C2PA manifest inspector via `c2patool` JSON output (plus CNSA 2.0 / PQC readiness flags). */
+export function inspectC2paManifest(
   filePath: string,
   binary = "c2patool",
-): boolean {
+): C2paInspectionReport {
   const resolvedFile = resolve(filePath);
+  const sha384 = existsSync(resolvedFile) ? computeSha384Sri(new Uint8Array(readFileSync(resolvedFile))) : undefined;
   const detailed = spawnSync(binary, [resolvedFile], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-  if (detailed.status === 0 && detailed.stdout) {
-    try {
-      const parsed = JSON.parse(detailed.stdout) as {
-        active_manifest?: unknown;
-        manifests?: Record<string, { validation_status?: Array<{ code?: string }> }>;
-        validation_status?: Array<{ code?: string }>;
-      };
-      if (typeof parsed.active_manifest === "string" && parsed.active_manifest.length > 0) {
-        const statuses = [
-          ...(parsed.validation_status ?? []),
-          ...(parsed.manifests?.[parsed.active_manifest]?.validation_status ?? []),
-        ];
-        return !statuses.some((s) => typeof s.code === "string" && FATAL_VALIDATION_CODES.has(s.code));
-      }
-    } catch {
-      // fall through to --info probe
-    }
+  if (detailed.status !== 0 || !detailed.stdout) {
+    return {
+      ok: false,
+      file: resolvedFile,
+      ...(sha384 ? { sha384 } : {}),
+      cnsa20Compliant: false,
+      pqcReady: false,
+      validationStatus: [],
+      fatalErrors: [(detailed.stderr || detailed.stdout || "c2patool inspection failed").trim()],
+    };
   }
+  try {
+    const parsed = JSON.parse(detailed.stdout) as {
+      active_manifest?: string;
+      manifests?: Record<
+        string,
+        {
+          claim_generator?: string;
+          title?: string;
+          signature_info?: { issuer?: string; alg?: string; time?: string };
+          validation_status?: Array<{ code?: string }>;
+        }
+      >;
+      validation_status?: Array<{ code?: string }>;
+    };
+    const activeId = typeof parsed.active_manifest === "string" ? parsed.active_manifest : undefined;
+    const active = activeId ? parsed.manifests?.[activeId] : undefined;
+    const statuses = [
+      ...(parsed.validation_status ?? []),
+      ...(active?.validation_status ?? []),
+    ]
+      .map((s) => (typeof s.code === "string" ? s.code : ""))
+      .filter(Boolean);
+    const fatalErrors = statuses.filter((code) => FATAL_VALIDATION_CODES.has(code));
+    const alg = active?.signature_info?.alg;
+    const algLower = (alg ?? "").toLowerCase();
+    const pqcReady = /ml-dsa|slh-dsa|dilithium|falcon/.test(algLower);
+    const cnsa20Compliant = pqcReady || algLower === "es384" || algLower === "es512" || algLower === "ps384" || algLower === "ps512";
+
+    return {
+      ok: Boolean(activeId) && fatalErrors.length === 0,
+      file: resolvedFile,
+      ...(sha384 ? { sha384 } : {}),
+      ...(activeId ? { activeManifest: activeId } : {}),
+      ...(active?.claim_generator ? { claimGenerator: active.claim_generator } : {}),
+      ...(active?.title ? { title: active.title } : {}),
+      ...(active?.signature_info?.issuer ? { signer: active.signature_info.issuer } : {}),
+      ...(alg ? { algorithm: alg } : {}),
+      ...(active?.signature_info?.time ? { timestamp: active.signature_info.time } : {}),
+      cnsa20Compliant,
+      pqcReady,
+      validationStatus: statuses,
+      fatalErrors,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      file: resolvedFile,
+      ...(sha384 ? { sha384 } : {}),
+      cnsa20Compliant: false,
+      pqcReady: false,
+      validationStatus: [],
+      fatalErrors: [`Invalid c2patool JSON output: ${err instanceof Error ? err.message : String(err)}`],
+    };
+  }
+}
+
+/** 出力メディアに有効な C2PA manifest があるか確認（c2patool JSON / --info）。 */
+export function probeC2paManifest(
+  filePath: string,
+  binary = "c2patool",
+): boolean {
+  const inspected = inspectC2paManifest(filePath, binary);
+  if (inspected.activeManifest) return inspected.ok;
+  const resolvedFile = resolve(filePath);
   const result = spawnSync(binary, [resolvedFile, "--info"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],

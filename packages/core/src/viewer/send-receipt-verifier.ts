@@ -1,7 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { escapeHtml } from "../render.ts";
+import {
+  buildViewerIntegrityManifest,
+  entryFromBytes,
+  type BuiltViewerIntegrityManifest,
+} from "./viewer-integrity.ts";
 
 export const SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR = "assets/send-receipt-verifier";
 
@@ -9,6 +14,43 @@ function bundledAssetsDir(): string {
   return fileURLToPath(
     new URL("../../assets/send-receipt-verifier", import.meta.url).href,
   );
+}
+
+export interface SendReceiptVerifierIntegrity {
+  readonly cssIntegrity: string;
+  readonly mjsIntegrity: string;
+  readonly manifestSha384: string;
+  readonly manifestJson: string;
+}
+
+let cachedIntegrity: SendReceiptVerifierIntegrity | null = null;
+
+/** Compute deterministic SHA-384 SRI and `sorane-viewer-manifest/1` manifest for bundled PQC receipt verifier assets. */
+export function getSendReceiptVerifierIntegrity(): SendReceiptVerifierIntegrity {
+  if (cachedIntegrity) return cachedIntegrity;
+  const srcDir = bundledAssetsDir();
+  const cssPath = join(srcDir, "send-receipt-verifier.css");
+  const mjsPath = join(srcDir, "send-receipt-verifier.mjs");
+  const cssBytes = new Uint8Array(readFileSync(cssPath));
+  const mjsBytes = new Uint8Array(readFileSync(mjsPath));
+  const cssEntry = entryFromBytes(cssBytes);
+  const mjsEntry = entryFromBytes(mjsBytes);
+  const built: BuiltViewerIntegrityManifest = buildViewerIntegrityManifest({
+    viewerId: "@sorane/send-receipt-verifier",
+    mode: "embedded",
+    protocolVersion: 1,
+    files: {
+      "send-receipt-verifier.css": cssEntry,
+      "send-receipt-verifier.mjs": mjsEntry,
+    },
+  });
+  cachedIntegrity = {
+    cssIntegrity: cssEntry.sha384,
+    mjsIntegrity: mjsEntry.sha384,
+    manifestSha384: built.sha384,
+    manifestJson: built.json,
+  };
+  return cachedIntegrity;
 }
 
 /** Return true when a page's frontmatter selects the built-in offline soraneSend PQC receipt verifier view. */
@@ -33,9 +75,10 @@ export function buildSendReceiptVerifierMount(
   rootPrefix: string,
   opts: BuildSendReceiptVerifierMountOptions = {},
 ): string {
-  void rootPrefix;
   const lang = opts.lang ?? "ja";
   const ja = !lang.toLowerCase().startsWith("en");
+  const integrity = getSendReceiptVerifierIntegrity();
+  const manifestUrl = `${rootPrefix}${SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR}/viewer-manifest.json`;
 
   const privacyBadge = ja ? "完全ローカル検証（サーバー送信なし）" : "100% offline in-browser verification";
   const privacyNote = ja
@@ -57,6 +100,8 @@ export function buildSendReceiptVerifierMount(
   const attrs = [
     `data-sorane-send-receipt-verifier="true"`,
     `data-lang="${ja ? "ja" : "en"}"`,
+    `data-manifest-url="${escapeHtml(manifestUrl)}"`,
+    `data-manifest-integrity="${escapeHtml(integrity.manifestSha384)}"`,
     ...(opts.siteTitle ? [`data-site-title="${escapeHtml(opts.siteTitle)}"`] : []),
     ...(opts.sendDid ? [`data-send-did="${escapeHtml(opts.sendDid)}"`] : []),
     ...(opts.sendKeyHash ? [`data-send-key-hash="${escapeHtml(opts.sendKeyHash)}"`] : []),
@@ -107,17 +152,18 @@ export function buildSendReceiptVerifierMount(
   );
 }
 
-/** Build `<head>` tags for the client-side `soraneSend` offline receipt verifier page. */
+/** Build `<head>` tags with SHA-384 SRI for the client-side `soraneSend` offline receipt verifier page. */
 export function buildSendReceiptVerifierHead(rootPrefix: string): readonly string[] {
   const base = `${rootPrefix}${SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR}`;
+  const integrity = getSendReceiptVerifierIntegrity();
   return [
-    `<link rel="stylesheet" href="${escapeHtml(base)}/send-receipt-verifier.css">`,
-    `<script type="module" src="${escapeHtml(base)}/send-receipt-verifier.mjs"></script>`,
+    `<link rel="stylesheet" href="${escapeHtml(base)}/send-receipt-verifier.css" integrity="${escapeHtml(integrity.cssIntegrity)}" crossorigin="anonymous">`,
+    `<script type="module" src="${escapeHtml(base)}/send-receipt-verifier.mjs" integrity="${escapeHtml(integrity.mjsIntegrity)}" crossorigin="anonymous"></script>`,
   ];
 }
 
-/** Copy offline receipt verifier JS & CSS assets into `dist/assets/send-receipt-verifier/`. */
-export function emitSendReceiptVerifierAssets(outDir: string): void {
+/** Copy offline receipt verifier JS & CSS assets and emit SHA-384 `viewer-manifest.json` into `dist/assets/send-receipt-verifier/`. */
+export function emitSendReceiptVerifierAssets(outDir: string): SendReceiptVerifierIntegrity {
   const srcDir = bundledAssetsDir();
   const destDir = join(outDir, SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR);
   mkdirSync(destDir, { recursive: true });
@@ -128,4 +174,7 @@ export function emitSendReceiptVerifierAssets(outDir: string): void {
     }
     copyFileSync(src, join(destDir, file));
   }
+  const integrity = getSendReceiptVerifierIntegrity();
+  writeFileSync(join(destDir, "viewer-manifest.json"), integrity.manifestJson, "utf8");
+  return integrity;
 }

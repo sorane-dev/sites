@@ -197,8 +197,10 @@ export {
   buildSendReceiptVerifierHead,
   buildSendReceiptVerifierMount,
   emitSendReceiptVerifierAssets,
+  getSendReceiptVerifierIntegrity,
   isSendReceiptVerifierView,
   type BuildSendReceiptVerifierMountOptions,
+  type SendReceiptVerifierIntegrity,
 } from "./viewer/send-receipt-verifier.ts";
 export {
   OPTIONAL_STRICT_VIEWER_FILES,
@@ -242,12 +244,17 @@ export {
   type ViewerManifestFileEntry,
 } from "./viewer/viewer-integrity.ts";
 export {
+  PROVENANCE_MANIFEST_SCHEMA,
   VIEWER_SIGNATURE_SCHEMA,
   buildViewerSignaturePayload,
+  generateViewerSigningKeyPair,
   signViewerManifest,
+  supportsNativePqcAlgorithm,
   verifyViewerManifestSignature,
   verifyViewerManifestSignatureSync,
+  type GeneratedViewerSigningKeyPair,
   type SignViewerManifestEntryInput,
+  type SignedManifestSchema,
   type TrustedViewerPublicKey,
   type VerifyViewerSignatureOptions,
   type ViewerManifestSignatureEntry,
@@ -297,13 +304,31 @@ export {
 } from "./sorane-send.ts";
 export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
 export {
+  DEFAULT_C2PA_FORMATS,
   buildC2paManifestConfig,
-  signRasterWithC2pa,
-  probeC2paManifest,
   c2patoolAvailable,
-  resolveC2paCredentials,
+  inspectC2paManifest,
   isC2paRasterPath,
+  isC2paSupportedPath,
+  probeC2paManifest,
+  resolveC2paCredentials,
+  signRasterWithC2pa,
+  type C2paInspectionReport,
+  type C2paManifestContext,
+  type C2paSiteMetadata,
 } from "./c2pa-pass.ts";
+export {
+  PROVENANCE_VERIFY_REPORT_SCHEMA,
+  buildSiteProvenanceManifest,
+  verifyProvenanceDeployment,
+  type BuiltSiteProvenanceManifest,
+  type ProvenanceAssetRecord,
+  type ProvenanceC2paRecord,
+  type SiteProvenanceManifest,
+  type VerifiedProvenanceAssetReport,
+  type VerifyProvenanceDeploymentOptions,
+  type VerifyProvenanceDeploymentReport,
+} from "./provenance-manifest.ts";
 export {
   buildIptcXmpExiftoolArgs,
   hasImageMetadataFields,
@@ -312,6 +337,8 @@ export {
 export {
   loadAssetProvenance,
   resolveC2paCreateIntent,
+  type AssetIngredientEntry,
+  type AssetIngredientRelationship,
   type AssetProvenanceEntry,
 } from "./asset-provenance.ts";
 export {

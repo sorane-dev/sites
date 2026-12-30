@@ -1,8 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
+  PROVENANCE_MANIFEST_SCHEMA,
+  VIEWER_MANIFEST_SCHEMA,
+  generateViewerSigningKeyPair,
   signViewerManifest,
   verifyViewerDeployment,
+  type SignViewerManifestEntryInput,
+  type SignedManifestSchema,
   type TrustedViewerPublicKey,
   type ViewerSignatureAlgorithm,
 } from "@sorane/core";
@@ -17,12 +22,16 @@ const USAGE =
   "    --signature <path-or-url>            Detached sorane-viewer-signature/1 JSON file or URL\n" +
   "    --public-key <pem-file>              Pinned Ed25519/ML-DSA public key PEM (repeatable)\n" +
   "    --key-alg <Ed25519|ML-DSA-65|ML-DSA-87> Algorithm for --public-key / --sign-key (default Ed25519)\n" +
-  "    --no-csp-check                       Skip HTTP Strict-CSP header audit\n" +
+  "    --pqc-public-key <pem-file>          Pinned PQC (ML-DSA-65/87) public key PEM for hybrid verify\n" +
+  "    --pqc-alg <ML-DSA-65|ML-DSA-87>      Algorithm for --pqc-public-key / --pqc-sign-key (default ML-DSA-87)\n" +
+  "    --require-alg <alg>                  Require algorithm to verify (repeatable, e.g. Ed25519 + ML-DSA-87)\n" +
+  "    --no-csp-check                       Skip HTTP / _headers Strict-CSP audit\n" +
   "    --json                               Output machine-readable JSON report\n" +
   "\n" +
-  "  sorane verify-viewer --sign <manifest-file> --sign-key <priv-pem> --key-id <id> [--out-sig <file>] [--key-alg Ed25519]\n";
+  "  sorane verify-viewer --sign <manifest-file> --sign-key <priv-pem> --key-id <id> [--pqc-sign-key <pqc-priv-pem> --pqc-key-id <pqc-id> --pqc-alg ML-DSA-87] [--out-sig <file>]\n" +
+  "  sorane verify-viewer --keygen <Ed25519|ML-DSA-65|ML-DSA-87|hybrid> --out-dir <dir> [--key-id <prefix>] [--json]\n";
 
-function nextArg(args: readonly string[], index: number, flag: string): string {
+export function nextCliArg(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
   if (!value || value.startsWith("--")) {
     throw new Error(`Missing value for ${flag}`);
@@ -30,9 +39,19 @@ function nextArg(args: readonly string[], index: number, flag: string): string {
   return value;
 }
 
-function parseAlg(raw: string): ViewerSignatureAlgorithm {
+export function parseSignatureAlg(raw: string): ViewerSignatureAlgorithm {
   if (raw === "Ed25519" || raw === "ML-DSA-65" || raw === "ML-DSA-87") return raw;
   throw new Error(`Unsupported signature algorithm: ${raw} (expected Ed25519, ML-DSA-65, or ML-DSA-87)`);
+}
+
+function detectManifestSchema(manifestBytes: Uint8Array): SignedManifestSchema {
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(manifestBytes)) as { schema?: unknown };
+    if (parsed?.schema === PROVENANCE_MANIFEST_SCHEMA) return PROVENANCE_MANIFEST_SCHEMA;
+  } catch {
+    // Fall back to default viewer manifest schema.
+  }
+  return VIEWER_MANIFEST_SCHEMA;
 }
 
 export async function runVerifyViewerCmd(args: readonly string[]): Promise<void> {
@@ -45,11 +64,18 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
   let signTarget: string | undefined;
   let signKeyPath: string | undefined;
   let keyId: string | undefined;
+  let pqcSignKeyPath: string | undefined;
+  let pqcKeyId: string | undefined;
   let outSigPath: string | undefined;
+  let keygenMode: string | undefined;
+  let outDir: string | undefined;
   let keyAlg: ViewerSignatureAlgorithm = "Ed25519";
+  let pqcAlg: ViewerSignatureAlgorithm = "ML-DSA-87";
   let checkCspHeaders = true;
   let jsonOutput = false;
   const publicKeyPaths: string[] = [];
+  const pqcPublicKeyPaths: string[] = [];
+  const requiredAlgorithms: ViewerSignatureAlgorithm[] = [];
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]!;
@@ -57,37 +83,58 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
       process.stdout.write(USAGE);
       return;
     } else if (arg === "--manifest") {
-      manifest = nextArg(args, i, arg);
+      manifest = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--expected-manifest-sha384") {
-      expectedManifestSha384 = nextArg(args, i, arg);
+      expectedManifestSha384 = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--expected-wasm-sha384") {
-      expectedWasmSha384 = nextArg(args, i, arg);
+      expectedWasmSha384 = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--approved-sums-sha256") {
-      approvedSumsSha256 = nextArg(args, i, arg);
+      approvedSumsSha256 = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--signature") {
-      signature = nextArg(args, i, arg);
+      signature = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--public-key") {
-      publicKeyPaths.push(nextArg(args, i, arg));
+      publicKeyPaths.push(nextCliArg(args, i, arg));
+      i += 1;
+    } else if (arg === "--pqc-public-key") {
+      pqcPublicKeyPaths.push(nextCliArg(args, i, arg));
       i += 1;
     } else if (arg === "--key-alg") {
-      keyAlg = parseAlg(nextArg(args, i, arg));
+      keyAlg = parseSignatureAlg(nextCliArg(args, i, arg));
+      i += 1;
+    } else if (arg === "--pqc-alg") {
+      pqcAlg = parseSignatureAlg(nextCliArg(args, i, arg));
+      i += 1;
+    } else if (arg === "--require-alg") {
+      requiredAlgorithms.push(parseSignatureAlg(nextCliArg(args, i, arg)));
       i += 1;
     } else if (arg === "--sign") {
-      signTarget = nextArg(args, i, arg);
+      signTarget = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--sign-key") {
-      signKeyPath = nextArg(args, i, arg);
+      signKeyPath = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--key-id") {
-      keyId = nextArg(args, i, arg);
+      keyId = nextCliArg(args, i, arg);
+      i += 1;
+    } else if (arg === "--pqc-sign-key") {
+      pqcSignKeyPath = nextCliArg(args, i, arg);
+      i += 1;
+    } else if (arg === "--pqc-key-id") {
+      pqcKeyId = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--out-sig") {
-      outSigPath = nextArg(args, i, arg);
+      outSigPath = nextCliArg(args, i, arg);
+      i += 1;
+    } else if (arg === "--keygen") {
+      keygenMode = nextCliArg(args, i, arg);
+      i += 1;
+    } else if (arg === "--out-dir") {
+      outDir = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--no-csp-check") {
       checkCspHeaders = false;
@@ -102,20 +149,64 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
     }
   }
 
+  if (keygenMode) {
+    if (!outDir) {
+      throw new Error("--keygen requires --out-dir <dir>");
+    }
+    const algs: ViewerSignatureAlgorithm[] =
+      keygenMode.toLowerCase() === "hybrid"
+        ? ["Ed25519", pqcAlg === "Ed25519" ? "ML-DSA-87" : pqcAlg]
+        : [parseSignatureAlg(keygenMode)];
+    const dir = resolve(outDir);
+    mkdirSync(dir, { recursive: true });
+    const prefix = keyId ?? "sorane-release";
+    const created: Array<{ alg: ViewerSignatureAlgorithm; publicKeyPath: string; privateKeyPath: string }> = [];
+    for (const alg of algs) {
+      const pair = generateViewerSigningKeyPair(alg);
+      const slug = alg.toLowerCase();
+      const privPath = join(dir, `${prefix}-${slug}.priv.pem`);
+      const pubPath = join(dir, `${prefix}-${slug}.pub.pem`);
+      writeFileSync(privPath, pair.privateKeyPem, { encoding: "utf8", mode: 0o600 });
+      chmodSync(privPath, 0o600);
+      writeFileSync(pubPath, pair.publicKeyPem, "utf8");
+      created.push({ alg, publicKeyPath: pubPath, privateKeyPath: privPath });
+    }
+    if (jsonOutput) {
+      process.stdout.write(`${JSON.stringify({ ok: true, keys: created }, null, 2)}\n`);
+    } else {
+      for (const item of created) {
+        process.stdout.write(`Generated ${item.alg} keypair: ${item.publicKeyPath} (private: ${item.privateKeyPath})\n`);
+      }
+    }
+    return;
+  }
+
   if (signTarget) {
     if (!signKeyPath || !keyId) {
       throw new Error("--sign requires both --sign-key <pem> and --key-id <id>");
     }
     const manifestPath = resolve(signTarget);
     const manifestBytes = new Uint8Array(readFileSync(manifestPath));
-    const privateKeyPem = readFileSync(resolve(signKeyPath), "utf8");
-    const envelope = await signViewerManifest(manifestBytes, [{ alg: keyAlg, keyId, privateKeyPem }]);
+    const signers: SignViewerManifestEntryInput[] = [
+      { alg: keyAlg, keyId, privateKeyPem: readFileSync(resolve(signKeyPath), "utf8") },
+    ];
+    if (pqcSignKeyPath) {
+      signers.push({
+        alg: pqcAlg,
+        keyId: pqcKeyId ?? `${keyId}-${pqcAlg.toLowerCase()}`,
+        privateKeyPem: readFileSync(resolve(pqcSignKeyPath), "utf8"),
+      });
+    }
+    const envelope = await signViewerManifest(manifestBytes, signers, {
+      manifestSchema: detectManifestSchema(manifestBytes),
+    });
     const dest = resolve(outSigPath ?? `${manifestPath}.sig.json`);
     writeFileSync(dest, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
     if (jsonOutput) {
       process.stdout.write(`${JSON.stringify({ ok: true, signatureFile: dest, envelope }, null, 2)}\n`);
     } else {
-      process.stdout.write(`Signed ${manifestPath} (${envelope.manifest_sha384}) → ${dest}\n`);
+      const algList = envelope.signatures.map((s) => `${s.alg}:${s.key_id}`).join(", ");
+      process.stdout.write(`Signed ${manifestPath} (${envelope.manifest_sha384}, ${algList}) → ${dest}\n`);
     }
     return;
   }
@@ -126,10 +217,16 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
     return;
   }
 
-  const trustedKeys: TrustedViewerPublicKey[] = publicKeyPaths.map((p) => ({
-    alg: keyAlg,
-    publicKey: readFileSync(resolve(p), "utf8"),
-  }));
+  const trustedKeys: TrustedViewerPublicKey[] = [
+    ...publicKeyPaths.map((p) => ({
+      alg: keyAlg,
+      publicKey: readFileSync(resolve(p), "utf8"),
+    })),
+    ...pqcPublicKeyPaths.map((p) => ({
+      alg: pqcAlg,
+      publicKey: readFileSync(resolve(p), "utf8"),
+    })),
+  ];
 
   const report = await verifyViewerDeployment({
     target,
@@ -139,6 +236,7 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
     approvedSumsSha256,
     signature,
     trustedKeys: trustedKeys.length > 0 ? trustedKeys : undefined,
+    requireAllAlgorithms: requiredAlgorithms.length > 0 ? requiredAlgorithms : undefined,
     checkCspHeaders,
   });
 

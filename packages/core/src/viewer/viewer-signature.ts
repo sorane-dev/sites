@@ -1,12 +1,75 @@
-import { createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify, type KeyObject } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign as cryptoSign,
+  verify as cryptoVerify,
+  type KeyObject,
+} from "node:crypto";
 import { computeSha384Sri, isValidSha384Sri, VIEWER_MANIFEST_SCHEMA } from "./viewer-integrity.ts";
 
 export const VIEWER_SIGNATURE_SCHEMA = "sorane-viewer-signature/1" as const;
+export const PROVENANCE_MANIFEST_SCHEMA = "sorane-provenance-manifest/1" as const;
+export type SignedManifestSchema = typeof VIEWER_MANIFEST_SCHEMA | typeof PROVENANCE_MANIFEST_SCHEMA;
+
+const SUPPORTED_MANIFEST_SCHEMAS = new Set<string>([
+  VIEWER_MANIFEST_SCHEMA,
+  PROVENANCE_MANIFEST_SCHEMA,
+]);
 
 export type ViewerSignatureAlgorithm = "Ed25519" | "ML-DSA-65" | "ML-DSA-87";
 
 const SUPPORTED_ALGS = new Set<ViewerSignatureAlgorithm>(["Ed25519", "ML-DSA-65", "ML-DSA-87"]);
 const SAFE_KEY_ID_RE = /^[A-Za-z0-9._:@/-]{1,128}$/;
+
+function toNodeKeyType(alg: ViewerSignatureAlgorithm): string {
+  if (alg === "Ed25519") return "ed25519";
+  if (alg === "ML-DSA-65") return "ml-dsa-65";
+  return "ml-dsa-87";
+}
+
+/** Return true when the current Node.js / OpenSSL runtime natively supports signing & verifying `alg`. */
+export function supportsNativePqcAlgorithm(alg: ViewerSignatureAlgorithm): boolean {
+  if (alg === "Ed25519") return true;
+  try {
+    (generateKeyPairSync as (type: string) => unknown)(toNodeKeyType(alg));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface GeneratedViewerSigningKeyPair {
+  readonly alg: ViewerSignatureAlgorithm;
+  readonly publicKeyPem: string;
+  readonly privateKeyPem: string;
+  readonly publicKeySpkiB64: string;
+}
+
+/**
+ * Generate a PKCS#8 + SPKI PEM signing keypair for `Ed25519`, `ML-DSA-65`, or `ML-DSA-87`.
+ * `Ed25519` works on Node 22+; `ML-DSA-65` and `ML-DSA-87` use native Node 24+ OpenSSL 3.5+ crypto.
+ */
+export function generateViewerSigningKeyPair(
+  alg: ViewerSignatureAlgorithm,
+): GeneratedViewerSigningKeyPair {
+  if (!SUPPORTED_ALGS.has(alg)) {
+    throw new Error(`Unsupported signature algorithm: ${String(alg)}`);
+  }
+  const nodeType = toNodeKeyType(alg);
+  let pair: { publicKey: KeyObject; privateKey: KeyObject };
+  try {
+    pair = (generateKeyPairSync as (type: string) => { publicKey: KeyObject; privateKey: KeyObject })(nodeType);
+  } catch (err) {
+    throw new Error(
+      `Native key generation for ${alg} is unavailable on Node ${process.version} (requires Node 24+ with OpenSSL 3.5+ ML-DSA support): ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  const publicKeyPem = pair.publicKey.export({ type: "spki", format: "pem" }).toString();
+  const privateKeyPem = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const publicKeySpkiB64 = (pair.publicKey.export({ type: "spki", format: "der" }) as Buffer).toString("base64");
+  return { alg, publicKeyPem, privateKeyPem, publicKeySpkiB64 };
+}
 
 export interface ViewerManifestSignatureEntry {
   readonly alg: ViewerSignatureAlgorithm;
@@ -17,7 +80,7 @@ export interface ViewerManifestSignatureEntry {
 
 export interface ViewerManifestSignatureEnvelope {
   readonly schema: typeof VIEWER_SIGNATURE_SCHEMA;
-  readonly manifest_schema: typeof VIEWER_MANIFEST_SCHEMA;
+  readonly manifest_schema: SignedManifestSchema;
   readonly manifest_sha384: string;
   readonly signed_at: string;
   readonly signatures: readonly ViewerManifestSignatureEntry[];
@@ -129,13 +192,13 @@ function parseTrustedPublicKey(trusted: TrustedViewerPublicKey): {
 }
 
 /**
- * Produce a detached `sorane-viewer-signature/1` envelope over raw `viewer-manifest.json`
- * or `site-viewer-manifest.json` bytes. Supports single Ed25519 or hybrid Ed25519 + ML-DSA signatures.
+ * Produce a detached `sorane-viewer-signature/1` envelope over raw viewer or provenance manifest bytes.
+ * Supports single Ed25519 or hybrid Ed25519 + ML-DSA-65/87 signatures.
  */
 export async function signViewerManifest(
   manifestBytes: Uint8Array,
   signers: readonly SignViewerManifestEntryInput[],
-  opts?: { readonly signedAt?: string },
+  opts?: { readonly signedAt?: string; readonly manifestSchema?: SignedManifestSchema },
 ): Promise<ViewerManifestSignatureEnvelope> {
   if (signers.length === 0) {
     throw new Error("signViewerManifest requires at least one signer");
@@ -181,7 +244,7 @@ export async function signViewerManifest(
 
   return {
     schema: VIEWER_SIGNATURE_SCHEMA,
-    manifest_schema: VIEWER_MANIFEST_SCHEMA,
+    manifest_schema: opts?.manifestSchema ?? VIEWER_MANIFEST_SCHEMA,
     manifest_sha384: manifestSha384,
     signed_at: opts?.signedAt ?? new Date().toISOString(),
     signatures: entries,
@@ -244,7 +307,7 @@ function prepareSignatureVerification(
   if (env.schema !== VIEWER_SIGNATURE_SCHEMA) {
     errors.push(`Unsupported signature schema: ${String(env.schema)}`);
   }
-  if (env.manifest_schema !== VIEWER_MANIFEST_SCHEMA) {
+  if (!SUPPORTED_MANIFEST_SCHEMAS.has(String(env.manifest_schema))) {
     errors.push(`Unsupported manifest schema in signature: ${String(env.manifest_schema)}`);
   }
   if (typeof env.manifest_sha384 !== "string" || !isValidSha384Sri(env.manifest_sha384)) {

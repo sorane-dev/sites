@@ -158,14 +158,15 @@ describe("view: send-receipt-verifier", () => {
       assert.match(verifyHtml, /data-sorane-send-receipt-verifier="true"/);
       assert.ok(verifyHtml.includes(`data-send-did="${orgDid}"`));
       assert.ok(verifyHtml.includes(`data-send-key-hash="${orgKeyHash}"`));
-      assert.match(verifyHtml, /assets\/send-receipt-verifier\/send-receipt-verifier\.css/);
-      assert.match(verifyHtml, /<script type="module" src="\.\/assets\/send-receipt-verifier\/send-receipt-verifier\.mjs"><\/script>/);
+      assert.match(verifyHtml, /assets\/send-receipt-verifier\/send-receipt-verifier\.css" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/);
+      assert.match(verifyHtml, /<script type="module" src="\.\/assets\/send-receipt-verifier\/send-receipt-verifier\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"><\/script>/);
       assert.match(verifyHtml, /受領証 JSON をドロップしてください/);
 
-      // Assets emitted and contain attachSendReceiptVerifiers
+      // Assets emitted with viewer-manifest.json and contain attachSendReceiptVerifiers
       const assetDir = join(root, "dist", SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR);
       assert.equal(existsSync(join(assetDir, "send-receipt-verifier.mjs")), true);
       assert.equal(existsSync(join(assetDir, "send-receipt-verifier.css")), true);
+      assert.equal(existsSync(join(assetDir, "viewer-manifest.json")), true);
       assert.match(readFileSync(join(assetDir, "send-receipt-verifier.mjs"), "utf8"), /attachSendReceiptVerifiers/);
 
       // Contact page automatically cross-links to verify.html

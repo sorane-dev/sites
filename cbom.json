@@ -270,16 +270,52 @@
       ]
     },
     {
+      "bom-ref": "sorane-crypto-mldsa65",
+      "type": "cryptographic-asset",
+      "name": "ML-DSA-65",
+      "description": "Algorithm-agile FIPS 204 ML-DSA-65 detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "ML-DSA-65",
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "classicalSecurityLevel": 192,
+          "nistQuantumSecurityLevel": 3
+        },
+        "oid": "2.16.840.1.101.3.4.3.18"
+      },
+      "properties": [
+        {
+          "name": "sorane:role",
+          "value": "manifest-signature-pqc"
+        },
+        {
+          "name": "sorane:scope",
+          "value": "packages/core/src/viewer/viewer-signature.ts"
+        },
+        {
+          "name": "sorane:pqc-migration-target",
+          "value": "FIPS 204 ML-DSA-65 / ML-DSA-87 (CNSA 2.0)"
+        }
+      ]
+    },
+    {
       "bom-ref": "sorane-crypto-mldsa87",
       "type": "cryptographic-asset",
       "name": "ML-DSA-87",
-      "description": "Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer manifest signature envelope support via native Node 24+ crypto or custom verifier.",
+      "description": "Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
           "primitive": "signature",
           "parameterSetIdentifier": "ML-DSA-87",
           "cryptoFunctions": [
+            "keygen",
             "sign",
             "verify"
           ],

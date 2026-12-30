@@ -89,6 +89,7 @@ export interface VerifyViewerDeploymentReport {
 const DEFAULT_MANIFEST_CANDIDATES = [
   "viewer-strict/site-viewer-manifest.json",
   "assets/gov-xml-viewer/viewer-manifest.json",
+  "assets/send-receipt-verifier/viewer-manifest.json",
   "site-viewer-manifest.json",
   "viewer-manifest.json",
 ] as const;
