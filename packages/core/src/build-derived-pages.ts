@@ -209,7 +209,7 @@ export async function emitNotFoundPage(ctx: BuildContext): Promise<void> {
   const staticNotFoundHtml = join(staticSrc, "404.html");
 
   if (notFoundParsed) {
-    const rootPrefix = "./";
+    const rootPrefix = "/";
     const section = await renderBodySectionForConfig(
       notFoundBodySource(notFoundParsed.concept),
       ctx.bodySectionOpts(rootPrefix),
@@ -225,13 +225,14 @@ export async function emitNotFoundPage(ctx: BuildContext): Promise<void> {
       i18n.defaultLang,
       bodyHtml,
     );
-    const notFoundChrome = ctx.headerSearchFor("./", { isSearch: false });
+    const notFoundChrome = ctx.headerSearchFor(rootPrefix, { isSearch: false });
     emitPage({
       ...pageEmitBase,
       cwd,
       config,
       outDir,
       outRel: "404.html",
+      rootPrefixOverride: rootPrefix,
       concept: notFoundParsed.concept,
       bodyHtml,
       baseUrl,
@@ -249,18 +250,20 @@ export async function emitNotFoundPage(ctx: BuildContext): Promise<void> {
     copyFileSync(safeSrc, safeDest);
     ctx.builtPages += 1;
   } else {
+    const rootPrefix = "/";
     const concept = syntheticConcept(
       notFoundLabels(config.site.lang).heading,
       config.site.description,
     );
-    const bodyHtml = renderDefaultNotFoundBody(config.site.lang);
-    const defaultNotFoundChrome = ctx.headerSearchFor("./", { isSearch: false });
+    const bodyHtml = renderDefaultNotFoundBody(config.site.lang, `${rootPrefix}index.html`);
+    const defaultNotFoundChrome = ctx.headerSearchFor(rootPrefix, { isSearch: false });
     emitPage({
       ...pageEmitBase,
       cwd,
       config,
       outDir,
       outRel: "404.html",
+      rootPrefixOverride: rootPrefix,
       concept,
       bodyHtml,
       baseUrl,

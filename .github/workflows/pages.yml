@@ -46,9 +46,13 @@ jobs:
   build:
     if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     outputs:
       product_commit: ${{ steps.evidence.outputs.product_commit }}
+      sorane_commit: ${{ steps.evidence.outputs.sorane_commit }}
       subjects: ${{ steps.evidence.outputs.subjects }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,26 +77,99 @@ jobs:
           path: portfolio
           persist-credentials: false
 
+      - name: Check out Sorane manual and security guideline sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/sorane
+          ref: main
+          path: .work/sorane
+          persist-credentials: false
+
+      - name: Check out sorane-mark
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/mark
+          ref: main
+          path: .work/mark
+          persist-credentials: false
+
+      - name: Check out sorane-typeset
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/typeset
+          ref: main
+          path: .work/typeset
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal
+          rustup override set 1.96.0
+
+      - name: Cache Rust toolchains
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: "sorane-pages-publication-tools"
+          workspaces: |
+            .work/mark -> target
+            .work/typeset -> target
+
+      - name: Install Noto fonts for PDF/EPUB typesetting
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-core fonts-noto-mono
+
+      - name: Build sorane-render and sorane-typeset
+        run: |
+          cargo build --locked --manifest-path .work/mark/Cargo.toml --bin sorane-render
+          cargo build --locked --manifest-path .work/typeset/Cargo.toml -p sorane-typeset --features cli --bin sorane-typeset
+
+      - name: Build Sorane Stack Manual and Security Guidelines
+        run: |
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-manual.sh "$RUNNER_TEMP/manual"
+
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-security-standard.sh "$RUNNER_TEMP/security-standard"
+
       - name: Validate and build the product site
         env:
           SORANE_SITES_DIR: ${{ github.workspace }}
+          SORANE_MANUAL_DIR: ${{ runner.temp }}/manual
+          SORANE_SECURITY_DIR: ${{ runner.temp }}/security-standard
         run: |
           npm --prefix portfolio run validate
           npm --prefix portfolio run build
+          for f in \
+            portfolio/dist/index.html \
+            portfolio/dist/manual/toc.html \
+            portfolio/dist/manual/sorane-manual.pdf \
+            portfolio/dist/manual/sorane-manual.epub \
+            portfolio/dist/security/toc.html \
+            portfolio/dist/security/sorane-security-standard.pdf \
+            portfolio/dist/security/sorane-security-standard.epub \
+            portfolio/dist/security/slides/index.html \
+            portfolio/dist/security/slides/sorane-security-slides.pdf; do
+            test -s "$f" || { echo "::error::missing or empty bundled artifact: $f"; exit 1; }
+          done
 
       - name: Inventory the exact site files and build dependencies
         id: evidence
         run: |
           product_commit="$(git -C portfolio rev-parse HEAD)"
+          sorane_commit="$(git -C .work/sorane rev-parse HEAD)"
           npm sbom --package-lock-only --sbom-format=cyclonedx > "$RUNNER_TEMP/build-sbom.json"
           node scripts/site-build-evidence.mjs prepare --dist portfolio/dist --name "Sorane product site" \
             --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
             --source "github.com/sorane-dev/sorane.dev@$product_commit" \
+            --source "github.com/sorane-dev/sorane@$sorane_commit" \
             --hash-usage "Product stylesheet fingerprint and offline cache version (portfolio/scripts/postbuild.mjs)" \
             --build-sbom "$RUNNER_TEMP/build-sbom.json" \
             --tls-observations deployment/production/pages-tls-observations.json
           subjects="$(cd portfolio/dist/build-evidence && sha256sum site-manifest.json | base64 -w0)"
-          printf 'product_commit=%s\nsubjects=%s\n' "$product_commit" "$subjects" >> "$GITHUB_OUTPUT"
+          printf 'product_commit=%s\nsorane_commit=%s\nsubjects=%s\n' "$product_commit" "$sorane_commit" "$subjects" >> "$GITHUB_OUTPUT"
 
       - name: Upload built site artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -160,6 +237,7 @@ jobs:
         if: needs.provenance.result == 'success'
         env:
           PRODUCT_COMMIT: ${{ needs.build.outputs.product_commit }}
+          SORANE_COMMIT: ${{ needs.build.outputs.sorane_commit }}
         run: |
           verifier="$RUNNER_TEMP/slsa-verifier"
           curl --fail --silent --show-error --location \
@@ -174,7 +252,8 @@ jobs:
             --builder-id https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml
           node scripts/site-build-evidence.mjs verify --dist portfolio/dist \
             --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
-            --source "github.com/sorane-dev/sorane.dev@$PRODUCT_COMMIT"
+            --source "github.com/sorane-dev/sorane.dev@$PRODUCT_COMMIT" \
+            --source "github.com/sorane-dev/sorane@$SORANE_COMMIT"
 
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts

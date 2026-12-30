@@ -36,6 +36,11 @@ import {
   siteLicenseFooterMeta,
   type ResolvedSiteLicense,
 } from "./site-license.ts";
+import {
+  parsePublicationMeta,
+  renderPublicationHeroHtml,
+  renderPublicationSectionsHtml,
+} from "./publication-landing.ts";
 
 export function extractDescription(body: string, maxLen = 200): string | null {
   const lines = body.split(/\r?\n/);
@@ -623,26 +628,35 @@ function assembleArticleBody(
     typeof concept.frontmatter.author === "string" ? concept.frontmatter.author : undefined;
   const badge = opts?.badgeHtml ?? "";
   const related = opts?.relatedHtml ?? "";
-  const header = [
-    "<header>",
-    `<h1>${escapeHtml(concept.title)}</h1>`,
-    articleMetaHtml({
-      timestamp: concept.timestamp,
-      updated,
-      author,
-      ...trustMetaFromConcept(concept, opts?.lang),
-    }),
-    opts?.topicLinksHtml || tagsHtml(concept.tags),
-    badge,
-    "</header>",
-  ].join("\n");
   const lang = opts?.lang ?? "ja";
+  const pub = parsePublicationMeta(concept.frontmatter);
+  const header = pub
+    ? renderPublicationHeroHtml(pub, concept, lang, badge)
+    : [
+        "<header>",
+        `<h1>${escapeHtml(concept.title)}</h1>`,
+        articleMetaHtml({
+          timestamp: concept.timestamp,
+          updated,
+          author,
+          ...trustMetaFromConcept(concept, opts?.lang),
+        }),
+        opts?.topicLinksHtml || tagsHtml(concept.tags),
+        badge,
+        "</header>",
+      ].join("\n");
+  const pubSections = pub ? renderPublicationSectionsHtml(pub, lang) : "";
   const sourcesBlock = articleSourcesBlock(concept, lang);
   const revisionBlock = articleRevisionBlock(concept, lang);
+  const pubClass = pub ? " pub-landing-page" : "";
+  const contentBlock = section.html.trim().length > 0
+    ? `<div class="article-body">\n${section.html}\n</div>\n`
+    : "";
   const bodyHtml =
-    `<article class="article-page${articleFontClass(concept)}">\n` +
+    `<article class="article-page${pubClass}${articleFontClass(concept)}">\n` +
     `${header}\n` +
-    `<div class="article-body">\n${section.html}\n</div>\n` +
+    `${pubSections}` +
+    `${contentBlock}` +
     `${sourcesBlock}` +
     `${revisionBlock}` +
     `${related}` +

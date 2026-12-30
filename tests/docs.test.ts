@@ -57,8 +57,8 @@ describe("docsNavFor", () => {
 });
 
 describe("docsSidebarHtml", () => {
-  test("現在地に aria-current を付与する", () => {
-    const html = docsSidebarHtml(
+  test("現在地に aria-current を付与し lang に応じて aria-label を切り替える", () => {
+    const htmlJa = docsSidebarHtml(
       [
         { href: "a.html", title: "A" },
         { href: "b.html", title: "B" },
@@ -66,8 +66,17 @@ describe("docsSidebarHtml", () => {
       "b.html",
       "b.html",
     );
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain(">B</a>");
+    expect(htmlJa).toContain('aria-current="page"');
+    expect(htmlJa).toContain('aria-label="ドキュメント"');
+    expect(htmlJa).toContain(">B</a>");
+
+    const htmlEn = docsSidebarHtml(
+      [{ href: "a.html", title: "A" }],
+      "a.html",
+      "a.html",
+      "en",
+    );
+    expect(htmlEn).toContain('aria-label="Documentation"');
   });
 });
 

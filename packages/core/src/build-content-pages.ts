@@ -714,7 +714,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       showArchiveNav: showArchiveInHeader,
       searchPath: searchNavPath,
       docsLayout: isDocsPage,
-      docsSidebarHtml: isDocsPage ? docsSidebarHtml(docsNav, outRel, outRel) : undefined,
+      docsSidebarHtml: isDocsPage ? docsSidebarHtml(docsNav, outRel, outRel, pageLang) : undefined,
       headerSearchHtml: headerSearch.headerSearchHtml,
       dcatCatalogLinks,
       usagePolicyMeta: pageUsagePolicyMeta,
