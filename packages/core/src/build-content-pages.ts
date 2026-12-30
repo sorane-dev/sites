@@ -469,16 +469,53 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
 
     const updated = frontmatterString(p.concept.frontmatter, "updated");
     if (faqData && faqJsonLdItems && faqAnswerHtmls) {
+      const pageId = frontmatterString(p.concept.frontmatter, "id");
+      const category = frontmatterString(p.concept.frontmatter, "category");
+      const keywords = Array.isArray(p.concept.frontmatter.keywords)
+        ? p.concept.frontmatter.keywords
+            .filter((v): v is string => typeof v === "string")
+            .map((v) => v.trim())
+            .filter((v) => v.length > 0)
+        : [];
+      const relatedProcedureIds = Array.isArray(p.concept.frontmatter.related_procedure_ids)
+        ? p.concept.frontmatter.related_procedure_ids
+            .filter((v): v is string => typeof v === "string")
+            .map((v) => v.trim())
+            .filter((v) => v.length > 0)
+        : [];
+      const faqSources = (p.concept.sources ?? [])
+        .filter((s) => typeof s.resource === "string" && s.resource.trim().length > 0)
+        .map((s) => ({
+          resource: s.resource,
+          ...(typeof s.title === "string" && s.title.trim().length > 0
+            ? { title: s.title.trim() }
+            : {}),
+        }));
+      const single = faqJsonLdItems.items.length === 1;
       for (const [index, item] of faqJsonLdItems.items.entries()) {
         if (!item.answerMarkdown.trim()) continue;
         const anchor = item.anchorId ? `#${encodeURIComponent(item.anchorId)}` : "";
+        const entryId = pageId
+          ? single
+            ? pageId
+            : item.anchorId
+              ? `${pageId}-${item.anchorId}`
+              : `${pageId}-${index + 1}`
+          : undefined;
         faqData.push({
+          ...(entryId ? { id: entryId } : {}),
           page: p.concept.title,
           question: item.question,
           answer: plainTextFromHtml(faqAnswerHtmls[index]).trim() || item.answerMarkdown,
           url: (canonicalUrl ?? outRel) + anchor,
           lang: pageLang,
           updated: updated ?? p.concept.timestamp ?? "",
+          ...(keywords.length > 0 ? { keywords } : {}),
+          ...(category ? { category } : {}),
+          ...(relatedProcedureIds.length > 0
+            ? { related_procedure_ids: relatedProcedureIds }
+            : {}),
+          ...(faqSources.length > 0 ? { sources: faqSources } : {}),
         });
       }
     }

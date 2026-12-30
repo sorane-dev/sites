@@ -6,10 +6,12 @@
 import { mkdirSync, rmSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  OKFC_CONTENT_SHA256_META_KEY,
   OKFC_OKF_VERSION,
   OKFC_PACK_TOOL,
   OKFC_SCHEMA_SQL,
   OKFC_SCHEMA_VERSION,
+  computeOkfcContentSha256,
   type OkfcMetaInput,
   type OkfcPackConcept,
 } from "./okfc.ts";
@@ -38,6 +40,7 @@ export interface PackOkfcResult {
   readonly conceptCount: number;
   readonly chunkCount: number;
   readonly packedAt: string;
+  readonly contentSha256: string;
   readonly search: "fts";
 }
 
@@ -72,7 +75,17 @@ function writeIrToDb(
   ir: KnowledgeIr,
   meta: OkfcMetaInput,
   packedAt: string,
-): { conceptCount: number; chunkCount: number } {
+): { conceptCount: number; chunkCount: number; contentSha256: string } {
+  const concepts = [...ir.concepts].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  const contentSha256 = computeOkfcContentSha256(
+    concepts.map((c) => ({
+      id: c.id,
+      type: c.pack.type,
+      source_hash: c.source_hash,
+    })),
+  );
   const setMeta = db.prepare(
     "INSERT OR REPLACE INTO okfc_meta(key, value) VALUES(?, ?)",
   );
@@ -82,6 +95,7 @@ function writeIrToDb(
     ["bundle_id", meta.bundle_id],
     ["packed_at", packedAt],
     ["pack_tool", meta.pack_tool ?? OKFC_PACK_TOOL],
+    [OKFC_CONTENT_SHA256_META_KEY, contentSha256],
   ];
   if (meta.title) metaRows.push(["title", meta.title]);
   if (meta.description) metaRows.push(["description", meta.description]);
@@ -107,9 +121,6 @@ function writeIrToDb(
       VALUES (?,?,?,?,?,?,?,?)
     `);
 
-  const concepts = [...ir.concepts].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
   const chunksByConcept = new Map<string, KnowledgeIr["chunks"][number][]>();
   for (const c of ir.chunks) {
     const list = chunksByConcept.get(c.concept_id) ?? [];
@@ -169,7 +180,7 @@ function writeIrToDb(
     }
   }
 
-  return { conceptCount: concepts.length, chunkCount };
+  return { conceptCount: concepts.length, chunkCount, contentSha256 };
 }
 
 /** Pack a Knowledge IR into an OKFC file (canonical U1/U3 path). */
@@ -181,7 +192,7 @@ export async function packOkfcFromIr(
   const db = openFreshDb(Database, opts.dbPath, fresh);
   try {
     const packedAt = new Date().toISOString();
-    const { conceptCount, chunkCount } = writeIrToDb(
+    const { conceptCount, chunkCount, contentSha256 } = writeIrToDb(
       db,
       opts.ir,
       opts.meta,
@@ -192,6 +203,7 @@ export async function packOkfcFromIr(
       conceptCount,
       chunkCount,
       packedAt,
+      contentSha256,
       search: "fts",
     };
   } finally {

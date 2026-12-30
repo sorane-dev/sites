@@ -91,6 +91,9 @@ export async function buildPublishWebhookRequest(
     catalog_url: `${pubBase}catalog.jsonld`,
     dcat_url: `${pubBase}catalog-dcat.jsonld`,
     dcat_turtle_url: `${pubBase}catalog-dcat.ttl`,
+    faq_data_url: `${pubBase}data/faq.json`,
+    okfc_url: `${pubBase}okf/site.okfc`,
+    portal_pointer_url: `${pubBase}.well-known/sorane-portal.json`,
     published_at: publishedAt,
   });
   const headers: Record<string, string> = {

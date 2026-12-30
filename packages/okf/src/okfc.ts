@@ -14,6 +14,7 @@ import { chunkConceptBody } from "./chunk-concept.ts";
 export const OKFC_SCHEMA_VERSION = 1;
 export const OKFC_OKF_VERSION = "0.3";
 export const OKFC_PACK_TOOL = "tool:sorane/okfc-pack@0.5";
+export const OKFC_CONTENT_SHA256_META_KEY = "sorane.content_sha256";
 
 /** SQLite DDL for the FTS-only Definition Profile OKFC file. */
 export const OKFC_SCHEMA_SQL = `
@@ -162,6 +163,38 @@ export function hashOkfcSource(markdown: string): string {
   return createHash("sha256").update(markdown, "utf8").digest("hex");
 }
 
+/** Resolve OKFC `concepts.body_format` from frontmatter or concept type. */
+export function resolveOkfcBodyFormat(concept: OkfConcept): string {
+  const declared = concept.frontmatter.body_format;
+  if (typeof declared === "string" && declared.trim().length > 0) {
+    return declared.trim();
+  }
+  if (concept.type === "procedure") return "procedure-md";
+  if (concept.type === "portal") return "json";
+  return "markdown";
+}
+
+/**
+ * Deterministic SHA-256 over canonical concept identities and source hashes,
+ * independent of input order and `packed_at`.
+ */
+export function computeOkfcContentSha256(
+  entries: ReadonlyArray<{
+    readonly id: string;
+    readonly type: string;
+    readonly source_hash: string;
+  }>,
+): string {
+  const sorted = [...entries].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  const hash = createHash("sha256");
+  for (const e of sorted) {
+    hash.update(`${e.id}\0${e.type}\0${e.source_hash}\n`, "utf8");
+  }
+  return hash.digest("hex");
+}
+
 /** Full frontmatter object for the `frontmatter` JSON column (round-trip). */
 export function conceptFrontmatterJson(concept: OkfConcept): Record<string, unknown> {
   const out: Record<string, unknown> = {
@@ -249,7 +282,7 @@ export function buildOkfcConceptRow(input: OkfcPackConcept): OkfcConceptRow {
     generated_at: concept.generated?.at ?? null,
     frontmatter: JSON.stringify(fm),
     body: concept.body,
-    body_format: "markdown",
+    body_format: resolveOkfcBodyFormat(concept),
     source_hash,
     sources,
     verified,

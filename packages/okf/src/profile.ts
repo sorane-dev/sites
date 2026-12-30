@@ -11,6 +11,8 @@ export const TYPES_03 = new Set([
   "glossary",
   "glossary-term",
   "faq",
+  "procedure",
+  "portal",
 ]);
 
 export const BUILDABLE_CONTENT_TYPES = new Set([
@@ -20,6 +22,8 @@ export const BUILDABLE_CONTENT_TYPES = new Set([
   "glossary",
   "glossary-term",
   "faq",
+  "procedure",
+  "portal",
 ]);
 
 export function profileMajor(profile: string | undefined): "0.1" | "0.2" | "0.3" | null {
