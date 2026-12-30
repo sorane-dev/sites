@@ -101,6 +101,7 @@ export function embedIptcXmp(
   const binary = opts.binary ?? "exiftool";
   const result = spawnSync(binary, [...args, "--", resolve(filePath)], {
     encoding: "utf8",
+    timeout: 30_000,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -128,10 +129,13 @@ export function probeIptcXmp(
   const result = spawnSync(
     binary,
     ["-s", "-s", "-s", "-G1", "-XMP-iptcExt:DigitalSourceType", "--", resolve(filePath)],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    { encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"] },
   );
   if (result.status !== 0) return false;
   const value = (result.stdout || "").trim();
-  if (!expectedUri) return value.length > 0;
-  return value === expectedUri || value.endsWith(expectedUri.split("/").pop() ?? "");
+  if (!value) return false;
+  if (!expectedUri) return true;
+  if (value === expectedUri) return true;
+  const suffix = expectedUri.replace(/\/+$/, "").split("/").pop() ?? "";
+  return suffix.length > 0 && value.endsWith(suffix);
 }

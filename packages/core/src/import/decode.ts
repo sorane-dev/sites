@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { detectEncoding, decodeBytes } from './encoding-detect.ts';
 import type { DecodedImportFile, EncodingName } from './types.ts';
 import { normalizeEncodingLabel, parseXmlEncodingDeclaration } from './xml-encoding.ts';
+
+const MAX_IMPORT_FILE_BYTES = 100 * 1024 * 1024;
 
 export type EncodingHint = EncodingName | 'auto';
 
@@ -20,6 +22,10 @@ export function parseEncodingHint(value: string): EncodingHint {
 
 /** Read an export file to UTF-8 string with detected metadata. */
 export function readImportFile(path: string, opts?: ReadImportFileOptions): DecodedImportFile {
+  const info = statSync(path);
+  if (info.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error(`import file exceeds maximum size (${MAX_IMPORT_FILE_BYTES} bytes): ${path}`);
+  }
   const bytes = readFileSync(path);
   const data = new Uint8Array(bytes);
 

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { guardedFetch, readGuardedResponse } from '../fetch-url-guard.ts';
+import { resolveSafeUnderDir } from '../safe-path.ts';
 
 const MD_IMG_RE = /!\[[^\]]*]\((https?:\/\/[^)]+)\)/g;
-const HTML_SRC_RE = /src="(https?:\/\/[^"]+)"/g;
+const HTML_SRC_RE = /<img\b[^>]*\bsrc="(https?:\/\/[^"]+)"/gi;
 
 export interface FetchImportImagesOptions {
   readonly cwd: string;
@@ -69,8 +70,18 @@ function sniffRasterExtension(buf: Buffer): string | null {
   if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
     return '.webp';
   }
-  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp' && buf.subarray(8, 12).toString('ascii') === 'avif') {
-    return '.avif';
+  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const boxSize = Math.min(buf.length, buf.readUInt32BE(0));
+    const majorBrand = buf.subarray(8, 12).toString('ascii');
+    const avifBrands = new Set(['avif', 'avis']);
+    if (avifBrands.has(majorBrand)) return '.avif';
+    if (majorBrand === 'mif1' || majorBrand === 'miaf') {
+      for (let off = 16; off + 4 <= boxSize; off += 4) {
+        if (avifBrands.has(buf.subarray(off, off + 4).toString('ascii'))) {
+          return '.avif';
+        }
+      }
+    }
   }
   return null;
 }
@@ -120,7 +131,7 @@ async function downloadImage(
     const sniffed = sniffRasterExtension(buffer);
     if (!ext) {
       ext = sniffed;
-    } else if (!sniffed && contentTypeHeader !== 'image/avif') {
+    } else if (!sniffed) {
       throw new Error('response bytes do not match raster image magic');
     }
     if (!ext) throw new Error('unrecognized image bytes');
@@ -153,7 +164,8 @@ export async function fetchImportImages(
   opts: FetchImportImagesOptions,
 ): Promise<FetchImportImagesResult> {
   const staticDir = opts.staticDir ?? 'static';
-  const imagesDir = join(opts.cwd, staticDir, 'images', 'imported');
+  const staticRoot = resolveSafeUnderDir(opts.cwd, staticDir, 'staticDir');
+  const imagesDir = resolveSafeUnderDir(staticRoot, 'images/imported', 'images/imported');
   mkdirSync(imagesDir, { recursive: true });
 
   const fetchFn = opts.fetchFn ?? fetch;

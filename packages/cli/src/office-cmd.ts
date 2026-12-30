@@ -10,8 +10,23 @@ function takeFlag(args: readonly string[], name: string): string | undefined {
   return val;
 }
 
+const OFFICE_VALUE_FLAGS = new Set(["--format", "--out", "--width", "--slides"]);
+
+function findInputPath(args: readonly string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i]!;
+    if (OFFICE_VALUE_FLAGS.has(token)) {
+      i++;
+      continue;
+    }
+    if (token.startsWith("--")) continue;
+    return token;
+  }
+  return undefined;
+}
+
 export async function runOfficeRenderCmd(args: readonly string[]): Promise<void> {
-  const inputPath = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1]?.startsWith("--") !== true);
+  const inputPath = findInputPath(args);
   const format = (takeFlag(args, "--format") ?? "pdf") as IbisOfficeExportFormat;
   if (!["pdf", "png", "pdf-image"].includes(format)) {
     throw new Error(`unsupported --format: ${format} (expected pdf|png|pdf-image)`);

@@ -5,6 +5,7 @@ import { extname, join, resolve } from "node:path";
 import { resolveDigitalSourceType } from "@sorane/okf";
 import type { AssetProvenanceEntry } from "./asset-provenance.ts";
 import type { C2paAlgorithm, C2paConfig } from "./config.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "./ip-guard.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
 import { computeSha384Sri } from "./viewer/viewer-integrity.ts";
 
@@ -158,8 +159,25 @@ function prepareSigningEnv(creds: C2paCredentials): {
     `sign_cert = ${JSON.stringify(certPem)}`,
     `private_key = ${JSON.stringify(keyPem)}`,
   ];
-  if (creds.tsaUrl && /^https:\/\//i.test(creds.tsaUrl.trim())) {
-    lines.push(`tsa_url = ${JSON.stringify(creds.tsaUrl.trim())}`);
+  if (creds.tsaUrl) {
+    const rawTsa = creds.tsaUrl.trim();
+    if (!/[\r\n\x00-\x1f\x7f]/.test(rawTsa)) {
+      try {
+        const parsedTsa = new URL(rawTsa);
+        if (
+          parsedTsa.protocol === "https:" &&
+          !parsedTsa.username &&
+          !parsedTsa.password &&
+          parsedTsa.hostname &&
+          !isBlockedHostname(parsedTsa.hostname) &&
+          !isBlockedIpAddress(parsedTsa.hostname)
+        ) {
+          lines.push(`tsa_url = ${JSON.stringify(parsedTsa.href)}`);
+        }
+      } catch {
+        // Ignore invalid TSA URL
+      }
+    }
   }
   writeFileSync(settingsFile, lines.join("\n") + "\n", { encoding: "utf8", mode: 0o600 });
   env.C2PATOOL_SETTINGS = settingsFile;
@@ -330,6 +348,7 @@ export function signRasterWithC2pa(
     const result = spawnSync(binary, args, {
       env,
       encoding: "utf8",
+      timeout: 60_000,
       stdio: ["ignore", "pipe", "pipe"],
     });
 
@@ -363,6 +382,7 @@ export function inspectC2paManifest(
   const sha384 = existsSync(resolvedFile) ? computeSha384Sri(new Uint8Array(readFileSync(resolvedFile))) : undefined;
   const detailed = spawnSync(binary, [resolvedFile], {
     encoding: "utf8",
+    timeout: 60_000,
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (detailed.status !== 0 || !detailed.stdout) {
@@ -442,16 +462,21 @@ export function probeC2paManifest(
   const resolvedFile = resolve(filePath);
   const result = spawnSync(binary, [resolvedFile, "--info"], {
     encoding: "utf8",
+    timeout: 30_000,
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (result.status !== 0) return false;
-  const out = `${result.stdout}\n${result.stderr}`;
-  return /manifest|validated|active manifest/i.test(out);
+  const stdout = String(result.stdout ?? "");
+  if (/\bno\s+manifest\b|\bmanifest\s+(?:invalid|not\s+found)\b/i.test(stdout)) {
+    return false;
+  }
+  return /\b(?:active\s+manifest|manifest\s+store|validated)\b/i.test(stdout);
 }
 
 export function c2patoolAvailable(binary = "c2patool"): boolean {
   const result = spawnSync(binary, ["--version"], {
     encoding: "utf8",
+    timeout: 15_000,
     stdio: ["ignore", "pipe", "pipe"],
   });
   return result.status === 0;

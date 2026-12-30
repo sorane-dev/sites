@@ -102,26 +102,34 @@ export async function setSourceEnabled(env: SoraneAdminEnv, site: Site, session:
 
 const lease = "EXISTS (SELECT 1 FROM cms_source WHERE id=? AND lease_id=?)";
 
+function sanitizeCacheHeader(value: string | null, max: number): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/[\r\n\x00-\x1f\x7f]/g, "").trim().slice(0, max);
+  return cleaned || null;
+}
+
 async function collect(env: SoraneAdminEnv, db: D1DatabaseSession, source: Source, run: string) {
   const headers = new Headers({ Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml", "User-Agent": "SoraneSites/1.0" });
-  if (source.etag) headers.set("If-None-Match", source.etag);
-  if (source.last_modified) headers.set("If-Modified-Since", source.last_modified);
 
   let updates: {id:string;canonical:string;resourceId:string;digest:string}[] = [], etag: string | null = source.etag, modified: string | null = source.last_modified;
   let error: string | null = null;
   try {
+    const safeEtag = sanitizeCacheHeader(source.etag, 512);
+    const safeModified = sanitizeCacheHeader(source.last_modified, 128);
+    if (safeEtag) headers.set("If-None-Match", safeEtag);
+    if (safeModified) headers.set("If-Modified-Since", safeModified);
     const url = feedUrl(source.feed_url, env.SOURCE_FEED_ORIGINS ?? "");
     if (!url) throw new Error("feed_origin_disabled");
     const response = await fetch(url, { headers, redirect: "manual", signal: AbortSignal.timeout(8000) });
-    if (response.status === 304 && (source.etag || source.last_modified)) {
+    if (response.status === 304 && (safeEtag || safeModified)) {
       await response.body?.cancel();
     } else {
       if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`http_${response.status}`);
       }
-      etag = response.headers.get("etag")?.slice(0, 512) ?? null;
-      modified = response.headers.get("last-modified")?.slice(0, 128) ?? null;
+      etag = sanitizeCacheHeader(response.headers.get("etag"), 512);
+      modified = sanitizeCacheHeader(response.headers.get("last-modified"), 128);
       const since = await db.prepare("SELECT news_since FROM cms_policy WHERE site_id=?")
         .bind(source.site_id).first<string>("news_since");
       const entries = parseFeed(await boundedFeed(response), url.href)

@@ -4469,21 +4469,31 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
+const VIEWER_SVG_NS = "http://www.w3.org/2000/svg";
 const VIEWER_BLOCKED_HTML_TAGS = new Set([
   "script", "iframe", "object", "embed", "base", "meta", "link",
   "style", "svg", "math", "form", "input", "button", "textarea", "select", "template",
+  "audio", "video", "source", "marquee", "xmp", "noscript", "plaintext",
+  "frameset", "frame", "applet", "portal", "fencedframe",
 ]);
 const VIEWER_BLOCKED_SVG_TAGS = new Set([
   "script", "foreignobject", "iframe", "object", "embed", "style",
-  "animate", "animatetransform", "animatemotion", "set",
+  "animate", "animatetransform", "animatemotion", "animatecolor", "set",
+  "tref", "mpath", "audio", "video",
   "handler", "discard", "feimage", "base", "meta", "link", "form", "template",
+]);
+const VIEWER_SVG_URL_PRESENTATION_ATTRS = new Set([
+  "fill", "stroke", "filter", "clip-path", "mask",
+  "marker-start", "marker-mid", "marker-end", "cursor",
 ]);
 
 function isSafeViewerUrl(raw, allowExternal = true) {
-  const cleaned = String(raw ?? "").replace(/[\x00-\x1f\x7f]/g, "").trim();
+  const str = String(raw ?? "");
+  if (/[\x00-\x1f\x7f]/.test(str)) return false;
+  const cleaned = str.trim();
   if (!cleaned || cleaned.startsWith("#")) return true;
   if (!allowExternal) return false;
-  if (cleaned.startsWith("//") || cleaned.startsWith("\\")) return false;
+  if (cleaned.startsWith("//") || cleaned.startsWith("/\\") || cleaned.startsWith("\\")) return false;
   if (cleaned.startsWith("/") || cleaned.startsWith("./") || cleaned.startsWith("../")) return true;
   try {
     const parsed = new URL(cleaned);
@@ -4491,6 +4501,29 @@ function isSafeViewerUrl(raw, allowExternal = true) {
   } catch {
     return false;
   }
+}
+
+function isSameOriginViewerUrl(url) {
+  const origin = globalThis.location?.origin;
+  if (!origin || origin === "null") return true;
+  try {
+    return new URL(url, document.baseURI).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+function isSafeSvgPresentationValue(value) {
+  const text = String(value ?? "");
+  if (!/url\s*\(/i.test(text)) return true;
+  const urls = text.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi);
+  let matched = false;
+  for (const m of urls) {
+    matched = true;
+    const target = (m[1] ?? m[2] ?? m[3] ?? "").trim();
+    if (!/^#[A-Za-z0-9._:-]+$/.test(target)) return false;
+  }
+  return matched;
 }
 
 /** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/xml`. */
@@ -4510,10 +4543,27 @@ function toSafeFragment(rawHtml) {
       for (const attr of [...node.attributes]) {
         const local = (attr.localName ?? attr.name).toLowerCase();
         const full = attr.name.toLowerCase();
-        if (local.startsWith("on") || full.startsWith("on") || local === "srcdoc") {
+        if (
+          local.startsWith("on") ||
+          full.startsWith("on") ||
+          local === "srcdoc" ||
+          local === "style" ||
+          local === "srcset" ||
+          local === "ping" ||
+          local === "codebase" ||
+          local === "data" ||
+          local === "name" ||
+          local === "id"
+        ) {
           node.removeAttributeNode(attr);
         } else if (
-          (local === "href" || local === "src" || local === "action" || local === "formaction") &&
+          (local === "href" ||
+            full === "xlink:href" ||
+            local === "src" ||
+            local === "action" ||
+            local === "formaction" ||
+            local === "poster" ||
+            local === "background") &&
           !isSafeViewerUrl(attr.value, true)
         ) {
           node.removeAttributeNode(attr);
@@ -4534,14 +4584,19 @@ function toSafeSvgElement(rawSvg) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawSvg, "image/svg+xml");
   const svg = doc.documentElement;
-  if (!svg || (svg.localName ?? svg.nodeName).toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
+  if (
+    !svg ||
+    svg.namespaceURI !== VIEWER_SVG_NS ||
+    (svg.localName ?? svg.nodeName).toLowerCase() !== "svg" ||
+    doc.querySelector("parsererror")
+  ) {
     return null;
   }
   const walk = (node) => {
     const nodeTag = (node.localName ?? node.nodeName).toLowerCase();
     for (const child of [...node.children]) {
       const tag = (child.localName ?? child.nodeName).toLowerCase();
-      if (VIEWER_BLOCKED_SVG_TAGS.has(tag)) {
+      if (child.namespaceURI !== VIEWER_SVG_NS || VIEWER_BLOCKED_SVG_TAGS.has(tag)) {
         child.remove();
       } else {
         walk(child);
@@ -4550,13 +4605,22 @@ function toSafeSvgElement(rawSvg) {
     for (const attr of [...node.attributes]) {
       const local = (attr.localName ?? attr.name).toLowerCase();
       const full = attr.name.toLowerCase();
-      if (local.startsWith("on") || full.startsWith("on")) {
+      if (
+        local.startsWith("on") ||
+        full.startsWith("on") ||
+        local === "style" ||
+        local === "srcdoc" ||
+        local === "srcset" ||
+        local === "name"
+      ) {
         node.removeAttributeNode(attr);
-      } else if (local === "href" || local === "src") {
+      } else if (local === "href" || full === "xlink:href" || local === "src") {
         const allowExternal = nodeTag !== "use" && nodeTag !== "image";
         if (!isSafeViewerUrl(attr.value, allowExternal)) {
           node.removeAttributeNode(attr);
         }
+      } else if (VIEWER_SVG_URL_PRESENTATION_ATTRS.has(local) && !isSafeSvgPresentationValue(attr.value)) {
+        node.removeAttributeNode(attr);
       }
     }
   };
@@ -4715,7 +4779,7 @@ async function mountViewer(root) {
     const p2 = document.createElement("p");
     p2.textContent = bodyText;
     noticeEl.append(p1, p2);
-    if (linkHref && linkLabel) {
+    if (linkHref && linkLabel && isSafeViewerUrl(linkHref, true)) {
       const p3 = document.createElement("p");
       const a = document.createElement("a");
       a.className = "gxv-btn gxv-btn-primary gxv-btn-sm";
@@ -4745,6 +4809,9 @@ async function mountViewer(root) {
     if (!integrityPromise) {
       integrityPromise = (async () => {
         setStatus(t.verifyingIntegrity);
+        if (!isSameOriginViewerUrl(manifestUrl)) {
+          throw new Error("viewer-manifest.json must be same-origin");
+        }
         const manifestBytes = await fetchVerifiedBytes(
           manifestUrl,
           manifestIntegrity,
@@ -4774,9 +4841,10 @@ async function mountViewer(root) {
           throw new Error("viewer-manifest.json is missing @sorane/xml runtime integrity entries");
         }
 
+        const expectedLoaderUrl = new URL("wasm/loader.mjs", assetBaseUrl).href;
         // Verify loader.mjs, glue JS, and WASM bytes via SRI + SubtleCrypto SHA-384 before execution.
         const [, , wasmBytes] = await Promise.all([
-          fetchVerifiedBytes(new URL("wasm/loader.mjs", assetBaseUrl).href, loaderEntry.sha384, "wasm/loader.mjs"),
+          fetchVerifiedBytes(expectedLoaderUrl, loaderEntry.sha384, "wasm/loader.mjs"),
           fetchVerifiedBytes(new URL(jsRel, assetBaseUrl).href, jsEntry.sha384, jsRel),
           fetchVerifiedBytes(new URL(wasmRel, assetBaseUrl).href, wasmEntry.sha384, wasmRel),
         ]);
@@ -4787,6 +4855,7 @@ async function mountViewer(root) {
           manifestSha384: manifestIntegrity,
           wasmSha384: wasmEntry.sha384,
           wasmFile: wasmRel,
+          loaderUrl: expectedLoaderUrl,
           viewsSha384: files["views.json"]?.sha384 || "",
           wasmModule,
         };
@@ -4814,6 +4883,12 @@ async function mountViewer(root) {
       setStatus(t.loadingWasm);
       apiPromise = (async () => {
         const verified = await verifyViewerIntegrity();
+        if (!isSameOriginViewerUrl(loaderUrl)) {
+          throw new Error("Viewer loaderUrl must be same-origin");
+        }
+        if (verified && loaderUrl !== verified.loaderUrl) {
+          throw new Error("Viewer loaderUrl does not match verified viewer-manifest.json asset base");
+        }
         const mod = await import(loaderUrl);
         const initFn = mod.initXml ?? mod.initGovXml;
         if (typeof initFn !== "function") {
@@ -4843,9 +4918,15 @@ async function mountViewer(root) {
   if (viewsUrl) {
     (async () => {
       try {
+        if (!isSameOriginViewerUrl(viewsUrl)) {
+          throw new Error("Viewer viewsUrl must be same-origin");
+        }
         const verified = await verifyViewerIntegrity();
         let data;
-        if (verified?.viewsSha384) {
+        if (verified) {
+          if (!verified.viewsSha384) {
+            throw new Error("viewer-manifest.json is missing views.json integrity");
+          }
           const bytes = await fetchVerifiedBytes(viewsUrl, verified.viewsSha384, "views.json");
           data = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         } else {
@@ -5082,6 +5163,7 @@ async function mountViewer(root) {
       const hasMismatch = verifications.some(
         (v) =>
           v?.signature_value?.status === "mismatch" ||
+          v?.xades_signer_certificate?.status === "mismatch" ||
           (Array.isArray(v?.references) && v.references.some((r) => r?.digest?.status === "mismatch")) ||
           (Array.isArray(v?.timestamps) && v.timestamps.some((ts) => ts?.check?.status === "mismatch")),
       );
@@ -5092,14 +5174,18 @@ async function mountViewer(root) {
           statusNote: t.sigMismatch(sigCount),
         };
       }
-      const allMatched = verifications.every(
-        (v) =>
-          v?.signature_value?.status === "match" &&
-          (!Array.isArray(v?.references) ||
-            v.references.every((r) => r?.digest?.status === "match")) &&
-          (!Array.isArray(v?.timestamps) ||
-            v.timestamps.every((ts) => ts?.check?.status === "match")),
-      );
+      const allMatched =
+        verifications.length === sigCount &&
+        verifications.every(
+          (v) =>
+            v?.signature_value?.status === "match" &&
+            Array.isArray(v?.references) &&
+            v.references.length > 0 &&
+            v.references.every((r) => r?.digest?.status === "match") &&
+            (!v?.xades_signer_certificate || v.xades_signer_certificate.status === "match") &&
+            (!Array.isArray(v?.timestamps) ||
+              v.timestamps.every((ts) => ts?.check?.status === "match")),
+        );
       if (allMatched) {
         const label = t.sigVerified(sigCount, timestamps.length);
         return {
@@ -6254,9 +6340,13 @@ async function mountViewer(root) {
         },
         annotations: { readOnlyHint: false },
         execute: async (args = {}) => {
-          const profile = typeof args.profile === "string" ? args.profile : state.cdrProfile;
+          const allowedProfiles = new Set(["gov_document", "strict", "ai_ingest"]);
+          const requestedProfile = args.profile === undefined ? state.cdrProfile : args.profile;
+          if (typeof requestedProfile !== "string" || !allowedProfiles.has(requestedProfile)) {
+            return { ok: false, error: "Invalid CDR profile" };
+          }
           try {
-            const disarmed = await disarmCurrentDocument(profile);
+            const disarmed = await disarmCurrentDocument(requestedProfile);
             renderWorkspace();
             const response = {
               ok: true,
@@ -6266,7 +6356,11 @@ async function mountViewer(root) {
               extension: disarmed.extension,
               report: disarmed.report ?? null,
             };
-            if (args.include_output_base64 === true && typeof disarmed.output_base64 === "string") {
+            if (
+              args.include_output_base64 === true &&
+              root.dataset.webmcpAllowExport === "true" &&
+              typeof disarmed.output_base64 === "string"
+            ) {
               response.output_base64 = disarmed.output_base64;
             }
             return response;

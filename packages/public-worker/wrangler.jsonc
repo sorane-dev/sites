@@ -5,5 +5,5 @@
   "vars":{"PUBLIC_ORIGIN":"https://replace-public-origin.example"},
   "d1_databases":[{"binding":"DB","database_name":"sorane-admin","database_id":"00000000-0000-0000-0000-000000000000","remote":false}],
   "r2_buckets":[{"binding":"BUILDS","bucket_name":"sorane-builds-dev","remote":false}],
-  "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":false},"traces":{"enabled":true}}
+  "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":false},"traces":{"enabled":false}}
 }

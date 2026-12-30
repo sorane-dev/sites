@@ -88,7 +88,8 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
       name.startsWith('/') ||
       name.includes('\\') ||
       name.includes('\0') ||
-      name.split('/').some((seg) => seg === '..')
+      name.includes(':') ||
+      name.split('/').some((seg) => seg === '' || seg === '.' || seg === '..')
     ) {
       throw new Error('invalid_content_draft');
     }
@@ -97,7 +98,11 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
       throw new Error('invalid_content_draft');
     }
     seenNames.add(normalizedName);
-    if (/(?:^|\/)vbaProject\.bin$/i.test(name) || /\.bin$/i.test(name)) {
+    if (
+      /(?:^|\/)vbaProject\.bin$/i.test(name) ||
+      /(?:^|\/)(?:xl\/macrosheets|xl\/dialogsheets|activeX|embeddings)\//i.test(name) ||
+      /\.(?:bin|exe|dll|bat|cmd|vbs|vbe|js|jse|wsf|wsh|ps1|sh|scr|com|pif|docm|xlsm|pptm|dotm|xltm|potm)$/i.test(name)
+    ) {
       throw new Error('invalid_content_draft');
     }
     if (method === 0 && compressedSize !== uncompressedSize) {
@@ -128,6 +133,9 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     if ((flags & 0x0008) === 0 && (localCompressedSize !== compressedSize || localUncompressedSize !== uncompressedSize)) {
       throw new Error('invalid_content_draft');
     }
+    if ((flags & 0x0008) !== 0 && (localCompressedSize !== 0 || localUncompressedSize !== 0)) {
+      throw new Error('invalid_content_draft');
+    }
     const localNameStart = localHeaderOffset + 30;
     const dataOffset = localNameStart + localNameLen + localExtraLen;
     if (dataOffset + compressedSize > cdOffset) throw new Error('invalid_content_draft');
@@ -138,6 +146,14 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     }
     entries.push({ name, method, compressedSize, uncompressedSize, dataOffset });
     cursor = nextCursor;
+  }
+  const ranges = entries
+    .map((e) => ({ start: e.dataOffset, end: e.dataOffset + e.compressedSize }))
+    .sort((a, b) => a.start - b.start);
+  for (let i = 1; i < ranges.length; i++) {
+    if (ranges[i]!.start < ranges[i - 1]!.end) {
+      throw new Error('invalid_content_draft');
+    }
   }
   if (!entries.some((e) => e.name === '[Content_Types].xml')) {
     throw new Error('invalid_content_draft');
@@ -164,6 +180,41 @@ function decodeXmlEntities(raw: string): string {
       default: return match;
     }
   });
+}
+
+function decodeSafeXmlPart(rawBytes: Uint8Array): string {
+  // Reject UTF-16/UTF-32 BOMs and embedded NUL bytes (prevents BOM-less UTF-16/UTF-32 bypass of regex checks)
+  if (
+    (rawBytes.length >= 2 && ((rawBytes[0] === 0xfe && rawBytes[1] === 0xff) || (rawBytes[0] === 0xff && rawBytes[1] === 0xfe))) ||
+    rawBytes.includes(0x00)
+  ) {
+    throw new Error('invalid_content_draft');
+  }
+  const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(rawBytes);
+  const encMatch = /<\?xml\b[^>]*\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(xml.slice(0, 512));
+  if (encMatch) {
+    const enc = (encMatch[1] ?? encMatch[2] ?? '').trim().toLowerCase();
+    if (enc !== 'utf-8' && enc !== 'utf8' && enc !== 'us-ascii' && enc !== 'ascii') {
+      throw new Error('invalid_content_draft');
+    }
+  }
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml)) {
+    throw new Error('invalid_content_draft');
+  }
+  return xml;
+}
+
+function checkXmlPart(name: string, rawBytes: Uint8Array): void {
+  const xml = decodeSafeXmlPart(rawBytes);
+  const lower = name.toLowerCase();
+  if (lower === '[content_types].xml') {
+    if (/(?:macroEnabled|vbaProject|activeX|ms-excel\.sheet\.macroEnabled|ms-word\.document\.macroEnabled|ms-powerpoint\.presentation\.macroEnabled)/i.test(xml)) {
+      throw new Error('invalid_content_draft');
+    }
+  }
+  if (lower.endsWith('.rels')) {
+    checkRelsXml(xml);
+  }
 }
 
 function checkRelsXml(xml: string): void {
@@ -193,11 +244,12 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   const entries = parseZipEntries(out);
-  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   for (const entry of entries) {
-    if (entry.name.toLowerCase().endsWith('.rels') && entry.method === 0) {
-      if (entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
-      checkRelsXml(decoder.decode(out.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize)));
+    const lower = entry.name.toLowerCase();
+    const isXmlOrRels = lower.endsWith('.rels') || lower.endsWith('.xml');
+    if (isXmlOrRels && entry.method === 0) {
+      if (lower.endsWith('.rels') && entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
+      checkXmlPart(entry.name, out.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize));
     }
   }
   return out;
@@ -205,21 +257,25 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
 
 export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> {
   const entries = parseZipEntries(bytes);
-  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   let totalInflated = 0;
   for (const entry of entries) {
-    const isRels = entry.name.toLowerCase().endsWith('.rels');
+    const lower = entry.name.toLowerCase();
+    const isRels = lower.endsWith('.rels');
+    const isXmlOrRels = isRels || lower.endsWith('.xml');
     if (isRels && entry.uncompressedSize > MAX_RELS_BYTES) {
       throw new Error('invalid_content_draft');
     }
     const slice = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
     if (entry.method === 0) {
+      if (slice.byteLength !== entry.uncompressedSize) {
+        throw new Error('invalid_content_draft');
+      }
       totalInflated += slice.byteLength;
       if (totalInflated > MAX_ZIP_UNCOMPRESSED_BYTES) {
         throw new Error('invalid_content_draft');
       }
-      if (isRels) {
-        checkRelsXml(decoder.decode(slice));
+      if (isXmlOrRels) {
+        checkXmlPart(entry.name, slice);
       }
       continue;
     }
@@ -237,17 +293,20 @@ export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> 
         await reader.cancel();
         throw new Error('invalid_content_draft');
       }
-      if (isRels) chunks.push(value);
+      if (isXmlOrRels) chunks.push(value);
+    }
+    if (entryTotal !== entry.uncompressedSize) {
+      throw new Error('invalid_content_draft');
     }
     totalInflated += entryTotal;
     if (entryTotal > 1024 && (entry.compressedSize === 0 || entryTotal / entry.compressedSize > MAX_ZIP_RATIO)) {
       throw new Error('invalid_content_draft');
     }
-    if (isRels) {
+    if (isXmlOrRels) {
       const full = new Uint8Array(entryTotal);
       let offset = 0;
       for (const c of chunks) { full.set(c, offset); offset += c.length; }
-      checkRelsXml(decoder.decode(full));
+      checkXmlPart(entry.name, full);
     }
   }
 }

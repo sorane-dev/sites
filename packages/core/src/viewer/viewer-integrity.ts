@@ -196,6 +196,11 @@ export function verifyStrictViewerSourceBundle(opts: {
     "build.viewer.gov_xml.strict_viewer.approved_sums_sha256",
   );
   const shouldVerify = opts.verifyManifest !== false;
+  if (!shouldVerify && (expectedManifest || expectedSums)) {
+    throw new Error(
+      "strict_viewer verify_manifest cannot be disabled when expected_manifest_sha384 or approved_sums_sha256 is pinned",
+    );
+  }
 
   const fileBytes = new Map<string, Uint8Array>();
   const fileEntries: Record<string, ViewerManifestFileEntry> = {};
@@ -269,6 +274,7 @@ export function verifyStrictViewerSourceBundle(opts: {
       if (entries.length === 0) {
         throw new Error("strict_viewer manifest.json declares zero files");
       }
+      const manifestedNames = new Set<string>();
       for (const [name, metaRaw] of entries) {
         if (!metaRaw || typeof metaRaw !== "object" || Array.isArray(metaRaw)) {
           throw new Error(`strict_viewer manifest.json has invalid entry for "${name}"`);
@@ -300,8 +306,18 @@ export function verifyStrictViewerSourceBundle(opts: {
             `strict_viewer "${name}" SHA-384 mismatch: manifest declares ${declaredSri}, got ${actualEntry.sha384}`,
           );
         }
+        manifestedNames.add(name);
         // Keep compiler happy when actualBytes was used to populate fileEntries.
         void actualBytes;
+      }
+      const unmanifestedMetadata = new Set(["manifest.json", "manifest.json.sig.json", "SHA256SUMS.txt"]);
+      for (const presentName of fileBytes.keys()) {
+        if (unmanifestedMetadata.has(presentName) || presentName.endsWith(".sig.json")) continue;
+        if (!manifestedNames.has(presentName)) {
+          throw new Error(
+            `strict_viewer bundle contains file "${presentName}" that is not covered by manifest.json`,
+          );
+        }
       }
       verifiedManifest = true;
     }

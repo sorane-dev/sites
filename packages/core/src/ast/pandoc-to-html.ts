@@ -251,9 +251,11 @@ const SAFE_BLOCK_TAGS = new Set([
 ]);
 
 const STRICT_RAW_UNSAFE_TAG_RE =
-  /<(?:script|iframe|embed|object|svg|math|style|form|input|button|textarea|select|base|meta|link|template|noscript|audio|video|source|marquee|isindex)\b/i;
-const STRICT_RAW_UNSAFE_ATTR_RE = /\b(?:on[a-z]+|srcdoc|formaction)\s*=/i;
-const STRICT_RAW_UNSAFE_SCHEME_RE = /(?:javascript|vbscript|data)\s*:/i;
+  /<(?:script|iframe|embed|object|applet|svg|math|style|form|input|button|textarea|select|base|meta|link|template|noscript|audio|video|source|marquee|isindex|xmp|plaintext|title|noembed|noframes|frameset|frame|dialog|portal|area|bgsound)\b/i;
+const STRICT_RAW_UNSAFE_ATTR_RE =
+  /\b(?:on[a-z]+|srcdoc|formaction|style|action|background|ping|poster|xlink:href)\s*=/i;
+const STRICT_RAW_UNSAFE_SCHEME_RE =
+  /(?:javascript|vbscript|data|file|blob)\s*:|\b(?:href|src)\s*=\s*["']?\s*(?:\/\/|\\|\/\\)/i;
 
 function decodeHtmlRefsForSecurityCheck(raw: string): string {
   return raw

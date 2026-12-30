@@ -3,7 +3,8 @@ import type { ImportEntry } from './types.ts';
 
 /** Build content-relative path for an imported article. */
 export function importEntryRelPath(entry: ImportEntry): string {
-  const date = entry.timestamp.slice(0, 10);
+  const rawDate = entry.timestamp.slice(0, 10);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : 'undated';
   const slug = slugFromTitle(entry.title);
   return `${date}${slug.length > 0 ? `-${slug}` : ''}.md`;
 }

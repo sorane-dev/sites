@@ -1,12 +1,16 @@
 import type { ChunkRow, FtsHit, IndexStore, MetaFilter } from "./store.ts";
 
+const MAX_FTS_TERMS = 32;
+
 export function buildFtsQuery(query: string): string {
-  const segs = query
+  const sanitized = query.replace(/[\x00-\x1f\x7f]/g, " ");
+  const segs = sanitized
     .split(/[぀-ゟ]+|[\s、。・，．:：;；!！?？()（）「」『』【】\[\]]+/)
     .map((s) => s.replace(/"/g, "").trim())
-    .filter((s) => s.length >= 2);
+    .filter((s) => s.length >= 2)
+    .slice(0, MAX_FTS_TERMS);
   if (segs.length === 0) {
-    const fallback = query.replace(/"/g, " ").trim();
+    const fallback = sanitized.replace(/"/g, " ").trim();
     return fallback ? `"${fallback}"` : "";
   }
   return segs.map((s) => `"${s}"`).join(" OR ");
@@ -36,7 +40,8 @@ export function searchFts(
   query: string,
   opts: SearchOptions = {},
 ): SearchResult[] {
-  const k = opts.k ?? 10;
+  const rawK = opts.k ?? 10;
+  const k = Number.isFinite(rawK) ? Math.max(1, Math.min(Math.floor(rawK), 100)) : 10;
   let hits: FtsHit[] = [];
   try {
     hits = store.ftsSearch(buildFtsQuery(query), k, opts.filter ?? {});

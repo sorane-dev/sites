@@ -20,8 +20,20 @@ export interface QueryOkfcFtsOptions {
 import { loadBetterSqlite3, type BetterSqliteDatabase } from "./sqlite-loader.ts";
 
 export function prepareOkfcFtsQuery(raw: string): string {
-  const cleaned = raw.trim().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
-  return cleaned ? cleaned.split(" ").filter(Boolean).map((token) => `"${token}"`).join(" ") : "";
+  const cleaned = raw
+    .replace(/[\x00-\x1f\x7f]/g, " ")
+    .trim()
+    .replace(/["']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned
+    ? cleaned
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 32)
+        .map((token) => `"${token}"`)
+        .join(" ")
+    : "";
 }
 
 function filterClauses(opts?: QueryOkfcFtsOptions): {
@@ -65,7 +77,11 @@ export function queryOkfcFtsOnDb(
   ftsMatch: string,
   opts?: QueryOkfcFtsOptions,
 ): readonly OkfcFtsHit[] {
-  const limit = Math.max(1, Math.min(opts?.limit ?? 20, 100));
+  const rawLimit = opts?.limit;
+  const limit =
+    typeof rawLimit === "number" && Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(Math.floor(rawLimit), 100))
+      : 20;
   const { typeClause, tagClause, statusClause, binds } = filterClauses(opts);
   const sql = `
     SELECT c.id AS id, c.type AS type, c.title AS title,

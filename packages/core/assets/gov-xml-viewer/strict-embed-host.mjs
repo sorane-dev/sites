@@ -37,7 +37,12 @@ function formatShortSri(sri) {
 
 function createSessionNonce() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-  return `nonce-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  if (globalThis.crypto?.getRandomValues) {
+    const buf = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  throw new Error("Web Crypto API is required for viewer session nonces");
 }
 
 async function fetchVerifiedJson(url, expectedSri, label) {
@@ -88,7 +93,11 @@ async function mountStrictEmbedHost(section) {
 
   const verifyManifest = async () => {
     if (!manifestUrlRaw || !manifestIntegrity) return null;
-    const manifestUrl = new URL(manifestUrlRaw, document.baseURI).href;
+    const resolvedManifest = new URL(manifestUrlRaw, window.location.origin);
+    if (resolvedManifest.origin !== window.location.origin) {
+      throw new Error("Strict-CSP viewer manifest URL must be same-origin");
+    }
+    const manifestUrl = resolvedManifest.href;
     const manifest = await fetchVerifiedJson(manifestUrl, manifestIntegrity, "site-viewer-manifest.json");
     if (!manifest || manifest.schema !== "sorane-viewer-manifest/1" || !manifest.files) {
       throw new Error("Invalid site-viewer-manifest.json schema");
@@ -134,87 +143,97 @@ async function mountStrictEmbedHost(section) {
     return null;
   });
 
+  async function handleViewerReady(msg) {
+    const manifest = await manifestReady;
+    if (manifestUrlRaw && manifestIntegrity && !manifest) {
+      return;
+    }
+    const supportsV2 =
+      Array.isArray(msg.payload?.supported_protocols) &&
+      msg.payload.supported_protocols.includes(2);
+    if (
+      manifest?.wasm_sha384 &&
+      (supportsV2 || msg.payload?.wasm_sha384 !== undefined) &&
+      msg.payload?.wasm_sha384 !== manifest.wasm_sha384
+    ) {
+      setBadge(
+        "error",
+        ja ? "WASM ハッシュ不一致を検知" : "WASM hash mismatch detected",
+        `Expected ${manifest.wasm_sha384}, viewer reported ${String(msg.payload?.wasm_sha384 ?? "missing")}`,
+      );
+      return;
+    }
+    frameReady = true;
+    // Automatically upgrade to Protocol v2 dedicated MessageChannel when advertised.
+    if (
+      !activePort &&
+      typeof MessageChannel !== "undefined" &&
+      supportsV2 &&
+      iframe?.contentWindow
+    ) {
+      const nonce = createSessionNonce();
+      const channel = new MessageChannel();
+      const reqId = `sorane-connect-${++seq}`;
+      channel.port1.onmessage = (ev) => dispatchViewerMessage(ev.data);
+      channel.port1.start?.();
+      const timer = setTimeout(() => {
+        pending.delete(reqId);
+        channel.port1.onmessage = null;
+        channel.port1.close?.();
+      }, 10_000);
+      pending.set(reqId, {
+        isConnect: true,
+        resolve: (payload) => {
+          if (payload?.sessionNonce !== nonce) {
+            channel.port1.onmessage = null;
+            channel.port1.close?.();
+            return;
+          }
+          if (
+            manifest?.wasm_sha384 &&
+            payload?.wasm_sha384 !== manifest.wasm_sha384
+          ) {
+            channel.port1.onmessage = null;
+            channel.port1.close?.();
+            setBadge(
+              "error",
+              ja ? "WASM ハッシュ不一致を検知" : "WASM hash mismatch detected",
+              `Expected ${manifest.wasm_sha384}, viewer reported ${String(payload?.wasm_sha384 ?? "missing")}`,
+            );
+            return;
+          }
+          activePort = channel.port1;
+          activeProtocol = 2;
+          activeSessionNonce = nonce;
+        },
+        reject: () => {
+          channel.port1.onmessage = null;
+          channel.port1.close?.();
+        },
+        timer,
+      });
+      iframe.contentWindow.postMessage(
+        {
+          protocol: 2,
+          type: "sorane:connect",
+          requestId: reqId,
+          payload: {
+            sessionNonce: nonce,
+            ...(manifest?.wasm_sha384 ? { expected_wasm_sha384: manifest.wasm_sha384 } : {}),
+          },
+        },
+        window.location.origin,
+        [channel.port2],
+      );
+    }
+  }
+
   function dispatchViewerMessage(msg) {
     if (!msg || typeof msg !== "object" || typeof msg.type !== "string") return;
 
     if (msg.type === "sorane:ready") {
-      if (
-        verifiedManifest &&
-        typeof msg.payload?.wasm_sha384 === "string" &&
-        verifiedManifest.wasm_sha384 &&
-        msg.payload.wasm_sha384 !== verifiedManifest.wasm_sha384
-      ) {
-        setBadge(
-          "error",
-          ja ? "WASM ハッシュ不一致を検知" : "WASM hash mismatch detected",
-          `Expected ${verifiedManifest.wasm_sha384}, viewer reported ${msg.payload.wasm_sha384}`,
-        );
-        return;
-      }
-      frameReady = true;
-      // Automatically upgrade to Protocol v2 dedicated MessageChannel when advertised.
-      if (
-        !activePort &&
-        typeof MessageChannel !== "undefined" &&
-        Array.isArray(msg.payload?.supported_protocols) &&
-        msg.payload.supported_protocols.includes(2) &&
-        iframe?.contentWindow
-      ) {
-        const nonce = createSessionNonce();
-        const channel = new MessageChannel();
-        const reqId = `sorane-connect-${++seq}`;
-        channel.port1.onmessage = (ev) => dispatchViewerMessage(ev.data);
-        channel.port1.start?.();
-        const timer = setTimeout(() => {
-          pending.delete(reqId);
-          channel.port1.onmessage = null;
-          channel.port1.close?.();
-        }, 10_000);
-        pending.set(reqId, {
-          resolve: (payload) => {
-            if (payload?.sessionNonce !== nonce) {
-              channel.port1.onmessage = null;
-              channel.port1.close?.();
-              return;
-            }
-            if (
-              verifiedManifest?.wasm_sha384 &&
-              payload?.wasm_sha384 &&
-              payload.wasm_sha384 !== verifiedManifest.wasm_sha384
-            ) {
-              channel.port1.onmessage = null;
-              channel.port1.close?.();
-              setBadge(
-                "error",
-                ja ? "WASM ハッシュ不一致を検知" : "WASM hash mismatch detected",
-                `Expected ${verifiedManifest.wasm_sha384}, viewer reported ${payload.wasm_sha384}`,
-              );
-              return;
-            }
-            activePort = channel.port1;
-            activeProtocol = 2;
-            activeSessionNonce = nonce;
-          },
-          reject: () => {
-            channel.port1.onmessage = null;
-            channel.port1.close?.();
-          },
-          timer,
-        });
-        iframe.contentWindow.postMessage(
-          {
-            protocol: 2,
-            type: "sorane:connect",
-            requestId: reqId,
-            payload: {
-              sessionNonce: nonce,
-              ...(verifiedManifest?.wasm_sha384 ? { expected_wasm_sha384: verifiedManifest.wasm_sha384 } : {}),
-            },
-          },
-          window.location.origin,
-          [channel.port2],
-        );
-      }
+      void handleViewerReady(msg);
+      return;
     }
 
     if (msg.requestId && pending.has(msg.requestId)) {
@@ -226,7 +245,24 @@ async function mountStrictEmbedHost(section) {
       } else {
         const payload = msg.payload && typeof msg.payload === "object" ? msg.payload : { value: msg.payload };
         const att = payload.viewer_attestation;
-        if (att && typeof att === "object") {
+        if (!entry.isConnect && activeProtocol === 2) {
+          if (!att || typeof att !== "object") {
+            entry.reject(new Error("Missing viewer_attestation in Protocol v2 response"));
+            return;
+          }
+          if (verifiedManifest?.wasm_sha384 && att.wasm_sha384 !== verifiedManifest.wasm_sha384) {
+            entry.reject(new Error("Viewer attestation WASM SHA-384 mismatch"));
+            return;
+          }
+          if (entry.inputSha384 && att.input_sha384 !== entry.inputSha384) {
+            entry.reject(new Error("Viewer attestation input Blob SHA-384 mismatch"));
+            return;
+          }
+          if (activeSessionNonce && att.session_nonce !== activeSessionNonce) {
+            entry.reject(new Error("Viewer attestation session nonce mismatch"));
+            return;
+          }
+        } else if (att && typeof att === "object") {
           if (verifiedManifest?.wasm_sha384 && att.wasm_sha384 && att.wasm_sha384 !== verifiedManifest.wasm_sha384) {
             entry.reject(new Error("Viewer attestation WASM SHA-384 mismatch"));
             return;

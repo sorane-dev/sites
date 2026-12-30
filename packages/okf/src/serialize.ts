@@ -22,22 +22,47 @@ const KEY_ORDER = [
   "aiSystems",
 ] as const;
 
+const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const SAFE_PLAIN_KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const YAML_KEYWORD_RE = /^(true|false|null|yes|no|on|off|~)$/i;
+const YAML_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function quoteYamlDouble(s: string): string {
+  return JSON.stringify(s)
+    .replace(/[\x7f-\x9f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`)
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/** Format a YAML mapping key safely, quoting any characters that could alter YAML structure. */
+export function formatKey(key: string): string {
+  if (key.length === 0) return '""';
+  if (SAFE_PLAIN_KEY_RE.test(key) && !YAML_KEYWORD_RE.test(key)) {
+    return key;
+  }
+  return quoteYamlDouble(key);
+}
+
 /** @internal Exported for unit tests (YAML scalar quoting rules). */
 export function formatScalar(value: unknown): string {
-  if (typeof value === "boolean" || typeof value === "number") {
+  if (typeof value === "boolean") {
     return String(value);
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : quoteYamlDouble(String(value));
   }
   const s = String(value);
   if (s.length === 0) return "''";
-  if (/[\x00-\x1f\x7f]/.test(s) || /[,\[\]{}]/.test(s)) {
-    return JSON.stringify(s);
+  if (/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(s) || /[,\[\]{}]/.test(s)) {
+    return quoteYamlDouble(s);
   }
+  if (s === "---" || s === "...") return `'${s}'`;
   if (/^\s|\s$/.test(s)) return `'${s.replace(/'/g, "''")}'`;
   if (/^[-?:,\[\]{}#&*!|>'"%@`]/.test(s)) return `'${s.replace(/'/g, "''")}'`;
   if (/:(\s|$)/.test(s)) return `'${s.replace(/'/g, "''")}'`;
   if (/\s#/.test(s)) return `'${s.replace(/'/g, "''")}'`;
-  if (/^(true|false|null|yes|no|on|off|~)$/i.test(s)) return `'${s.replace(/'/g, "''")}'`;
-  if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return `'${s.replace(/'/g, "''")}'`;
+  if (YAML_KEYWORD_RE.test(s)) return `'${s.replace(/'/g, "''")}'`;
+  if (YAML_NUMBER_RE.test(s)) return `'${s.replace(/'/g, "''")}'`;
   return s;
 }
 
@@ -46,7 +71,7 @@ function appendAiSystemsEntry(
   key: string,
   systems: readonly { name: string; version?: string; provider?: string }[],
 ): void {
-  lines.push(`${key}:`);
+  lines.push(`${formatKey(key)}:`);
   for (const s of systems) {
     lines.push(`  - name: ${formatScalar(s.name)}`);
     if (s.version) lines.push(`    version: ${formatScalar(s.version)}`);
@@ -59,8 +84,8 @@ function appendDateRangeInline(range: OkfDateRange): string {
   if (range.from) parts.push(`from: ${formatScalar(range.from)}`);
   if (range.to) parts.push(`to: ${formatScalar(range.to)}`);
   for (const [k, v] of Object.entries(range)) {
-    if (k === "from" || k === "to" || v === undefined) continue;
-    parts.push(`${k}: ${formatScalar(v)}`);
+    if (k === "from" || k === "to" || PROTO_KEYS.has(k) || v === undefined) continue;
+    parts.push(`${formatKey(k)}: ${formatScalar(v)}`);
   }
   return `{ ${parts.join(", ")} }`;
 }
@@ -68,8 +93,8 @@ function appendDateRangeInline(range: OkfDateRange): string {
 function appendActorInline(ev: OkfActorEvent): string {
   const parts = [`by: ${formatScalar(ev.by)}`, `at: ${formatScalar(ev.at)}`];
   for (const [k, v] of Object.entries(ev)) {
-    if (k === "by" || k === "at" || v === undefined) continue;
-    parts.push(`${k}: ${formatScalar(v)}`);
+    if (k === "by" || k === "at" || PROTO_KEYS.has(k) || v === undefined) continue;
+    parts.push(`${formatKey(k)}: ${formatScalar(v)}`);
   }
   return `{ ${parts.join(", ")} }`;
 }
@@ -102,50 +127,51 @@ function appendSources(
       lines.push(`    usage_window: ${appendDateRangeInline(s.usage_window)}`);
     }
     for (const [k, v] of Object.entries(s)) {
-      if (SOURCE_KNOWN_KEYS.has(k) || v === undefined) continue;
-      lines.push(`    ${k}: ${formatScalar(v)}`);
+      if (SOURCE_KNOWN_KEYS.has(k) || PROTO_KEYS.has(k) || v === undefined) continue;
+      lines.push(`    ${formatKey(k)}: ${formatScalar(v)}`);
     }
   }
 }
 
 function appendYamlEntry(lines: string[], key: string, value: unknown): void {
-  if (value === undefined) return;
+  if (value === undefined || PROTO_KEYS.has(key)) return;
+  const safeKey = formatKey(key);
   if (Array.isArray(value)) {
     if (value.length === 0) {
-      lines.push(`${key}: []`);
+      lines.push(`${safeKey}: []`);
       return;
     }
     const allScalar = value.every(
       (item) => item === null || typeof item !== "object",
     );
     if (allScalar) {
-      lines.push(`${key}:`);
+      lines.push(`${safeKey}:`);
       for (const item of value) {
         lines.push(`  - ${formatScalar(item)}`);
       }
       return;
     }
-    lines.push(`${key}:`);
+    lines.push(`${safeKey}:`);
     for (const item of value) {
       if (item !== null && typeof item === "object" && !Array.isArray(item)) {
         const entries = Object.entries(item as Record<string, unknown>).filter(
-          ([, v]) => v !== undefined,
+          ([k, v]) => !PROTO_KEYS.has(k) && v !== undefined,
         );
         if (entries.length === 0) {
           lines.push("  - {}");
           continue;
         }
         const [firstKey, firstVal] = entries[0]!;
-        lines.push(`  - ${firstKey}: ${formatScalar(firstVal)}`);
+        lines.push(`  - ${formatKey(firstKey)}: ${formatScalar(firstVal)}`);
         for (const [k, v] of entries.slice(1)) {
           if (v !== null && typeof v === "object" && !Array.isArray(v)) {
             const nested = Object.entries(v as Record<string, unknown>)
-              .filter(([, nv]) => nv !== undefined)
-              .map(([nk, nv]) => `${nk}: ${formatScalar(nv)}`)
+              .filter(([nk, nv]) => !PROTO_KEYS.has(nk) && nv !== undefined)
+              .map(([nk, nv]) => `${formatKey(nk)}: ${formatScalar(nv)}`)
               .join(", ");
-            lines.push(`    ${k}: { ${nested} }`);
+            lines.push(`    ${formatKey(k)}: { ${nested} }`);
           } else {
-            lines.push(`    ${k}: ${formatScalar(v)}`);
+            lines.push(`    ${formatKey(k)}: ${formatScalar(v)}`);
           }
         }
       } else {
@@ -155,14 +181,14 @@ function appendYamlEntry(lines: string[], key: string, value: unknown): void {
     return;
   }
   if (value !== null && typeof value === "object") {
-    lines.push(`${key}:`);
+    lines.push(`${safeKey}:`);
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v === undefined) continue;
-      lines.push(`  ${k}: ${formatScalar(v)}`);
+      if (PROTO_KEYS.has(k) || v === undefined) continue;
+      lines.push(`  ${formatKey(k)}: ${formatScalar(v)}`);
     }
     return;
   }
-  lines.push(`${key}: ${formatScalar(value)}`);
+  lines.push(`${safeKey}: ${formatScalar(value)}`);
 }
 
 /** OKF native frontmatter 行を組み立てる。 */

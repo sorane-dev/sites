@@ -24,7 +24,6 @@ import { SlugLedger } from "./heading-slug.ts";
 export const CONCEPT_MIN_STRUCTURED = 12;
 
 const STRUCTURED_DOC_TYPES = new Set(["faq", "glossary"]);
-const H2_ANCHOR_SUFFIX_RE = /\s*\{#([^}]+)\}\s*$/;
 
 export interface ConceptChunk {
   readonly text: string;
@@ -36,8 +35,16 @@ export interface ConceptChunk {
 /** The HTML, search and WebMCP views must agree on authored FAQ and glossary IDs. */
 export function parseStructuredHeading(text: string): { label: string; anchorId?: string } {
   const raw = text.trim();
-  const match = H2_ANCHOR_SUFFIX_RE.exec(raw);
-  return match ? { label: raw.slice(0, match.index).trim(), anchorId: match[1] } : { label: raw };
+  if (raw.endsWith("}")) {
+    const start = raw.lastIndexOf("{#");
+    if (start >= 0) {
+      const anchorId = raw.slice(start + 2, -1);
+      if (anchorId.length > 0 && !anchorId.includes("}") && !/[\x00-\x1f\x7f]/.test(anchorId)) {
+        return { label: raw.slice(0, start).trimEnd(), anchorId };
+      }
+    }
+  }
+  return { label: raw };
 }
 
 interface H2Section {

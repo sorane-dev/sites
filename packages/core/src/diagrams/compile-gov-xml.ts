@@ -396,7 +396,7 @@ export async function compileGovXmlFences(
   });
   if (fences.length === 0) return new Map();
 
-  if (opts.security && govConfig.binary) {
+  if (govConfig.binary) {
     assertBinaryAllowed(
       { build: { security: opts.security } },
       "build.diagrams.gov_xml.binary",

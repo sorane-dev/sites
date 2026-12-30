@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -16,6 +17,7 @@ import {
 import type { SoraneConfig } from "../config.ts";
 import { resolveI18nContext, resolvePageLocaleInfo } from "../i18n.ts";
 import { okfValidateOptions } from "../okf-config.ts";
+import { isPathInside, resolveSafeUnderDir } from "../safe-path.ts";
 import { prepareHtmlForPdfAsync } from "./pdf-html.ts";
 import {
   typesetCliAvailable,
@@ -111,24 +113,21 @@ function pdfOutRelFromHtmlOutRel(outRel: string): string {
 }
 
 function resolveHtmlUnderDist(distDir: string, html: string): string {
-  const abs = resolve(distDir, html);
-  const normDist = `${resolve(distDir)}/`;
-  const normAbs = resolve(abs);
-  if (!normAbs.startsWith(normDist)) {
+  const normDist = resolve(distDir);
+  const abs = resolve(normDist, html);
+  if (!isPathInside(normDist, abs, { allowEqual: false })) {
     throw new Error(`html path must be under ${distDir}`);
   }
-  if (!/\.html$/i.test(normAbs)) {
+  if (!/\.html$/i.test(abs)) {
     throw new Error(`html path must have .html extension: ${html}`);
   }
-  if (!existsSync(normAbs)) {
-    throw new Error(`HTML file not found: ${normAbs} (run sorane build first)`);
+  if (!existsSync(abs)) {
+    throw new Error(`HTML file not found: ${abs} (run sorane build first)`);
   }
-  const realDist = realpathSync(distDir);
-  const realAbs = realpathSync(normAbs);
-  if (realAbs !== realDist && !realAbs.startsWith(`${realDist}/`)) {
+  if (!isPathInside(normDist, abs, { realpath: true, allowEqual: false })) {
     throw new Error(`html path symlink must stay under ${distDir}`);
   }
-  return realAbs;
+  return realpathSync(abs);
 }
 
 async function exportHtmlToPdf(
@@ -147,9 +146,16 @@ async function exportHtmlToPdf(
     diagrams,
     security,
   });
-  const printHtmlAbs = realHtmlAbs.replace(/\.html$/i, `.${process.pid}.print.html`);
-  writeFileSync(printHtmlAbs, prepared, "utf8");
-  const printRel = relative(realDistDir, printHtmlAbs).replace(/\\/g, "/");
+  const nonce = randomBytes(8).toString("hex");
+  const printHtmlAbs = /\.html$/i.test(realHtmlAbs)
+    ? realHtmlAbs.replace(/\.html$/i, `.${process.pid}.${nonce}.print.html`)
+    : `${realHtmlAbs}.${process.pid}.${nonce}.print.html`;
+  if (printHtmlAbs === realHtmlAbs) {
+    throw new Error("refusing to overwrite source HTML file during PDF export");
+  }
+  writeFileSync(printHtmlAbs, prepared, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  const rawPrintRel = relative(realDistDir, printHtmlAbs).replace(/\\/g, "/");
+  const printRel = rawPrintRel.startsWith("./") ? rawPrintRel : `./${rawPrintRel}`;
   try {
     if (engine.kind === "typeset") {
       typesetHtmlToPdf(printHtmlAbs, outPath, {
@@ -165,7 +171,11 @@ async function exportHtmlToPdf(
       });
     }
   } finally {
-    unlinkSync(printHtmlAbs);
+    try {
+      unlinkSync(printHtmlAbs);
+    } catch {
+      /* ignore cleanup error */
+    }
   }
 }
 
@@ -223,13 +233,10 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
       throw new Error(`content file has OKF errors: ${rel}`);
     }
     const { outRel } = resolvePageLocaleInfo(match, opts.config, i18n);
-    const htmlAbs = join(distDir, outRel);
-    if (!existsSync(htmlAbs)) {
-      throw new Error(`HTML file not found: ${htmlAbs} (run sorane build first)`);
-    }
+    const htmlAbs = resolveHtmlUnderDist(distDir, outRel);
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
-      : join(outAbs, pdfBasenameFromOutRel(outRel));
+      : resolveSafeUnderDir(outAbs, pdfBasenameFromOutRel(outRel), "pdf output");
     await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
     files.push(outPath);
     return { files };
@@ -248,10 +255,11 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     if (!p.validation.ok) continue;
     if (!isBuildableContentType(p.concept.type, p.concept.profile)) continue;
     const { outRel } = resolvePageLocaleInfo(p, opts.config, i18n);
-    const htmlAbs = join(distDir, outRel);
-    if (!existsSync(htmlAbs)) continue;
+    const candidate = resolve(distDir, outRel);
+    if (!existsSync(candidate)) continue;
+    const htmlAbs = resolveHtmlUnderDist(distDir, outRel);
     const pdfRel = pdfOutRelFromHtmlOutRel(outRel);
-    const outPath = join(outAbs, pdfRel);
+    const outPath = resolveSafeUnderDir(outAbs, pdfRel, "pdf output");
     mkdirSync(dirname(outPath), { recursive: true });
     await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
     files.push(outPath);

@@ -81,15 +81,16 @@ const SAFE_DOMAIN_RE =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 const KEY_HASH_RE = /^[a-f0-9]{64}$/;
 const DEPARTMENT_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
-const ALLOWED_AKP_ALGS = new Set([
-  "ML-DSA-65",
-  "ML-DSA-87",
-  "SLH-DSA-SHA2-128f",
-  "SLH-DSA-SHAKE-128f",
-  "SLH-DSA-SHA2-256f",
-  "SLH-DSA-SHAKE-256f",
-  "FN-DSA-512",
-]);
+const AKP_COSE_ALGS: Readonly<Record<string, number>> = {
+  "ML-DSA-65": -49,
+  "ML-DSA-87": -50,
+  "SLH-DSA-SHA2-128f": -65538,
+  "SLH-DSA-SHAKE-128f": -65539,
+  "SLH-DSA-SHA2-256f": -65543,
+  "SLH-DSA-SHAKE-256f": -65544,
+  "FN-DSA-512": -65545,
+};
+const ALLOWED_AKP_ALGS = new Set(Object.keys(AKP_COSE_ALGS));
 
 type ParsedSigningJwk =
   | { readonly kind: "ec-p256"; readonly jwk: { crv: "P-256"; kty: "EC"; x: string; y: string }; readonly keyHash: string }
@@ -302,11 +303,11 @@ function verifyCoseSign1Proof(
   if (alg === undefined) {
     throw new Error("COSE_Sign1 protected header is missing alg (label 1)");
   }
+  const sigStructure = encodeCborSigStructure(cose.protectedBytes, cose.payload);
   if (signingKey.kind === "ec-p256") {
     if (alg !== -7) {
       throw new Error(`COSE_Sign1 alg mismatch for EC P-256 key (expected -7, got ${alg})`);
     }
-    const sigStructure = encodeCborSigStructure(cose.protectedBytes, cose.payload);
     const pubKey = createPublicKey({ key: signingKey.jwk, format: "jwk" });
     const valid = cryptoVerify(
       "sha256",
@@ -318,12 +319,24 @@ function verifyCoseSign1Proof(
       throw new Error("descriptor COSE_Sign1 ES256 cryptographic signature verification failed");
     }
   } else {
-    // AKP PQC signing keys use negative IANA COSE algorithm identifiers (e.g. ML-DSA-65 = -49).
-    if (signingKey.alg === "ML-DSA-65" && alg !== -49) {
-      throw new Error(`COSE_Sign1 alg mismatch for ML-DSA-65 key (expected -49, got ${alg})`);
+    const expectedAlg = AKP_COSE_ALGS[signingKey.alg];
+    if (expectedAlg === undefined) {
+      throw new Error(`unsupported AKP PQC algorithm: ${signingKey.alg}`);
     }
-    if (alg >= 0) {
-      throw new Error(`invalid COSE_Sign1 alg for AKP PQC key: ${alg}`);
+    if (alg !== expectedAlg) {
+      throw new Error(`COSE_Sign1 alg mismatch for ${signingKey.alg} key (expected ${expectedAlg}, got ${alg})`);
+    }
+    let pubKey: ReturnType<typeof createPublicKey>;
+    try {
+      pubKey = createPublicKey({ key: signingKey.jwk, format: "jwk" });
+    } catch (err) {
+      throw new Error(
+        `descriptor COSE_Sign1 ${signingKey.alg} cryptographic verification is not supported or key is invalid: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    const valid = cryptoVerify(null, sigStructure, pubKey, cose.signature);
+    if (!valid) {
+      throw new Error(`descriptor COSE_Sign1 ${signingKey.alg} cryptographic signature verification failed`);
     }
   }
 }

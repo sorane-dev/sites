@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,11 +47,25 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function makeFakeCoseSign1(payloadObj: Record<string, unknown>, tagged = true): string {
+function makeSignedMlDsa65CoseSign1(
+  payloadObj: Record<string, unknown>,
+  privateKey: KeyObject,
+  tagged = true,
+): string {
   const protectedBytes = new Uint8Array([0xa1, 0x01, 0x38, 0x30]); // {1: -49} (ML-DSA-65)
   const unprotected = new Uint8Array([0xa0]); // {}
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
-  const sigBytes = new Uint8Array(64).fill(0x5a);
+  const sigStructure = concatBytes(
+    new Uint8Array([0x84]),
+    encodeCborUint(3, 10),
+    new TextEncoder().encode("Signature1"),
+    encodeCborUint(2, protectedBytes.length),
+    protectedBytes,
+    encodeCborUint(2, 0),
+    encodeCborUint(2, payloadBytes.length),
+    payloadBytes,
+  );
+  const sigBytes = new Uint8Array(cryptoSign(null, Buffer.from(sigStructure), privateKey));
   const body = concatBytes(
     new Uint8Array([0x84]),
     encodeCborUint(2, protectedBytes.length),
@@ -72,20 +87,25 @@ function makeDidJwk(jwk: Record<string, string>): string {
 function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } = {}): {
   orgDid: string;
   orgKeyHash: string;
+  orgPrivateKey: KeyObject;
   deptDid: string;
   deptKeyHash: string;
   descriptor: SoraneSendWellKnownDescriptor;
 } {
+  const orgPair = generateKeyPairSync("ml-dsa-65");
+  const orgPubJwk = orgPair.publicKey.export({ format: "jwk" }) as { alg: string; kty: string; pub: string };
   const orgDid = makeDidJwk({
-    alg: "ML-DSA-65",
-    kty: "AKP",
-    pub: Buffer.alloc(32, 0x11).toString("base64url"),
+    alg: orgPubJwk.alg,
+    kty: orgPubJwk.kty,
+    pub: orgPubJwk.pub,
   });
   const orgKeyHash = computeDidJwkKeyHash(orgDid);
+  const deptPair = generateKeyPairSync("ml-dsa-65");
+  const deptPubJwk = deptPair.publicKey.export({ format: "jwk" }) as { alg: string; kty: string; pub: string };
   const deptDid = makeDidJwk({
-    alg: "ML-DSA-65",
-    kty: "AKP",
-    pub: Buffer.alloc(32, 0x22).toString("base64url"),
+    alg: deptPubJwk.alg,
+    kty: deptPubJwk.kty,
+    pub: deptPubJwk.pub,
   });
   const deptKeyHash = computeDidJwkKeyHash(deptDid);
 
@@ -111,11 +131,12 @@ function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } 
   return {
     orgDid,
     orgKeyHash,
+    orgPrivateKey: orgPair.privateKey,
     deptDid,
     deptKeyHash,
     descriptor: {
       ...unsigned,
-      proof: makeFakeCoseSign1(unsigned, opts.tagged ?? true),
+      proof: makeSignedMlDsa65CoseSign1(unsigned, orgPair.privateKey, opts.tagged ?? true),
     },
   };
 }
@@ -143,10 +164,19 @@ describe("soraneSend .well-known publication & validation", () => {
   });
 
   test("validateSoraneSendDescriptor accepts valid descriptors and rejects tampering or SSRF relays", () => {
-    const { descriptor } = makeSampleDescriptor({ tagged: true, includeDept: true });
+    const { descriptor, orgPrivateKey } = makeSampleDescriptor({ tagged: true, includeDept: true });
     const ok = validateSoraneSendDescriptor(descriptor);
     assert.equal(ok.schema, SORANE_SEND_WELL_KNOWN_SCHEMA);
     assert.equal(ok.departments?.length, 1);
+
+    // Forged ML-DSA-65 signature (bit-flipped COSE_Sign1 signature) must fail cryptographically
+    const rawProof = Buffer.from(descriptor.proof, "base64url");
+    const forgedProof = Buffer.from(rawProof);
+    forgedProof[forgedProof.length - 1] ^= 0xff;
+    assert.throws(
+      () => validateSoraneSendDescriptor({ ...descriptor, proof: forgedProof.toString("base64url") }),
+      /ML-DSA-65 cryptographic signature verification failed/,
+    );
 
     // Untagged COSE_Sign1 is also accepted
     const untagged = makeSampleDescriptor({ tagged: false, includeDept: false });
@@ -182,7 +212,7 @@ describe("soraneSend .well-known publication & validation", () => {
       () =>
         validateSoraneSendDescriptor({
           ...badRelayUnsigned,
-          proof: makeFakeCoseSign1(badRelayUnsigned),
+          proof: makeSignedMlDsa65CoseSign1(badRelayUnsigned, orgPrivateKey),
         }),
       /invalid relay entry/,
     );

@@ -38,11 +38,11 @@ function parseCanonicalIpv4(addr: string): [number, number, number, number] | nu
 }
 
 function parseIpv6Groups(raw: string): number[] | null {
-  const withoutZone = raw.split("%")[0] ?? "";
-  let addr = withoutZone.toLowerCase();
+  let addr = raw.trim().toLowerCase();
   if (addr.startsWith("[") && addr.endsWith("]")) {
     addr = addr.slice(1, -1);
   }
+  addr = addr.split("%")[0] ?? "";
   if (!addr.includes(":")) return null;
 
   // Handle embedded IPv4 in the trailing group (e.g. ::ffff:127.0.0.1)
@@ -150,9 +150,10 @@ export function isBlockedIpAddress(address: string): boolean {
   const stripped =
     trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
   if (stripped.includes(":")) return isPrivateIpv6(stripped);
-  if (!NUMERIC_IPV4_LITERAL_RE.test(stripped)) return false;
+  const withoutTrailingDot = stripped.replace(/\.+$/, "");
+  if (!NUMERIC_IPV4_LITERAL_RE.test(withoutTrailingDot)) return false;
   // Fail closed on non-canonical numeric IPv4 literals (hex, octal leading zero, integer, short-form)
-  const parsed = parseCanonicalIpv4(stripped);
+  const parsed = parseCanonicalIpv4(withoutTrailingDot);
   if (!parsed) return true;
   return isPrivateIpv4Ints(parsed[0], parsed[1], parsed[2], parsed[3]);
 }

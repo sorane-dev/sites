@@ -42,11 +42,25 @@ function shouldMountUi(root) {
   return isWebMcpDebug() || (hasNativeRegisterTool() && !isIndicatorOptedOut(root));
 }
 
+function sanitizeLogInput(toolName, input) {
+  if (toolName === "prepare_contact" && input && typeof input === "object" && !Array.isArray(input)) {
+    const rawFields = input.fields;
+    if (rawFields && typeof rawFields === "object" && !Array.isArray(rawFields)) {
+      return {
+        ...input,
+        fields: Object.fromEntries(Object.keys(rawFields).map((k) => [k, "[redacted]"])),
+      };
+    }
+  }
+  return input;
+}
+
 function recordLog(entry) {
   logs.unshift({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     at: new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
     ...entry,
+    input: sanitizeLogInput(entry.name, entry.input),
   });
   if (logs.length > MAX_LOGS) logs.length = MAX_LOGS;
 }
@@ -794,10 +808,23 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
     const list = document.createElement("ul");
     for (const { title, url } of links) {
       const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = url;
-      a.textContent = title;
-      li.append(a);
+      let safeHref = null;
+      try {
+        const parsed = new URL(String(url ?? ""), siteUrl);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          safeHref = parsed.href;
+        }
+      } catch {
+        safeHref = null;
+      }
+      if (safeHref) {
+        const a = document.createElement("a");
+        a.href = safeHref;
+        a.textContent = title;
+        li.append(a);
+      } else {
+        li.textContent = title;
+      }
       list.append(li);
     }
     panel.replaceChildren(heading, text, list);
@@ -1022,9 +1049,17 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
           toc,
         };
         const items = match ? match.items : pageItems;
-        if (items) result.items = items.map(({ href, ...item }) => ({
-          ...item, href: new URL(href, pageBaseUrl).href,
-        }));
+        if (items) result.items = items.map(({ href, ...item }) => {
+          const resolved = new URL(textInput(href, "href"), pageBaseUrl);
+          if (
+            (resolved.protocol !== "https:" && resolved.protocol !== "http:") ||
+            resolved.origin !== siteUrl.origin ||
+            !resolved.pathname.startsWith(siteUrl.pathname)
+          ) {
+            throw new TypeError("Item URL must belong to this site");
+          }
+          return { ...item, href: resolved.href };
+        });
         if (!tocOnly) {
           const limit = maxChars ?? 20000;
           if (offset > 0 || fullBody.length > limit) {
@@ -1235,14 +1270,14 @@ function registerContactTool(ja) {
         if (input.overwrite !== undefined && typeof input.overwrite !== "boolean") throw new TypeError("overwrite must be boolean");
         controller.signal.throwIfAborted();
         for (const field of fields) {
-          if (!(field.name in input.fields)) continue;
+          if (!Object.hasOwn(input.fields, field.name)) continue;
           const value = input.fields[field.name];
           if (!field.isConnected || field.disabled || field.readOnly || !field.getClientRects().length) throw new Error("Contact form is no longer editable");
           if (typeof value !== "string" || value.length > limit(field)) throw new TypeError(`Invalid ${field.name} value`);
           if (!input.overwrite && field.value && field.value !== value) throw new Error(`Field ${field.name} already contains text; review it or explicitly allow overwrite`);
         }
         for (const field of fields) {
-          if (!(field.name in input.fields)) continue;
+          if (!Object.hasOwn(input.fields, field.name)) continue;
           field.value = input.fields[field.name];
           field.dispatchEvent(new Event("input", { bubbles: true }));
           field.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1255,7 +1290,7 @@ function registerContactTool(ja) {
           form.append(status);
         }
         status.textContent = ja ? "下書きを入力しました。内容を確認し、ご自身で送信してください。" : "Draft filled. Review the content and send it yourself.";
-        fields.find((field) => field.name in input.fields)?.focus();
+        fields.find((field) => Object.hasOwn(input.fields, field.name))?.focus();
         return { prepared: Object.keys(input.fields), submitted: false, requires_user_submission: true };
       },
     }, { signal: controller.signal });

@@ -15,12 +15,25 @@ export const CLOUDFLARE_RESERVED_PATHS = new Set([
 ]);
 
 export function isCloudflareReservedPath(path: string): boolean {
-  const lower = path.toLowerCase();
+  const normalized = path
+    .replaceAll("\\", "/")
+    .replace(/^(?:\.\/|\/)+/, "")
+    .toLowerCase();
   return (
-    CLOUDFLARE_RESERVED_PATHS.has(lower) ||
-    lower === "functions" ||
-    lower.startsWith("functions/")
+    CLOUDFLARE_RESERVED_PATHS.has(normalized) ||
+    normalized.startsWith("_worker.js/") ||
+    normalized === "functions" ||
+    normalized.startsWith("functions/")
   );
+}
+
+function isSafeMcpRelPath(path: string): boolean {
+  if (!path || path.length > 512 || /[\x00-\x1f\x7f\\]/.test(path) || path.startsWith("/")) {
+    return false;
+  }
+  const segments = path.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return false;
+  return !isCloudflareReservedPath(path);
 }
 
 export function isReadableResourceType(mime: string, path: string): boolean {
@@ -38,6 +51,8 @@ export const MCP_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
   "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
   "Access-Control-Allow-Origin": "*",
@@ -47,6 +62,8 @@ export const MCP_NOTIFICATION_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
   "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
   "Access-Control-Allow-Origin": "*",
@@ -59,6 +76,8 @@ export const MCP_CORS_HEADERS = {
   "Access-Control-Max-Age": "600",
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
 } as const;
 
 export const MCP_TOOLS = [
@@ -263,12 +282,26 @@ function scoreSearchTerms(
   return score;
 }
 
+function safeParseJson<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleJsonRpcMcpRequest(
   request: Request,
   backend: McpBackend,
 ): Promise<Response> {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
+  }
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Method not allowed" } }), {
+      status: 405,
+      headers: { ...MCP_HEADERS, Allow: "POST, OPTIONS" },
+    });
   }
   const ct = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
   if (ct !== "application/json") {
@@ -286,12 +319,23 @@ export async function handleJsonRpcMcpRequest(
   let req: JsonRpcRequest;
   try {
     const parsed = JSON.parse(bodyResult.text) as Record<string, unknown>;
+    const validId =
+      parsed?.id === undefined ||
+      parsed?.id === null ||
+      (typeof parsed?.id === "number" && Number.isFinite(parsed.id)) ||
+      (typeof parsed?.id === "string" && parsed.id.length <= 128);
+    const validParams =
+      parsed?.params === undefined ||
+      (parsed.params !== null && typeof parsed.params === "object" && !Array.isArray(parsed.params));
     if (
       !parsed ||
       typeof parsed !== "object" ||
       Array.isArray(parsed) ||
       parsed.jsonrpc !== "2.0" ||
-      typeof parsed.method !== "string"
+      typeof parsed.method !== "string" ||
+      parsed.method.length > 128 ||
+      !validId ||
+      !validParams
     ) {
       return rpcError(null, -32600, "Invalid JSON-RPC 2.0 request", 400);
     }
@@ -327,6 +371,9 @@ export async function handleJsonRpcMcpRequest(
       return rpcError(req.id, -32602, "Invalid resource URI");
     }
     const rel = uri.slice(prefix.length);
+    if (!isSafeMcpRelPath(rel)) {
+      return rpcError(req.id, -32002, "Resource not found");
+    }
     const loaded = await backend.readTextFile(rel);
     if (!loaded) {
       return rpcError(req.id, -32002, "Resource not found");
@@ -357,10 +404,13 @@ export async function handleJsonRpcMcpRequest(
           content: [{ type: "text", text: JSON.stringify({ items: [] }) }],
         });
       }
-      const parsed = JSON.parse(cat.text) as {
+      const parsed = safeParseJson<{
         dataset?: Record<string, unknown>[];
         hasPart?: Record<string, unknown>[];
-      };
+      }>(cat.text);
+      if (!parsed) {
+        return rpcError(req.id, -32603, "Malformed catalog artifact");
+      }
       const all = [...(parsed.dataset ?? []), ...(parsed.hasPart ?? [])];
       const typeFilter = typeof args.type === "string" ? args.type.trim().toLowerCase() : "";
       const tagFilter = typeof args.tag === "string" ? args.tag.trim().toLowerCase() : "";
@@ -389,11 +439,17 @@ export async function handleJsonRpcMcpRequest(
         return rpcError(req.id, -32602, "Missing required argument: path");
       }
       const mdPath = rawPath.endsWith(".html") ? rawPath.replace(/\.html$/, ".md") : rawPath;
+      if (!isSafeMcpRelPath(mdPath) || !mdPath.endsWith(".md")) {
+        return rpcResult(req.id, {
+          isError: true,
+          content: [{ type: "text", text: "Invalid page path" }],
+        });
+      }
       const loaded = await backend.readTextFile(mdPath);
       if (!loaded) {
         return rpcResult(req.id, {
           isError: true,
-          content: [{ type: "text", text: `Page not found: ${mdPath}` }],
+          content: [{ type: "text", text: `Page not found: ${mdPath.slice(0, 128)}` }],
         });
       }
       return rpcResult(req.id, {
@@ -409,9 +465,8 @@ export async function handleJsonRpcMcpRequest(
         });
       }
       const cat = await backend.readTextFile("catalog.jsonld");
-      const datasets = cat
-        ? ((JSON.parse(cat.text) as { dataset?: unknown[] }).dataset ?? [])
-        : [];
+      const parsedCat = cat ? safeParseJson<{ dataset?: unknown[] }>(cat.text) : null;
+      const datasets = parsedCat?.dataset ?? [];
       return rpcResult(req.id, {
         content: [{ type: "text", text: JSON.stringify({ dataset: datasets }, null, 2) }],
       });
@@ -434,14 +489,14 @@ export async function handleJsonRpcMcpRequest(
       const tagFilter = typeof args.tag === "string" ? args.tag.trim().toLowerCase() : "";
       const rawLimit = typeof args.limit === "number" ? args.limit : 5;
       const limit = Number.isInteger(rawLimit) ? Math.min(20, Math.max(1, rawLimit)) : 5;
-      const terms = rawQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      const terms = [...new Set(rawQuery.toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 12);
       if (terms.length === 0) {
         return rpcError(req.id, -32602, "query must contain search terms");
       }
 
       const idxFile = await backend.readTextFile("assets/search-index.json");
       if (idxFile) {
-        const parsed = JSON.parse(idxFile.text) as {
+        const parsed = safeParseJson<{
           chunks?: Array<{
             url?: string;
             title?: string;
@@ -451,7 +506,10 @@ export async function handleJsonRpcMcpRequest(
             snippet?: string;
             text?: string;
           }>;
-        };
+        }>(idxFile.text);
+        if (!parsed) {
+          return rpcError(req.id, -32603, "Malformed search index artifact");
+        }
         const hits = (parsed.chunks ?? [])
           .filter((c) => {
             if (docTypeFilter && String(c.doc_type ?? "").toLowerCase() !== docTypeFilter) {
@@ -494,10 +552,10 @@ export async function handleJsonRpcMcpRequest(
 
       const cat = await backend.readTextFile("catalog.jsonld");
       const parsedCat = cat
-        ? (JSON.parse(cat.text) as {
+        ? (safeParseJson<{
             dataset?: Record<string, unknown>[];
             hasPart?: Record<string, unknown>[];
-          })
+          }>(cat.text) ?? { dataset: [], hasPart: [] })
         : { dataset: [], hasPart: [] };
       const all = [...(parsedCat.dataset ?? []), ...(parsedCat.hasPart ?? [])];
       const hits = all

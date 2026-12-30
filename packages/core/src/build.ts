@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, parse, relative, resolve } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join, parse, relative, resolve } from "node:path";
 import {
   extract,
   isBuildableContentType,
@@ -195,9 +196,17 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
 
   if (opts.clean && existsSync(outDir)) {
     const cwdAbs = resolve(cwd);
+    const outStat = lstatSync(outDir);
+    const outIsRelative = !isAbsolute(config.build.out_dir);
+    const tmpRoot = resolve(tmpdir());
+    const homeRoot = resolve(homedir());
     if (
+      outStat.isSymbolicLink() ||
       outDir === parse(outDir).root ||
       outDir === cwdAbs ||
+      outDir === tmpRoot ||
+      outDir === homeRoot ||
+      (outIsRelative && !isPathInside(cwdAbs, outDir, { realpath: true, allowEqual: false })) ||
       isPathInside(outDir, cwdAbs, { realpath: true, allowEqual: true }) ||
       isPathInside(outDir, contentDir, { realpath: true, allowEqual: true }) ||
       isPathInside(contentDir, outDir, { realpath: true, allowEqual: true })

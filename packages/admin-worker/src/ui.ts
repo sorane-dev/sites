@@ -52,7 +52,6 @@ const building=document.querySelector('[data-building]');if(building){let attemp
 const office=document.querySelector('[data-office-editor]');
 if(office){
   const status=office.querySelector('[data-office-status]'),csrf=office.querySelector('input[name=csrf]').value;
-  let saving=false,channelPort=null,channelSeq=0,attestationBlocked=false,documentLoaded=false;
   const toBase64=buf=>{const bytes=new Uint8Array(buf);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(bin);};
   const sha384Sri=async buf=>'sha384-'+toBase64(await crypto.subtle.digest('SHA-384',buf));
   const frame=office.querySelector('iframe');
@@ -61,8 +60,10 @@ if(office){
   const expectedWasmSha256=(office.dataset.expectedWasmSha256||'').toLowerCase();
   const handoffMode=office.dataset.handoffMode||'url';
   const hasDigestPin=Boolean(expectedManifestSha384||expectedWasmSha256);
+  const requiresAttestation=Boolean(expectedVersion||hasDigestPin);
+  let saving=false,channelPort=null,channelSeq=0,attestationBlocked=false,attestationVerified=!requiresAttestation,documentLoaded=false;
   const checkAttestation=(att,allowPendingDigest)=>{
-    if(!expectedVersion&&!hasDigestPin)return{ok:true,readyToLoad:true};
+    if(!requiresAttestation)return{ok:true,readyToLoad:true};
     if(!att||typeof att!=='object')return{ok:false,readyToLoad:false,reason:'ビューアのアテステーション情報が不足しています。'};
     if(expectedVersion&&att.version!==expectedVersion)return{ok:false,readyToLoad:false,reason:'soraneDocs / ibisOffice のバージョンが想定と一致しません。'};
     if(expectedManifestSha384){
@@ -75,9 +76,10 @@ if(office){
     }
     return{ok:true,readyToLoad:true};
   };
-  const blockAttestation=reason=>{attestationBlocked=true;status.textContent=(reason||'ビューアの真正性検証に失敗しました。')+' 文書の受け渡しと保存を遮断しました。';};
+  const blockAttestation=reason=>{attestationBlocked=true;attestationVerified=false;status.textContent=(reason||'ビューアの真正性検証に失敗しました。')+' 文書の受け渡しと保存を遮断しました。';};
   const saveBytes=async(buf,claimedSha384)=>{
     if(saving||attestationBlocked)return false;
+    if(!attestationVerified){blockAttestation('ビューアの真正性検証が完了していません。');return false;}
     if(!(buf instanceof ArrayBuffer)&&!ArrayBuffer.isView(buf)){status.textContent='保存する文書データを読み取れませんでした。';return false;}
     saving=true;status.textContent='変更案として保存しています…';
     try{
@@ -92,7 +94,7 @@ if(office){
     }catch(e){saving=false;status.textContent=e.message;return false;}
   };
   const sendVerifiedDocument=async port=>{
-    if(documentLoaded||attestationBlocked)return;
+    if(documentLoaded||attestationBlocked||!attestationVerified)return;
     documentLoaded=true;
     try{
       const res=await fetch(office.dataset.blobUrl,{credentials:'same-origin',redirect:'error'});
@@ -113,7 +115,7 @@ if(office){
       if(m.type==='ready'){
         const chk=checkAttestation(m.attestation||(m.version?{product:'soraneDocs',version:m.version}:undefined),true);
         if(!chk.ok){blockAttestation(chk.reason);return;}
-        if(chk.readyToLoad)await sendVerifiedDocument(ch.port1);
+        if(chk.readyToLoad){attestationVerified=true;await sendVerifiedDocument(ch.port1);}
         return;
       }
       if(m.event&&typeof m.event==='object'){
@@ -121,6 +123,7 @@ if(office){
         if(evObj.type==='ready'){
           const chk=checkAttestation(evObj.attestation,false);
           if(!chk.ok){blockAttestation(chk.reason);return;}
+          attestationVerified=true;
           await sendVerifiedDocument(ch.port1);
         }else if(evObj.type==='closeRequested'){if(!saving)location.assign(office.dataset.back);}
         else if(evObj.type==='download'&&evObj.bytes){await saveBytes(evObj.bytes,evObj.outputSha384);}
@@ -145,13 +148,26 @@ if(office){
     if(!frame||event.source!==frame.contentWindow||event.origin!==office.dataset.ibisOrigin)return;
     const msg=event.data;
     if(!msg||msg.source!=='ibisoffice')return;
-    const ver=typeof msg.version==='string'?msg.version:msg.attestation&&typeof msg.attestation.version==='string'?msg.attestation.version:'';
-    if(expectedVersion&&ver&&ver!==expectedVersion){
-      blockAttestation('soraneDocs / ibisOffice のバージョンが想定と一致しません。');return;
+    const msgAtt=msg.attestation||(typeof msg.version==='string'?{product:'soraneDocs',version:msg.version}:undefined);
+    if(msg.type==='hello'){
+      if(requiresAttestation){
+        const chk=checkAttestation(msgAtt,handoffMode==='channel');
+        if(!chk.ok){blockAttestation(chk.reason);return;}
+        if(handoffMode!=='channel'&&chk.readyToLoad)attestationVerified=true;
+      }
+      if(handoffMode==='channel'){await connectChannel();}
+      return;
     }
-    if(msg.type==='hello'&&handoffMode==='channel'){await connectChannel();return;}
     if(msg.type==='close'){if(!saving)location.assign(office.dataset.back);return;}
-    if(msg.type==='download'){await saveBytes(msg.bytes,msg.outputSha384);}
+    if(msg.type==='download'){
+      if(handoffMode==='channel'){blockAttestation('チャネル外からの保存要求を遮断しました。');return;}
+      if(requiresAttestation&&!attestationVerified){
+        const chk=checkAttestation(msgAtt,false);
+        if(!chk.ok){blockAttestation(chk.reason);return;}
+        attestationVerified=true;
+      }
+      await saveBytes(msg.bytes,msg.outputSha384);
+    }
   });
 }
 `;

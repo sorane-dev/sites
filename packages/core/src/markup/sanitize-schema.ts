@@ -2,9 +2,13 @@ import type { Schema } from "hast-util-sanitize";
 import { defaultSchema } from "rehype-sanitize";
 
 const schemaAttributes = defaultSchema.attributes ?? {};
+const globalAllowedAttrs = (schemaAttributes["*"] ?? []).filter(
+  (entry) => (typeof entry === "string" ? entry : entry[0]) !== "name",
+);
 
 const BASE_ATTRIBUTES = {
   ...schemaAttributes,
+  "*": globalAllowedAttrs,
   a: [
     ...(schemaAttributes.a ?? []).filter(
       (entry) => (typeof entry === "string" ? entry : entry[0]) !== "className",
@@ -86,6 +90,12 @@ export function buildSanitizeSchema(opts: SanitizeSchemaOptions = {}): Schema {
   return {
     ...defaultSchema,
     clobberPrefix: "",
+    protocols: {
+      ...defaultSchema.protocols,
+      href: ["http", "https", "mailto", "tel"],
+      src: ["http", "https"],
+      cite: ["http", "https"],
+    },
     attributes,
     tagNames,
   };

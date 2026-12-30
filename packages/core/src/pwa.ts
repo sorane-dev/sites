@@ -38,12 +38,13 @@ function assertPngSize(data: Buffer, path: string, size: number): void {
 }
 
 export function buildPwaHead(rootPrefix: string, pwa: PwaConfig): string[] {
+  const safePrefix = escapeHtml(rootPrefix);
   const icon = fileUrl(filePath(pwa.icon_192));
   return [
-    '<link rel="manifest" href="' + rootPrefix + MANIFEST + '">',
-    '<link rel="apple-touch-icon" href="' + rootPrefix + icon + '">',
+    '<link rel="manifest" href="' + safePrefix + MANIFEST + '">',
+    '<link rel="apple-touch-icon" href="' + safePrefix + icon + '">',
     ...(pwa.theme_color ? ['<meta name="theme-color" content="' + escapeHtml(pwa.theme_color) + '">'] : []),
-    '<script type="module" src="' + rootPrefix + REGISTER + '"></script>',
+    '<script type="module" src="' + safePrefix + REGISTER + '"></script>',
   ];
 }
 

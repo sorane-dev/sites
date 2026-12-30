@@ -158,16 +158,19 @@ function pageTocHtml(outline: RenderedMarkdown["outline"], lang: string): string
 function docsPagerHtml(nav: ArticleNav | undefined, lang: string): string {
   if (!nav?.prev && !nav?.next) return "";
   const labels = siteLabels(lang);
-  const prev = nav.prev
-    ? `<a class="docs-pager-card docs-pager-prev" href="${escapeHtml(nav.prev.href)}">` +
+  const safePrev = nav.prev && isSafeUrl(nav.prev.href) ? nav.prev : undefined;
+  const safeNext = nav.next && isSafeUrl(nav.next.href) ? nav.next : undefined;
+  if (!safePrev && !safeNext) return "";
+  const prev = safePrev
+    ? `<a class="docs-pager-card docs-pager-prev" href="${escapeHtml(safePrev.href)}">` +
       `<span class="docs-pager-label">${escapeHtml(labels.prevPage)}</span>` +
-      `<span class="docs-pager-title">${escapeHtml(nav.prev.title)}</span>` +
+      `<span class="docs-pager-title">${escapeHtml(safePrev.title)}</span>` +
       `</a>`
     : `<span class="docs-pager-spacer" aria-hidden="true"></span>`;
-  const next = nav.next
-    ? `<a class="docs-pager-card docs-pager-next" href="${escapeHtml(nav.next.href)}">` +
+  const next = safeNext
+    ? `<a class="docs-pager-card docs-pager-next" href="${escapeHtml(safeNext.href)}">` +
       `<span class="docs-pager-label">${escapeHtml(labels.nextPage)}</span>` +
-      `<span class="docs-pager-title">${escapeHtml(nav.next.title)}</span>` +
+      `<span class="docs-pager-title">${escapeHtml(safeNext.title)}</span>` +
       `</a>`
     : `<span class="docs-pager-spacer" aria-hidden="true"></span>`;
   return (

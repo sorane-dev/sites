@@ -108,25 +108,32 @@ export interface TypesetHtmlToPdfOptions {
   readonly autoFonts?: boolean;
 }
 
+const ALLOWED_PDF_STANDARDS = new Set<PdfStandard>(["default", "pdf-a2b", "pdf-ua1", "pdf-a2b-ua1"]);
+
 /** Render a built HTML file to PDF via `sorane-typeset --from html`. */
 export function typesetHtmlToPdf(
   htmlAbs: string,
   outPath: string,
   opts: TypesetHtmlToPdfOptions,
 ): void {
-  mkdirSync(dirname(outPath), { recursive: true });
+  const resolvedHtml = resolve(htmlAbs);
+  const resolvedOut = resolve(outPath);
+  mkdirSync(dirname(resolvedOut), { recursive: true });
   const binary = resolveTypesetBinary(opts.binary);
-  const html = readFileSync(htmlAbs, "utf8");
-  const localCss = extractLocalStylesheets(html, htmlAbs, opts.distDir);
+  const html = readFileSync(resolvedHtml, "utf8");
+  const localCss = extractLocalStylesheets(html, resolvedHtml, opts.distDir);
 
   const args: string[] = ["--from", "html"];
   if (opts.autoFonts !== false) {
     args.push("--auto-fonts");
   }
   for (const cssPath of [...localCss, ...(opts.extraCss ?? [])]) {
-    args.push("--extra-css", cssPath);
+    args.push("--extra-css", resolve(cssPath));
   }
   if (opts.pdfStandard && opts.pdfStandard !== "default") {
+    if (!ALLOWED_PDF_STANDARDS.has(opts.pdfStandard)) {
+      throw new Error(`unsupported pdfStandard: ${String(opts.pdfStandard)}`);
+    }
     args.push("--pdf-standard", opts.pdfStandard);
   }
   if (opts.title) {
@@ -135,11 +142,12 @@ export function typesetHtmlToPdf(
   if (opts.lang) {
     args.push("--lang", opts.lang);
   }
-  args.push("-o", outPath, htmlAbs);
+  args.push("-o", resolvedOut, resolvedHtml);
 
   try {
     execFileSync(binary, args, {
       cwd: opts.cwd,
+      timeout: 120_000,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });

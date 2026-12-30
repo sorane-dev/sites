@@ -5,11 +5,16 @@ export interface FontFaceEntry {
   readonly format?: "woff2" | "truetype" | "opentype";
 }
 
+const ALLOWED_FONT_FORMATS = new Set(["woff2", "truetype", "opentype"]);
+
 function escapeCssQuoted(value: string): string {
   return value
+    .replace(/\x00/g, "")
     .replace(/\\/g, "\\\\")
     .replace(/'/g, "\\'")
-    .replace(/[\r\n\f]/g, " ")
+    .replace(/[\x01-\x1f\x7f]/g, " ")
+    .replace(/<!--/g, "\\3c !--")
+    .replace(/-->/g, "--\\3e ")
     .replace(/<\/style/gi, "\\3c /style");
 }
 
@@ -19,7 +24,10 @@ function sanitizeFontWeight(weight: string): string {
 }
 
 function fontFaceRule(entry: FontFaceEntry): string {
-  const format = entry.format ?? "woff2";
+  const format =
+    typeof entry.format === "string" && ALLOWED_FONT_FORMATS.has(entry.format)
+      ? entry.format
+      : "woff2";
   const family = escapeCssQuoted(entry.family);
   const url = escapeCssQuoted(entry.url);
   const weight = sanitizeFontWeight(entry.weight);

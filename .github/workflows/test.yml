@@ -35,12 +35,12 @@ jobs:
           ACTIONLINT_VER="1.7.12"
           ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
           ARCHIVE="actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz"
-          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}/${ARCHIVE}" -o "$ARCHIVE"
+          curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}/${ARCHIVE}" -o "$ARCHIVE"
           echo "${ACTIONLINT_SHA256}  ${ARCHIVE}" | sha256sum -c -
           tar -xzf "$ARCHIVE" actionlint
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: actionlint (release.yml)
-        run: ./actionlint -color .github/workflows/release.yml
+      - name: actionlint (all workflows)
+        run: ./actionlint -color
 
   npm-audit:
     name: npm audit
@@ -129,12 +129,12 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-lcov
-          path: .
+          path: ${{ runner.temp }}/coverage-lcov
 
       - name: Collect stats snapshot
         run: |
           mkdir -p stats
-          node scripts/project-stats.ts --json --coverage coverage/lcov.info > stats/latest.json
+          node scripts/project-stats.ts --json --coverage "${{ runner.temp }}/coverage-lcov/coverage/lcov.info" > stats/latest.json
 
       - name: Update stats history and trend
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

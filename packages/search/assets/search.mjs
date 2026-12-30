@@ -257,7 +257,11 @@ function searchBackend(indexUrl, onLoading) {
     }
     const results = hits.slice(offset, offset + limit).map(({ chunk, score }) => {
       const url = new URL(chunk.url || chunk.source.replace(/\.md$/i, ".html"), siteUrl);
-      if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== siteUrl.origin) {
+      if (
+        (url.protocol !== "https:" && url.protocol !== "http:") ||
+        url.origin !== siteUrl.origin ||
+        !url.pathname.startsWith(siteUrl.pathname)
+      ) {
         throw new Error("invalid search result URL");
       }
       if (chunk.heading_slug) url.hash = chunk.heading_slug;

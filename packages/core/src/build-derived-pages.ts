@@ -1,5 +1,6 @@
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { assertFileConfined, resolveSafeUnderDir } from "./safe-path.ts";
 import {
   groupByTag,
   groupByYear,
@@ -243,7 +244,9 @@ export async function emitNotFoundPage(ctx: BuildContext): Promise<void> {
     });
     ctx.builtPages += 1;
   } else if (existsSync(staticNotFoundHtml)) {
-    copyFileSync(staticNotFoundHtml, join(outDir, "404.html"));
+    const safeSrc = assertFileConfined(realpathSync(staticSrc), staticNotFoundHtml, "static 404.html");
+    const safeDest = resolveSafeUnderDir(outDir, "404.html", "404.html output");
+    copyFileSync(safeSrc, safeDest);
     ctx.builtPages += 1;
   } else {
     const concept = syntheticConcept(

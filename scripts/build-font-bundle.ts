@@ -72,6 +72,9 @@ function readUint24(view: DataView, offset: number): number {
  * Unicode Variation Sequences) from a TTF/OTF or OTC font binary.
  */
 export function parseOpenTypeCmap(fontBytes: Uint8Array, faceIndex = 0): ParsedOpenTypeCmap {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0) {
+    throw new Error(`Invalid faceIndex: ${faceIndex}`);
+  }
   if (fontBytes.byteLength < 12) {
     throw new Error("Font binary too small to contain an OpenType header.");
   }
@@ -80,7 +83,7 @@ export function parseOpenTypeCmap(fontBytes: Uint8Array, faceIndex = 0): ParsedO
   const magic = readTag(view, 0);
   if (magic === "ttcf") {
     const numFonts = view.getUint32(8, false);
-    if (faceIndex < 0 || faceIndex >= numFonts) {
+    if (faceIndex >= numFonts || 12 + (faceIndex + 1) * 4 > fontBytes.byteLength) {
       throw new Error(`TTC/OTC faceIndex ${faceIndex} out of range (numFonts=${numFonts}).`);
     }
     sfntOffset = view.getUint32(12 + faceIndex * 4, false);
@@ -168,9 +171,11 @@ export function parseOpenTypeCmap(fontBytes: Uint8Array, faceIndex = 0): ParsedO
         if (recOff + 12 > cmapEnd) break;
         const startChar = view.getUint32(recOff, false);
         const endChar = Math.min(0x10ffff, view.getUint32(recOff + 4, false));
+        if (startChar > 0x10ffff || startChar > endChar) continue;
         for (let cp = startChar; cp <= endChar; cp++) {
           if (cp >= 0xd800 && cp <= 0xdfff) continue;
           codepoints.add(cp);
+          if (codepoints.size > 0x110000) break;
         }
       }
     } else if (format === 14 && subOffset + 10 <= cmapEnd) {
@@ -305,7 +310,10 @@ export function planFontChunks(
     strategy = "jis-tiered",
   }: { readonly chunkSize?: number; readonly prefix?: string; readonly strategy?: FontChunkStrategy } = {},
 ): readonly PlannedFontChunk[] {
-  const safeChunkSize = Math.max(16, Math.min(4096, Math.floor(chunkSize)));
+  if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) {
+    throw new Error(`Invalid font chunk prefix: ${prefix}`);
+  }
+  const safeChunkSize = Math.max(16, Math.min(4096, Math.floor(Number.isFinite(chunkSize) ? chunkSize : 512)));
   const printable = cmap.codepoints.filter((cp) => cp >= 0x20 && !(cp >= 0x7f && cp <= 0x9f));
   const baseBucket: number[] = [];
   const kanjiBucket: number[] = [];
@@ -418,7 +426,7 @@ function runExternalSubsetter(
           `--output-file=${outFile}`,
           "--layout-features=*",
         ],
-        { stdio: ["ignore", "ignore", "pipe"] },
+        { stdio: ["ignore", "ignore", "pipe"], timeout: 120_000 },
       );
     } else {
       execFileSync(
@@ -432,7 +440,7 @@ function runExternalSubsetter(
           "--layout-features=*",
           "--no-ignore-missing-unicodes",
         ],
-        { stdio: ["ignore", "ignore", "pipe"] },
+        { stdio: ["ignore", "ignore", "pipe"], timeout: 120_000 },
       );
     }
     return new Uint8Array(readFileSync(outFile));
@@ -611,8 +619,12 @@ async function main() {
         throw new Error(`Invalid --subsetter: ${val} (expected wasm, hb-subset, or pyftsubset)`);
       }
       subsetterBackend = val;
-    } else if (arg === "--face") faceIndex = Number.parseInt(argv[++i] ?? "0", 10);
-    else if (arg === "--out") outPath = argv[++i] ?? "";
+    } else if (arg === "--face") {
+      faceIndex = Number.parseInt(argv[++i] ?? "0", 10);
+      if (!Number.isInteger(faceIndex) || faceIndex < 0) {
+        throw new Error(`Invalid --face: expected non-negative integer`);
+      }
+    } else if (arg === "--out") outPath = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") {
       console.log(
         "Usage:\n" +

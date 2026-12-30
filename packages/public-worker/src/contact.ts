@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { CONTACT_LIMITS, CONTACT_RETENTION_SECONDS } from "../../core/src/contact.ts";
+import { escapeHtml } from "../../core/src/html-escape.ts";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -7,16 +8,29 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 function normalizeClientIp(raw: string): string {
   const ip = raw.trim().split("%")[0] ?? "";
   if (!ip.includes(":")) return ip;
-  const sides = ip.toLowerCase().split("::");
+  const lower = ip.toLowerCase();
+  const mappedV4 = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(lower);
+  if (mappedV4) return mappedV4[1]!;
+  const sides = lower.split("::");
   if (sides.length > 2) return ip;
-  const parse = (s: string) => s ? s.split(":").map((p) => Number.parseInt(p, 16)) : [];
+  const parse = (s: string): number[] | null => {
+    if (!s) return [];
+    const parts = s.split(":");
+    const out: number[] = [];
+    for (const p of parts) {
+      if (!/^[0-9a-f]{1,4}$/.test(p)) return null;
+      out.push(Number.parseInt(p, 16));
+    }
+    return out;
+  };
   const left = parse(sides[0]!);
   const right = sides.length === 2 ? parse(sides[1]!) : [];
-  if (left.some((n) => !Number.isFinite(n)) || right.some((n) => !Number.isFinite(n))) return ip;
+  if (!left || !right) return ip;
   const missing = sides.length === 2 ? 8 - (left.length + right.length) : 0;
   if (missing < 0 || (sides.length === 1 && left.length !== 8)) return ip;
   const groups = [...left, ...Array<number>(missing).fill(0), ...right];
-  return `${groups.slice(0, 4).map((g) => g.toString(16)).join(":")}::/64`;
+  // Bucket IPv6 clients at /48 to prevent single-subscriber /56 or /48 subnet rotation bypassing rate limits.
+  return `${groups.slice(0, 3).map((g) => g.toString(16)).join(":")}::/48`;
 }
 const MAX_REQUEST = 100000;
 class InputError extends Error { constructor(readonly status: number, message: string) { super(message); } }
@@ -90,9 +104,9 @@ function response(request: Request, status: number, receipt?: string, reason?: s
   if (request.headers.get("Accept")?.includes("text/html") && !request.headers.get("Accept")?.includes("application/json")) {
     headers.set("Content-Type","text/html; charset=utf-8");
     const sitePath = new URL(request.url).pathname.replace(/_contact$/, "");
-    const message = receipt ? `問い合わせを受け付けました。受付番号：${receipt}` :
+    const message = receipt ? `問い合わせを受け付けました。受付番号：${escapeHtml(receipt)}` :
       status === 429 ? "送信回数の上限に達しました。時間をおいて再度お試しください。" : "受付できませんでした。前の画面に戻り、入力内容を確認してください。";
-    return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>問い合わせ受付</title><h1>問い合わせ受付</h1><p>${message}</p><p><a href="${sitePath}">サイトへ戻る</a></p></html>`,{status,headers});
+    return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>問い合わせ受付</title><h1>問い合わせ受付</h1><p>${message}</p><p><a href="${escapeHtml(sitePath)}">サイトへ戻る</a></p></html>`,{status,headers});
   }
   headers.set("Content-Type","application/json; charset=utf-8");
   return new Response(JSON.stringify(receipt ? {receipt} : {error:reason}),{status,headers});

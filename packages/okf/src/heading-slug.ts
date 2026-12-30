@@ -6,9 +6,9 @@ export function slugifyHeading(text: string): string {
     .toLowerCase()
     .replace(/[*_`~]/g, "")
     .replace(/\s+/g, "-")
-    .replace(/[^\w぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ-]/g, "")
+    .replace(/[^\w぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ-]+/g, "")
     .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-|-$/g, "");
   return base.length > 0 ? base : "section";
 }
 

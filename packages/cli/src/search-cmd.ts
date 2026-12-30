@@ -113,10 +113,13 @@ export function parseSearchArgs(argv: string[]): {
     defaultIndex: config.search.index,
   });
 
+  const rawK = Number.parseInt(get("--k", "10"), 10);
+  const k = Number.isFinite(rawK) && rawK > 0 ? Math.min(rawK, 100) : 10;
+
   return {
     cwd,
     query,
-    k: Number(get("--k", "10")) || 10,
+    k,
     docType: get("--type", ""),
     tag: get("--tag", ""),
     json: argv.includes("--json"),

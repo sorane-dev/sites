@@ -28,10 +28,11 @@ if(workersSubdomain!==undefined) {
   if(admin!==`https://${prefix}-admin.${workersSubdomain}.workers.dev`||publicOrigin!==`https://${prefix}-public.${workersSubdomain}.workers.dev`)
     throw new Error("workers.dev origins must match the Worker names and account subdomain");
 }
-const namespace=required("namespace"), bucket=required("bucket"), queue=required("queue"), client=required("client");
+const namespace=required("namespace"), bucket=required("bucket"), queue=required("queue"), client=required("client"), databaseName=required("database-name");
 const sources=pushSources(values['push-sources']?readFileSync(String(values['push-sources']),'utf8'):'[]');
 if(sources.some(source=>source.accountId!==account))throw new Error('Push sources must belong to the configured account');
 for(const [name,value] of Object.entries({namespace,bucket,queue}))if(!/^[a-z0-9][a-z0-9-]{0,62}$/.test(value))throw new Error(`Invalid ${name}`);
+if(!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(databaseName))throw new Error("Invalid database-name");
 if(client.length>255||/[\x00-\x20\x7f]/.test(client))throw new Error("Invalid registered RP client ID");
 const output=join(root,".sorane/workers");mkdirSync(output,{recursive:true});
 const bundle=await bundleWorker();mkdirSync(join(root,"packages/ssg-worker/dist"),{recursive:true});
@@ -43,7 +44,7 @@ for(const part of ["admin","ssg","public"]) {
   config.name=`${prefix}-${part}`;config.account_id=account;config.main=resolve(dir,config.main);
   config.vars={...config.vars,PUBLIC_ORIGIN:publicOrigin};
   config.d1_databases=config.d1_databases.map((binding:Record<string,unknown>)=>({
-    ...binding,database_id:database,database_name:required("database-name"),
+    ...binding,database_id:database,database_name:databaseName,
     ...(binding.migrations_dir?{migrations_dir:resolve(dir,String(binding.migrations_dir))}:{}),
   }));
   if(config.r2_buckets)config.r2_buckets=config.r2_buckets.map((binding:Record<string,unknown>)=>({...binding,bucket_name:bucket}));

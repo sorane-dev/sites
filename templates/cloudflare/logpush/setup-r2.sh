@@ -20,12 +20,36 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+  echo "Invalid CLOUDFLARE_ACCOUNT_ID (expected 32 lowercase hex chars)" >&2
+  exit 1
+fi
+if [[ ! "$ZONE_ID" =~ ^[0-9a-f]{32}$ ]]; then
+  echo "Invalid ZONE_ID (expected 32 lowercase hex chars)" >&2
+  exit 1
+fi
+if [[ "$CLOUDFLARE_API_TOKEN" =~ [[:cntrl:]\"\\] ]]; then
+  echo "Invalid CLOUDFLARE_API_TOKEN (must not contain control characters, quotes, or backslashes)" >&2
+  exit 1
+fi
+if [[ ! "$R2_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+  echo "Invalid R2_BUCKET name" >&2
+  exit 1
+fi
+
 FIELDS="$(jq -c . "$FIELDS_FILE")"
 JOB_NAME="${LOGPUSH_JOB_NAME:-sorane-http-requests-r2}"
 R2_PATH_PREFIX="${R2_PATH_PREFIX:-access-logs}"
+if [[ ! "$R2_PATH_PREFIX" =~ ^[A-Za-z0-9._/-]+$ || "$R2_PATH_PREFIX" == *".."* ]]; then
+  echo "Invalid R2_PATH_PREFIX" >&2
+  exit 1
+fi
+
+ENC_ACCESS_KEY="$(jq -rn --arg v "$R2_ACCESS_KEY_ID" '$v|@uri')"
+ENC_SECRET_KEY="$(jq -rn --arg v "$R2_SECRET_ACCESS_KEY" '$v|@uri')"
 
 # CF R2 Logpush destination_conf (see developers.cloudflare.com/logs/.../r2/)
-DEST_CONF="r2://${R2_BUCKET}/${R2_PATH_PREFIX}/{DATE}?account-id=${CLOUDFLARE_ACCOUNT_ID}&access-key-id=${R2_ACCESS_KEY_ID}&secret-access-key=${R2_SECRET_ACCESS_KEY}"
+DEST_CONF="r2://${R2_BUCKET}/${R2_PATH_PREFIX}/{DATE}?account-id=${CLOUDFLARE_ACCOUNT_ID}&access-key-id=${ENC_ACCESS_KEY}&secret-access-key=${ENC_SECRET_KEY}"
 
 echo "Creating Logpush job '${JOB_NAME}' (zone ${ZONE_ID} → R2 ${R2_BUCKET}/${R2_PATH_PREFIX}/{DATE})..."
 
@@ -45,15 +69,17 @@ PAYLOAD="$(jq -n \
     destination_conf: $dest
   }')"
 
-RESP="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -X POST "${API}/zones/${ZONE_ID}/logpush/jobs" \
+RESP="$(curl -sS --proto '=https' --tlsv1.2 \
+  -K <(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN") \
+  -X POST "${API}/zones/${ZONE_ID}/logpush/jobs" \
   -H "Content-Type: application/json" \
   --data-binary @- <<<"$PAYLOAD")"
 
-if echo "$RESP" | jq -e '.success == true' >/dev/null; then
+if echo "$RESP" | jq -e '.success == true' >/dev/null 2>&1; then
   echo "Logpush job created:"
   echo "$RESP" | jq '.result | {id, dataset, enabled}'
 else
   echo "Logpush API error:" >&2
-  echo "$RESP" | jq '.' >&2
+  echo "$RESP" | jq '{success, errors, messages}' >&2 2>/dev/null || echo "Logpush API returned non-JSON error" >&2
   exit 1
 fi

@@ -77,6 +77,8 @@ function stripSensitiveHeaders(headers: HeadersInit | undefined): Headers | unde
   return clean;
 }
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
 export async function guardedFetch(
   url: string,
   init: RequestInit = {},
@@ -85,21 +87,37 @@ export async function guardedFetch(
   const injected = opts.fetchFn && opts.fetchFn !== fetch ? opts.fetchFn : undefined;
   const timeout = AbortSignal.timeout(15_000);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-  const agent = injected ? undefined : await (dispatcher ??= import("undici").then(({ Agent }) =>
-    new Agent({ connect: { lookup: lookupConnection } })));
+  const agent = injected
+    ? undefined
+    : await (dispatcher ??= import("undici")
+        .then(({ Agent }) => new Agent({ connect: { lookup: lookupConnection } }))
+        .catch((err) => {
+          dispatcher = undefined;
+          throw err;
+        }));
   const maxRedirects = opts.maxRedirects ?? MAX_REDIRECTS;
   const maxBytes = opts.maxBytes ?? MAX_RESPONSE_BYTES;
   let current = url;
   const initialOrigin = new URL(url).origin;
   let startedHttps = new URL(url).protocol === "https:";
+  let currentMethod = init.method;
+  let currentBody = init.body;
   let currentHeaders: HeadersInit | undefined = init.headers;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
     const hostname = fetchHostname(current, { allowInsecureHttp: opts.allowInsecureHttp && !startedHttps });
     if (injected) await publicAddresses(hostname);
-    const request = { ...init, headers: currentHeaders, signal, redirect: "manual" as const, dispatcher: agent };
+    const request = {
+      ...init,
+      method: currentMethod,
+      body: currentBody,
+      headers: currentHeaders,
+      signal,
+      redirect: "manual" as const,
+      dispatcher: agent,
+    };
     const response = await (injected ?? fetch)(current, request);
-    if (response.status >= 300 && response.status < 400) {
+    if (REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get("location");
       await response.body?.cancel();
       if (!location || hop === maxRedirects) {
@@ -111,6 +129,21 @@ export async function guardedFetch(
       }
       if (next.origin !== initialOrigin) {
         currentHeaders = stripSensitiveHeaders(currentHeaders);
+      }
+      if (
+        response.status === 303 ||
+        ((response.status === 301 || response.status === 302) &&
+          currentMethod &&
+          currentMethod.toUpperCase() === "POST")
+      ) {
+        currentMethod = "GET";
+        currentBody = undefined;
+        if (currentHeaders) {
+          const clean = new Headers(currentHeaders);
+          clean.delete("content-type");
+          clean.delete("content-length");
+          currentHeaders = clean;
+        }
       }
       if (next.protocol === "https:") startedHttps = true;
       current = next.href;
@@ -131,7 +164,13 @@ export async function readGuardedResponse(
   maxBytes = MAX_RESPONSE_BYTES,
 ): Promise<Buffer> {
   const reader = response.body?.getReader();
-  if (!reader) return Buffer.from(await response.arrayBuffer());
+  if (!reader) {
+    const buf = Buffer.from(await response.arrayBuffer());
+    if (buf.byteLength > maxBytes) {
+      throw new Error("response body exceeds size limit");
+    }
+    return buf;
+  }
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {

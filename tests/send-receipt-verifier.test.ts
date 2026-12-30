@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,11 +43,21 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function makeFakeCoseSign1(payloadObj: Record<string, unknown>): string {
+function makeSignedMlDsa65CoseSign1(payloadObj: Record<string, unknown>, privateKey: KeyObject): string {
   const protectedBytes = new Uint8Array([0xa1, 0x01, 0x38, 0x30]);
   const unprotected = new Uint8Array([0xa0]);
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
-  const sigBytes = new Uint8Array(64).fill(0x5a);
+  const sigStructure = concatBytes(
+    new Uint8Array([0x84]),
+    encodeCborUint(3, 10),
+    new TextEncoder().encode("Signature1"),
+    encodeCborUint(2, protectedBytes.length),
+    protectedBytes,
+    encodeCborUint(2, 0),
+    encodeCborUint(2, payloadBytes.length),
+    payloadBytes,
+  );
+  const sigBytes = new Uint8Array(cryptoSign(null, Buffer.from(sigStructure), privateKey));
   const full = concatBytes(
     new Uint8Array([0xd2, 0x84]),
     encodeCborUint(2, protectedBytes.length),
@@ -61,8 +72,10 @@ function makeFakeCoseSign1(payloadObj: Record<string, unknown>): string {
 }
 
 function makeSampleDescriptor() {
+  const { publicKey, privateKey } = generateKeyPairSync("ml-dsa-65");
+  const pubJwk = publicKey.export({ format: "jwk" }) as { alg: string; kty: string; pub: string };
   const orgDid = `did:jwk:${Buffer.from(
-    JSON.stringify({ alg: "ML-DSA-65", kty: "AKP", pub: Buffer.alloc(32, 0x33).toString("base64url") }),
+    JSON.stringify({ alg: pubJwk.alg, kty: pubJwk.kty, pub: pubJwk.pub }),
     "utf8",
   ).toString("base64url")}`;
   const orgKeyHash = computeDidJwkKeyHash(orgDid);
@@ -75,7 +88,7 @@ function makeSampleDescriptor() {
   return {
     orgDid,
     orgKeyHash,
-    descriptor: { ...unsigned, proof: makeFakeCoseSign1(unsigned) },
+    descriptor: { ...unsigned, proof: makeSignedMlDsa65CoseSign1(unsigned, privateKey) },
   };
 }
 

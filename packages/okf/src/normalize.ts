@@ -71,8 +71,11 @@ function toIsoTimestamp(value: unknown): string | undefined {
 
 function resolveTitle(raw: Record<string, unknown>, body: string, fallback: string): string {
   if (typeof raw.title === "string" && raw.title.length > 0) return raw.title;
-  const m = body.match(/^#{1,6}\s+(.+?)\s*$/m);
-  if (m?.[1]) return m[1].trim();
+  const m = body.match(/^#{1,6}[ \t]+([^\r\n]+)/m);
+  if (m?.[1]) {
+    const heading = m[1].trim();
+    if (heading.length > 0) return heading;
+  }
   return fallback;
 }
 

@@ -117,13 +117,15 @@ function coerceOkfTimestamp(value: unknown): string | undefined {
   return undefined;
 }
 
+const PROTO_EXTENSION_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function collectExtensionKeys(
   obj: Record<string, unknown>,
   knownKeys: ReadonlySet<string>,
 ): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (!knownKeys.has(k) && v !== undefined) {
+    if (!knownKeys.has(k) && !PROTO_EXTENSION_KEYS.has(k) && v !== undefined) {
       extra[k] = v;
     }
   }

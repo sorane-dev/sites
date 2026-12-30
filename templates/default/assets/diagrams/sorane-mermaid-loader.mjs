@@ -1,5 +1,7 @@
 // sorane-mermaid-loader.mjs — client-side Mermaid rendering (bunsen 013 pattern).
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 const BLOCKED_SVG_TAGS = new Set([
   "script",
   "foreignobject",
@@ -9,6 +11,7 @@ const BLOCKED_SVG_TAGS = new Set([
   "animate",
   "animatetransform",
   "animatemotion",
+  "animatecolor",
   "set",
   "handler",
   "discard",
@@ -22,13 +25,55 @@ const BLOCKED_SVG_TAGS = new Set([
   "template",
 ]);
 
+const URL_PRESENTATION_ATTRS = new Set([
+  "filter",
+  "fill",
+  "stroke",
+  "clip-path",
+  "mask",
+  "marker",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "cursor",
+]);
+
+function hasUnsafeCssUrl(value) {
+  const normalized = String(value ?? "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "");
+  if (/@import\b|expression\s*\(/i.test(normalized)) return true;
+  for (const m of normalized.matchAll(/url\s*\(([^)]*)\)/gi)) {
+    const target = (m[1] ?? "").trim().replace(/^['"]|['"]$/g, "");
+    if (!target.startsWith("#")) return true;
+  }
+  return false;
+}
+
+function sanitizeSvgStyleText(css) {
+  let prev = "";
+  let out = String(css ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+  while (out !== prev) {
+    prev = out;
+    out = out
+      .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "")
+      .replace(/@import\b[^;{}]*(?:;|$)/gi, "")
+      .replace(/url\s*\(\s*(?!['"]?#[^'")\s]+['"]?\s*\))[^)]*\)/gi, "none");
+  }
+  return out;
+}
+
 function isSafeSvgHref(value, tagName) {
-  const cleaned = String(value ?? "").replace(/[\x00-\x1f\x7f]/g, "").trim();
+  const raw = String(value ?? "");
+  if (/[\x00-\x1f\x7f]/.test(raw)) return false;
+  const cleaned = raw.trim();
   if (!cleaned) return true;
   if (cleaned.startsWith("#")) return true;
-  // Restrict <use> / <image> strictly to same-document fragments to prevent external resource loading.
-  if (tagName === "use" || tagName === "image") return false;
-  if (cleaned.startsWith("//") || cleaned.startsWith("\\")) return false;
+  // Restrict <use> / <image> / <tref> strictly to same-document fragments to prevent external resource loading.
+  if (tagName === "use" || tagName === "image" || tagName === "tref") return false;
+  if (cleaned.startsWith("//") || cleaned.startsWith("\\") || cleaned.startsWith("/\\")) return false;
+  const beforeQuery = cleaned.split(/[?#]/)[0] ?? "";
+  if (beforeQuery.includes("\\")) return false;
   if (cleaned.startsWith("/") || cleaned.startsWith("./") || cleaned.startsWith("../")) return true;
   try {
     const parsed = new URL(cleaned);
@@ -41,23 +86,23 @@ function isSafeSvgHref(value, tagName) {
 function sanitizeSvgElement(svg) {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
-  if (!root || (root.localName ?? root.tagName).toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
+  if (
+    !root ||
+    root.namespaceURI !== SVG_NS ||
+    (root.localName ?? root.tagName).toLowerCase() !== "svg" ||
+    doc.querySelector("parsererror")
+  ) {
     return null;
   }
   const walk = (node) => {
     const nodeTag = (node.localName ?? node.tagName).toLowerCase();
     for (const child of [...node.children]) {
       const childTag = (child.localName ?? child.tagName).toLowerCase();
-      if (BLOCKED_SVG_TAGS.has(childTag)) {
+      if (child.namespaceURI !== SVG_NS || BLOCKED_SVG_TAGS.has(childTag)) {
         child.remove();
       } else {
         if (childTag === "style") {
-          const css = child.textContent ?? "";
-          if (/@import\b|url\s*\(/i.test(css)) {
-            child.textContent = css
-              .replace(/@import[^;]*;?/gi, "")
-              .replace(/url\s*\([^)]*\)/gi, "none");
-          }
+          child.textContent = sanitizeSvgStyleText(child.textContent ?? "");
         }
         walk(child);
       }
@@ -65,10 +110,14 @@ function sanitizeSvgElement(svg) {
     for (const attr of [...node.attributes]) {
       const local = (attr.localName ?? attr.name).toLowerCase();
       const full = attr.name.toLowerCase();
-      if (local.startsWith("on") || full.startsWith("on")) {
+      if (local.startsWith("on") || full.startsWith("on") || local === "formaction" || local === "action") {
         node.removeAttributeNode(attr);
+      } else if (local === "style" || URL_PRESENTATION_ATTRS.has(local)) {
+        if (hasUnsafeCssUrl(attr.value)) {
+          node.removeAttributeNode(attr);
+        }
       } else if (
-        (local === "href" || local === "src" || local === "action" || local === "formaction") &&
+        (local === "href" || full === "xlink:href" || local === "src") &&
         !isSafeSvgHref(attr.value, nodeTag)
       ) {
         node.removeAttributeNode(attr);

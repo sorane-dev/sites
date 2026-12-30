@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { assertFileConfined } from "../safe-path.ts";
+import { assertFetchUrlAllowed } from "../fetch-url-guard.ts";
+import { readBoundedBytes } from "../mcp-protocol.ts";
 import {
   computeSha256Hex,
   computeSha384Sri,
@@ -94,12 +96,16 @@ const DEFAULT_MANIFEST_CANDIDATES = [
   "viewer-manifest.json",
 ] as const;
 
+const MAX_VIEWER_FETCH_BYTES = 50 * 1024 * 1024;
+const VIEWER_FETCH_TIMEOUT_MS = 30_000;
+const SAFE_ASSET_REL_RE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
 function isHttpTarget(target: string): boolean {
   return /^https?:\/\//i.test(target.trim());
 }
 
 function isSafeRelativeAssetPath(rel: string): boolean {
-  if (!rel || rel.startsWith("/") || rel.startsWith("\\") || rel.includes("\0")) return false;
+  if (!rel || !SAFE_ASSET_REL_RE.test(rel)) return false;
   const parts = rel.split("/");
   return parts.every((part) => part.length > 0 && part !== "." && part !== "..");
 }
@@ -200,13 +206,28 @@ function resolveCloudflareHeader(
 async function fetchBytesStrict(
   fetchImpl: typeof fetch,
   url: string,
+  enforceNetworkGuard: boolean,
 ): Promise<{ bytes: Uint8Array; headers: Headers; status: number }> {
-  const res = await fetchImpl(url, { redirect: "error" });
+  if (enforceNetworkGuard) {
+    await assertFetchUrlAllowed(url, { allowInsecureHttp: true });
+  }
+  const res = await fetchImpl(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(VIEWER_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) {
+    await res.body?.cancel();
     throw new Error(`HTTP ${res.status} fetching ${url}`);
   }
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  return { bytes, headers: res.headers, status: res.status };
+  const bounded = await readBoundedBytes(res, MAX_VIEWER_FETCH_BYTES);
+  if (!bounded.ok) {
+    throw new Error(
+      bounded.reason === "too_large"
+        ? `Response exceeds maximum viewer asset size (${MAX_VIEWER_FETCH_BYTES} bytes) fetching ${url}`
+        : `Failed to read response body fetching ${url}`,
+    );
+  }
+  return { bytes: bounded.bytes, headers: res.headers, status: res.status };
 }
 
 function resolveHttpBaseAndManifest(target: string, explicitManifest?: string): {
@@ -264,6 +285,7 @@ export async function verifyViewerDeployment(
 ): Promise<VerifyViewerDeploymentReport> {
   const targetKind: "http" | "local" = isHttpTarget(opts.target) ? "http" : "local";
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
+  const enforceNetworkGuard = !opts.fetchImpl;
   const errors: string[] = [];
   const warnings: string[] = [];
   const filesReport: VerifiedViewerFileReport[] = [];
@@ -308,7 +330,7 @@ export async function verifyViewerDeployment(
       const attemptErrors: string[] = [];
       for (const candidateUrl of candidateUrls) {
         try {
-          const fetched = await fetchBytesStrict(fetchImpl, candidateUrl);
+          const fetched = await fetchBytesStrict(fetchImpl, candidateUrl, enforceNetworkGuard);
           loaded = { url: candidateUrl, bytes: fetched.bytes };
           break;
         } catch (err) {
@@ -365,13 +387,17 @@ export async function verifyViewerDeployment(
       try {
         let sigBytes: Uint8Array;
         if (opts.signature && isHttpTarget(opts.signature)) {
-          sigBytes = (await fetchBytesStrict(fetchImpl, opts.signature)).bytes;
+          sigBytes = (await fetchBytesStrict(fetchImpl, opts.signature, enforceNetworkGuard)).bytes;
         } else if (opts.signature && targetKind === "http" && !existsSync(opts.signature)) {
-          sigBytes = (await fetchBytesStrict(fetchImpl, new URL(opts.signature, httpBaseDirUrl!).href)).bytes;
+          const sigUrl = new URL(opts.signature, httpBaseDirUrl!);
+          if (sigUrl.origin !== httpBaseDirUrl!.origin) {
+            throw new Error(`Detached signature URL must stay on manifest origin (${httpBaseDirUrl!.origin})`);
+          }
+          sigBytes = (await fetchBytesStrict(fetchImpl, sigUrl.href, enforceNetworkGuard)).bytes;
         } else if (opts.signature) {
           sigBytes = new Uint8Array(readFileSync(resolve(opts.signature)));
         } else if (targetKind === "http") {
-          sigBytes = (await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`)).bytes;
+          sigBytes = (await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`, enforceNetworkGuard)).bytes;
         } else {
           sigBytes = new Uint8Array(readFileSync(`${manifestSource}.sig.json`));
         }
@@ -441,6 +467,10 @@ export async function verifyViewerDeployment(
 
   const fileEntries = parsed.files && typeof parsed.files === "object" ? Object.entries(parsed.files) : [];
   const checkCsp = opts.checkCspHeaders !== false;
+  let verifiedWasmPin = false;
+  let verifiedSumsPin = false;
+  let parsedSumsEntries: readonly { readonly sha256: string; readonly name: string }[] | null = null;
+  const verifiedSha256ByFile = new Map<string, string>();
 
   for (const [relPath, expected] of fileEntries) {
     if (!isSafeRelativeAssetPath(relPath)) {
@@ -455,8 +485,12 @@ export async function verifyViewerDeployment(
       let responseHeaders: Headers | null = null;
       let assetUrl = "";
       if (targetKind === "http") {
-        assetUrl = new URL(relPath, httpBaseDirUrl!).href;
-        const fetched = await fetchBytesStrict(fetchImpl, assetUrl);
+        const resolvedAsset = new URL(relPath, httpBaseDirUrl!);
+        if (resolvedAsset.origin !== httpBaseDirUrl!.origin) {
+          throw new Error(`Manifest asset resolved outside manifest origin: ${relPath}`);
+        }
+        assetUrl = resolvedAsset.href;
+        const fetched = await fetchBytesStrict(fetchImpl, assetUrl, enforceNetworkGuard);
         bytes = fetched.bytes;
         responseHeaders = fetched.headers;
       } else {
@@ -478,17 +512,26 @@ export async function verifyViewerDeployment(
       if (actualSha256 !== expected.sha256) {
         fileErrors.push(`SHA-256 mismatch (expected ${expected.sha256}, got ${actualSha256})`);
       }
-      if (parsed.wasm_file === relPath && parsed.wasm_sha384 && actualSha384 !== parsed.wasm_sha384) {
-        fileErrors.push(`WASM file SHA-384 disagrees with manifest wasm_sha384`);
+      if (parsed.wasm_file === relPath) {
+        if (parsed.wasm_sha384 && actualSha384 !== parsed.wasm_sha384) {
+          fileErrors.push(`WASM file SHA-384 disagrees with manifest wasm_sha384`);
+        }
+        if (opts.expectedWasmSha384 && actualSha384 === opts.expectedWasmSha384.trim()) {
+          verifiedWasmPin = true;
+        }
       }
 
       // If SHA256SUMS.txt is present in the verified file list, check optional approvedSumsSha256 and parse entries.
       if (relPath === "SHA256SUMS.txt") {
-        if (opts.approvedSumsSha256 && actualSha256 !== opts.approvedSumsSha256.trim().toLowerCase()) {
-          fileErrors.push(`SHA256SUMS.txt digest does not match approvedSumsSha256`);
+        if (opts.approvedSumsSha256) {
+          if (actualSha256 !== opts.approvedSumsSha256.trim().toLowerCase()) {
+            fileErrors.push(`SHA256SUMS.txt digest does not match approvedSumsSha256`);
+          } else {
+            verifiedSumsPin = true;
+          }
         }
         try {
-          parseSha256Sums(new TextDecoder().decode(bytes));
+          parsedSumsEntries = parseSha256Sums(new TextDecoder().decode(bytes));
         } catch (err) {
           fileErrors.push(`SHA256SUMS.txt parse error: ${err instanceof Error ? err.message : String(err)}`);
         }
@@ -518,6 +561,7 @@ export async function verifyViewerDeployment(
           error: msg,
         });
       } else {
+        verifiedSha256ByFile.set(relPath, actualSha256);
         filesReport.push({
           file: relPath,
           bytes: bytes.byteLength,
@@ -530,6 +574,27 @@ export async function verifyViewerDeployment(
       const msg = `${relPath}: ${err instanceof Error ? err.message : String(err)}`;
       errors.push(msg);
       filesReport.push({ file: relPath, bytes: 0, sha384: "", sha256: "", ok: false, error: msg });
+    }
+  }
+
+  if (opts.expectedWasmSha384 && !verifiedWasmPin) {
+    errors.push(
+      `Pinned expectedWasmSha384 could not be verified against an actual WASM asset in manifest.files (wasm_file=${String(parsed.wasm_file ?? "missing")})`,
+    );
+  }
+  if (opts.approvedSumsSha256 && !verifiedSumsPin) {
+    errors.push("Pinned approvedSumsSha256 requires SHA256SUMS.txt to be present and verified in manifest.files");
+  }
+  if (parsedSumsEntries) {
+    const isRewrittenIndex =
+      Boolean(parsed.provenance?.upstream_index_sha384) &&
+      parsed.provenance?.upstream_index_sha384 !== parsed.provenance?.emitted_index_sha384;
+    for (const { name, sha256 } of parsedSumsEntries) {
+      if (name === "index.html" && isRewrittenIndex) continue;
+      const actual = verifiedSha256ByFile.get(name);
+      if (actual && actual !== sha256) {
+        errors.push(`SHA256SUMS.txt mismatch for "${name}": expected ${sha256}, got ${actual}`);
+      }
     }
   }
 

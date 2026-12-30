@@ -91,9 +91,13 @@ export function runMarkLint(opts: {
   const results = new Map<string, ValidateFinding[]>();
   if (!opts.config.enabled || opts.files.length === 0) return results;
 
+  const ALLOWED_LINT_PROFILES = new Set(["gov-accessible", "agent-skill", "madr", "standards"]);
   const binary = process.env.SORANE_MARKUP_BIN || "sorane-render";
   const args: string[] = ["--no-config", "--lint-json"];
   if (opts.config.profile) {
+    if (!ALLOWED_LINT_PROFILES.has(opts.config.profile)) {
+      throw new Error(`unsupported build.quality.mark_lint.profile: ${opts.config.profile}`);
+    }
     args.push("--lint-profile", opts.config.profile);
   }
   if (opts.config.config) {
@@ -102,7 +106,7 @@ export function runMarkLint(opts: {
       resolveConfinedProjectFile(opts.cwd, opts.config.config, "build.quality.mark_lint.config"),
     );
   }
-  args.push(...opts.files.map((f) => f.abs));
+  args.push("--", ...opts.files.map((f) => f.abs));
 
   const proc = spawnSync(binary, args, {
     encoding: "utf8",

@@ -33,8 +33,14 @@ export function ibisOfficeCliAvailable(binary = resolveIbisOfficeBinary()): bool
   }
 }
 
+const ALLOWED_OFFICE_FORMATS = new Set<IbisOfficeExportFormat>(["pdf", "png", "pdf-image"]);
+const SAFE_SLIDES_RE = /^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/;
+
 /** ibisOffice CLI のヘッドレス `--export` を使って Office 文書を PDF / PNG に変換する。 */
 export function exportOfficeWithIbisCli(opts: IbisOfficeExportOptions): IbisOfficeExportResult {
+  if (!ALLOWED_OFFICE_FORMATS.has(opts.format)) {
+    throw new Error(`unsupported office export format: ${String(opts.format)}`);
+  }
   const binary = opts.binary?.trim() || resolveIbisOfficeBinary();
   const inputAbs = resolve(opts.inputPath);
   if (!OFFICE_EXT_RE.test(inputAbs)) {
@@ -54,7 +60,7 @@ export function exportOfficeWithIbisCli(opts: IbisOfficeExportOptions): IbisOffi
     args.push("--width", String(opts.width));
   }
   if (opts.slides !== undefined) {
-    if (!/^[0-9,-]+$/.test(opts.slides)) {
+    if (!SAFE_SLIDES_RE.test(opts.slides)) {
       throw new Error(`invalid slides range: ${opts.slides}`);
     }
     args.push("--slides", opts.slides);
@@ -62,7 +68,7 @@ export function exportOfficeWithIbisCli(opts: IbisOfficeExportOptions): IbisOffi
   args.push(inputAbs);
 
   try {
-    execFileSync(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync(binary, args, { stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 });
   } catch (err) {
     const detail =
       err instanceof Error && "stderr" in err && Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)

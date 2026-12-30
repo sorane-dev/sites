@@ -19,13 +19,21 @@ import {
 import { contentType } from "./content-type.ts";
 export { contentType } from "./content-type.ts";
 import { applyDraft } from './draft.ts';
-import { assertSafeOfficeArchive, decodeOfficeBase64, draftDigest, type ContentDraft } from './draft-input.ts';
+import { assertSafeOfficeArchive, decodeOfficeBase64, draftDigest, OFFICE_EXT, type ContentDraft } from './draft-input.ts';
+import { validHttpsLinkUrl } from "../../core/src/accept-negotiate.ts";
 
 declare const SORANE_ENGINE_ID: string;
 export const ENGINE_ID = SORANE_ENGINE_ID;
-const MAX_OUTPUT_BYTES = 8388608, MAX_OUTPUT_FILE = 1048576, MAX_OUTPUT_FILES = 256;
+const MAX_OUTPUT_BYTES = 8388608, MAX_OUTPUT_FILE = 1048576, MAX_OUTPUT_FILES = 256, MAX_MANIFEST_BYTES = 262144;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const UNSAFE_HDR = /[\r\n\x00-\x1f\x7f]/;
 const RESERVED_STATIC_DIRS = new Set(["dist", "assets", "okf", "data", "archive", "tag", "page"]);
 const ACTIVE_STATIC_EXT = /\.(?:html?|xhtml|m?js|cjs|svgz?|xml|xslt?|swf)$/i;
+
+function boundedHeader(v: string | undefined): string | undefined {
+  if (!v || v.length > 512 || UNSAFE_HDR.test(v)) return undefined;
+  return v;
+}
 
 export function configuration(source: Source, baseUrl: string) {
   const file = source.files.find((f) => f.path === "sorane.yaml");
@@ -38,14 +46,22 @@ export function configuration(source: Source, baseUrl: string) {
   catch { throw new Error("invalid_sorane_configuration"); }
   if (config.fonts.enabled || config.build.c2pa?.enabled || config.build.image_metadata?.enabled ||
     config.build.diagrams?.enabled || config.build.outputs?.okfc || config.build.pwa || config.search.webmcp ||
-    config.build.redirects?.length || source.files.some((f) => f.path.endsWith(".okfc") || f.path === config.search.index))
+    config.build.redirects?.length || config.build.viewer?.gov_xml || config.site.google_analytics_id ||
+    source.files.some((f) => f.path.endsWith(".okfc") || f.path === config.search.index || f.path === "templates" || f.path.startsWith("templates/")))
     throw new Error("feature_requires_linux_build_profile");
   for (const path of [config.build.content_dir, config.build.static_dir ?? "static"]) {
     if (!safePath(path) || path === "dist" || path.startsWith("dist/")) throw new Error("invalid_build_directory");
   }
+  const contentDir = config.build.content_dir;
   const staticDir = config.build.static_dir ?? "static";
   const staticTop = staticDir.split("/")[0]!;
-  if (RESERVED_STATIC_DIRS.has(staticDir) || RESERVED_STATIC_DIRS.has(staticTop)) {
+  if (
+    RESERVED_STATIC_DIRS.has(staticDir) ||
+    RESERVED_STATIC_DIRS.has(staticTop) ||
+    staticDir === contentDir ||
+    staticDir.startsWith(`${contentDir}/`) ||
+    contentDir.startsWith(`${staticDir}/`)
+  ) {
     throw new Error("invalid_build_directory");
   }
   const staticPrefix = `${staticDir}/`;
@@ -73,6 +89,7 @@ export function configuration(source: Source, baseUrl: string) {
 
 /** Run the trusted engine on data only, in a request-scoped, confined VFS. */
 export async function buildSource(source: Source, commit: string, proposalId: string, baseUrl: string, bucket: R2Bucket, draft?:ContentDraft) {
+  if (!UUID.test(proposalId)) throw new Error("invalid_source_content");
   if (draft) {
     for (const change of draft.changes) {
       if (change.base64 !== undefined) {
@@ -82,7 +99,12 @@ export async function buildSource(source: Source, commit: string, proposalId: st
     const cfg = configuration(source,baseUrl);
     source=applyDraft(source,draft,cfg.build.content_dir,cfg.build.static_dir??'static');
   }
-  const cwd = `/tmp/sorane-${proposalId}`;
+  for (const file of source.files) {
+    if (OFFICE_EXT.test(file.path)) {
+      await assertSafeOfficeArchive(file.bytes);
+    }
+  }
+  const cwd = `/tmp/sorane-${proposalId}-${crypto.randomUUID()}`;
   return isolated(cwd, async () => {
     try {
       mkdirSync(cwd, {recursive:true});
@@ -124,16 +146,20 @@ export async function buildSource(source: Source, commit: string, proposalId: st
         const tdmReservation = siteUsagePolicy.emitTdmrep
           ? resolveTdmReservation(siteUsagePolicy.site)
           : undefined;
-        const tdmPolicy = siteUsagePolicy.emitTdmrep
-          ? resolveTdmPolicyUrl(normalizedBase, siteUsagePolicy, {
-              directives: siteUsagePolicy.site,
-              overridden: false,
-              warnings: [],
-            })
-          : undefined;
-        const contentSignal = siteUsagePolicy.emitContentSignal
-          ? formatContentSignal(siteUsagePolicy.site)
-          : undefined;
+        const tdmPolicy = boundedHeader(
+          siteUsagePolicy.emitTdmrep
+            ? resolveTdmPolicyUrl(normalizedBase, siteUsagePolicy, {
+                directives: siteUsagePolicy.site,
+                overridden: false,
+                warnings: [],
+              })
+            : undefined,
+        );
+        const contentSignal = boundedHeader(
+          siteUsagePolicy.emitContentSignal
+            ? formatContentSignal(siteUsagePolicy.site)
+            : undefined,
+        );
         const odrlPath =
           siteUsagePolicy.emitOdrl && outputs.some((f) => f.path === ODRL_POLICY_FILENAME)
             ? ODRL_POLICY_FILENAME
@@ -142,13 +168,18 @@ export async function buildSource(source: Source, commit: string, proposalId: st
           ? resolveExplicitPolicyUrl(normalizedBase, siteUsagePolicy.policyUrl)
           : undefined;
         const pathPolicies: ManifestPathPolicy[] = (buildResult.pathPolicies ?? [])
+          .filter((p) => p.location.startsWith("/") && p.location.length <= 256 && !p.location.includes("..") && !UNSAFE_HDR.test(p.location))
           .slice(0, 64)
-          .map((p) => ({
-            location: p.location,
-            ...(p.tdmReservation !== undefined ? { tdmReservation: p.tdmReservation } : {}),
-            ...(p.tdmPolicy ? { tdmPolicy: p.tdmPolicy } : {}),
-            ...(p.contentSignal ? { contentSignal: p.contentSignal } : {}),
-          }));
+          .map((p) => {
+            const pPolicy = boundedHeader(p.tdmPolicy);
+            const pSignal = boundedHeader(p.contentSignal);
+            return {
+              location: p.location,
+              ...(p.tdmReservation !== undefined ? { tdmReservation: p.tdmReservation } : {}),
+              ...(pPolicy ? { tdmPolicy: pPolicy } : {}),
+              ...(pSignal ? { contentSignal: pSignal } : {}),
+            };
+          });
         if (
           tdmReservation !== undefined ||
           tdmPolicy !== undefined ||
@@ -169,18 +200,10 @@ export async function buildSource(source: Source, commit: string, proposalId: st
       }
       const mcp = config.site.mcp?.enabled === true ? { schema: 1 as const, enabled: true as const } : undefined;
       let websubHub: string | undefined;
-      if (
-        typeof config.site.websub_hub === "string" &&
-        config.site.websub_hub.length <= 512 &&
-        !/[\r\n\x00-\x1f\x7f]/.test(config.site.websub_hub)
-      ) {
-        try {
-          const u = new URL(config.site.websub_hub);
-          if (u.protocol === "https:" && !u.username && !u.password && u.hostname) {
-            websubHub = u.href;
-          }
-        } catch {
-          // Ignore invalid hub URL in worker manifest emission (validate rejects it).
+      if (typeof config.site.websub_hub === "string" && !UNSAFE_HDR.test(config.site.websub_hub)) {
+        const safeHub = validHttpsLinkUrl(config.site.websub_hub);
+        if (safeHub && safeHub.length <= 512) {
+          websubHub = safeHub;
         }
       }
       const manifest: Manifest = {schema:1,policy:POLICY,engine:ENGINE_ID,repository:source.repositoryId,
@@ -191,6 +214,9 @@ export async function buildSource(source: Source, commit: string, proposalId: st
         ...(websubHub ? {websubHub} : {}),
         files:outputs.map((f)=>({path:f.path,digest:sha256(f.data),bytes:f.data.length,type:contentType(f.path)}))};
       const manifestBytes = JSON.stringify(manifest), digest = sha256(manifestBytes);
+      if (new TextEncoder().encode(manifestBytes).byteLength > MAX_MANIFEST_BYTES) {
+        throw new Error("output_size_limit");
+      }
       // Content-addressed objects and the final manifest are immutable app writes.
       // A partial upload never gets a ready D1 receipt or public pointer.
       for (const file of outputs) await bucket.put(`blobs/${sha256(file.data)}`,file.data);

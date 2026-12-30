@@ -443,7 +443,7 @@ export default {
         const isOffice=tail==='/office';
         if (isOffice && !ibisOfficeOrigin(env)) fail(404, 'not_found');
         const value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
-        const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64']:['path','title','body','timestamp'])];
+        const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64','outputSha384']:['path','title','body','timestamp'])];
         if(Object.keys(value).some(key=>!allowed.includes(key))) fail(400,'unknown_field');
         const operation=input({operationId:value.operationId,revision:value.revision,commit:'0'.repeat(40),message:'原稿を更新'},'proposal.submit');
         if(typeof value.proposalId!=='string' || !UUID.test(value.proposalId)) fail(400,'invalid_operation');
@@ -503,7 +503,7 @@ export default {
           const inbox = await listInquiries(env,fresh,siteId,url);
           if (api) return json(env,inbox);
           const filter = url.searchParams.get("status");
-          return inquiryPage("問い合わせ受信箱",`<p><a href="/sites/${siteId}">サイト管理へ戻る</a></p><p>問い合わせは受付から30日後に削除します。</p><form method="get"><label>対応状況<select name="status" aria-label="対応状況"><option value="">すべて</option>${Object.entries(INQUIRY_STATUSES).map(([value,label])=>`<option value="${value}"${filter===value?" selected":""}>${label}</option>`).join("")}</select></label><button>絞り込む</button></form>${inbox.inquiries.length ? `<table><thead><tr><th>件名</th><th>返信先</th><th>対応状況</th></tr></thead><tbody>${inbox.inquiries.map(inquiry=>`<tr><td><a href="/sites/${siteId}/inquiries/${inquiry.id}">${escape(inquiry.subject)}</a></td><td>${escape(inquiry.email)}</td><td>${INQUIRY_STATUSES[inquiry.status]}</td></tr>`).join("")}</tbody></table>` : "<p>問い合わせはありません。</p>"}${inbox.next ? `<p><a href="?before=${inbox.next}${filter?`&amp;status=${filter}`:""}">次の25件</a></p>` : ""}`);
+          return inquiryPage("問い合わせ受信箱",`<p><a href="/sites/${siteId}">サイト管理へ戻る</a></p><p>問い合わせは受付から30日後に削除します。</p><form method="get"><label>対応状況<select name="status" aria-label="対応状況"><option value="">すべて</option>${Object.entries(INQUIRY_STATUSES).map(([value,label])=>`<option value="${value}"${filter===value?" selected":""}>${label}</option>`).join("")}</select></label><button>絞り込む</button></form>${inbox.inquiries.length ? `<table><thead><tr><th>件名</th><th>返信先</th><th>対応状況</th></tr></thead><tbody>${inbox.inquiries.map(inquiry=>`<tr><td><a href="/sites/${siteId}/inquiries/${inquiry.id}">${escape(inquiry.subject)}</a></td><td>${escape(inquiry.email)}</td><td>${INQUIRY_STATUSES[inquiry.status]}</td></tr>`).join("")}</tbody></table>` : "<p>問い合わせはありません。</p>"}${inbox.next ? `<p><a href="?before=${encodeURIComponent(inbox.next)}${filter?`&amp;status=${encodeURIComponent(filter)}`:""}">次の25件</a></p>` : ""}`);
         }
         if (api && id && request.method === "POST") {
           const value = await body(request,env);

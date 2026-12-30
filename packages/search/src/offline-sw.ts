@@ -68,14 +68,22 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function isPrecached(url) {
+function canonicalPrecacheUrl(url) {
   try {
     const u = new URL(url);
-    if (u.origin !== SCOPE.origin || !u.pathname.startsWith(SCOPE.pathname)) return false;
-    return PRECACHE.includes(u.pathname.slice(SCOPE.pathname.length));
+    if (u.origin !== SCOPE.origin || !u.pathname.startsWith(SCOPE.pathname)) return null;
+    const rel = u.pathname.slice(SCOPE.pathname.length);
+    return PRECACHE.includes(rel) ? toUrl(rel) : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function isCacheableResponse(res) {
+  if (!res || !res.ok || res.type !== "basic" || res.redirected) return false;
+  const cc = res.headers.get("Cache-Control") || "";
+  if (/\b(?:no-store|private)\b/i.test(cc)) return false;
+  return true;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -84,15 +92,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
 
-  if (isPrecached(req.url)) {
+  const cacheKey = canonicalPrecacheUrl(req.url);
+  if (cacheKey) {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
-        const hit = await cache.match(req);
+        const hit = await cache.match(cacheKey);
         if (hit) return hit;
         try {
-          const res = await fetch(req);
-          if (res && res.ok) {
-            cache.put(req, res.clone());
+          const res = await fetch(cacheKey, { credentials: "same-origin" });
+          if (isCacheableResponse(res)) {
+            await cache.put(cacheKey, res.clone());
           }
           return res;
         } catch (err) {

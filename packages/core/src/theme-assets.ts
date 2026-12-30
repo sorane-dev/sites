@@ -1,7 +1,17 @@
-import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isPathInside } from "./safe-path.ts";
+import { assertFileConfined, isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 
 function bundledDefaultThemeDir(): string | null {
   try {
@@ -111,10 +121,52 @@ export function emitThemeAssets(opts: EmitThemeAssetsOptions): void {
     copyFileSync(templatePrintCss, join(outDir, "assets/print.css"));
   }
 
+function copyConfinedThemeDir(srcDir: string, outDir: string, outSubdir: string): void {
+  const srcRootReal = realpathSync(srcDir);
+  const destRoot = resolveSafeUnderDir(outDir, outSubdir, "theme asset output");
+  const visited = new Set<string>([srcRootReal]);
+  function walk(dir: string): void {
+    for (const name of readdirSync(dir).sort()) {
+      const abs = join(dir, name);
+      const st = lstatSync(abs);
+      if (st.isSymbolicLink()) {
+        if (!existsSync(abs) || !isPathInside(srcRootReal, abs, { realpath: true, allowEqual: false })) {
+          throw new Error(`theme asset symlink escapes theme directory: ${abs}`);
+        }
+        const real = realpathSync(abs);
+        const targetStat = statSync(real);
+        if (targetStat.isDirectory()) {
+          if (visited.has(real)) continue;
+          visited.add(real);
+          walk(abs);
+        } else if (targetStat.isFile()) {
+          const rel = relative(srcDir, abs);
+          const dest = resolveSafeUnderDir(destRoot, rel, "theme asset output");
+          mkdirSync(dirname(dest), { recursive: true });
+          copyFileSync(real, dest);
+        }
+        continue;
+      }
+      if (st.isDirectory()) {
+        const real = realpathSync(abs);
+        if (!isPathInside(srcRootReal, real, { allowEqual: false }) || visited.has(real)) continue;
+        visited.add(real);
+        walk(abs);
+      } else if (st.isFile()) {
+        const rel = relative(srcDir, abs);
+        const dest = resolveSafeUnderDir(destRoot, rel, "theme asset output");
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(assertFileConfined(srcRootReal, abs, "theme asset"), dest);
+      }
+    }
+  }
+  walk(srcDir);
+}
+
   if (opts.hasAnyDisclosure) {
     const aiLabelsSrc = resolveThemeAssetDir(cwd, "ai-labels");
     if (aiLabelsSrc) {
-      cpSync(aiLabelsSrc, join(outDir, "assets/ai-labels"), { recursive: true });
+      copyConfinedThemeDir(aiLabelsSrc, outDir, "assets/ai-labels");
     }
   }
 }

@@ -44,11 +44,46 @@ function deepEqual(a: unknown, b: unknown): boolean {
  * Returns the patched YAML string, or `null` if the key cannot be safely
  * updated in place (e.g. multiline block scalar, YAML anchor/tag, or parse mismatch).
  */
+const SAFE_PATCH_KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function findTrailingYamlCommentIndex(tail: string): number {
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < tail.length; i++) {
+    const ch = tail[i]!;
+    if (quote === "'") {
+      if (ch === "'") {
+        if (tail[i + 1] === "'") {
+          i++;
+        } else {
+          quote = null;
+        }
+      }
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === '"') {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === "#" && (i === 0 || /\s/.test(tail[i - 1]!))) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 export function patchFrontmatterScalar(
   rawFrontmatter: string,
   key: string,
   newValue: string,
 ): string | null {
+  if (!SAFE_PATCH_KEY_RE.test(key) || PROTO_KEYS.has(key)) return null;
   const original = parseMapping(rawFrontmatter);
   if (!original) return null;
 
@@ -79,16 +114,14 @@ export function patchFrontmatterScalar(
     const valueStart = start + colonIdx + 1;
     let valueEnd = valueStart + tail.length;
 
-    // Preserve trailing YAML comment if removing it leaves the parsed mapping identical
-    for (let i = 0; i < tail.length; i++) {
-      if (tail[i] !== "#") continue;
-      if (i > 0 && !/\s/.test(tail[i - 1]!)) continue;
-      const commentPos = valueStart + i;
+    // Preserve trailing YAML comment in O(N) using quote-aware scan
+    const commentIdx = findTrailingYamlCommentIndex(tail);
+    if (commentIdx >= 0) {
+      const commentPos = valueStart + commentIdx;
       const withoutComment = rawFrontmatter.slice(0, commentPos) + rawFrontmatter.slice(valueEnd);
       const check = parseMapping(withoutComment);
       if (check && deepEqual(check, original)) {
         valueEnd = commentPos;
-        break;
       }
     }
 
@@ -121,6 +154,7 @@ export function patchFrontmatterActorEvent(
   key: string,
   event: { readonly by: string; readonly at: string },
 ): string | null {
+  if (!SAFE_PATCH_KEY_RE.test(key) || PROTO_KEYS.has(key)) return null;
   const original = parseMapping(rawFrontmatter);
   if (!original) return null;
 

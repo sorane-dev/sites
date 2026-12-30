@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type { Doc } from "../ast/pandoc-types.ts";
 
 export function resolvePandocBinary(): string {
@@ -9,33 +10,30 @@ export function resolvePandocBinary(): string {
 
 export function pandocCliAvailable(binary = resolvePandocBinary()): boolean {
   try {
-    execFileSync(binary, ["--version"], { stdio: "ignore" });
+    execFileSync(binary, ["--version"], { stdio: "ignore", timeout: 10_000 });
     return true;
   } catch {
     return false;
   }
 }
 
-/** Pandoc JSON AST を docx に変換する（`pandoc` CLI 必須）。 */
+/** Pandoc JSON AST を docx に変換する（`pandoc` CLI 必須、`--sandbox` 有効）。 */
 export function pandocJsonToDocx(
   doc: Doc,
   outPath: string,
   binary = resolvePandocBinary(),
 ): void {
-  mkdirSync(dirname(outPath), { recursive: true });
-  const jsonPath = `${outPath}.pandoc.json`;
-  writeFileSync(jsonPath, JSON.stringify(doc), "utf8");
+  const outAbs = resolve(outPath);
+  mkdirSync(dirname(outAbs), { recursive: true });
+  const tmpDir = mkdtempSync(join(tmpdir(), "sorane-pandoc-"));
+  const jsonPath = join(tmpDir, "doc.pandoc.json");
+  writeFileSync(jsonPath, JSON.stringify(doc), { encoding: "utf8", mode: 0o600 });
   try {
-    execFileSync(binary, ["-f", "json", "-t", "docx", "-o", outPath, jsonPath], {
+    execFileSync(binary, ["--sandbox", "-f", "json", "-t", "docx", "-o", outAbs, "--", jsonPath], {
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: 60_000,
     });
-    unlinkSync(jsonPath);
   } catch (err) {
-    try {
-      unlinkSync(jsonPath);
-    } catch {
-      /* ignore */
-    }
     const detail =
       err instanceof Error && "stderr" in err && Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)
         ? (err as NodeJS.ErrnoException & { stderr: Buffer }).stderr.toString("utf8").trim()
@@ -45,5 +43,7 @@ export function pandocJsonToDocx(
         ? `pandoc failed: ${detail}`
         : `pandoc failed (is '${binary}' installed?)`,
     );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 }

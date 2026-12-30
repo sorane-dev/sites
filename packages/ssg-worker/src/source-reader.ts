@@ -2,7 +2,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { readSource, sha256 } from './artifacts.ts';
 import { configuration } from './build.ts';
 import { applyDraft } from './draft.ts';
-import { contentDraft, draftDigest, OFFICE_EXT } from './draft-input.ts';
+import { assertSafeOfficeArchive, contentDraft, draftDigest, OFFICE_EXT } from './draft-input.ts';
 import { safePath } from './source-limits.ts';
 import type { ContentWorkspace } from './content-workspace.ts';
 
@@ -39,6 +39,7 @@ export class ContentSource extends WorkerEntrypoint<SoraneBuildEnv> {
         if(!isOfficePath(filePath)) return new Response(null,{status:404});
         const target=source.files.find(file=>file.path===filePath);
         if(!target) return new Response(null,{status:404});
+        await assertSafeOfficeArchive(target.bytes);
         const ext=filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
         return new Response(target.bytes as BodyInit,{headers:{'Content-Type':OFFICE_MIME[ext]??'application/octet-stream','Cache-Control':'no-store'}});
       }

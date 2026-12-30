@@ -1,7 +1,7 @@
 import { escapeXml as escape } from "../../core/src/html-escape.ts";
 const SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const EMAIL = /^[^\s@<>\x00-\x1f\x7f]+@[^\s@<>\x00-\x1f\x7f]+\.[^\s@<>\x00-\x1f\x7f]+$/;
 const MAX_ATTEMPTS = 8, LEASE_SECONDS = 180;
 // Never persist exception messages: providers can include addresses or bodies.
 const ERROR_CODES = new Set(['E_SENDER_NOT_VERIFIED','E_RECIPIENT_NOT_ALLOWED','E_RECIPIENT_SUPPRESSED',

@@ -25,10 +25,17 @@ export function parseConcept(
 ): ParsedConcept {
   const validation = validateSource(relPath, source, options);
   const { frontmatter, body } = extract(source);
-  const raw =
-    frontmatter !== null
-      ? ((parseYaml(frontmatter) as Record<string, unknown>) ?? {})
-      : {};
+  let raw: Record<string, unknown> = {};
+  if (frontmatter !== null) {
+    try {
+      const parsed = parseYaml(frontmatter);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        raw = parsed as Record<string, unknown>;
+      }
+    } catch {
+      raw = {};
+    }
+  }
   let concept = normalizeConcept(raw, body, slugFromPath(relPath));
   const explicitProfile =
     typeof concept.profile === "string" && SUPPORTED_PROFILE_RE.test(concept.profile)

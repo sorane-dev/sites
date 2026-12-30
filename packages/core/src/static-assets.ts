@@ -39,7 +39,7 @@ import {
   type ProvenanceAssetRecord,
 } from "./provenance-manifest.ts";
 import { assertBinaryAllowed } from "./validate-config-security.ts";
-import { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
+import { assertFileConfined, isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
 import { computeSha256Hex, computeSha384Sri } from "./viewer/viewer-integrity.ts";
 
@@ -70,8 +70,13 @@ export interface StaticAssetPassResult {
   readonly provenanceManifestSha384?: string;
 }
 
-function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): string[] {
-  const out: string[] = [];
+interface ConfinedStaticFile {
+  readonly abs: string;
+  readonly realSrc: string;
+}
+
+function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): ConfinedStaticFile[] {
+  const out: ConfinedStaticFile[] = [];
   const visitedDirs = new Set<string>([staticRootReal]);
 
   function visit(dir: string): void {
@@ -91,7 +96,7 @@ function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): 
           visitedDirs.add(targetReal);
           visit(abs);
         } else if (targetStat.isFile()) {
-          out.push(abs);
+          out.push({ abs, realSrc: targetReal });
         }
         continue;
       }
@@ -104,7 +109,7 @@ function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): 
         visitedDirs.add(dirReal);
         visit(abs);
       } else if (lst.isFile()) {
-        out.push(abs);
+        out.push({ abs, realSrc: realpathSync(abs) });
       }
     }
   }
@@ -119,16 +124,17 @@ export async function processStaticAssets(
   const warn = opts.onWarning ?? (() => {});
   const log = opts.onProgress ?? (() => {});
 
-  const outRoot = join(opts.outDir, opts.staticDirName);
-  let staticFiles: string[] = [];
+  const outRoot = resolveSafeUnderDir(opts.outDir, opts.staticDirName, "build.static_dir");
+  let staticFiles: ConfinedStaticFile[] = [];
   if (existsSync(opts.staticSrc)) {
     const staticRootReal = realpathSync(opts.staticSrc);
     staticFiles = collectConfinedStaticFiles(opts.staticSrc, staticRootReal);
-    for (const abs of staticFiles) {
-      const rel = relative(opts.staticSrc, abs);
+    for (const entry of staticFiles) {
+      const rel = relative(opts.staticSrc, entry.abs);
       const dest = resolveSafeUnderDir(outRoot, rel, "static asset output");
+      const currentReal = assertFileConfined(staticRootReal, entry.abs, "static asset");
       mkdirSync(dirname(dest), { recursive: true });
-      copyFileSync(realpathSync(abs), dest);
+      copyFileSync(currentReal, dest);
     }
   }
 
@@ -307,14 +313,13 @@ export async function processStaticAssets(
     }
   }
 
+  const contentRootReal = existsSync(opts.contentDir) ? realpathSync(opts.contentDir) : resolve(opts.contentDir);
   for (const ref of opts.inlineImages ?? []) {
     if (ref.kind !== "content") continue;
-    const outAbs = resolve(opts.outDir, ref.outRel);
-    if (!isPathInside(opts.outDir, outAbs)) {
-      throw new Error(`inline image output escapes outDir: ${ref.outRel}`);
-    }
+    const outAbs = resolveSafeUnderDir(opts.outDir, ref.outRel, "inline image output");
+    const safeSrc = assertFileConfined(contentRootReal, ref.srcAbs, "inline image source");
     mkdirSync(dirname(outAbs), { recursive: true });
-    copyFileSync(ref.srcAbs, outAbs);
+    copyFileSync(safeSrc, outAbs);
     inlineImagesCopied += 1;
     await tagRaster(outAbs, {
       staticRel: ref.outRel,
@@ -331,10 +336,10 @@ export async function processStaticAssets(
       if (!inlineHintsBySrc.has(ref.srcAbs)) inlineHintsBySrc.set(ref.srcAbs, ref);
     }
 
-    for (const abs of staticFiles) {
-      const rel = relative(opts.staticSrc, abs).replace(/\\/g, "/");
-      const outPath = join(outRoot, rel);
-      const inline = inlineHintsBySrc.get(abs);
+    for (const entry of staticFiles) {
+      const rel = relative(opts.staticSrc, entry.abs).replace(/\\/g, "/");
+      const outPath = resolveSafeUnderDir(outRoot, rel, "static asset output");
+      const inline = inlineHintsBySrc.get(entry.abs);
       await tagRaster(outPath, {
         staticRel: rel,
         publicPath: `${opts.staticDirName}/${rel}`,
@@ -353,7 +358,7 @@ export async function processStaticAssets(
       site: opts.siteMetadata,
       generator: c2paConfig?.claim_generator,
     });
-    const manifestOut = join(opts.outDir, "provenance-manifest.json");
+    const manifestOut = resolveSafeUnderDir(opts.outDir, "provenance-manifest.json", "provenance manifest output");
     writeFileSync(manifestOut, built.json, "utf8");
     provenanceManifestPath = "provenance-manifest.json";
     provenanceManifestSha384 = built.sha384;

@@ -35,7 +35,8 @@ import {
 export { computeSha384Sri };
 
 const SAFE_MOUNT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/;
-const SAFE_SAME_ORIGIN_PATH_RE = /^\/(?!\/)[^\s"'<>\\\x00-\x1f\x7f]{1,256}$/;
+const SAFE_SAME_ORIGIN_PATH_RE = /^\/(?!\/)[^\s"'<>\\$`\x00-\x1f\x7f]{1,256}$/;
+const SAFE_DATA_ATTR_NAME_RE = /^data-[a-z0-9-]+$/i;
 
 export interface XslCatalogManifestEntry {
   readonly id: string;
@@ -158,9 +159,13 @@ export function applyStrictViewerDataAttributes(
   let tag = openTagMatch[0];
   for (const [name, value] of Object.entries(attrs)) {
     if (!value) continue;
-    const attrPattern = new RegExp(`\\s${name}="[^"]*"`, "gi");
+    if (!SAFE_DATA_ATTR_NAME_RE.test(name)) {
+      throw new Error(`Invalid strict_viewer data attribute name: ${name}`);
+    }
+    const attrPattern = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`, "gi");
     tag = tag.replace(attrPattern, "");
-    tag = tag.replace(/>$/, ` ${name}="${escapeAttr(value)}">`);
+    const rendered = ` ${name}="${escapeAttr(value)}">`;
+    tag = tag.replace(/>$/, () => rendered);
   }
   return indexHtml.slice(0, openTagMatch.index) + tag + indexHtml.slice(openTagMatch.index + openTagMatch[0].length);
 }
@@ -276,7 +281,9 @@ export function emitFontBundle(opts: {
     throw new Error(`font_bundle.source_dir must contain bunsen-manifest.json or manifest.json: ${opts.config.source_dir}`);
   }
 
-  const rawManifest = JSON.parse(readFileSync(join(srcDir, manifestName), "utf8")) as {
+  const projectRootReal = realpathSync(resolve(opts.projectDir));
+  const manifestPath = assertFileConfined(projectRootReal, join(srcDir, manifestName), "font_bundle");
+  const rawManifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
     family?: unknown;
     version?: unknown;
     chunks?: unknown;
@@ -297,10 +304,15 @@ export function emitFontBundle(opts: {
       : typeof entry.url === "string"
         ? basename(entry.url)
         : "";
-    if (!rawFile || rawFile.includes("/") || rawFile.includes("\\") || rawFile.includes("..")) {
-      throw new Error(`Invalid chunk filename in ${manifestName}: ${String(rawFile)}`);
+    if (
+      !rawFile ||
+      rawFile.includes("/") ||
+      rawFile.includes("\\") ||
+      rawFile.includes("..") ||
+      extname(rawFile).toLowerCase() !== ".woff2"
+    ) {
+      throw new Error(`Invalid chunk filename in ${manifestName} (expected .woff2): ${String(rawFile)}`);
     }
-    const projectRootReal = realpathSync(resolve(opts.projectDir));
     const chunkCandidate = join(srcDir, rawFile);
     if (!existsSync(chunkCandidate)) {
       throw new Error(`Font bundle chunk file not found: ${rawFile}`);

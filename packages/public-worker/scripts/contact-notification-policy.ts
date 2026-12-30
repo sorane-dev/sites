@@ -7,9 +7,9 @@ const quote = (value:string) => `'${value.replaceAll("'","''")}'`;
 export function notificationPolicySql(value: PolicyInput): string {
   const origin = new URL(value.adminOrigin);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(value.site) || origin.protocol!=='https:' || origin.origin!==value.adminOrigin ||
-    [value.from,value.to].some(email=>typeof email!=='string' || email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) ||
+    [value.from,value.to].some(email=>typeof email!=='string' || email.length>254 || !/^[^\s@<>\x00-\x1f\x7f]+@[^\s@<>\x00-\x1f\x7f]+\.[^\s@<>\x00-\x1f\x7f]+$/.test(email)) ||
     (value.enabled!==undefined && typeof value.enabled!=='boolean') ||
-    (value.ownerSub!==undefined && (typeof value.ownerSub!=='string' || !value.ownerSub || value.ownerSub.length>512))) throw new Error('invalid_notification_policy');
+    (value.ownerSub!==undefined && (typeof value.ownerSub!=='string' || !value.ownerSub || value.ownerSub.length>512 || /[\x00-\x1f\x7f]/.test(value.ownerSub)))) throw new Error('invalid_notification_policy');
   const site=quote(value.site), policy=quote(randomUUID());
   const owner=value.ownerSub ? ` AND sub=${quote(value.ownerSub)}` : '';
   return `INSERT INTO contact_notification_policy(site_id,policy_id,owner_sub,from_email,to_email,admin_origin,enabled,updated_at)

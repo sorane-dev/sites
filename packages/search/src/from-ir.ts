@@ -15,9 +15,9 @@ function slugifyTag(tag: string): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "-")
-    .replace(/[^\w぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ-]/g, "")
+    .replace(/[^\w぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ-]+/g, "")
     .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-|-$/g, "");
 }
 
 /** Search facet tags: concept tags + dataset license/theme/format. */

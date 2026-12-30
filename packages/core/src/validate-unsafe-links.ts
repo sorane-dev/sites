@@ -3,11 +3,13 @@ import type { QualityGateSeverity } from "./config.ts";
 import type { SoraneConfig } from "./config.ts";
 import { resolveSecurityConfig } from "./config.ts";
 
-const MD_LINK_RE = /\[([^\]]*)\]\(([^)]+)\)/g;
-const MD_IMAGE_RE = /!\[([^\]]*)\]\(([^)]+)\)/g;
-const HTML_HREF_RE = /\bhref\s*=\s*("([^"]*)"|'([^']*)')/gi;
-const HTML_SRC_RE = /\bsrc\s*=\s*("([^"]*)"|'([^']*)')/gi;
+const MD_LINK_RE = /!?\[[^\]]*\]\(([^)]+)\)/g;
+const MD_REF_DEF_RE = /^[ \t]{0,3}\[[^\]]+\]:[ \t]*(<[^>\r\n]+>|[^\s]+)/;
+const MD_AUTOLINK_RE = /<([a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>]*)>/g;
+const HTML_URL_ATTR_RE =
+  /\b(?:href|src|action|formaction|xlink:href|poster|background|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
 const RAW_EMBED_RE = /<(iframe|embed|object|script)\b/i;
+const HTML_SRCDOC_RE = /\bsrcdoc\s*=/i;
 
 export interface UnsafeLinkFinding {
   readonly message: string;
@@ -23,6 +25,16 @@ function gateSeverity(
   return mode === "error" ? "error" : "warn";
 }
 
+function extractMarkdownDestination(rawDest: string): string {
+  const trimmed = rawDest.trim();
+  if (trimmed.startsWith("<")) {
+    const close = trimmed.indexOf(">");
+    if (close > 0) return trimmed.slice(1, close).trim();
+  }
+  const spaceIdx = trimmed.search(/\s/);
+  return spaceIdx >= 0 ? trimmed.slice(0, spaceIdx) : trimmed;
+}
+
 export function validateMarkdownLinkSchemes(
   body: string,
 ): readonly UnsafeLinkFinding[] {
@@ -30,15 +42,28 @@ export function validateMarkdownLinkSchemes(
   const lines = body.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    for (const re of [MD_IMAGE_RE, MD_LINK_RE]) {
-      re.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(line)) !== null) {
-        const href = (m[2] ?? "").trim();
-        if (!href || href.startsWith("#")) continue;
+    MD_LINK_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = MD_LINK_RE.exec(line)) !== null) {
+      const href = decodeHtmlAttrEntities(extractMarkdownDestination(m[1] ?? "")).trim();
+      if (!href || href.startsWith("#")) continue;
+      const err = validateLinkHref(href);
+      if (err) findings.push({ message: `${err} (line ${i + 1})`, line: i + 1 });
+    }
+    const refMatch = MD_REF_DEF_RE.exec(line);
+    if (refMatch) {
+      const href = decodeHtmlAttrEntities(extractMarkdownDestination(refMatch[1] ?? "")).trim();
+      if (href && !href.startsWith("#")) {
         const err = validateLinkHref(href);
         if (err) findings.push({ message: `${err} (line ${i + 1})`, line: i + 1 });
       }
+    }
+    MD_AUTOLINK_RE.lastIndex = 0;
+    while ((m = MD_AUTOLINK_RE.exec(line)) !== null) {
+      const href = decodeHtmlAttrEntities(m[1] ?? "").trim();
+      if (!href || href.startsWith("#")) continue;
+      const err = validateLinkHref(href);
+      if (err) findings.push({ message: `${err} (line ${i + 1})`, line: i + 1 });
     }
   }
   return findings;
@@ -69,26 +94,31 @@ function decodeHtmlAttrEntities(raw: string): string {
   });
 }
 
+function lineNumberAtOffset(body: string, offset: number): number {
+  let line = 1;
+  for (let i = 0; i < offset && i < body.length; i++) {
+    if (body.charCodeAt(i) === 10) line++;
+  }
+  return line;
+}
+
 export function validateHtmlUnsafeEmbeds(body: string): readonly UnsafeLinkFinding[] {
   const findings: UnsafeLinkFinding[] = [];
-  if (RAW_EMBED_RE.test(body)) {
+  if (RAW_EMBED_RE.test(body) || HTML_SRCDOC_RE.test(body)) {
     findings.push({
       message:
         "raw HTML contains iframe/embed/object/script; use strict import or remove embeds",
     });
   }
-  const lines = body.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    for (const re of [HTML_HREF_RE, HTML_SRC_RE]) {
-      re.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(line)) !== null) {
-        const href = decodeHtmlAttrEntities(m[2] ?? m[3] ?? "").trim();
-        if (!href || href.startsWith("#")) continue;
-        const err = validateLinkHref(href);
-        if (err) findings.push({ message: `${err} (line ${i + 1})`, line: i + 1 });
-      }
+  HTML_URL_ATTR_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = HTML_URL_ATTR_RE.exec(body)) !== null) {
+    const href = decodeHtmlAttrEntities(m[1] ?? m[2] ?? m[3] ?? "").trim();
+    if (!href || href.startsWith("#")) continue;
+    const err = validateLinkHref(href);
+    if (err) {
+      const line = lineNumberAtOffset(body, m.index);
+      findings.push({ message: `${err} (line ${line})`, line });
     }
   }
   return findings;

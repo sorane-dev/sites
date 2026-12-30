@@ -1,5 +1,5 @@
-import { readFileSync, existsSync, mkdtempSync, rmSync, appendFileSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { readFileSync, existsSync, mkdtempSync, rmSync, appendFileSync, realpathSync } from "node:fs";
+import { resolve, join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -20,8 +20,29 @@ async function run() {
   if (process.env.CLOUDFLARE_ACCOUNT_ID !== config.account_id) throw new Error("account_mismatch");
   const db = config.d1_databases.find((binding: { binding: string }) => binding.binding === "DB");
   const siteDir = resolve(values["site-dir"] ?? "website");
+  const siteDirReal = realpathSync(siteDir);
   const site = loadSoraneConfig(siteDir);
-  const outDir = resolve(siteDir, site.build.out_dir);
+  const rawOutDir = site.build.out_dir;
+  if (
+    !rawOutDir ||
+    /[\x00-\x1f\x7f]/.test(rawOutDir) ||
+    isAbsolute(rawOutDir) ||
+    rawOutDir.replace(/\\/g, "/").split("/").includes("..")
+  ) {
+    throw new Error("invalid_out_dir");
+  }
+  const outDir = resolve(siteDirReal, rawOutDir);
+  const outRel = relative(siteDirReal, outDir);
+  if (!outRel || outRel.startsWith("..") || isAbsolute(outRel)) {
+    throw new Error("invalid_out_dir");
+  }
+  if (existsSync(outDir)) {
+    const outReal = realpathSync(outDir);
+    const outRealRel = relative(siteDirReal, outReal);
+    if (!outRealRel || outRealRel.startsWith("..") || isAbsolute(outRealRel)) {
+      throw new Error("invalid_out_dir");
+    }
+  }
   const contact = resolveContact(site);
   if ((site.site.contact?.page ?? "contact.html") !== "contact.html" || (contact && contact.endpoint !== "/_contact"))
     throw new Error("production_contact_path_changed");
@@ -46,10 +67,24 @@ async function run() {
     try {
       // Wrangler's documented structured output identifies this upload even if
       // another deployment appears concurrently. Human log text is not parsed.
+      const wranglerEnv: Record<string, string> = {
+        WRANGLER_OUTPUT_FILE_PATH: output,
+        WRANGLER_SEND_METRICS: "false",
+        WRANGLER_LOG_SANITIZE: "true",
+      };
+      for (const key of [
+        "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "CI",
+        "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
+        "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+        "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+      ]) {
+        const val = process.env[key];
+        if (val !== undefined) wranglerEnv[key] = val;
+      }
       const status = await new Promise<number | null>((done, reject) => {
         const child = spawn(process.execPath, [resolve("node_modules/wrangler/bin/wrangler.js"), "pages", "deploy", outDir,
           "--project-name", "sorane", "--branch", "main", "--commit-hash", commit, "--commit-dirty=false"], {
-          stdio: "ignore", env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: output, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG_SANITIZE: "true" },
+          stdio: "ignore", env: wranglerEnv,
         });
         child.on("error", () => reject(new Error("pages_upload_failed")));
         child.on("close", done);

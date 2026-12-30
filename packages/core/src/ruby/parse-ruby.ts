@@ -163,6 +163,24 @@ function tryParseAozora(value: string, startIdx: number): FoundRuby | null {
   const text = value.slice(startIdx + 1, closeIdx);
   if (text.length === 0) return null;
 
+function scanBaseStartBackward(value: string, endOffset: number): number {
+  let pos = endOffset;
+  while (pos > 0) {
+    let charStart = pos - 1;
+    let cp = value.charCodeAt(charStart);
+    if (cp >= 0xdc00 && cp <= 0xdfff && charStart > 0) {
+      const hi = value.charCodeAt(charStart - 1);
+      if (hi >= 0xd800 && hi <= 0xdbff) {
+        charStart -= 1;
+        cp = ((hi - 0xd800) << 10) + (cp - 0xdc00) + 0x10000;
+      }
+    }
+    if (!isBaseChar(cp)) break;
+    pos = charStart;
+  }
+  return pos;
+}
+
   // (a) 明示境界 ｜: 直前が ｜
   //   - ｜base《rt》: ベースは ｜ 直後から 《 直前
   //   - base｜《rt》: ｜ と 《 の間が空なら ｜ 直前の漢字連続をベース (design: 夕｜《ゆう》)
@@ -172,24 +190,8 @@ function tryParseAozora(value: string, startIdx: number): FoundRuby | null {
     let preEnd = boundaryIdx;
 
     if (base.length === 0) {
-      let pos = 0;
-      const cpArr: Array<{ cp: number; offset: number }> = [];
-      while (pos < boundaryIdx) {
-        const cp = value.codePointAt(pos)!;
-        const size = cp > 0xffff ? 2 : 1;
-        cpArr.push({ cp, offset: pos });
-        pos += size;
-      }
-      let baseStartIdxInCpArr = cpArr.length;
-      for (let i = cpArr.length - 1; i >= 0; i--) {
-        if (isBaseChar(cpArr[i]!.cp)) {
-          baseStartIdxInCpArr = i;
-        } else {
-          break;
-        }
-      }
-      if (baseStartIdxInCpArr === cpArr.length) return null;
-      const baseStart = cpArr[baseStartIdxInCpArr]!.offset;
+      const baseStart = scanBaseStartBackward(value, boundaryIdx);
+      if (baseStart === boundaryIdx) return null;
       base = value.slice(baseStart, boundaryIdx);
       preEnd = baseStart;
     }
@@ -205,27 +207,9 @@ function tryParseAozora(value: string, startIdx: number): FoundRuby | null {
     };
   }
 
-  // (b) 漢字連続を遡る (codePoint 単位、IVS を正しく扱う)
-  const cpArr: Array<{ cp: number; offset: number; size: number }> = [];
-  let scan = 0;
-  while (scan < startIdx) {
-    const cp = value.codePointAt(scan)!;
-    const size = cp > 0xffff ? 2 : 1;
-    cpArr.push({ cp, offset: scan, size });
-    scan += size;
-  }
-  let baseStartIdxInCpArr = cpArr.length;
-  for (let i = cpArr.length - 1; i >= 0; i--) {
-    const item = cpArr[i]!;
-    if (isBaseChar(item.cp)) {
-      baseStartIdxInCpArr = i;
-    } else {
-      break;
-    }
-  }
-  if (baseStartIdxInCpArr === cpArr.length) return null;
-  const firstItem = cpArr[baseStartIdxInCpArr]!;
-  const baseStart = firstItem.offset;
+  // (b) 漢字連続を遡る (codePoint 単位、IVS を正しく扱う — 後方走査で O(N))
+  const baseStart = scanBaseStartBackward(value, startIdx);
+  if (baseStart === startIdx) return null;
   let preEnd = baseStart;
 
   // ベース漢字連続の直前が ｜ なら、それも消費する (混在ケース: 「これは｜朝日新聞《...》」)

@@ -5,17 +5,17 @@ import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
 import {
   compileMermaidToSvg,
   resolveMmdcBinary,
+  sanitizeSvgMarkup,
 } from "../diagrams/compile-mermaid.ts";
 import { escapeHtml } from "../render.ts";
 
 const MAIN_CSS_LINK_RE =
   /(<link rel="stylesheet" href="([^"]*)assets\/main\.css">)/;
 
-const SEARCH_SCRIPT_RE =
-  /<script type="module" src="[^"]*assets\/search\.mjs"><\/script>\s*/g;
+const ANY_SCRIPT_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*/gi;
 
-const MERMAID_LOADER_RE =
-  /<script type="module" src="[^"]*assets\/diagrams\/sorane-mermaid-loader\.mjs"><\/script>\s*/g;
+const PRINT_CSP_META =
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline';">`;
 
 const DIAGRAM_PRE_RE =
   /<pre\b(?=[^>]*\bdata-sorane-alt="([^"]*)")[^>]*>\s*<code\b(?=[^>]*\blanguage-mermaid\b)[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi;
@@ -37,15 +37,29 @@ function decodeHtmlText(raw: string): string {
 }
 
 function stripClientScripts(html: string): string {
-  return html.replace(SEARCH_SCRIPT_RE, "").replace(MERMAID_LOADER_RE, "");
+  let prev = "";
+  let out = html;
+  while (out !== prev) {
+    prev = out;
+    out = out.replace(ANY_SCRIPT_RE, "");
+  }
+  return out;
+}
+
+function injectPrintCsp(html: string): string {
+  if (/http-equiv=["']Content-Security-Policy["']/i.test(html)) return html;
+  return html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${PRINT_CSP_META}`);
 }
 
 function injectPrintStylesheet(html: string): string {
-  const m = MAIN_CSS_LINK_RE.exec(html);
-  if (m === null) return html;
+  const withCsp = injectPrintCsp(html);
+  const m = MAIN_CSS_LINK_RE.exec(withCsp);
+  if (m === null) return withCsp;
   const prefix = m[2]!;
+  if (/["'<>\\\x00-\x1f\x7f]/.test(prefix)) return withCsp;
   const printLink = `<link rel="stylesheet" href="${prefix}assets/print.css">`;
-  return html.replace(m[1]!, `${m[1]}\n${printLink}`);
+  const replacement = `${m[1]}\n${printLink}`;
+  return withCsp.replace(m[1]!, () => replacement);
 }
 
 function diagramFallbackFigure(
@@ -67,7 +81,7 @@ function inlineSvgFigure(variant: string, alt: string, svg: string): string {
   const escAlt = escapeHtml(alt);
   return (
     `<figure class="diagram diagram--${variant}" role="img" aria-label="${escAlt}">` +
-    svg +
+    sanitizeSvgMarkup(svg) +
     `</figure>`
   );
 }

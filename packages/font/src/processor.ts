@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { extractCharset } from "./extract-charset.ts";
 import { buildFontStackCss } from "./font-face.ts";
 import { subsetWoff2 } from "./wasm-subsetter.ts";
@@ -61,7 +63,47 @@ function textHash(text: string): string {
 }
 
 function familySlug(family: string): string {
-  return family.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const ascii = family.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return ascii.length > 0 ? ascii : `font-${textHash(family).slice(0, 8)}`;
+}
+
+function isConfinedWithin(rootReal: string, target: string, allowEqual: boolean): boolean {
+  const rel = relative(rootReal, target);
+  if (rel === "") return allowEqual;
+  return !rel.startsWith("..") && !isAbsolute(rel);
+}
+
+function resolveCanonicalTargetPath(targetAbs: string): string {
+  let cursor = targetAbs;
+  const tail: string[] = [];
+  while (!existsSync(cursor)) {
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    tail.unshift(basename(cursor));
+    cursor = parent;
+  }
+  const baseReal = existsSync(cursor) ? realpathSync(cursor) : cursor;
+  return tail.length > 0 ? join(baseReal, ...tail) : baseReal;
+}
+
+function resolveSafeCacheDir(cwd: string, rawCacheDir: string): string {
+  if (!rawCacheDir || /[\x00-\x1f\x7f]/.test(rawCacheDir)) {
+    throw new Error(`font cache_dir contains control characters or is empty: ${rawCacheDir}`);
+  }
+  const normalizedCache = rawCacheDir.replace(/\\/g, "/");
+  if (normalizedCache.split("/").includes("..")) {
+    throw new Error(`font cache_dir must not contain path traversal segments: ${rawCacheDir}`);
+  }
+  const cwdReal = realpathSync(cwd);
+  const tmpReal = realpathSync(tmpdir());
+  const resolved = resolve(cwdReal, rawCacheDir);
+  const canonical = resolveCanonicalTargetPath(resolved);
+  const insideCwd = isConfinedWithin(cwdReal, canonical, false);
+  const insideTmp = isAbsolute(rawCacheDir) && isConfinedWithin(tmpReal, canonical, false);
+  if (!insideCwd && !insideTmp) {
+    throw new Error(`font cache_dir must stay within project root (or a temp subdirectory): ${rawCacheDir}`);
+  }
+  return canonical;
 }
 
 function collectFamilies(config: FontConfig): readonly string[] {
@@ -76,15 +118,15 @@ function collectFamilies(config: FontConfig): readonly string[] {
 function loadFonts(cwd: string, config: FontConfig): LoadedFont[] | null {
   if (config.sources && config.roles) {
     const families = collectFamilies(config);
+    const cwdReal = realpathSync(cwd);
     const loaded: LoadedFont[] = [];
     for (const family of families) {
-      const spec = config.sources[family];
+      const spec = Object.hasOwn(config.sources, family) ? config.sources[family] : undefined;
       if (!spec) {
         process.stderr.write(`[sorane] font source spec missing for family: ${family}\n`);
         continue;
       }
-      const sourcePath = resolve(cwd, spec.source);
-      const cwdReal = realpathSync(cwd);
+      const sourcePath = resolve(cwdReal, spec.source);
       if (!existsSync(sourcePath)) {
         process.stderr.write(`[sorane] font source not found: ${sourcePath} (skipping ${family})\n`);
         continue;
@@ -96,10 +138,10 @@ function loadFonts(cwd: string, config: FontConfig): LoadedFont[] | null {
       }
       loaded.push({
         family,
-        bytes: new Uint8Array(readFileSync(sourcePath)),
+        bytes: new Uint8Array(readFileSync(sourceReal)),
         weight: spec.weight ?? "400",
         embed: spec.embed ?? "subset",
-        sourcePath,
+        sourcePath: sourceReal,
       });
     }
     return loaded.length > 0 ? loaded : null;
@@ -118,15 +160,7 @@ export async function createFontProcessor(
   const fonts = loadFonts(cwd, config);
   if (!fonts || fonts.length === 0) return null;
 
-  const rawCacheDir = config.cache_dir;
-  if (/[\x00-\x1f\x7f]/.test(rawCacheDir)) {
-    throw new Error(`font cache_dir contains control characters: ${rawCacheDir}`);
-  }
-  const normalizedCache = rawCacheDir.replace(/\\/g, "/");
-  if (!normalizedCache.startsWith("/") && normalizedCache.split("/").includes("..")) {
-    throw new Error(`font cache_dir must not traverse outside project root: ${rawCacheDir}`);
-  }
-  const cacheDir = resolve(cwd, rawCacheDir);
+  const cacheDir = resolveSafeCacheDir(cwd, config.cache_dir);
   const distFontDir = join(outDir, "assets", "fonts");
   mkdirSync(cacheDir, { recursive: true });
   mkdirSync(distFontDir, { recursive: true });
@@ -185,6 +219,9 @@ export async function createFontProcessor(
           const cachePath = join(cacheDir, `${familySlug(font.family)}-${key}.woff2`);
           let woff2: Uint8Array;
           if (existsSync(cachePath)) {
+            if (lstatSync(cachePath).isSymbolicLink()) {
+              throw new Error(`font cache entry must not be a symlink: ${cachePath}`);
+            }
             woff2 = new Uint8Array(readFileSync(cachePath));
           } else {
             try {

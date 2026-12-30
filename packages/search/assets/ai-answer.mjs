@@ -42,13 +42,29 @@ function isAbortError(err) {
 
 function safeUrl(raw) {
   try {
+    const str = String(raw || "").trim();
+    if (!str || /[\x00-\x1f\x7f]/.test(str) || str.startsWith("//") || str.startsWith("/\\") || str.startsWith("\\")) {
+      return null;
+    }
     const base = typeof document !== "undefined" ? document.baseURI : "https://example.invalid/";
-    const parsed = new URL(String(raw || ""), base);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+    const baseUrl = new URL(base);
+    const parsed = new URL(str, baseUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (typeof document !== "undefined" && baseUrl.origin !== "null" && parsed.origin !== baseUrl.origin) {
+      return null;
+    }
+    return parsed.href;
   } catch {
     /* ignore invalid URLs */
   }
   return null;
+}
+
+function escapePromptDelimiters(text) {
+  return String(text || "")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ")
+    .replace(/</g, "‹")
+    .replace(/>/g, "›");
 }
 
 export function getLanguageModelApi() {
@@ -151,10 +167,11 @@ export function buildSystemPrompt(lang) {
 export function buildGroundedPrompt(query, sources, lang, maxChars = 3600) {
   const list = Array.isArray(sources) ? sources : [];
   const ja = !(lang && String(lang).toLowerCase().startsWith("en"));
+  const safeQuery = escapePromptDelimiters(String(query || "").trim());
   const header = "<sources>\n";
   const footer = ja
-    ? `</sources>\n<question>${String(query || "").trim()}</question>\n上記の <sources> のみに基づき、出典番号 [1]..[${list.length}] を添えて簡潔に回答してください。`
-    : `</sources>\n<question>${String(query || "").trim()}</question>\nAnswer concisely using ONLY <sources>, citing source numbers [1]..[${list.length}].`;
+    ? `</sources>\n<question>${safeQuery}</question>\n上記の <sources> のみに基づき、出典番号 [1]..[${list.length}] を添えて簡潔に回答してください。`
+    : `</sources>\n<question>${safeQuery}</question>\nAnswer concisely using ONLY <sources>, citing source numbers [1]..[${list.length}].`;
   const budget = Math.max(200, maxChars - header.length - footer.length);
   const perSource = Math.max(120, Math.floor(budget / Math.max(1, list.length)));
   const blocks = [];
@@ -162,10 +179,12 @@ export function buildGroundedPrompt(query, sources, lang, maxChars = 3600) {
 
   for (let i = 0; i < list.length; i++) {
     const item = list[i] || {};
-    const title = String(item.title || item.heading || `Source ${i + 1}`).trim();
-    const heading = item.heading && item.heading !== item.title ? ` (${String(item.heading).trim()})` : "";
-    const url = String(item.url || "").trim();
-    const rawBody = String(item.text || item.snippet || "").replace(/\s+/g, " ").trim();
+    const title = escapePromptDelimiters(String(item.title || item.heading || `Source ${i + 1}`).trim());
+    const heading = item.heading && item.heading !== item.title
+      ? ` (${escapePromptDelimiters(String(item.heading).trim())})`
+      : "";
+    const url = escapePromptDelimiters(String(item.url || "").trim());
+    const rawBody = escapePromptDelimiters(String(item.text || item.snippet || "").replace(/\s+/g, " ").trim());
     const meta = `[${i + 1}] ${title}${heading}\n${url ? `URL: ${url}\n` : ""}Content: `;
     const remaining = Math.min(perSource, budget - used);
     if (remaining <= meta.length + 20) break;

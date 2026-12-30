@@ -334,7 +334,11 @@ export async function verifyPublishedForm(
     };
     for (let attempt = 0; attempt < maxAttempts && !verified; attempt++) {
       try {
-        const response = await fetchImpl(origin + "/contact.html", { headers: reqHeaders, signal: AbortSignal.timeout(15000) });
+        const response = await fetchImpl(origin + "/contact.html", {
+          headers: reqHeaders,
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        });
         const raw = await response.text();
         const html = withoutPagesTransforms(raw);
         const receivedDigest = digest(html);

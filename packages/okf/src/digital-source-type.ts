@@ -49,7 +49,7 @@ export function resolveDigitalSourceType(
     code = trimmed;
   }
 
-  if (code in RETIRED_ALIASES) {
+  if (Object.hasOwn(RETIRED_ALIASES, code)) {
     const replacement = RETIRED_ALIASES[code]!;
     warnings.push(`${code} is retired; use ${replacement}`);
     code = replacement;
@@ -69,12 +69,12 @@ export function inferEuLabel(
   override?: EuAiLabel,
 ): EuAiLabel | undefined {
   if (override) return override;
-  return EU_INFER[code];
+  return Object.hasOwn(EU_INFER, code) ? EU_INFER[code] : undefined;
 }
 
 export function showsEuBadge(code: string, override?: EuAiLabel): boolean {
   if (override) return true;
-  const inferred = EU_INFER[code];
+  const inferred = Object.hasOwn(EU_INFER, code) ? EU_INFER[code] : undefined;
   return inferred !== undefined;
 }
 

@@ -6,6 +6,7 @@ import { handleMcpRequest } from "./mcp.ts";
 import { buildDiscoveryLinks, negotiateFilePath } from "./negotiate.ts";
 import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocation-proxy.ts";
 import { validHttpsLinkUrl } from "../../core/src/accept-negotiate.ts";
+import { isCloudflareReservedPath } from "../../core/src/mcp-protocol.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/, SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -19,7 +20,7 @@ function validUsagePolicy(p: ManifestUsagePolicy | undefined): boolean {
   if (p.tdmReservation !== undefined && p.tdmReservation !== 0 && p.tdmReservation !== 1) return false;
   if (p.tdmPolicy !== undefined && !isBoundedHeaderValue(p.tdmPolicy)) return false;
   if (p.contentSignal !== undefined && !isBoundedHeaderValue(p.contentSignal)) return false;
-  if (p.odrlPath !== undefined && (!isBoundedHeaderValue(p.odrlPath) || !safePath(p.odrlPath))) return false;
+  if (p.odrlPath !== undefined && (!isBoundedHeaderValue(p.odrlPath) || !safePath(p.odrlPath) || /[\s<>";,]/.test(p.odrlPath))) return false;
   if (p.pathPolicies !== undefined) {
     if (!Array.isArray(p.pathPolicies) || p.pathPolicies.length > 64) return false;
     for (const rule of p.pathPolicies) {
@@ -79,10 +80,11 @@ function headers(preview = false, contact = false): Headers {
     "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
     "Cache-Control":preview?"no-store":"public, max-age=0, must-revalidate",
     "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":preview?"no-referrer":"same-origin",
+    "Cross-Origin-Opener-Policy":"same-origin","Cross-Origin-Resource-Policy":"same-origin",
     "Content-Security-Policy":`default-src 'self'; script-src ${scriptSrc}; style-src 'self'; img-src ${imgSrc}; font-src 'self'; connect-src ${preview ? "'none'" : "'self'"}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action ${!preview && contact ? "'self'" : "'none'"}`,
     "Permissions-Policy":"camera=(), microphone=(), geolocation=()", ...(preview?{"X-Robots-Tag":"noindex, nofollow"}:{})});
 }
-function error(status:number): Response { return new Response(status===404?"Not found":"Service unavailable",{status,headers:headers(true)}); }
+function error(status:number): Response { return new Response(status===404?"Not found":status===400?"Bad request":"Service unavailable",{status,headers:headers(true)}); }
 function methodNotAllowed(allow: string): Response {
   const h = headers(true);
   h.set("Allow", allow);
@@ -128,7 +130,7 @@ export default {
       if (!digest || !SHA256.test(digest)) return error(404);
       try {path=decodeURIComponent(path);} catch {return error(400);}
       if (!path || path.endsWith("/")) path+="index.html";
-      if (!safePath(path) || ["_headers","_redirects"].includes(path)) return error(404);
+      if (!safePath(path) || isCloudflareReservedPath(path)) return error(404);
       const object=await env.BUILDS.get(`manifests/${digest}`);
       if (!object || object.size>262144) return error(503);
       const text=await object.text();
@@ -146,8 +148,7 @@ export default {
         return await receiveContact(request,env,siteId,digest);
       }
       if (mcpRequest) {
-        if (request.method !== "POST" && request.method !== "OPTIONS")
-          return new Response("Method not allowed",{status:405,headers:{Allow:"POST, OPTIONS","Cache-Control":"no-store"}});
+        if (request.method !== "POST" && request.method !== "OPTIONS") return methodNotAllowed("POST, OPTIONS");
         if (manifest.mcp?.enabled !== true) return error(404);
         return await handleMcpRequest(request,env,siteId,manifest);
       }
@@ -157,7 +158,7 @@ export default {
       const file=manifest.files.find((f)=>f.path===negotiated.path);
       if (!file) return error(404);
       if (!SHA256.test(file.digest) || !Number.isSafeInteger(file.bytes) || file.bytes<0 || file.bytes>1048576 ||
-        typeof file.type!=="string" || /[\r\n]/.test(file.type)) return error(503);
+        typeof file.type!=="string" || UNSAFE_HDR.test(file.type)) return error(503);
       const blob=await env.BUILDS.get(`blobs/${file.digest}`);
       if (!blob || blob.size!==file.bytes) return error(503);
       const bytes=new Uint8Array(await blob.arrayBuffer());

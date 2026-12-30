@@ -79,9 +79,14 @@ export function warnOptionalPackageMissing(spec: OptionalPackageSpec, cwd = proc
   process.stderr.write(`${formatMissingOptionalMessage(spec, installCommand)}\n`);
 }
 
+const ALLOWED_OPTIONAL_PACKAGES = new Set(["@sorane/search"]);
+
 export async function importOptionalModule<T extends object>(
   packageName: string,
 ): Promise<T | undefined> {
+  if (!/^@sorane\/[a-z0-9_-]+$/.test(packageName)) {
+    throw new Error(`refusing to import non-@sorane optional package: ${packageName}`);
+  }
   try {
     return (await import(packageName)) as T;
   } catch (err) {
@@ -107,20 +112,29 @@ function canPrompt(interactive: boolean | undefined): boolean {
 async function confirmInstall(packageName: string): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = await rl.question(`Install ${packageName} now? [Y/n] `);
+    const answer = await rl.question(`Install ${packageName} now? [y/N] `);
     const trimmed = answer.trim().toLowerCase();
-    return trimmed === "" || trimmed === "y" || trimmed === "yes";
+    return trimmed === "y" || trimmed === "yes";
   } finally {
     rl.close();
   }
 }
 
 function runPackageInstall(packageName: string, cwd: string): boolean {
-  if (!/^@sorane\/[a-z0-9-]+$/.test(packageName)) {
+  if (!ALLOWED_OPTIONAL_PACKAGES.has(packageName)) {
     process.stderr.write(
-      `[sorane] refusing auto-install of non-@sorane package: ${packageName}\n`,
+      `[sorane] refusing auto-install of non-allowlisted package: ${packageName}\n`,
     );
     return false;
+  }
+  // Refuse auto-install when untrusted local RC files could hijack registries or script execution.
+  for (const rcFile of [".npmrc", ".yarnrc.yml", ".yarnrc", ".pnpmfile.cjs"]) {
+    if (existsSync(join(cwd, rcFile))) {
+      process.stderr.write(
+        `[sorane] refusing auto-install because ${rcFile} exists in ${cwd}; install ${packageName} manually\n`,
+      );
+      return false;
+    }
   }
   const pm = detectPackageManager(cwd);
   const args = [...pm.installArgs(packageName)];

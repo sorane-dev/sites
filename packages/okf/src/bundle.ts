@@ -66,7 +66,10 @@ export function buildBundleRootIndex(
   meta?: BundleMetadata,
 ): BundleEntry {
   const version = meta?.okf_version ?? OKF_SPEC_VERSION;
-  const fmLines = [`okf_version: "${version.replace(/"/g, '\\"')}"`];
+  const safeVersion = JSON.stringify(String(version))
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+  const fmLines = [`okf_version: ${safeVersion}`];
   if (meta?.title) fmLines.push(`title: ${formatScalar(meta.title)}`);
   if (meta?.description) fmLines.push(`description: ${formatScalar(meta.description)}`);
   if (meta?.license) fmLines.push(`license: ${formatScalar(meta.license)}`);
@@ -87,9 +90,10 @@ export function buildBundleRootIndex(
     bodyLines.push(`# ${type}`);
     bodyLines.push("");
     for (const item of group) {
-      const desc = item.concept.description?.trim();
+      const safeTitle = item.concept.title.replace(/[\r\n]+/g, " ").replace(/[\\[\]]/g, "\\$&");
+      const desc = item.concept.description?.replace(/[\r\n]+/g, " ").trim();
       const suffix = desc ? ` - ${desc}` : "";
-      bodyLines.push(`* [${item.concept.title}](${item.concept.type}/${item.slug}.md)${suffix}`);
+      bodyLines.push(`* [${safeTitle}](${item.concept.type}/${item.slug}.md)${suffix}`);
     }
     bodyLines.push("");
   }
@@ -120,8 +124,14 @@ export function tarEntries(
       throw new Error(`bundle path exceeds tar name limit (100): ${entry.path}`);
     }
     const content = Buffer.from(entry.content, "utf8");
+    if (content.length > 0o77777777777) {
+      throw new Error(`bundle tar entry exceeds USTAR size limit: ${entry.path}`);
+    }
     const name = entry.path;
-    const mtime = entry.mtime ?? 0;
+    const rawMtime = entry.mtime ?? 0;
+    const mtime = Number.isFinite(rawMtime)
+      ? Math.max(0, Math.min(0o77777777777, Math.floor(rawMtime)))
+      : 0;
     const header = Buffer.alloc(512, 0);
     header.write(name, 0, "utf8");
     header.write("0000644\0", 100, "ascii");

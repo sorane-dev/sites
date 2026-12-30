@@ -141,7 +141,7 @@ export async function cmsDocumentHistory(env: SoraneAdminEnv, siteId: string, id
 }
 
 export function documentLink(label: string, href: string) {
-  const safe = label.replace(/[\\\\[\]`*_<>]/g, "\\$&");
-  const url = new URL(href).href.replace(/[<>]/g, ch => encodeURIComponent(ch));
+  const safe = label.replace(/[\\[\]`*_<>]/g, "\\$&");
+  const url = new URL(href).href.replace(/[<>\\()]/g, ch => encodeURIComponent(ch));
   return `[${safe}](<${url}>)`;
 }

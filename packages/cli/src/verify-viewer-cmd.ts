@@ -70,11 +70,13 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
   let keygenMode: string | undefined;
   let outDir: string | undefined;
   let keyAlg: ViewerSignatureAlgorithm = "Ed25519";
+  let sawKeyAlg = false;
   let pqcAlg: ViewerSignatureAlgorithm = "ML-DSA-87";
+  let sawPqcAlg = false;
   let checkCspHeaders = true;
   let jsonOutput = false;
-  const publicKeyPaths: string[] = [];
-  const pqcPublicKeyPaths: string[] = [];
+  const publicKeySpecs: Array<{ path: string; alg?: ViewerSignatureAlgorithm }> = [];
+  const pqcPublicKeySpecs: Array<{ path: string; alg?: ViewerSignatureAlgorithm }> = [];
   const requiredAlgorithms: ViewerSignatureAlgorithm[] = [];
 
   for (let i = 0; i < args.length; i += 1) {
@@ -98,16 +100,18 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
       signature = nextCliArg(args, i, arg);
       i += 1;
     } else if (arg === "--public-key") {
-      publicKeyPaths.push(nextCliArg(args, i, arg));
+      publicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawKeyAlg ? keyAlg : undefined });
       i += 1;
     } else if (arg === "--pqc-public-key") {
-      pqcPublicKeyPaths.push(nextCliArg(args, i, arg));
+      pqcPublicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawPqcAlg ? pqcAlg : undefined });
       i += 1;
     } else if (arg === "--key-alg") {
       keyAlg = parseSignatureAlg(nextCliArg(args, i, arg));
+      sawKeyAlg = true;
       i += 1;
     } else if (arg === "--pqc-alg") {
       pqcAlg = parseSignatureAlg(nextCliArg(args, i, arg));
+      sawPqcAlg = true;
       i += 1;
     } else if (arg === "--require-alg") {
       requiredAlgorithms.push(parseSignatureAlg(nextCliArg(args, i, arg)));
@@ -218,13 +222,13 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
   }
 
   const trustedKeys: TrustedViewerPublicKey[] = [
-    ...publicKeyPaths.map((p) => ({
-      alg: keyAlg,
-      publicKey: readFileSync(resolve(p), "utf8"),
+    ...publicKeySpecs.map((spec) => ({
+      alg: spec.alg ?? keyAlg,
+      publicKey: readFileSync(resolve(spec.path), "utf8"),
     })),
-    ...pqcPublicKeyPaths.map((p) => ({
-      alg: pqcAlg,
-      publicKey: readFileSync(resolve(p), "utf8"),
+    ...pqcPublicKeySpecs.map((spec) => ({
+      alg: spec.alg ?? pqcAlg,
+      publicKey: readFileSync(resolve(spec.path), "utf8"),
     })),
   ];
 

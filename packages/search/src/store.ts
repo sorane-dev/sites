@@ -96,7 +96,11 @@ export class IndexStore {
 
   constructor(dbPath: string, opts: { fresh?: boolean } = {}) {
     mkdirSync(dirname(dbPath), { recursive: true });
-    if (opts.fresh && existsSync(dbPath)) rmSync(dbPath);
+    if (opts.fresh) {
+      if (existsSync(dbPath)) rmSync(dbPath, { force: true });
+      rmSync(`${dbPath}-wal`, { force: true });
+      rmSync(`${dbPath}-shm`, { force: true });
+    }
     this.db = new Database(dbPath);
     this.db.pragma("journal_mode = WAL");
     if (!this.tableExists("chunks")) {
@@ -192,6 +196,7 @@ export class IndexStore {
   }
 
   ftsSearch(query: string, k: number, filter: MetaFilter = {}): FtsHit[] {
+    const safeK = Number.isFinite(k) ? Math.max(1, Math.min(Math.floor(k), 100)) : 10;
     const { clause, binds } = buildWhere(filter);
     const sql = `
       SELECT ${CHUNK_COLS}, bm25(chunks_fts) AS bm25
@@ -200,7 +205,7 @@ export class IndexStore {
       WHERE chunks_fts MATCH ?${clause ? ` AND ${clause}` : ""}
       ORDER BY bm25
       LIMIT ?`;
-    return this.db.prepare(sql).all(query, ...binds, k) as FtsHit[];
+    return this.db.prepare(sql).all(query, ...binds, safeK) as FtsHit[];
   }
 
   close(): void {

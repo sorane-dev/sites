@@ -40,4 +40,7 @@ export const mkdirSync = guarded(fs.mkdirSync,[0]);
 export const rmSync = guarded(fs.rmSync,[0]);
 export const copyFileSync = guarded(fs.copyFileSync,[0,1]);
 export const cpSync = guarded(fs.cpSync,[0,1]);
-export const mkdtempSync = guarded(fs.mkdtempSync,[0]);
+export const mkdtempSync: typeof fs.mkdtempSync = ((prefix: string, options?: fs.EncodingOption) => {
+  check(`${prefix}XXXXXX`);
+  return fs.mkdtempSync(prefix, options as never);
+}) as typeof fs.mkdtempSync;

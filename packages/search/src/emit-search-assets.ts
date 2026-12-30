@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { deriveWebIndexFromChunks } from "./derive-web-index.ts";
 import type { WebExportChunk } from "./web-export.ts";
 import { writeSearchServiceWorker } from "./offline-sw.ts";
@@ -81,7 +81,27 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
     precache.push("assets/search-index.json");
     if (opts.webmcpContent) precache.push("assets/webmcp-content.json");
     if (opts.searchPageRel) {
-      precache.push(opts.searchPageRel.replace(/\\/g, "/").replace(/^\//, ""));
+      const normalized = opts.searchPageRel.replace(/\\/g, "/").replace(/^\/+/, "");
+      if (
+        /[\x00-\x1f\x7f]/.test(normalized) ||
+        normalized.split("/").includes("..")
+      ) {
+        throw new Error(`unsafe searchPageRel path: ${opts.searchPageRel}`);
+      }
+      const outReal = realpathSync(opts.outDir);
+      const target = resolve(outReal, normalized);
+      const rel = relative(outReal, target);
+      if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+        throw new Error(`searchPageRel escapes outDir: ${opts.searchPageRel}`);
+      }
+      if (existsSync(target)) {
+        const targetReal = realpathSync(target);
+        const realRel = relative(outReal, targetReal);
+        if (!realRel || realRel.startsWith("..") || isAbsolute(realRel)) {
+          throw new Error(`searchPageRel symlink escapes outDir: ${opts.searchPageRel}`);
+        }
+      }
+      precache.push(normalized);
     }
     writeSearchServiceWorker(opts.outDir, {
       precache,

@@ -77,7 +77,35 @@ export function resolveCspProfile(security?: SecurityConfig): CspProfile {
 }
 
 export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsScriptHash?: string): string {
-  return buildContactSendContentSecurityPolicy(profile, [], googleAnalyticsScriptHash);
+  const scriptSrc =
+    profile === "strict"
+      ? ["'self'"]
+      : ["'self'", "https://static.cloudflareinsights.com"];
+  const connectSrc = profile === "strict" ? ["'self'"] : ["'self'", "https:"];
+  if (googleAnalyticsScriptHash) {
+    scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
+    if (profile === "strict") {
+      connectSrc.push(
+        "https://*.google-analytics.com",
+        "https://*.analytics.google.com",
+        "https://*.googletagmanager.com",
+      );
+    }
+  }
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSrc.join(" ")}`,
+    "style-src 'self'",
+    "img-src 'self' data: https:",
+    "font-src 'self'",
+    `connect-src ${connectSrc.join(" ")}`,
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  return directives.join("; ");
 }
 
 /**
@@ -94,7 +122,9 @@ export function buildContactSendContentSecurityPolicy(
     profile === "strict"
       ? ["'self'"]
       : ["'self'", "https://static.cloudflareinsights.com"];
-  const connectSrc = profile === "strict" ? ["'self'"] : ["'self'", "https:"];
+  // Always pin connect-src strictly to 'self' + verified relay origins on E2EE contact pages
+  // regardless of profile so form payloads cannot be exfiltrated to arbitrary HTTPS hosts.
+  const connectSrc = ["'self'"];
   for (const origin of sanitizeRelayOrigins(relayOrigins)) {
     if (!connectSrc.includes(origin)) {
       connectSrc.push(origin);
@@ -102,13 +132,11 @@ export function buildContactSendContentSecurityPolicy(
   }
   if (googleAnalyticsScriptHash) {
     scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
-    if (profile === "strict") {
-      connectSrc.push(
-        "https://*.google-analytics.com",
-        "https://*.analytics.google.com",
-        "https://*.googletagmanager.com",
-      );
-    }
+    connectSrc.push(
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+    );
   }
   const directives = [
     "default-src 'self'",
@@ -355,7 +383,7 @@ export function buildSecurityHeadersFile(
     globalLines.push(`  Content-Signal: ${signal}`);
   }
   const odrlUrl = opts.odrlPolicyUrl ? sanitizeHeaderValue(opts.odrlPolicyUrl) : "";
-  if (odrlUrl && /^(?:https:\/\/[^\s<>";,]+|\/[^\s<>";,]*)$/i.test(odrlUrl)) {
+  if (odrlUrl && /^(?:https:\/\/[^\s<>";,]+|\/(?!\/)[^\s<>";,]*)$/i.test(odrlUrl)) {
     globalLines.push(`  Link: <${odrlUrl}>; rel="describedby"; type="application/ld+json"`);
   }
 
@@ -365,8 +393,15 @@ export function buildSecurityHeadersFile(
   ];
 
   const websubHub = opts.websubHub ? sanitizeHeaderValue(opts.websubHub) : "";
-  if (websubHub && /^https:\/\/[^\s<>"]+$/i.test(websubHub)) {
-    blocks.push(`/feed.xml\n  Link: <${websubHub}>; rel="hub"`);
+  if (websubHub && /^https:\/\/[^\s<>";,]+$/i.test(websubHub)) {
+    try {
+      const parsedHub = new URL(websubHub);
+      if (parsedHub.protocol === "https:" && !parsedHub.username && !parsedHub.password && parsedHub.hostname) {
+        blocks.push(`/feed.xml\n  Link: <${parsedHub.href}>; rel="hub"`);
+      }
+    } catch {
+      // Ignore malformed websub hub URL
+    }
   }
 
   const pathHeaders = new Map<string, string[]>();
@@ -381,7 +416,7 @@ export function buildSecurityHeadersFile(
 
   for (const p of opts.pathPolicies ?? []) {
     const loc = sanitizeHeaderValue(p.location);
-    if (!loc.startsWith("/")) continue;
+    if (!loc.startsWith("/") || /\s/.test(loc)) continue;
     const pathLines: string[] = [];
     if (p.tdmReservation === 0 || p.tdmReservation === 1) {
       pathLines.push(`  TDM-Reservation: ${p.tdmReservation}`);
@@ -505,7 +540,7 @@ export function buildSecurityHeadersFile(
   }
   if (opts.xmlSchemasOutDir) {
     const cleanedDir = sanitizeHeaderValue(opts.xmlSchemasOutDir).replace(/^\/+|\/+$/g, "");
-    if (cleanedDir && !cleanedDir.includes("..")) {
+    if (cleanedDir && !cleanedDir.includes("..") && !/\s/.test(cleanedDir)) {
       ensurePathLines(`/${cleanedDir}/*`).push(
         "  Content-Type: application/schema+json; charset=utf-8",
         "  Access-Control-Allow-Origin: *",

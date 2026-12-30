@@ -1,6 +1,7 @@
 import type { SoraneConfig } from "./config.ts";
 import { organizationFromSite } from "./findability.ts";
 import { escapeHtml } from "./render.ts";
+import { isSafeUrl } from "./safe-url.ts";
 import { sanitizeHeaderValue } from "./security-headers.ts";
 
 export type PolicyDecision = "allow" | "deny";
@@ -310,14 +311,22 @@ export function resolveEffectivePagePolicy(
         next[key] = val;
       }
       if (fmPolicy.valid_from !== undefined) {
-        if (base.valid_from && Date.parse(fmPolicy.valid_from) < Date.parse(base.valid_from)) {
+        const fmTs = Date.parse(fmPolicy.valid_from);
+        const baseTs = base.valid_from ? Date.parse(base.valid_from) : Number.NaN;
+        if (!Number.isFinite(fmTs)) {
+          warnings.push("policy: frontmatter valid_from is not a valid date; ignored under restrict-only");
+        } else if (Number.isFinite(baseTs) && fmTs < baseTs) {
           warnings.push("policy: frontmatter cannot loosen valid_from earlier than site policy under restrict-only");
         } else {
           next.valid_from = fmPolicy.valid_from;
         }
       }
       if (fmPolicy.valid_until !== undefined) {
-        if (base.valid_until && Date.parse(fmPolicy.valid_until) > Date.parse(base.valid_until)) {
+        const fmTs = Date.parse(fmPolicy.valid_until);
+        const baseTs = base.valid_until ? Date.parse(base.valid_until) : Number.NaN;
+        if (!Number.isFinite(fmTs)) {
+          warnings.push("policy: frontmatter valid_until is not a valid date; ignored under restrict-only");
+        } else if (Number.isFinite(baseTs) && fmTs > baseTs) {
           warnings.push("policy: frontmatter cannot loosen valid_until later than site policy under restrict-only");
         } else {
           next.valid_until = fmPolicy.valid_until;
@@ -915,11 +924,13 @@ export function usagePolicyFooterHtml(opts: {
   }
   if (parts.length === 0 && !opts.odrlHref) return "";
   const label = ja ? "利用条件" : "Usage policy";
-  const href = opts.odrlHref
-    ? /^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(opts.odrlHref)
-      ? opts.odrlHref
-      : `${opts.rootPrefix}${opts.odrlHref}`
-    : undefined;
+  const rawHref =
+    opts.odrlHref && isSafeUrl(opts.odrlHref)
+      ? /^(?:https?:\/\/|\/(?!\/)|\.\/|\.\.\/)/i.test(opts.odrlHref)
+        ? opts.odrlHref
+        : `${opts.rootPrefix}${opts.odrlHref}`
+      : undefined;
+  const href = rawHref && isSafeUrl(rawHref) ? rawHref : undefined;
   const link = href
     ? ` (<a href="${escapeHtml(href)}" rel="describedby">ODRL</a>)`
     : "";

@@ -61,10 +61,18 @@ export async function handleMcpRequest(
         ? await readManifestTextFile(env, manifest, manifest.usagePolicy.odrlPath)
         : null;
       const tdmrep = await readManifestTextFile(env, manifest, ".well-known/tdmrep.json");
+      const parseOptional = (raw: McpTextFile | null): unknown => {
+        if (!raw) return null;
+        try {
+          return JSON.parse(raw.text);
+        } catch {
+          return null;
+        }
+      };
       return {
         usagePolicy: manifest.usagePolicy ?? null,
-        odrl: odrl ? JSON.parse(odrl.text) : null,
-        tdmrep: tdmrep ? JSON.parse(tdmrep.text) : null,
+        odrl: parseOptional(odrl),
+        tdmrep: parseOptional(tdmrep),
       };
     },
   });

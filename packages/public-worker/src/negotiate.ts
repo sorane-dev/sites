@@ -85,6 +85,13 @@ export function negotiateFilePath(
   return { path: requestedPath, varyAccept: false };
 }
 
+function encodeSafeUrlPath(relPath: string): string {
+  return relPath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+}
+
 /** Build RFC 8288 `Link` header entries for published HTML/alternate discovery. */
 export function buildDiscoveryLinks(
   requestedPath: string,
@@ -92,32 +99,40 @@ export function buildDiscoveryLinks(
 ): string[] {
   const links: string[] = [];
   const hasFile = (p: string) => manifest.files.some((f) => f.path === p);
+  const safeRelativeLink = (relPath: string): string | undefined =>
+    validHttpsLinkUrl(`${manifest.baseUrl}${encodeSafeUrlPath(relPath)}`);
 
   if (requestedPath.endsWith(".html")) {
     const mdPath = requestedPath.replace(/\.html$/, ".md");
     if (hasFile(mdPath)) {
-      links.push(`<${manifest.baseUrl}${mdPath}>; rel="alternate"; type="text/markdown"`);
+      const mdUrl = safeRelativeLink(mdPath);
+      if (mdUrl) links.push(`<${mdUrl}>; rel="alternate"; type="text/markdown"`);
     }
     if (hasFile("catalog.jsonld")) {
-      links.push(`<${manifest.baseUrl}catalog.jsonld>; rel="alternate"; type="application/ld+json"`);
+      const catUrl = safeRelativeLink("catalog.jsonld");
+      if (catUrl) links.push(`<${catUrl}>; rel="alternate"; type="application/ld+json"`);
     }
     if (hasFile("catalog-dcat.ttl")) {
-      links.push(`<${manifest.baseUrl}catalog-dcat.ttl>; rel="alternate"; type="text/turtle"`);
+      const ttlUrl = safeRelativeLink("catalog-dcat.ttl");
+      if (ttlUrl) links.push(`<${ttlUrl}>; rel="alternate"; type="text/turtle"`);
     }
   }
   if (manifest.usagePolicy?.odrlPath && hasFile(manifest.usagePolicy.odrlPath)) {
-    links.push(
-      `<${manifest.baseUrl}${manifest.usagePolicy.odrlPath}>; rel="describedby"; type="application/ld+json"`,
-    );
+    const odrlUrl = safeRelativeLink(manifest.usagePolicy.odrlPath);
+    if (odrlUrl) {
+      links.push(`<${odrlUrl}>; rel="describedby"; type="application/ld+json"`);
+    }
   }
   if (manifest.mcp?.enabled === true) {
-    links.push(`<${manifest.baseUrl}_mcp>; rel="service-desc"; type="application/json"; title="MCP"`);
+    const mcpUrl = safeRelativeLink("_mcp");
+    if (mcpUrl) links.push(`<${mcpUrl}>; rel="service-desc"; type="application/json"; title="MCP"`);
   }
   if (requestedPath === "feed.xml" && manifest.websubHub) {
     const safeHub = validHttpsLinkUrl(manifest.websubHub);
-    if (safeHub) {
+    const selfUrl = safeRelativeLink("feed.xml");
+    if (safeHub && selfUrl) {
       links.push(`<${safeHub}>; rel="hub"`);
-      links.push(`<${manifest.baseUrl}feed.xml>; rel="self"`);
+      links.push(`<${selfUrl}>; rel="self"`);
     }
   }
   return links;

@@ -26,12 +26,14 @@ export function webMcpListSection(
     title.trim() && href.trim() && !href.startsWith("//") &&
     !/[\\\u0000-\u001f]/.test(href) &&
     (!/^[a-z][a-z0-9+.-]*:/i.test(href) || /^https?:\/\//i.test(href)));
+  const safeTitle = title.replace(/[\r\n\x00-\x1f\x7f]+/g, " ").trim();
   const body = visible.map(({ title, href, date }) => {
     const label = title.replace(/\s+/g, " ").replace(/[\\[\]]/g, "\\$&");
     const target = href.replace(/[ <>]/g, encodeURIComponent);
-    return `- [${label}](<${target}>)${date ? ` — ${date}` : ""}`;
+    const safeDate = date ? date.replace(/[\r\n\x00-\x1f\x7f]+/g, " ").trim() : "";
+    return `- [${label}](<${target}>)${safeDate ? ` — ${safeDate}` : ""}`;
   }).join("\n");
-  return { id, title, depth: 2, body, items: visible };
+  return { id, title: safeTitle, depth: 2, body, items: visible };
 }
 
 /** Project anchors from an engine-rendered list fragment, including pager links. */
@@ -86,7 +88,7 @@ export function extendWebMcpLists(
     if (!section.id || used.has(section.id)) throw new Error(`Invalid or duplicate WebMCP section: ${pageUrl}#${section.id}`);
     used.add(section.id);
   }
-  page.body = [page.body, ...sections.map(section => `## ${section.title}\n\n${section.body}`)]
+  page.body = [page.body, ...sections.map(section => `## ${section.title.replace(/[\r\n\x00-\x1f\x7f]+/g, " ").trim()}\n\n${section.body}`)]
     .filter(Boolean).join("\n\n");
   page.sections = [...(page.sections ?? []), ...sections];
   page.items = [...(page.items ?? []), ...sections.flatMap(section => section.items)];

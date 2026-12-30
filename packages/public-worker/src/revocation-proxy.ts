@@ -20,14 +20,16 @@ const MAX_CERT_HASHES = 32;
 const MAX_OCSP_REQUESTS = 16;
 const MAX_AIA_ISSUERS = 16;
 const MAX_CRL_URLS = 16;
-const MAX_CRL_BYTES = 16 * 1024 * 1024;
-const MAX_TOTAL_RESPONSE_BYTES = 16 * 1024 * 1024;
+const MAX_TOTAL_UPSTREAM_FETCHES = 16;
+const MAX_CRL_BYTES = 4 * 1024 * 1024;
+const MAX_TOTAL_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_OCSP_REQ_BYTES = 8 * 1024;
 const MAX_OCSP_RESP_BYTES = 64 * 1024;
 const MAX_AIA_CERT_BYTES = 64 * 1024;
 const MAX_TSA_REQ_BYTES = 8 * 1024;
 const MAX_TSA_RESP_BYTES = 256 * 1024;
-const UPSTREAM_TIMEOUT_MS = 15_000;
+const UPSTREAM_TIMEOUT_MS = 10_000;
+const AGGREGATE_TIMEOUT_MS = 20_000;
 const CACHE_TTL_SECONDS = 300;
 const HEX_64_RE = /^[0-9a-f]{64}$/;
 const ALLOWLIST_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -111,6 +113,9 @@ export function validateUpstreamUrl(url: string): string {
   if (parsed.username || parsed.password) {
     throw new Error("Upstream URL must not embed credentials");
   }
+  if (parsed.port !== "" && parsed.port !== "80" && parsed.port !== "443") {
+    throw new Error(`Disallowed upstream port: ${parsed.port}`);
+  }
   if (!parsed.hostname || isBlockedHostname(parsed.hostname) || isBlockedIpAddress(parsed.hostname)) {
     throw new Error(`Blocked upstream host: ${parsed.hostname}`);
   }
@@ -118,7 +123,8 @@ export function validateUpstreamUrl(url: string): string {
 }
 
 function checkSameOriginRequest(request: Request): Response | null {
-  if (request.headers.get("Sec-Fetch-Site") === "cross-site") {
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite !== null && fetchSite !== "same-origin" && fetchSite !== "none") {
     return jsonResponse({ error: "Cross-site requests are not allowed" }, 403, { "Cache-Control": "no-store" });
   }
   const origin = request.headers.get("Origin");
@@ -166,12 +172,14 @@ async function fetchAllowlistedBinary(
   url: string,
   maxBytes: number,
   fetcher: typeof fetch,
+  deadlineMs?: number,
 ): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
+  const timeoutMs = deadlineMs !== undefined ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now())) : UPSTREAM_TIMEOUT_MS;
   const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     method: "GET",
     redirect: "error",
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cf: { cacheTtl: CACHE_TTL_SECONDS, cacheEverything: true },
   };
   const response = await fetcher(href, init);
@@ -193,12 +201,14 @@ async function postAllowlistedDer(
   acceptType: string,
   maxRespBytes: number,
   fetcher: typeof fetch,
+  deadlineMs?: number,
 ): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
+  const timeoutMs = deadlineMs !== undefined ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now())) : UPSTREAM_TIMEOUT_MS;
   const response = await fetcher(href, {
     method: "POST",
     redirect: "error",
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       "Content-Type": contentType,
       Accept: acceptType,
@@ -365,11 +375,14 @@ export function createRevocationProxyHandler({
     }
 
     let remainingBytes = MAX_TOTAL_RESPONSE_BYTES;
+    let remainingFetches = MAX_TOTAL_UPSTREAM_FETCHES;
+    const deadlineMs = Date.now() + AGGREGATE_TIMEOUT_MS;
     const crls: string[] = [];
     for (const url of Array.from(resolvedCrlUrls).slice(0, MAX_CRL_URLS)) {
-      if (remainingBytes <= 0) break;
+      if (remainingBytes <= 0 || remainingFetches <= 0 || Date.now() >= deadlineMs) break;
+      remainingFetches -= 1;
       try {
-        const fetched = await fetchAllowlistedBinary(url, Math.min(MAX_CRL_BYTES, remainingBytes), fetcher);
+        const fetched = await fetchAllowlistedBinary(url, Math.min(MAX_CRL_BYTES, remainingBytes), fetcher, deadlineMs);
         crls.push(fetched.base64);
         remainingBytes -= fetched.byteLength;
       } catch {
@@ -380,16 +393,19 @@ export function createRevocationProxyHandler({
     const ocspResponses: string[] = [];
     const seenOcsp = new Set<string>();
     for (const rawItem of ocspReqs) {
-      if (remainingBytes <= 0) break;
+      if (remainingBytes <= 0 || remainingFetches <= 0 || Date.now() >= deadlineMs) break;
       if (!rawItem || typeof rawItem !== "object") continue;
       const item = rawItem as Record<string, unknown>;
       const responderUrl = lookupAllowlistId(ocspResponders, item.responder_id);
       if (!responderUrl || typeof item.responder_id !== "string" || typeof item.request_der_base64 !== "string") continue;
-      const dedupeKey = `${item.responder_id}:${item.request_der_base64}`;
-      if (seenOcsp.has(dedupeKey)) continue;
-      seenOcsp.add(dedupeKey);
       try {
         const reqDer = base64ToBytes(item.request_der_base64, MAX_OCSP_REQ_BYTES);
+        const digestBuf = await crypto.subtle.digest("SHA-256", reqDer.buffer.slice(reqDer.byteOffset, reqDer.byteOffset + reqDer.byteLength) as ArrayBuffer);
+        const reqHash = Array.from(new Uint8Array(digestBuf), (b) => b.toString(16).padStart(2, "0")).join("");
+        const dedupeKey = `${item.responder_id}:${reqHash}`;
+        if (seenOcsp.has(dedupeKey)) continue;
+        seenOcsp.add(dedupeKey);
+        remainingFetches -= 1;
         const fetched = await postAllowlistedDer(
           responderUrl,
           reqDer,
@@ -397,6 +413,7 @@ export function createRevocationProxyHandler({
           "application/ocsp-response",
           Math.min(MAX_OCSP_RESP_BYTES, remainingBytes),
           fetcher,
+          deadlineMs,
         );
         ocspResponses.push(fetched.base64);
         remainingBytes -= fetched.byteLength;
@@ -407,11 +424,12 @@ export function createRevocationProxyHandler({
 
     const intermediates: string[] = [];
     for (const issuerId of new Set(aiaIds)) {
-      if (remainingBytes <= 0) break;
+      if (remainingBytes <= 0 || remainingFetches <= 0 || Date.now() >= deadlineMs) break;
       const issuerUrl = lookupAllowlistId(aiaIssuers, issuerId);
       if (!issuerUrl) continue;
+      remainingFetches -= 1;
       try {
-        const fetched = await fetchAllowlistedBinary(issuerUrl, Math.min(MAX_AIA_CERT_BYTES, remainingBytes), fetcher);
+        const fetched = await fetchAllowlistedBinary(issuerUrl, Math.min(MAX_AIA_CERT_BYTES, remainingBytes), fetcher, deadlineMs);
         intermediates.push(fetched.base64);
         remainingBytes -= fetched.byteLength;
       } catch {

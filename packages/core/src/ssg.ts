@@ -577,9 +577,10 @@ export function articleSourcesBlock(concept: OkfConcept, lang: string): string {
     .map((s) => {
       const idAttr = s.id ? ` id="okf-source-${escapeHtml(s.id)}"` : "";
       const label = escapeHtml(s.title ?? s.resource);
-      const isHttp = /^https?:\/\//i.test(s.resource.trim());
+      const trimmedResource = s.resource.trim();
+      const isHttp = /^https?:\/\//i.test(trimmedResource) && isSafeUrl(trimmedResource);
       const main = isHttp
-        ? `<a href="${escapeHtml(s.resource)}" rel="noopener noreferrer">${label}</a>`
+        ? `<a href="${escapeHtml(trimmedResource)}" rel="noopener noreferrer">${label}</a>`
         : label;
       const meta: string[] = [];
       if (s.author) meta.push(`<span class="article-source-author">${escapeHtml(s.author)}</span>`);

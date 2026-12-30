@@ -20,6 +20,12 @@ const SUPPORTED_MANIFEST_SCHEMAS = new Set<string>([
 export type ViewerSignatureAlgorithm = "Ed25519" | "ML-DSA-65" | "ML-DSA-87";
 
 const SUPPORTED_ALGS = new Set<ViewerSignatureAlgorithm>(["Ed25519", "ML-DSA-65", "ML-DSA-87"]);
+const EXPECTED_NODE_KEY_TYPE: Readonly<Record<ViewerSignatureAlgorithm, string>> = {
+  Ed25519: "ed25519",
+  "ML-DSA-65": "ml-dsa-65",
+  "ML-DSA-87": "ml-dsa-87",
+};
+const CANONICAL_BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const SAFE_KEY_ID_RE = /^[A-Za-z0-9._:@/-]{1,128}$/;
 
 function toNodeKeyType(alg: ViewerSignatureAlgorithm): string {
@@ -139,17 +145,21 @@ export function buildViewerSignaturePayload(manifestBytes: Uint8Array, manifestS
   return out;
 }
 
+function decodeCanonicalBase64(value: string, label: string): Uint8Array {
+  const compact = value.replace(/\s+/g, "");
+  if (!compact || !CANONICAL_BASE64_RE.test(compact)) {
+    throw new Error(`Invalid canonical base64 encoding for ${label}`);
+  }
+  return new Uint8Array(Buffer.from(compact, "base64"));
+}
+
 function normalizeSpkiDer(keyPemOrB64: string): Uint8Array {
   const trimmed = keyPemOrB64.trim();
   if (trimmed.includes("-----BEGIN")) {
     const keyObj = createPublicKey(trimmed);
     return new Uint8Array(keyObj.export({ type: "spki", format: "der" }) as Buffer);
   }
-  const der = Buffer.from(trimmed, "base64");
-  if (der.length === 0) {
-    throw new Error("Invalid base64 SPKI public key");
-  }
-  return new Uint8Array(der);
+  return decodeCanonicalBase64(trimmed, "SPKI public key");
 }
 
 function spkiDerToBase64(der: Uint8Array): string {
@@ -181,6 +191,14 @@ function parseTrustedPublicKey(trusted: TrustedViewerPublicKey): {
     keyObj = createPublicKey({ key: Buffer.from(spkiDer), format: "der", type: "spki" });
   } catch {
     // Allow non-native algorithms (e.g., ML-DSA-87 on Node 22) to verify via `customVerify`.
+  }
+  if (keyObj) {
+    const expectedType = EXPECTED_NODE_KEY_TYPE[trusted.alg];
+    if (keyObj.asymmetricKeyType !== expectedType) {
+      throw new Error(
+        `Trusted public key type mismatch: declared ${trusted.alg} (expected ${expectedType}), got ${String(keyObj.asymmetricKeyType)}`,
+      );
+    }
   }
   return {
     keyId: trusted.keyId,
@@ -355,7 +373,15 @@ function prepareSignatureVerification(
       errors.push(`Signature "${sig.key_id}" missing public_key_spki_b64 or signature_b64`);
       continue;
     }
-    const envSpkiDer = new Uint8Array(Buffer.from(sig.public_key_spki_b64, "base64"));
+    let envSpkiDer: Uint8Array;
+    let sigBytes: Uint8Array;
+    try {
+      envSpkiDer = decodeCanonicalBase64(sig.public_key_spki_b64, `public_key_spki_b64 (${sig.key_id})`);
+      sigBytes = decodeCanonicalBase64(sig.signature_b64, `signature_b64 (${sig.key_id})`);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : `Malformed base64 in signature "${sig.key_id}"`);
+      continue;
+    }
     const matchingKey = parsedTrusted.find(
       (tk) =>
         tk.alg === sig.alg &&
@@ -366,7 +392,7 @@ function prepareSignatureVerification(
     matches.push({
       alg: sig.alg,
       keyId: sig.key_id,
-      sigBytes: new Uint8Array(Buffer.from(sig.signature_b64, "base64")),
+      sigBytes,
       spkiDer: matchingKey.spkiDer,
       keyObj: matchingKey.keyObj,
     });
