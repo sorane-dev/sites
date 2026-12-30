@@ -20,6 +20,18 @@ export function validationFeedback(value:string|null):string {
   }catch{return '';}
 }
 
+interface ParsedFaqCuration {
+  totalFiles?: number;
+  totalEntries?: number;
+  aiGeneratedCount?: number;
+  unverifiedCount?: number;
+  warningCount?: number;
+  changedFiles?: string[];
+  evalPassed?: boolean;
+  top1Rate?: number;
+  outOfScopeRate?: number;
+}
+
 interface ParsedGovernance {
   usagePolicy: {
     tdmReservation: number | null;
@@ -34,7 +46,11 @@ interface ParsedGovernance {
     datapackage: boolean;
     odrl: boolean;
     tdmrep: boolean;
+    faqData?: boolean;
+    okfc?: boolean;
+    portalPointer?: boolean;
   };
+  faqCuration?: ParsedFaqCuration | null;
 }
 
 function parseGovernance(raw: string | null | undefined): ParsedGovernance | null {
@@ -71,6 +87,9 @@ export function governanceSummaryHtml(
     badges.push(g.outputs.dcatTurtle ? 'DCAT-AP (JSON-LD/Turtle)' : 'DCAT-AP (JSON-LD)');
   }
   if (g.outputs.datapackage) badges.push('Data Package');
+  if (g.outputs.faqData) badges.push('FAQ JSON');
+  if (g.outputs.okfc) badges.push('OKFC');
+  if (g.outputs.portalPointer) badges.push('Portal Pointer');
   if (g.mcpEnabled) badges.push('Remote MCP');
   if (badges.length === 0) return '';
 
@@ -88,7 +107,13 @@ export function governanceSummaryHtml(
       if (pub.mcpEnabled !== g.mcpEnabled) {
         diffs.push(`Remote MCP (${pub.mcpEnabled ? '有効' : '無効'} → ${g.mcpEnabled ? '有効' : '無効'})`);
       }
-      if (pub.outputs.dcatTurtle !== g.outputs.dcatTurtle || pub.outputs.odrl !== g.outputs.odrl) {
+      if (
+        pub.outputs.dcatTurtle !== g.outputs.dcatTurtle
+        || pub.outputs.odrl !== g.outputs.odrl
+        || Boolean(pub.outputs.faqData) !== Boolean(g.outputs.faqData)
+        || Boolean(pub.outputs.okfc) !== Boolean(g.outputs.okfc)
+        || Boolean(pub.outputs.portalPointer) !== Boolean(g.outputs.portalPointer)
+      ) {
         diffs.push('公開プロトコル構成が変更されています');
       }
       if (diffs.length > 0) {
@@ -99,6 +124,61 @@ export function governanceSummaryHtml(
   return `<div class="governance-summary"><p class="muted">データ連携・ポリシー：${badges.map((b) => `<code>${escape(b)}</code>`).join(' ')}</p>${diffHtml}</div>`;
 }
 
+export function faqCurationSummaryHtml(
+  currentRaw: string | null,
+  publishedRaw: string | null,
+  isSubmitted: boolean,
+): string {
+  const g = parseGovernance(currentRaw);
+  const c = g?.faqCuration;
+  if (!c) return '';
+
+  const parts: string[] = [];
+  if (typeof c.totalEntries === 'number') {
+    parts.push(`項目: ${c.totalEntries}件`);
+  } else if (typeof c.totalFiles === 'number') {
+    parts.push(`FAQファイル: ${c.totalFiles}件`);
+  }
+  if (typeof c.aiGeneratedCount === 'number') parts.push(`AI生成: ${c.aiGeneratedCount}件`);
+  if (typeof c.unverifiedCount === 'number') parts.push(`未承認: ${c.unverifiedCount}件`);
+  if (typeof c.warningCount === 'number' && c.warningCount > 0) {
+    parts.push(`警告: ${c.warningCount}件`);
+  }
+  if (typeof c.evalPassed === 'boolean') {
+    const metrics: string[] = [];
+    if (typeof c.top1Rate === 'number') metrics.push(`Top-1 ${(c.top1Rate * 100).toFixed(1)}%`);
+    if (typeof c.outOfScopeRate === 'number') metrics.push(`OOS ${(c.outOfScopeRate * 100).toFixed(1)}%`);
+    parts.push(`Eval: ${c.evalPassed ? '合格' : '基準未達'}${metrics.length ? ` (${metrics.join(' / ')})` : ''}`);
+  }
+
+  let diffHtml = '';
+  if (isSubmitted && publishedRaw) {
+    const pub = parseGovernance(publishedRaw)?.faqCuration;
+    if (pub) {
+      const prevCount = typeof pub.totalEntries === 'number' ? pub.totalEntries : pub.totalFiles;
+      const nextCount = typeof c.totalEntries === 'number' ? c.totalEntries : c.totalFiles;
+      if (typeof prevCount === 'number' && typeof nextCount === 'number' && prevCount !== nextCount) {
+        diffHtml = `<p class="governance-diff"><strong>公開中との FAQ 差分：</strong>${escape(`${prevCount}件 → ${nextCount}件`)}</p>`;
+      }
+    }
+  }
+
+  const warnings: string[] = [];
+  if ((c.unverifiedCount ?? 0) > 0) {
+    warnings.push('<p class="status-message">未承認（verified 未設定）の AI FAQ ドラフトが含まれています。出典と内容を確認の上で承認してください。</p>');
+  }
+  if (c.evalPassed === false) {
+    warnings.push('<p class="status-message">FAQ 検索評価（faq_eval）が基準未達です。承認前に確認してください。</p>');
+  }
+
+  const changedFiles = Array.isArray(c.changedFiles) ? c.changedFiles.slice(0, 20) : [];
+  const filesHtml = changedFiles.length
+    ? `<details class="technical"><summary>対象 FAQ ファイル（${changedFiles.length}件）</summary><ul>${changedFiles.map((f) => `<li><code>${escape(f)}</code></li>`).join('')}</ul></details>`
+    : '';
+
+  return `<div class="faq-curation-review"><p class="muted"><strong>AI FAQ 調製レビュー</strong>${parts.length ? `：${escape(parts.join(' · '))}` : ''}</p>${diffHtml}${warnings.join('')}${filesHtml}</div>`;
+}
+
 export function reviewPage(env:SoraneAdminEnv,site:Site,proposals:Proposal[],publication:Record<string,unknown>|null,token:string,hidden:()=>string) {
   const route=`/api/sites/${site.id}`, submitted=proposals.filter(proposal=>proposal.state==='submitted');
   const publishedProposal = publication ? proposals.find(p => p.id === publication.proposal_id) : undefined;
@@ -106,7 +186,7 @@ export function reviewPage(env:SoraneAdminEnv,site:Site,proposals:Proposal[],pub
     const published=publication?.proposal_id===proposal.id, old=proposal.engine_id!==env.EXPECTED_ENGINE;
     const labels={queued:'プレビューを準備中',building:'プレビューを準備中',ready:'確認できます',failed:'原稿の確認が必要です'};
     const ready=proposal.build_status==='ready';
-    return `<section class="review-card" id="proposal-${proposal.id}"><div class="review-top"><div><h3>${escape(proposal.source==='artifacts'?'原稿が更新されました':proposal.message)}</h3><p class="review-meta"><span>${date(proposal.created_at)}</span><span>${proposal.source==='artifacts'?'Artifactsのpushで自動作成':'原稿の変更'}</span></p></div><span class="pill ${published?'':proposal.build_status==='failed'?'failed':ready?'':'pending'}">${published?'公開中':labels[proposal.build_status??'queued']}</span></div>${proposal.build_error?`<p class="status-message">${proposal.build_error==='validation_failed'?'原稿のチェックで問題が見つかりました。下の結果を確認して、原稿を修正してください。':'プレビューを作成できませんでした。時間をおいて作り直してください。'}</p>`:''}${governanceSummaryHtml(proposal.governance_summary, publishedProposal?.governance_summary ?? null, proposal.state==='submitted')}${validationFeedback(proposal.validation_report)}<div class="review-actions">${can(site.role,'proposal.submit')?`<a class="edit-link" href="/sites/${site.id}?proposal=${proposal.id}">原稿を開く →</a>`:''}${ready?`<button class="secondary" type="button" data-preview="${route}/proposals/${proposal.id}/preview" data-csrf="${token}">${icon('external')}プレビューを見る</button><noscript><form method="post" action="${route}/proposals/${proposal.id}/preview" target="_blank" rel="noopener">${formCsrf(token)}<button>プレビューを見る</button></form></noscript>`:''}${proposal.state==='submitted'&&ready&&!old&&can(site.role,'proposal.approve')?`<form method="post" action="${route}/proposals/${proposal.id}/approve">${hidden()}<input type="hidden" name="commit" value="${proposal.commit_id}"><input type="hidden" name="candidate" value="${proposal.candidate_digest}"><button>${icon('review')}公開する</button></form>`:proposal.state==='submitted'&&(old&&ready||proposal.build_status==='failed')&&can(site.role,'proposal.submit')?`<button type="button" data-rebuild="${route}/editor/rebuild" data-proposal="${proposal.id}" data-revision="${site.revision}" data-csrf="${token}">プレビューを作り直す</button>`:''}</div>${proposal.state==='submitted'&&ready&&old?'<p class="muted">公開するには、現在の環境でプレビューを作り直してください。</p>':''}<p class="status-message" data-status role="status" aria-live="polite"></p><details class="technical"><summary>技術的な詳細</summary><p>コミット：<code>${proposal.commit_id}</code></p>${proposal.candidate_digest?`<p>成果物：<code>${proposal.candidate_digest}</code></p><p>${proposal.file_count}ファイル · ${proposal.total_bytes} bytes</p>`:''}${proposal.build_error?`<p>エラー：<code>${escape(proposal.build_error)}</code></p>`:''}${proposal.draft_digest?`<a href="/sites/${site.id}/proposals/${proposal.id}/draft">原稿の変更内容を見る</a>`:''}</details></section>`;
+    return `<section class="review-card" id="proposal-${proposal.id}"><div class="review-top"><div><h3>${escape(proposal.source==='artifacts'?'原稿が更新されました':proposal.message)}</h3><p class="review-meta"><span>${date(proposal.created_at)}</span><span>${proposal.source==='artifacts'?'Artifactsのpushで自動作成':'原稿の変更'}</span></p></div><span class="pill ${published?'':proposal.build_status==='failed'?'failed':ready?'':'pending'}">${published?'公開中':labels[proposal.build_status??'queued']}</span></div>${proposal.build_error?`<p class="status-message">${proposal.build_error==='validation_failed'?'原稿のチェックで問題が見つかりました。下の結果を確認して、原稿を修正してください。':'プレビューを作成できませんでした。時間をおいて作り直してください。'}</p>`:''}${governanceSummaryHtml(proposal.governance_summary, publishedProposal?.governance_summary ?? null, proposal.state==='submitted')}${faqCurationSummaryHtml(proposal.governance_summary, publishedProposal?.governance_summary ?? null, proposal.state==='submitted')}${validationFeedback(proposal.validation_report)}<div class="review-actions">${can(site.role,'proposal.submit')?`<a class="edit-link" href="/sites/${site.id}?proposal=${proposal.id}">原稿を開く →</a>`:''}${ready?`<button class="secondary" type="button" data-preview="${route}/proposals/${proposal.id}/preview" data-csrf="${token}">${icon('external')}プレビューを見る</button><noscript><form method="post" action="${route}/proposals/${proposal.id}/preview" target="_blank" rel="noopener">${formCsrf(token)}<button>プレビューを見る</button></form></noscript>`:''}${proposal.state==='submitted'&&ready&&!old&&can(site.role,'proposal.approve')?`<form method="post" action="${route}/proposals/${proposal.id}/approve">${hidden()}<input type="hidden" name="commit" value="${proposal.commit_id}"><input type="hidden" name="candidate" value="${proposal.candidate_digest}"><button>${icon('review')}公開する</button></form>`:proposal.state==='submitted'&&(old&&ready||proposal.build_status==='failed')&&can(site.role,'proposal.submit')?`<button type="button" data-rebuild="${route}/editor/rebuild" data-proposal="${proposal.id}" data-revision="${site.revision}" data-csrf="${token}">プレビューを作り直す</button>`:''}</div>${proposal.state==='submitted'&&ready&&old?'<p class="muted">公開するには、現在の環境でプレビューを作り直してください。</p>':''}<p class="status-message" data-status role="status" aria-live="polite"></p><details class="technical"><summary>技術的な詳細</summary><p>コミット：<code>${proposal.commit_id}</code></p>${proposal.candidate_digest?`<p>成果物：<code>${proposal.candidate_digest}</code></p><p>${proposal.file_count}ファイル · ${proposal.total_bytes} bytes</p>`:''}${proposal.build_error?`<p>エラー：<code>${escape(proposal.build_error)}</code></p>`:''}${proposal.draft_digest?`<a href="/sites/${site.id}/proposals/${proposal.id}/draft">原稿の変更内容を見る</a>`:''}</details></section>`;
   };
   const building=proposals.some(proposal=>['queued','building'].includes(proposal.build_status??''));
   return `<div class="heading-row"><div><p class="eyebrow">PUBLISH</p><h1>確認・公開</h1><p>できあがりを確認して、公開しましょう。</p></div>${publication?`<a class="button secondary" href="${escape(env.PUBLIC_ORIGIN)}/${site.id}/" target="_blank" rel="noopener noreferrer">公開サイトを見る ${icon('external')}</a>`:''}</div><div class="steps"><span><b>1</b>原稿を書く</span><i></i><span><b>2</b>プレビューで確認</span><i></i><span><b>3</b>公開する</span></div><p class="section-label">公開前の変更 <small>${submitted.length}件</small></p>${submitted.length?submitted.map(card).join(''):'<div class="surface empty"><h2>確認待ちの変更はありません</h2><p>記事を編集して保存すると、ここにプレビューが届きます。</p></div>'}${proposals.some(proposal=>proposal.state==='approved')?`<p class="section-label">公開履歴</p>${proposals.filter(proposal=>proposal.state==='approved').map(card).join('')}`:''}${building?`<div data-building="${escape(proposals.map(proposal=>proposal.id+':'+proposal.build_status).join(','))}" data-poll="${route}"></div>`:''}`;

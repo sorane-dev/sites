@@ -98,6 +98,9 @@ test("publication approval enqueues webhook/websub deliveries, verifies HMAC, re
   const whJson = JSON.parse(wh.body) as Record<string, unknown>;
   assert.equal(whJson.event, "site.published");
   assert.equal(whJson.dcat_turtle_url, "https://public.sorane.example/alpha/catalog-dcat.ttl");
+  assert.equal(whJson.faq_data_url, "https://public.sorane.example/alpha/data/faq.json");
+  assert.equal(whJson.okfc_url, "https://public.sorane.example/alpha/okf/site.okfc");
+  assert.equal(whJson.portal_pointer_url, "https://public.sorane.example/alpha/.well-known/sorane-portal.json");
 
   const ws = received.find((r) => r.url === "https://hub.example/websub")!;
   assert.equal(ws.headers["content-type"], "application/x-www-form-urlencoded");

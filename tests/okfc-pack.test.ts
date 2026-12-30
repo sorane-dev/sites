@@ -6,12 +6,15 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   buildOkfcConceptRow,
   chunkMarkdownBody,
+  computeOkfcContentSha256,
   conceptFrontmatterJson,
   hashOkfcSource,
   normalizeConcept,
   packOkfc,
   prepareOkfcFtsQuery,
   queryOkfcFts,
+  resolveOkfcBodyFormat,
+  OKFC_CONTENT_SHA256_META_KEY,
   OKFC_SCHEMA_VERSION,
   OKFC_PACK_TOOL,
 } from "../packages/okf/src/index.ts";
@@ -175,5 +178,99 @@ describe("prepareOkfcFtsQuery", () => {
   test("トークンをクォートする", () => {
     expect(prepareOkfcFtsQuery("hello world")).toBe('"hello" "world"');
     expect(prepareOkfcFtsQuery('  a "b"  ')).toBe('"a" "b"');
+  });
+});
+
+describe("procedure / portal and sorane.content_sha256", () => {
+  test("faq + procedure + portal を pack し body_format と決定論的 content_sha256 を検証する", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-okfc-portal-"));
+    const dbA = join(dir, "a.okfc");
+    const dbB = join(dir, "b.okfc");
+    try {
+      const faq = normalizeConcept(
+        { type: "faq", title: "Onboarding FAQ", profile: "sorane-okf/0.3" },
+        "## 参加方法\n\nfaq-sentinel-token を確認してください。",
+        "onboarding-faq",
+      );
+      const procedure = normalizeConcept(
+        { type: "procedure", title: "Contributor Onboarding", profile: "sorane-okf/0.3" },
+        "## 手続き\n\nprocedure-sentinel-token の手順に従って申請します。",
+        "contributor-onboarding",
+      );
+      const portal = normalizeConcept(
+        { type: "portal", title: "Sorane Onboarding Portal", profile: "sorane-okf/0.3" },
+        JSON.stringify({ schema: "sorane.procedure.portal.v1", note: "portal-sentinel-token" }),
+        "sorane-onboarding",
+      );
+      const customFormat = normalizeConcept(
+        { type: "procedure", title: "Custom", body_format: "custom-fmt", profile: "sorane-okf/0.3" },
+        "custom body",
+        "custom",
+      );
+      expect(resolveOkfcBodyFormat(faq)).toBe("markdown");
+      expect(resolveOkfcBodyFormat(procedure)).toBe("procedure-md");
+      expect(resolveOkfcBodyFormat(portal)).toBe("json");
+      expect(resolveOkfcBodyFormat(customFormat)).toBe("custom-fmt");
+
+      const resA = await packOkfc({
+        dbPath: dbA,
+        concepts: [
+          { concept: faq, slug: "onboarding-faq" },
+          { concept: procedure, slug: "contributor-onboarding" },
+          { concept: portal, slug: "sorane-onboarding" },
+        ],
+        meta: { bundle_id: "urn:sorane:portal:onboarding", bundle_type: "portal" },
+      });
+      // Reversed order + different timestamp must preserve contentSha256
+      await new Promise((r) => setTimeout(r, 15));
+      const resB = await packOkfc({
+        dbPath: dbB,
+        concepts: [
+          { concept: portal, slug: "sorane-onboarding" },
+          { concept: procedure, slug: "contributor-onboarding" },
+          { concept: faq, slug: "onboarding-faq" },
+        ],
+        meta: { bundle_id: "urn:sorane:portal:onboarding", bundle_type: "portal" },
+      });
+
+      expect(resA.contentSha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(resA.contentSha256).toBe(resB.contentSha256);
+
+      const expectedHash = computeOkfcContentSha256([
+        { id: "faq/onboarding-faq", type: "faq", source_hash: buildOkfcConceptRow({ concept: faq, slug: "onboarding-faq" }).source_hash },
+        { id: "procedure/contributor-onboarding", type: "procedure", source_hash: buildOkfcConceptRow({ concept: procedure, slug: "contributor-onboarding" }).source_hash },
+        { id: "portal/sorane-onboarding", type: "portal", source_hash: buildOkfcConceptRow({ concept: portal, slug: "sorane-onboarding" }).source_hash },
+      ]);
+      expect(resA.contentSha256).toBe(expectedHash);
+
+      const db = new Database(dbA, { readonly: true });
+      try {
+        const metaHash = db
+          .prepare("SELECT value FROM okfc_meta WHERE key = ?")
+          .pluck()
+          .get(OKFC_CONTENT_SHA256_META_KEY);
+        expect(metaHash).toBe(resA.contentSha256);
+
+        const rows = db
+          .prepare("SELECT id, type, body_format FROM concepts ORDER BY id")
+          .all() as { id: string; type: string; body_format: string }[];
+        expect(rows).toEqual([
+          { id: "faq/onboarding-faq", type: "faq", body_format: "markdown" },
+          { id: "portal/sorane-onboarding", type: "portal", body_format: "json" },
+          { id: "procedure/contributor-onboarding", type: "procedure", body_format: "procedure-md" },
+        ]);
+      } finally {
+        db.close();
+      }
+
+      const faqHits = await queryOkfcFts(dbA, "faq-sentinel-token", { limit: 5 });
+      const procHits = await queryOkfcFts(dbA, "procedure-sentinel-token", { limit: 5 });
+      const portalHits = await queryOkfcFts(dbA, "portal-sentinel-token", { limit: 5 });
+      expect(faqHits.some((h) => h.id === "faq/onboarding-faq")).toBe(true);
+      expect(procHits.some((h) => h.id === "procedure/contributor-onboarding")).toBe(true);
+      expect(portalHits.some((h) => h.id === "portal/sorane-onboarding")).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

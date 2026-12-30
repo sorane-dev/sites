@@ -2,13 +2,23 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+export interface FaqDataSourceRef {
+  readonly resource: string;
+  readonly title?: string;
+}
+
 export interface FaqDataEntry {
+  readonly id?: string;
   readonly page: string;
   readonly question: string;
   readonly answer: string;
   readonly url: string;
   readonly lang: string;
   readonly updated: string;
+  readonly keywords?: readonly string[];
+  readonly category?: string;
+  readonly related_procedure_ids?: readonly string[];
+  readonly sources?: readonly FaqDataSourceRef[];
 }
 
 function csvCell(value: string): string {

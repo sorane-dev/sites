@@ -7,7 +7,24 @@ import { contentDraft, draftDigest } from './draft-input.ts';
 export { ContentSource } from './source-reader.ts';
 type MaintenanceEnv = SoraneBuildEnv & { BUILD_GC_MODE?: "report" | "delete" };
 
-function governanceSummaryJson(manifest: Manifest): string {
+function governanceSummaryJson(
+  manifest: Manifest,
+  report?: {
+    readonly files?: ReadonlyArray<{
+      readonly file: string;
+      readonly type?: string;
+      readonly findings?: ReadonlyArray<{ readonly severity: string; readonly message: string }>;
+    }>;
+  },
+): string {
+  const faqData = manifest.files.some((f) => f.path === "data/faq.json");
+  const okfc = manifest.files.some((f) => f.path === "okf/site.okfc");
+  const portalPointer = manifest.files.some((f) => f.path === ".well-known/sorane-portal.json");
+  const faqFiles = (report?.files ?? []).filter((f) => f.type === "faq");
+  const faqWarningCount = faqFiles.reduce(
+    (sum, f) => sum + (f.findings ?? []).filter((item) => item.severity === "warning").length,
+    0,
+  );
   return JSON.stringify({
     schema: 1,
     usagePolicy: manifest.usagePolicy
@@ -25,7 +42,19 @@ function governanceSummaryJson(manifest: Manifest): string {
       datapackage: manifest.files.some((f) => f.path === "datapackage.json"),
       odrl: manifest.files.some((f) => f.path === "policy.odrl.jsonld"),
       tdmrep: manifest.files.some((f) => f.path === ".well-known/tdmrep.json"),
+      faqData,
+      okfc,
+      portalPointer,
     },
+    ...(faqData || faqFiles.length > 0
+      ? {
+          faqCuration: {
+            totalFiles: faqFiles.length,
+            changedFiles: faqFiles.slice(0, 20).map((f) => f.file),
+            warningCount: faqWarningCount,
+          },
+        }
+      : {}),
   });
 }
 const now = () => Math.floor(Date.now()/1000);
@@ -98,7 +127,7 @@ export default {
           file_count=?,total_bytes=?,report=?,governance_summary=?,error=?,completed_at=?,lease_until=0 WHERE proposal_id=? AND attempt=? AND status='building'`)
           .bind(result.ok?"ready":"failed",source.repositoryId,source.treeHash,ENGINE_ID,result.ok?result.digest:null,
             result.ok?result.manifest.files.length:null,result.ok?result.totalBytes:null,reportJson(result.report),
-            result.ok?governanceSummaryJson(result.manifest):null,
+            result.ok?governanceSummaryJson(result.manifest,result.report):null,
             result.ok?null:result.error,now(),id,attempt).run();
         message.ack();
       } catch (error) {
