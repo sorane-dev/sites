@@ -23,6 +23,7 @@ import {
   buildViewerIntegrityManifest,
   computeSha384Sri,
   entryFromBytes,
+  VIEWER_MANIFEST_SCHEMA,
   verifyStrictViewerSourceBundle,
   type ViewerManifestFileEntry,
 } from "./viewer-integrity.ts";
@@ -472,6 +473,7 @@ export function verifyStrictViewerTrustedSignature(opts: {
     : undefined;
 
   const result = verifyViewerManifestSignatureSync(manifestBytes, rawEnvelope, trustedKeys, {
+    expectedManifestSchema: VIEWER_MANIFEST_SCHEMA,
     requireAllAlgorithms: requiredAlgorithms,
   });
   if (!result.ok) {

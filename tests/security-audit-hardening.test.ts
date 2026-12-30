@@ -44,10 +44,16 @@ import {
   type McpBackend,
 } from "../packages/core/src/mcp-protocol.ts";
 import {
+  PROVENANCE_MANIFEST_SCHEMA,
   signViewerManifest,
   verifyViewerManifestSignatureSync,
 } from "../packages/core/src/viewer/viewer-signature.ts";
 import {
+  buildSiteProvenanceManifest,
+  verifyProvenanceDeployment,
+} from "../packages/core/src/provenance-manifest.ts";
+import {
+  VIEWER_MANIFEST_SCHEMA,
   buildViewerIntegrityManifest,
   computeSha384Sri,
   verifyStrictViewerSourceBundle,
@@ -999,5 +1005,88 @@ describe("Security audit hardening regressions", () => {
     );
     assert.equal((prompt.match(/<\/sources>/g) ?? []).length, 1);
     assert.equal((prompt.match(/<\/question>/g) ?? []).length, 1);
+  });
+
+  test("provenance-manifest blocks SSRF asset paths and enforces cross-schema signature binding", async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-audit-prov-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ed = generateKeyPairSync("ed25519");
+    const privPem = ed.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+    const pubPem = ed.publicKey.export({ format: "pem", type: "spki" }).toString();
+
+    const imgBytes = new TextEncoder().encode("img-bytes");
+    writeFileSync(join(dir, "pic.png"), imgBytes);
+    const imgSri = computeSha384Sri(imgBytes);
+    const imgSha256 = createHash("sha256").update(imgBytes).digest("hex");
+
+    // 1. SSRF scheme-like asset path rejected
+    const ssrfProv = buildSiteProvenanceManifest({
+      assets: {
+        "http:169.254.169.254/latest/meta-data/": {
+          bytes: 1,
+          sha384: imgSri,
+          sha256: imgSha256,
+        },
+      },
+    });
+    writeFileSync(join(dir, "provenance-manifest.json"), ssrfProv.json);
+    const ssrfRes = await verifyProvenanceDeployment({
+      target: dir,
+      manifest: join(dir, "provenance-manifest.json"),
+    });
+    assert.equal(ssrfRes.ok, false);
+    assert.ok(ssrfRes.errors.some((e) => /Unsafe relative asset path/i.test(e)));
+
+    // 2. Signature minted for VIEWER_MANIFEST_SCHEMA must NOT verify against provenance-manifest.json
+    const validProv = buildSiteProvenanceManifest({
+      assets: {
+        "pic.png": {
+          bytes: imgBytes.byteLength,
+          sha384: imgSri,
+          sha256: imgSha256,
+        },
+      },
+    });
+    const provBytes = new TextEncoder().encode(validProv.json);
+    writeFileSync(join(dir, "provenance-manifest.json"), provBytes);
+    const viewerEnv = await signViewerManifest(
+      provBytes,
+      [{ alg: "Ed25519", keyId: "k1", privateKeyPem: privPem }],
+      { manifestSchema: VIEWER_MANIFEST_SCHEMA },
+    );
+    writeFileSync(join(dir, "provenance-manifest.json.sig.json"), JSON.stringify(viewerEnv));
+    const crossProvRes = await verifyProvenanceDeployment({
+      target: dir,
+      manifest: join(dir, "provenance-manifest.json"),
+      trustedKeys: [{ alg: "Ed25519", keyId: "k1", publicKey: pubPem }],
+    });
+    assert.equal(crossProvRes.ok, false);
+    assert.equal(crossProvRes.signatureVerified, false);
+    assert.ok(crossProvRes.errors.some((e) => /manifest_schema mismatch/i.test(e)));
+
+    // 3. Signature minted for PROVENANCE_MANIFEST_SCHEMA must NOT verify against viewer-manifest.json
+    const viewerManifestBytes = new TextEncoder().encode(
+      JSON.stringify({
+        schema: VIEWER_MANIFEST_SCHEMA,
+        viewer_id: "test",
+        files: { "pic.png": { bytes: imgBytes.byteLength, sha384: imgSri, sha256: imgSha256 } },
+      }),
+    );
+    writeFileSync(join(dir, "viewer-manifest.json"), viewerManifestBytes);
+    const provEnv = await signViewerManifest(
+      viewerManifestBytes,
+      [{ alg: "Ed25519", keyId: "k1", privateKeyPem: privPem }],
+      { manifestSchema: PROVENANCE_MANIFEST_SCHEMA },
+    );
+    writeFileSync(join(dir, "viewer-manifest.json.sig.json"), JSON.stringify(provEnv));
+    const crossViewerRes = await verifyViewerDeployment({
+      target: dir,
+      manifest: join(dir, "viewer-manifest.json"),
+      trustedKeys: [{ alg: "Ed25519", keyId: "k1", publicKey: pubPem }],
+    });
+    assert.equal(crossViewerRes.ok, false);
+    assert.equal(crossViewerRes.signatureVerified, false);
+    assert.ok(crossViewerRes.errors.some((e) => /manifest_schema mismatch/i.test(e)));
   });
 });

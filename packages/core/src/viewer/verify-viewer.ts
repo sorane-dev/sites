@@ -403,6 +403,7 @@ export async function verifyViewerDeployment(
         }
         const sigDoc = JSON.parse(new TextDecoder().decode(sigBytes)) as unknown;
         const sigResult = await verifyViewerManifestSignature(manifestBytes, sigDoc, opts.trustedKeys, {
+          expectedManifestSchema: VIEWER_MANIFEST_SCHEMA,
           requireAllAlgorithms: opts.requireAllAlgorithms,
           customVerify: opts.customVerify,
         });

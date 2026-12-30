@@ -111,6 +111,8 @@ export interface SignViewerManifestEntryInput {
 }
 
 export interface VerifyViewerSignatureOptions {
+  /** When provided, reject envelopes whose `manifest_schema` does not match this exact schema (prevents cross-schema replay). */
+  readonly expectedManifestSchema?: SignedManifestSchema;
   /** When true, every trusted key matching a signature algorithm (or all specified `requiredAlgorithms`) must verify. */
   readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[];
   /** Optional custom verifier callback (e.g. for ML-DSA-65/87 on runtimes without native OpenSSL ML-DSA). */
@@ -287,6 +289,7 @@ function prepareSignatureVerification(
   manifestBytes: Uint8Array,
   rawEnvelope: unknown,
   trustedKeys: readonly TrustedViewerPublicKey[],
+  expectedManifestSchema?: SignedManifestSchema,
 ): PreparedSignatureVerification {
   const actualSha384 = computeSha384Sri(manifestBytes);
   const errors: string[] = [];
@@ -327,6 +330,10 @@ function prepareSignatureVerification(
   }
   if (!SUPPORTED_MANIFEST_SCHEMAS.has(String(env.manifest_schema))) {
     errors.push(`Unsupported manifest schema in signature: ${String(env.manifest_schema)}`);
+  } else if (expectedManifestSchema && env.manifest_schema !== expectedManifestSchema) {
+    errors.push(
+      `Signature manifest_schema mismatch: expected ${expectedManifestSchema}, got ${String(env.manifest_schema)}`,
+    );
   }
   if (typeof env.manifest_sha384 !== "string" || !isValidSha384Sri(env.manifest_sha384)) {
     errors.push("Signature envelope has invalid manifest_sha384");
@@ -439,7 +446,7 @@ export async function verifyViewerManifestSignature(
   trustedKeys: readonly TrustedViewerPublicKey[],
   opts?: VerifyViewerSignatureOptions,
 ): Promise<ViewerSignatureVerificationResult> {
-  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys);
+  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys, opts?.expectedManifestSchema);
   if (prep.earlyReturn) return prep.earlyReturn;
 
   const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
@@ -478,9 +485,12 @@ export function verifyViewerManifestSignatureSync(
   manifestBytes: Uint8Array,
   rawEnvelope: unknown,
   trustedKeys: readonly TrustedViewerPublicKey[],
-  opts?: { readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[] },
+  opts?: {
+    readonly expectedManifestSchema?: SignedManifestSchema;
+    readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[];
+  },
 ): ViewerSignatureVerificationResult {
-  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys);
+  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys, opts?.expectedManifestSchema);
   if (prep.earlyReturn) return prep.earlyReturn;
 
   const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];

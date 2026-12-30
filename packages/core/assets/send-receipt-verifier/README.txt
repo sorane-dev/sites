@@ -3,9 +3,9 @@ soraneSend Offline PQC Receipt Verifier Bundle (send-receipt-verifier.mjs)
 
 Built from sorane-dev/send (`npm run build:receipt-verifier-bundle`):
 - Source repository: https://github.com/sorane-dev/send
-- Source commit: 3426aaa (PR #180)
+- Source commit: 2e9c4db (main)
 - Entrypoint: site/receipt-verifier-embed.js -> protocol/site-receipt-verifier.ts
-- SHA-256: 1f608671530ddc080068b9d2c7abca47557511e14feb80acb45a0babca527852
+- SHA-256: 86c5aa5fa699353e95057c6da461b68f484a1ca51f92cc1e175128d2d5c08e99
 - License: MIT OR Apache-2.0
 
 This self-contained CSP-strict ESM bundle verifies 3-layer `soraneSend`

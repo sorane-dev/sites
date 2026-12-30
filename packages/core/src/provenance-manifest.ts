@@ -2,6 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AssetAiSystemEntry, AssetIngredientEntry } from "./asset-provenance.ts";
 import { inspectC2paManifest, type C2paInspectionReport, type C2paSiteMetadata } from "./c2pa-pass.ts";
+import { assertFetchUrlAllowed } from "./fetch-url-guard.ts";
+import { readBoundedBytes } from "./mcp-protocol.ts";
 import { assertFileConfined } from "./safe-path.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
 import {
@@ -125,8 +127,12 @@ function isHttpTarget(target: string): boolean {
   return /^https?:\/\//i.test(target.trim());
 }
 
+const MAX_PROVENANCE_FETCH_BYTES = 50 * 1024 * 1024;
+const PROVENANCE_FETCH_TIMEOUT_MS = 30_000;
+const SAFE_REL_ASSET_PATH_RE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
 function isSafeRelativeAssetPath(rel: string): boolean {
-  if (!rel || rel.startsWith("/") || rel.startsWith("\\") || rel.includes("\0")) return false;
+  if (!rel || !SAFE_REL_ASSET_PATH_RE.test(rel)) return false;
   return rel.split("/").every((seg) => seg.length > 0 && seg !== "." && seg !== "..");
 }
 
@@ -167,12 +173,31 @@ export function buildSiteProvenanceManifest(opts: {
   };
 }
 
-async function fetchBytesStrict(fetchImpl: typeof fetch, url: string): Promise<Uint8Array> {
-  const res = await fetchImpl(url, { redirect: "error" });
+async function fetchBytesStrict(
+  fetchImpl: typeof fetch,
+  url: string,
+  enforceNetworkGuard: boolean,
+): Promise<Uint8Array> {
+  if (enforceNetworkGuard) {
+    await assertFetchUrlAllowed(url, { allowInsecureHttp: true });
+  }
+  const res = await fetchImpl(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(PROVENANCE_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) {
+    await res.body?.cancel();
     throw new Error(`HTTP ${res.status} fetching ${url}`);
   }
-  return new Uint8Array(await res.arrayBuffer());
+  const bounded = await readBoundedBytes(res, MAX_PROVENANCE_FETCH_BYTES);
+  if (!bounded.ok) {
+    throw new Error(
+      bounded.reason === "too_large"
+        ? `Response exceeds maximum provenance asset size (${MAX_PROVENANCE_FETCH_BYTES} bytes) fetching ${url}`
+        : `Failed to read response body fetching ${url}`,
+    );
+  }
+  return bounded.bytes;
 }
 
 /**
@@ -185,6 +210,7 @@ export async function verifyProvenanceDeployment(
 ): Promise<VerifyProvenanceDeploymentReport> {
   const targetKind: "http" | "local" = isHttpTarget(opts.target) ? "http" : "local";
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
+  const enforceNetworkGuard = opts.fetchImpl === undefined;
   const errors: string[] = [];
   const assetsReport: VerifiedProvenanceAssetReport[] = [];
 
@@ -221,7 +247,7 @@ export async function verifyProvenanceDeployment(
           ? base.href
           : new URL("provenance-manifest.json", base.pathname.endsWith("/") ? base : new URL(`${base.href}/`)).href;
       manifestSource = manifestUrl;
-      manifestBytes = await fetchBytesStrict(fetchImpl, manifestUrl);
+      manifestBytes = await fetchBytesStrict(fetchImpl, manifestUrl, enforceNetworkGuard);
       httpBaseDirUrl = new URL("./", manifestUrl);
     } else {
       const resolvedTarget = resolve(opts.target);
@@ -272,18 +298,23 @@ export async function verifyProvenanceDeployment(
       try {
         let sigBytes: Uint8Array;
         if (opts.signature && isHttpTarget(opts.signature)) {
-          sigBytes = await fetchBytesStrict(fetchImpl, opts.signature);
+          sigBytes = await fetchBytesStrict(fetchImpl, opts.signature, enforceNetworkGuard);
         } else if (opts.signature && targetKind === "http" && !existsSync(opts.signature)) {
-          sigBytes = await fetchBytesStrict(fetchImpl, new URL(opts.signature, httpBaseDirUrl!).href);
+          const resolvedSig = new URL(opts.signature, httpBaseDirUrl!);
+          if (resolvedSig.origin !== httpBaseDirUrl!.origin) {
+            throw new Error(`Detached signature URL resolved outside manifest origin: ${opts.signature}`);
+          }
+          sigBytes = await fetchBytesStrict(fetchImpl, resolvedSig.href, enforceNetworkGuard);
         } else if (opts.signature) {
           sigBytes = new Uint8Array(readFileSync(resolve(opts.signature)));
         } else if (targetKind === "http") {
-          sigBytes = await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`);
+          sigBytes = await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`, enforceNetworkGuard);
         } else {
           sigBytes = new Uint8Array(readFileSync(`${manifestSource}.sig.json`));
         }
         const sigDoc = JSON.parse(new TextDecoder().decode(sigBytes)) as unknown;
         const sigResult = await verifyViewerManifestSignature(manifestBytes, sigDoc, opts.trustedKeys, {
+          expectedManifestSchema: PROVENANCE_MANIFEST_SCHEMA,
           requireAllAlgorithms: opts.requireAllAlgorithms,
           customVerify: opts.customVerify,
         });
@@ -340,7 +371,11 @@ export async function verifyProvenanceDeployment(
       let bytes: Uint8Array;
       let localAssetPath: string | undefined;
       if (targetKind === "http") {
-        bytes = await fetchBytesStrict(fetchImpl, new URL(relPath, httpBaseDirUrl!).href);
+        const resolvedAsset = new URL(relPath, httpBaseDirUrl!);
+        if (resolvedAsset.origin !== httpBaseDirUrl!.origin) {
+          throw new Error(`Provenance manifest asset resolved outside manifest origin: ${relPath}`);
+        }
+        bytes = await fetchBytesStrict(fetchImpl, resolvedAsset.href, enforceNetworkGuard);
       } else {
         localAssetPath = join(localBaseDir!, relPath);
         assertFileConfined(localBaseDir!, localAssetPath);
