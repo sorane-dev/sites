@@ -262,3 +262,43 @@ test("verifyPublishedForm sends verifyHeader only to custom origins and rejects 
     /invalid_verify_header/,
   );
 });
+
+test("verifyPublishedForm allows a single same-origin /contact.html -> /contact canonical redirect and rejects others", async () => {
+  const d = deployment(), policies = records({ site: "pages", origins: ORIGINS, formDigest: digest(FORM), enabled: true }, d.id);
+  const requested: string[] = [];
+  await verifyPublishedForm(
+    d,
+    policies,
+    async (url) => {
+      const target = String(url);
+      requested.push(target);
+      if (target.endsWith("/contact.html")) {
+        return new Response("", { status: 308, headers: { location: "/contact" } });
+      }
+      return new Response(FORM);
+    },
+    { maxAttempts: 1, retryDelayMs: 0 },
+  );
+  assert.deepEqual(requested, [
+    d.url + "/contact.html",
+    d.url + "/contact",
+    ORIGINS[0] + "/contact.html",
+    ORIGINS[0] + "/contact",
+    ORIGINS[1] + "/contact.html",
+    ORIGINS[1] + "/contact",
+  ]);
+  for (const badLocation of ["https://evil.example/contact", "/other"]) {
+    await assert.rejects(
+      verifyPublishedForm(
+        d,
+        policies,
+        async (url) =>
+          String(url).endsWith("/contact.html")
+            ? new Response("", { status: 308, headers: { location: badLocation } })
+            : new Response(FORM),
+        { maxAttempts: 1, retryDelayMs: 0 },
+      ),
+      /published_form_mismatch/,
+    );
+  }
+});

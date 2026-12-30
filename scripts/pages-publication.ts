@@ -334,11 +334,22 @@ export async function verifyPublishedForm(
     };
     for (let attempt = 0; attempt < maxAttempts && !verified; attempt++) {
       try {
-        const response = await fetchImpl(origin + "/contact.html", {
+        let response = await fetchImpl(origin + "/contact.html", {
           headers: reqHeaders,
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(15000),
         });
+        if (response.status === 308 || response.status === 301) {
+          const loc = response.headers?.get("location")?.trim();
+          if (loc !== "/contact" && loc !== origin + "/contact") {
+            throw new Error("unexpected_redirect");
+          }
+          response = await fetchImpl(origin + "/contact", {
+            headers: reqHeaders,
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+          });
+        }
         const raw = await response.text();
         const html = withoutPagesTransforms(raw);
         const receivedDigest = digest(html);
