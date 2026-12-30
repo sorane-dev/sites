@@ -83,6 +83,8 @@ describe("runBuild 404.html", () => {
       const html = readFileSync(join(outDir, "404.html"), "utf8");
       expect(html).toContain('class="skip-link"');
       expect(html).toContain("指定されたページは存在しません");
+      expect(html).toContain('href="/assets/main.css"');
+      expect(html).toContain('href="/index.html"');
       const sitemap = readFileSync(join(outDir, "sitemap.xml"), "utf8");
       expect(sitemap).not.toContain("404.html");
     } finally {
@@ -118,6 +120,8 @@ describe("runBuild 404.html", () => {
       const html = readFileSync(join(outDir, "404.html"), "utf8");
       expect(html).toContain("Custom 404 copy.");
       expect(html).toContain("<h1>Not here</h1>");
+      expect(html).toContain('href="/assets/main.css"');
+      expect(html).toContain('href="/404.md"');
       expect(existsSync(join(outDir, "404.md"))).toBe(true);
       expect(existsSync(join(outDir, "404.html.html"))).toBe(false);
     } finally {

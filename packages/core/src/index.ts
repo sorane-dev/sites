@@ -513,3 +513,15 @@ export {
 } from "./hosting-cloudflare.ts";
 
 export { extendWebMcpLists, webMcpGeneratedList, webMcpListSection, type WebMcpListItem } from "./webmcp-lists.ts";
+export {
+  parsePublicationMeta,
+  renderPublicationHeroHtml,
+  renderPublicationSectionsHtml,
+  type PublicationArtifact,
+  type PublicationChapter,
+  type PublicationChapterLink,
+  type PublicationCta,
+  type PublicationEdition,
+  type PublicationLandingMeta,
+} from "./publication-landing.ts";
+

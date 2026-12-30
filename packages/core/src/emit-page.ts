@@ -84,6 +84,8 @@ export interface EmitPageOptions {
     readonly odrlHref?: string;
   };
   readonly usagePolicyFooterHtml?: string;
+  /** 404.html 等、任意階層の URL から配信されるページ向けに rootPrefix を上書きする（例: `"/"`）。 */
+  readonly rootPrefixOverride?: string;
 }
 
 export function emitPage(opts: EmitPageOptions): {
@@ -95,7 +97,7 @@ export function emitPage(opts: EmitPageOptions): {
   mkdirSync(dirname(outAbs), { recursive: true });
 
   const depth = opts.outRel.replace(/\\/g, "/").split("/").length - 1;
-  const rootPrefix = depth > 0 ? "../".repeat(depth) : "./";
+  const rootPrefix = opts.rootPrefixOverride ?? (depth > 0 ? "../".repeat(depth) : "./");
 
   const description =
     opts.concept.description ??
@@ -144,6 +146,11 @@ export function emitPage(opts: EmitPageOptions): {
   }
   if (emergency) bannerParts.push(emergencyBannerHtml(emergency, pageLang));
   const siteLicense = resolveSiteLicense(opts.config.site);
+  const machineHref = mdOutRel
+    ? opts.rootPrefixOverride
+      ? `${rootPrefix}${mdOutRel.replace(/^\/+/, "")}`
+      : mdOutRel
+    : undefined;
   const html = buildPage({
     title: opts.concept.title,
     siteTitle: opts.config.site.title,
@@ -161,7 +168,7 @@ export function emitPage(opts: EmitPageOptions): {
     searchPath: opts.searchPath,
     pageKind: opts.pageKind ?? (opts.isIndex ? "website" : "article"),
     machineSources:
-      writeMd && mdOutRel ? [{ href: mdOutRel, type: "text/markdown" }] : undefined,
+      writeMd && machineHref ? [{ href: machineHref, type: "text/markdown" }] : undefined,
     extraHead: extraHead.length > 0 ? extraHead : undefined,
     docsLayout: opts.docsLayout,
     docsSidebarHtml: opts.docsSidebarHtml,

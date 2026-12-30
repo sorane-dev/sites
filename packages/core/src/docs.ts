@@ -20,6 +20,11 @@ import {
   parseRevisionHistory,
   revisionHistoryHtml,
 } from "./revision-history.ts";
+import {
+  parsePublicationMeta,
+  renderPublicationHeroHtml,
+  renderPublicationSectionsHtml,
+} from "./publication-landing.ts";
 
 export interface DocsArticleRenderOpts extends AsyncRenderOptions {
   readonly badgeHtml?: string;
@@ -101,6 +106,7 @@ export function docsSidebarHtml(
   items: readonly DocsNavEntry[],
   currentHref: string,
   fromRel: string,
+  lang = "ja",
 ): string {
   if (items.length === 0) return "";
   const parts: string[] = [];
@@ -128,8 +134,9 @@ export function docsSidebarHtml(
     parts.push(`<li class="docs-nav-item">${itemContent}</li>\n`);
   }
   if (openList) parts.push("</ul>\n");
+  const navLabel = siteLabels(lang).documentation;
   return (
-    `<nav class="docs-sidebar-nav" aria-label="ドキュメント">\n` +
+    `<nav class="docs-sidebar-nav" aria-label="${escapeHtml(navLabel)}">\n` +
     `${parts.join("")}` +
     `</nav>\n`
   );
@@ -189,17 +196,26 @@ export function renderDocsArticleBody(
 ): string {
   const badge = opts?.badgeHtml ?? "";
   const related = opts?.relatedHtml ?? "";
-  const header = `<header>\n<h1>${escapeHtml(concept.title)}</h1>\n${badge}</header>\n`;
+  const pub = parsePublicationMeta(concept.frontmatter);
+  const header = pub
+    ? renderPublicationHeroHtml(pub, concept, lang, badge)
+    : `<header>\n<h1>${escapeHtml(concept.title)}</h1>\n${badge}</header>\n`;
+  const pubSections = pub ? renderPublicationSectionsHtml(pub, lang) : "";
   const toc = pageTocHtml(rendered.outline, lang);
   const revisionBlock = revisionHistoryHtml(
     parseRevisionHistory(concept.frontmatter),
     lang,
   );
+  const pubClass = pub ? " pub-landing-page" : "";
+  const contentBlock = rendered.html.trim().length > 0
+    ? `<div class="article-body docs-content">\n${rendered.html}</div>\n`
+    : "";
   return (
-    `<article class="article-page docs-page${articleFontClass(concept)}">\n` +
-    `${header}\n` +
+    `<article class="article-page docs-page${pubClass}${articleFontClass(concept)}">\n` +
+    `${header}` +
+    `${pubSections}` +
     `${toc}` +
-    `<div class="article-body docs-content">\n${rendered.html}</div>\n` +
+    `${contentBlock}` +
     `${revisionBlock}` +
     `${related}` +
     `${docsPagerHtml(nav, lang)}\n` +

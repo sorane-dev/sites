@@ -214,7 +214,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
       searchPath: searchNavPath,
       docsLayout: indexUsesDocsLayout,
       docsSidebarHtml: indexUsesDocsLayout
-        ? docsSidebarHtml(docsNav, indexLocale.outRel, indexLocale.outRel)
+        ? docsSidebarHtml(docsNav, indexLocale.outRel, indexLocale.outRel, indexLang)
         : undefined,
       headerSearchHtml: indexHeaderSearch.headerSearchHtml,
     });
