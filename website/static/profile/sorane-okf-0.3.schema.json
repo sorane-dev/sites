@@ -10,7 +10,9 @@
     { "$ref": "#/$defs/reference" },
     { "$ref": "#/$defs/glossary" },
     { "$ref": "#/$defs/glossary-term" },
-    { "$ref": "#/$defs/faq" }
+    { "$ref": "#/$defs/faq" },
+    { "$ref": "#/$defs/procedure" },
+    { "$ref": "#/$defs/portal" }
   ],
   "$defs": {
     "okfTimestamp": {
@@ -210,24 +212,6 @@
             { "type": "array", "items": { "type": "string", "minLength": 1 } }
           ]
         },
-        "schema": {
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "fields": {
-                  "type": "array",
-                  "items": { "$ref": "#/$defs/tableSchemaField" }
-                }
-              },
-              "additionalProperties": true
-            },
-            {
-              "type": "array",
-              "items": { "$ref": "#/$defs/tableSchemaField" }
-            }
-          ]
-        },
         "usage_policy": { "$ref": "#/$defs/usagePolicy" },
         "temporal": { "$ref": "#/$defs/temporal" },
         "spatial": { "type": "string", "minLength": 1 },
@@ -289,6 +273,24 @@
         {
           "properties": {
             "type": { "const": "dataset" },
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/tableSchemaField" }
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/tableSchemaField" }
+                }
+              ]
+            },
             "distributions": {
               "type": "array",
               "minItems": 1,
@@ -348,6 +350,27 @@
         { "$ref": "#/$defs/okfBase" },
         {
           "properties": { "type": { "const": "faq" } },
+          "required": ["type", "title"]
+        }
+      ]
+    },
+    "procedure": {
+      "allOf": [
+        { "$ref": "#/$defs/okfBase" },
+        {
+          "properties": {
+            "type": { "const": "procedure" },
+            "schema": { "type": "string", "minLength": 1 }
+          },
+          "required": ["type", "title"]
+        }
+      ]
+    },
+    "portal": {
+      "allOf": [
+        { "$ref": "#/$defs/okfBase" },
+        {
+          "properties": { "type": { "const": "portal" } },
           "required": ["type", "title"]
         }
       ]
