@@ -720,7 +720,7 @@ build:
       views_dir: views                  # 任意の xml_view v2 JSON ディレクトリを事前同梱
       # docs_url: https://docs.sorane.dev/  # Office 形式ドロップ時の案内先（false で無効）
       # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き
-      # emit_schemas: true              # 公式 Draft 2020-12 JSON Schema 8 本を dist/schemas/ へ出力（CORS 付き）
+      # emit_schemas: true              # 公式 Draft 2020-12 JSON Schema 9 本を dist/schemas/ へ出力（CORS 付き）
       # xsl_catalog:                    # 静的 .xsl / xml_view v2 カタログ（SHA-384 SRI manifest.json 自動生成）
       #   source_dir: xml-catalog
       #   out_dir: api/xsl-catalog
