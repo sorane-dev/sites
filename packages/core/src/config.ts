@@ -484,6 +484,8 @@ export interface WebPubPublicationConfig {
   readonly source_dir?: string;
   /** Environment variable name overriding `source_dir` (e.g. `SORANE_SECURITY_DIR`). */
   readonly source_env?: string;
+  /** Optional safe relative subdirectory under `source_env` / `source_dir` (e.g. `ja` for a bilingual bundle). */
+  readonly source_subdir?: string;
   /** Output mount path under `build.out_dir` (default: `id`). */
   readonly mount_path?: string;
   /** Link back to the publication overview/landing page (e.g. `/security.html`). */

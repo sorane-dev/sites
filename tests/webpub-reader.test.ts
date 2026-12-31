@@ -394,4 +394,112 @@ describe("runBuild with build.publications (3-column WebPub Book Reader + full-t
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  test("supports source_subdir for nested bilingual editions and rejects unsafe source_subdir", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sorane-webpub-subdir-"));
+    const contentDir = join(root, "content");
+    const outDir = join(root, "dist");
+    const bundleDir = join(root, "prebuilt/security");
+    const jaDir = join(bundleDir, "ja");
+    mkdirSync(contentDir, { recursive: true });
+    createSampleWebPubBundle(bundleDir);
+    mkdirSync(join(jaDir, "foundations/chapters"), { recursive: true });
+    writeFileSync(
+      join(jaDir, "publication.json"),
+      JSON.stringify({
+        name: "AI駆動型セキュア設計ガイドライン",
+        inLanguage: "ja",
+        readingOrder: [
+          { url: "toc.html", name: "目次", rel: "contents" },
+          { url: "foundations/chapters/01-intro.html", name: "第1章 概要" },
+        ],
+      }),
+      "utf8",
+    );
+    writeFileSync(
+      join(jaDir, "toc.html"),
+      `<!doctype html><html lang="ja"><head><title>目次</title></head><body><main class="sorane-document"><h1>目次</h1></main></body></html>`,
+      "utf8",
+    );
+    writeFileSync(
+      join(jaDir, "foundations/chapters/01-intro.html"),
+      `<!doctype html><html lang="ja"><head><title>第1章 概要</title></head><body><main class="sorane-document"><h1>第1章 概要</h1><h2 id="ja-1">1.1 原則</h2><p>日本語版のゼロアップロード原則。</p></main></body></html>`,
+      "utf8",
+    );
+    writeFileSync(
+      join(contentDir, "index.md"),
+      "---\ntype: index\ntitle: Sorane\nprofile: sorane-okf/0.1\n---\n",
+      "utf8",
+    );
+    const prevEnv = process.env.TEST_SORANE_BILINGUAL_BUNDLE;
+    process.env.TEST_SORANE_BILINGUAL_BUNDLE = bundleDir;
+    try {
+      await runBuild({
+        cwd: root,
+        config: mergeConfig({
+          preset: "okf-site",
+          site: { title: "Sorane", description: "d", base_url: "https://sorane.dev", lang: "en" },
+          build: {
+            content_dir: "content",
+            out_dir: outDir,
+            permalink: "{{slug}}.html",
+            publications: [
+              {
+                id: "security",
+                source_env: "TEST_SORANE_BILINGUAL_BUNDLE",
+                mount_path: "security",
+                landing_href: "/security.html",
+              },
+              {
+                id: "security-ja",
+                source_env: "TEST_SORANE_BILINGUAL_BUNDLE",
+                source_subdir: "ja",
+                mount_path: "security/ja",
+                landing_href: "/security.html",
+                editions: [{ label: "English", href: "/security/toc.html", format: "EN" }],
+              },
+            ],
+          },
+        }),
+        clean: true,
+      });
+
+      const enToc = readFileSync(join(outDir, "security/toc.html"), "utf8");
+      const jaCh1 = readFileSync(join(outDir, "security/ja/foundations/chapters/01-intro.html"), "utf8");
+      expect(enToc).toContain('class="book-site"');
+      expect(jaCh1).toContain('class="book-site"');
+      expect(jaCh1).toContain("概要へ戻る");
+      expect(jaCh1).toContain('href="/security/toc.html"');
+      expect(jaCh1).toContain('href="../../../../assets/main.css"');
+
+      await assert.rejects(
+        () =>
+          runBuild({
+            cwd: root,
+            config: mergeConfig({
+              preset: "okf-site",
+              site: { title: "Sorane", description: "d", base_url: "", lang: "en" },
+              build: {
+                content_dir: "content",
+                out_dir: outDir,
+                permalink: "{{slug}}.html",
+                publications: [
+                  {
+                    id: "bad-subdir",
+                    source_dir: "prebuilt/security",
+                    source_subdir: "../escape",
+                  },
+                ],
+              },
+            }),
+            clean: true,
+          }),
+        /unsafe publication source_subdir/,
+      );
+    } finally {
+      if (prevEnv === undefined) delete process.env.TEST_SORANE_BILINGUAL_BUNDLE;
+      else process.env.TEST_SORANE_BILINGUAL_BUNDLE = prevEnv;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

@@ -118,7 +118,9 @@ function humanizePartSlug(slug: string, lang: string): string {
     "front-matter": { en: "Front Matter", ja: "前付・文書管理" },
     preface: { en: "Preface", ja: "序文" },
     overview: { en: "Overview", ja: "概要" },
+    boundaries: { en: "Boundaries", ja: "境界・ライセンス" },
     foundations: { en: "Foundations", ja: "基礎・原則" },
+    implementation: { en: "Implementation", ja: "実装・開発プラクティス" },
     engineering: { en: "Engineering", ja: "システム構築・実装" },
     "ai-defense": { en: "AI Defense", ja: "AI 防御・ガバナンス" },
     "supply-chain-crypto": { en: "Supply Chain & PQC", ja: "サプライチェーン・暗号" },
@@ -650,6 +652,14 @@ function resolvePublicationSourceDir(
   cwd: string,
   pub: WebPubPublicationConfig,
 ): string | null {
+  let safeSubdir: string | undefined;
+  if (pub.source_subdir !== undefined) {
+    const cleaned = sanitizeBundleRelPath(pub.source_subdir);
+    if (!cleaned) {
+      throw new Error(`unsafe publication source_subdir: ${pub.source_subdir}`);
+    }
+    safeSubdir = cleaned;
+  }
   const candidates: string[] = [];
   if (pub.source_env && process.env[pub.source_env]) {
     candidates.push(process.env[pub.source_env]!);
@@ -657,7 +667,10 @@ function resolvePublicationSourceDir(
   if (pub.source_dir) {
     candidates.push(isAbsolute(pub.source_dir) ? pub.source_dir : resolve(cwd, pub.source_dir));
   }
-  for (const dir of candidates) {
+  for (const baseDir of candidates) {
+    const dir = safeSubdir
+      ? resolveSafeUnderDir(baseDir, safeSubdir, "publication source_subdir")
+      : baseDir;
     if (
       existsSync(dir) &&
       statSync(dir).isDirectory() &&

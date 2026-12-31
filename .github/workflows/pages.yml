@@ -124,7 +124,7 @@ jobs:
           cargo build --locked --manifest-path .work/mark/Cargo.toml --bin sorane-render
           cargo build --locked --manifest-path .work/typeset/Cargo.toml -p sorane-typeset --features cli --bin sorane-typeset
 
-      - name: Build Sorane Stack Manual and Security Guidelines
+      - name: Build Sorane Stack Manual, Security Guidelines, and Subordinate Specs
         run: |
           SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
@@ -134,11 +134,21 @@ jobs:
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
           bash .work/sorane/scripts/build-security-standard.sh "$RUNNER_TEMP/security-standard"
 
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-architecture.sh "$RUNNER_TEMP/architecture"
+
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-coding-practice.sh "$RUNNER_TEMP/coding-practice"
+
       - name: Validate and build the product site
         env:
           SORANE_SITES_DIR: ${{ github.workspace }}
           SORANE_MANUAL_DIR: ${{ runner.temp }}/manual
           SORANE_SECURITY_DIR: ${{ runner.temp }}/security-standard
+          SORANE_ARCH_DIR: ${{ runner.temp }}/architecture
+          SORANE_CODE_DIR: ${{ runner.temp }}/coding-practice
         run: |
           npm --prefix portfolio run validate
           npm --prefix portfolio run build
@@ -151,7 +161,19 @@ jobs:
             portfolio/dist/security/sorane-security-standard.pdf \
             portfolio/dist/security/sorane-security-standard.epub \
             portfolio/dist/security/slides/index.html \
-            portfolio/dist/security/slides/sorane-security-slides.pdf; do
+            portfolio/dist/security/slides/sorane-security-slides.pdf \
+            portfolio/dist/security/ja/toc.html \
+            portfolio/dist/security/ja/sorane-security-standard.pdf \
+            portfolio/dist/security/ja/slides/index.html \
+            portfolio/dist/security/ja/slides/sorane-security-slides.pdf \
+            portfolio/dist/architecture.html \
+            portfolio/dist/architecture/toc.html \
+            portfolio/dist/architecture/sorane-architecture.pdf \
+            portfolio/dist/architecture/sorane-architecture.epub \
+            portfolio/dist/coding-practice.html \
+            portfolio/dist/coding-practice/toc.html \
+            portfolio/dist/coding-practice/sorane-coding-practice.pdf \
+            portfolio/dist/coding-practice/sorane-coding-practice.epub; do
             test -s "$f" || { echo "::error::missing or empty bundled artifact: $f"; exit 1; }
           done
 
