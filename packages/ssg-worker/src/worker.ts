@@ -25,6 +25,25 @@ function governanceSummaryJson(
     (sum, f) => sum + (f.findings ?? []).filter((item) => item.severity === "warning").length,
     0,
   );
+  const tocPaths = manifest.files
+    .map((f) => f.path)
+    .filter((p) => p.endsWith("/toc.html"))
+    .sort();
+  const publications = tocPaths.slice(0, 16).map((tocPath) => {
+    const mountPath = tocPath.slice(0, -"/toc.html".length);
+    const prefix = `${mountPath}/`;
+    const scoped = manifest.files.filter((f) => f.path.startsWith(prefix));
+    return {
+      mountPath,
+      fileCount: scoped.length,
+      hasWebPub: true,
+      hasPdf: scoped.some((f) => f.path.endsWith(".pdf") && !f.path.includes("/slides/")),
+      hasEpub: scoped.some((f) => f.path.endsWith(".epub")),
+      hasSlides: scoped.some((f) => f.path.endsWith("/slides/index.html")),
+      hasSpecIr: scoped.some((f) => f.path === `${prefix}spec-ir.json`),
+      hasSarif: scoped.some((f) => f.path.endsWith(".sarif") || f.path.endsWith(".sarif.json")),
+    };
+  });
   return JSON.stringify({
     schema: 1,
     usagePolicy: manifest.usagePolicy
@@ -46,6 +65,7 @@ function governanceSummaryJson(
       okfc,
       portalPointer,
     },
+    ...(publications.length > 0 ? { publications } : {}),
     ...(faqData || faqFiles.length > 0
       ? {
           faqCuration: {

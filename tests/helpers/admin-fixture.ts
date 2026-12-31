@@ -91,7 +91,7 @@ export async function fixture(t: Pick<import("node:test").TestContext,"after">, 
   const mf = new Miniflare(makeOptions());
   t.after(() => mf.dispose());
   let db = await mf.getD1Database("DB","admin");
-  for (const name of ["0001_admin.sql", "0002_build_and_publish.sql", "0003_artifacts_push.sql", "0004_content_drafts.sql", "0005_contact.sql", "0006_pages_contact.sql", "0007_contact_notifications.sql", "0008_office_blob_ticket.sql", "0009_source_news.sql", "0010_resource_registry.sql", "0011_proposal_redaction.sql", "0012_publish_webhooks.sql", "0013_governance_summary.sql", "0014_webhook_audit_actions.sql"]) {
+  for (const name of ["0001_admin.sql", "0002_build_and_publish.sql", "0003_artifacts_push.sql", "0004_content_drafts.sql", "0005_contact.sql", "0006_pages_contact.sql", "0007_contact_notifications.sql", "0008_office_blob_ticket.sql", "0009_source_news.sql", "0010_resource_registry.sql", "0011_proposal_redaction.sql", "0012_publish_webhooks.sql", "0013_governance_summary.sql", "0014_webhook_audit_actions.sql", "0015_cms_publications.sql"]) {
     const migration = readFileSync(new URL(`migrations/${name}`, ROOT), "utf8").replace(/^--.*$/gm, "").trim();
     const statements = migration.split(/;\s*(?=PRAGMA|CREATE|ALTER|DROP|INSERT|UPDATE|$)/).filter((s) => s.trim());
     await db.batch(statements.map((statement) => db.prepare(statement)));

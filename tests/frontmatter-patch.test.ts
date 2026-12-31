@@ -1,6 +1,7 @@
 import { describe, expect, test } from "./_expect.ts";
 import {
   patchFrontmatterActorEvent,
+  patchFrontmatterBlock,
   patchFrontmatterScalar,
 } from "../packages/okf/src/frontmatter-patch.ts";
 
@@ -116,5 +117,59 @@ describe("patchFrontmatterActorEvent", () => {
     expect(
       patchFrontmatterActorEvent("- item", "verified", { by: "a", at: "2026-01-01" }),
     ).toBe(null);
+  });
+});
+
+describe("patchFrontmatterBlock", () => {
+  test("appends, replaces, and removes a structured YAML block while preserving comments and untouched keys", () => {
+    const raw = [
+      "# Managed document",
+      "type: article",
+      "title: Security Guidelines # keep comment",
+      "x-ibis-format: document",
+      "publication:",
+      "  code: SORANE-SEC-GL",
+      "  version: 0.1.0-draft",
+      "  status: draft",
+      "tags:",
+      "  - security",
+    ].join("\n");
+
+    const updated = patchFrontmatterBlock(raw, "publication", {
+      code: "SORANE-SEC-GL",
+      version: "1.0.0",
+      status: "stable",
+      tlp: "CLEAR",
+    });
+    expect(updated).not.toBe(null);
+    expect(updated!).toContain("# Managed document");
+    expect(updated!).toContain("title: Security Guidelines # keep comment");
+    expect(updated!).toContain("x-ibis-format: document");
+    expect(updated!).toContain("version: 1.0.0");
+    expect(updated!).toContain("tlp: CLEAR");
+    expect(updated!).toContain("tags:\n  - security");
+
+    const removed = patchFrontmatterBlock(updated!, "publication", undefined);
+    expect(removed).not.toBe(null);
+    expect(removed!).not.toContain("SORANE-SEC-GL");
+    expect(removed!).toContain("# Managed document");
+    expect(removed!).toContain("tags:\n  - security");
+
+    const appended = patchFrontmatterBlock("type: article\ntitle: Manual\n", "publication", {
+      code: "SORANE-MAN",
+      version: "0.2.0",
+    });
+    expect(appended).not.toBe(null);
+    expect(appended!).toContain("code: SORANE-MAN");
+    expect(appended!).toContain("title: Manual");
+
+    // Removing a key that doesn't exist is a no-op
+    expect(patchFrontmatterBlock("type: article\n", "publication", undefined)).toBe("type: article\n");
+  });
+
+  test("rejects unsafe keys and non-mapping YAML", () => {
+    expect(patchFrontmatterBlock("type: article", "__proto__", { a: 1 })).toBe(null);
+    expect(patchFrontmatterBlock("type: article", "bad key", { a: 1 })).toBe(null);
+    expect(patchFrontmatterBlock("- not-a-map", "publication", { a: 1 })).toBe(null);
   });
 });
