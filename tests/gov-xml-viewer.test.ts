@@ -410,7 +410,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "1.1.0");
+    assert.equal(disarmed.report.engine_version, "1.3.1");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
