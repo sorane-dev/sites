@@ -153,6 +153,10 @@
         {
           "name": "sorane:pqc-migration-target",
           "value": "ML-DSA-87 / ML-DSA-65 (CNSA 2.0)"
+        },
+        {
+          "name": "ca:target-migration-date",
+          "value": "2035-12-31"
         }
       ]
     },
@@ -186,6 +190,10 @@
         {
           "name": "sorane:pqc-migration-target",
           "value": "Git SHA-256 object format when upstream artifact service supports it"
+        },
+        {
+          "name": "sorane:legacy-quarantine",
+          "value": "true"
         }
       ]
     },
@@ -209,6 +217,10 @@
         {
           "name": "sorane:pqc-migration-target",
           "value": "ML-KEM-1024 / X25519MLKEM768"
+        },
+        {
+          "name": "ca:target-migration-date",
+          "value": "2031-12-31"
         }
       ]
     },
@@ -266,6 +278,10 @@
         {
           "name": "sorane:pqc-migration-target",
           "value": "Hybrid Ed25519 + ML-DSA-87 (FIPS 204 / CNSA 2.0)"
+        },
+        {
+          "name": "ca:target-migration-date",
+          "value": "2035-12-31"
         }
       ]
     },

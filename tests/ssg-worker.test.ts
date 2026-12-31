@@ -390,7 +390,7 @@ test("Artifacts → actual sorane engine → preview → exact candidate approva
     assert.match(page.headers.get('Content-Security-Policy')!,/connect-src 'none'/);
     assert.match(page.headers.get('Content-Security-Policy')!,/script-src 'none'/);
     assert.match(page.headers.get('Content-Security-Policy')!,/img-src 'self' data:/);
-    assert.equal(page.headers.get('Strict-Transport-Security'),'max-age=63072000; includeSubDomains');
+    assert.equal(page.headers.get('Strict-Transport-Security'),'max-age=63072000; includeSubDomains; preload');
     assert.equal((await publisher.post(`/api/sites/alpha/proposals/${proposal}/approve`,{operationId:randomUUID(),revision:await revision(),commit:nativeContact,candidate:digest})).status,201);
     const live=await fetchPublic('/alpha/contact.html');assert.match(await live.text(),/action="\/alpha\/_contact"/);
     assert.match(await (await fetchPublic('/alpha/index.html')).text(),/<a href="\.\/contact\.html">お問い合わせ<\/a>/);

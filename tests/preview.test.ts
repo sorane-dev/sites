@@ -52,7 +52,7 @@ describe("parsePortFlag", () => {
 });
 
 describe("startPreviewServer", () => {
-  test("静的ファイルを返す", async () => {
+  test("capability token と CSRF を検証し静的ファイルを返す", async () => {
     const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
     const { join } = await import("node:path");
     const { tmpdir } = await import("node:os");
@@ -62,9 +62,38 @@ describe("startPreviewServer", () => {
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const addr = server.address();
     const port = typeof addr === "object" && addr ? addr.port : 0;
-    const res = await fetch(`http://127.0.0.1:${port}/`);
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain("ok");
+
+    // Missing token is rejected.
+    const noTokenRes = await fetch(`http://127.0.0.1:${port}/`);
+    expect(noTokenRes.status).toBe(403);
+
+    // Wrong token is rejected.
+    const badTokenRes = await fetch(`http://127.0.0.1:${port}/?token=wrong`);
+    expect(badTokenRes.status).toBe(403);
+
+    // Valid query token succeeds, sets HttpOnly SameSite=Strict cookie, and omits unsafe-inline.
+    const okRes = await fetch(`http://127.0.0.1:${port}/?token=${server.previewToken}`);
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("content-security-policy") ?? "").not.toContain("unsafe-inline");
+    const setCookie = okRes.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("__sorane_preview=");
+    expect(setCookie).toContain("SameSite=Strict");
+    expect(await okRes.text()).toContain("ok");
+
+    // Header token also works, while cross-origin Origin is rejected.
+    const headerRes = await fetch(`http://127.0.0.1:${port}/`, {
+      headers: { "X-Sorane-Preview-Token": server.previewToken },
+    });
+    expect(headerRes.status).toBe(200);
+
+    const badOriginRes = await fetch(`http://127.0.0.1:${port}/`, {
+      headers: {
+        "X-Sorane-Preview-Token": server.previewToken,
+        Origin: "https://evil.example",
+      },
+    });
+    expect(badOriginRes.status).toBe(403);
+
     server.close();
     rmSync(dir, { recursive: true, force: true });
   });

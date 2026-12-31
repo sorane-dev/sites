@@ -322,6 +322,18 @@ export type QualityGateSeverity = "warn" | "error";
 
 export type CspProfile = "standard" | "strict";
 
+export interface SecurityTxtConfig {
+  readonly enabled?: boolean;
+  readonly contact?: string | readonly string[];
+  readonly expires?: string;
+  readonly preferred_languages?: readonly string[];
+  readonly canonical?: string | readonly string[];
+  readonly policy?: string;
+  readonly encryption?: string | readonly string[];
+  readonly acknowledgments?: string;
+  readonly hiring?: string;
+}
+
 export interface SecurityConfig {
   /** iframe/embed/object を HTML から除外（gov 既定: true） */
   readonly strict_html?: boolean;
@@ -335,26 +347,32 @@ export interface SecurityConfig {
   readonly allow_custom_binaries?: boolean;
   /** dist/_headers に CSP 等を出力 */
   readonly emit_security_headers?: boolean;
-  /** CSP 厳格度 */
+  /** CSP 厳格度（既定: strict） */
   readonly csp_profile?: CspProfile;
   /** Markdown / HTML 内リンクのスキーム検査 */
   readonly link_scheme_check?: boolean | QualityGateSeverity;
+  /** RFC 9116 /.well-known/security.txt 自動生成設定 */
+  readonly security_txt?: SecurityTxtConfig | boolean;
 }
 
-export const DEFAULT_SECURITY_CONFIG: Required<SecurityConfig> = {
+export type ResolvedSecurityConfig = Required<Omit<SecurityConfig, "security_txt">> & {
+  readonly security_txt?: SecurityTxtConfig | boolean;
+};
+
+export const DEFAULT_SECURITY_CONFIG: ResolvedSecurityConfig = {
   strict_html: true,
   allow_embeds: false,
   search_snippet_only: false,
   redirect_same_origin: false,
   allow_custom_binaries: true,
   emit_security_headers: true,
-  csp_profile: "standard",
+  csp_profile: "strict",
   link_scheme_check: "warn",
 };
 
 export function resolveSecurityConfig(
   config: { readonly build: { readonly security?: SecurityConfig } },
-): Required<SecurityConfig> {
+): ResolvedSecurityConfig {
   const raw = config.build.security ?? {};
   const strictHtml = raw.strict_html ?? DEFAULT_SECURITY_CONFIG.strict_html;
   const allowEmbeds = raw.allow_embeds ?? DEFAULT_SECURITY_CONFIG.allow_embeds;
@@ -370,6 +388,7 @@ export function resolveSecurityConfig(
       raw.emit_security_headers ?? DEFAULT_SECURITY_CONFIG.emit_security_headers,
     csp_profile: raw.csp_profile ?? DEFAULT_SECURITY_CONFIG.csp_profile,
     link_scheme_check: raw.link_scheme_check ?? DEFAULT_SECURITY_CONFIG.link_scheme_check,
+    ...(raw.security_txt !== undefined ? { security_txt: raw.security_txt } : {}),
   };
 }
 

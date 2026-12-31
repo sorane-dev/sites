@@ -9,6 +9,12 @@ export interface PathPolicyHeaders {
   readonly contentSignal?: string;
 }
 
+export interface StandaloneViewerHeaderTarget {
+  readonly path: string;
+  readonly scriptHashes?: readonly string[];
+  readonly styleHashes?: readonly string[];
+}
+
 export interface BuildSecurityHeadersOptions {
   readonly googleAnalyticsScriptHash?: string;
   readonly tdmReservation?: 0 | 1;
@@ -36,7 +42,7 @@ export interface BuildSecurityHeadersOptions {
    * Site-root paths (e.g. `"/static/viewer.html"`, `"/viewer.html"`) hosting the self-contained
    * offline `@sorane/xml` single-file `viewer.html` (strict `default-src 'none'; connect-src 'none'`).
    */
-  readonly standaloneViewerPaths?: readonly string[];
+  readonly standaloneViewerPaths?: readonly (string | StandaloneViewerHeaderTarget)[];
   /**
    * Site-root paths (e.g. `"/viewer-strict/index.html"`) hosting the split Strict-CSP `@sorane/xml`
    * viewer (`data-viewer-mode="strict-csp"`, zero `'unsafe-inline'`, SRI-verified scripts/styles).
@@ -44,6 +50,8 @@ export interface BuildSecurityHeadersOptions {
   readonly strictViewerPaths?: readonly (string | { readonly path: string; readonly embedParentOrigin?: string })[];
   /** Site-root subdirectory (e.g. `"schemas"`) hosting official Draft 2020-12 JSON Schemas with public CORS headers. */
   readonly xmlSchemasOutDir?: string;
+  /** Emit scoped headers for RFC 9116 `/.well-known/security.txt`. */
+  readonly hasSecurityTxt?: boolean;
 }
 
 export function sanitizeHeaderValue(value: string): string {
@@ -76,7 +84,7 @@ function sanitizeRelayOrigins(origins: readonly string[]): string[] {
 }
 
 export function resolveCspProfile(security?: SecurityConfig): CspProfile {
-  return security?.csp_profile === "strict" ? "strict" : "standard";
+  return security?.csp_profile === "standard" ? "standard" : "strict";
 }
 
 export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsScriptHash?: string): string {
@@ -160,8 +168,8 @@ export function buildContactSendContentSecurityPolicy(
 /**
  * Build a scoped Content-Security-Policy for client-side `@sorane/xml` Wasm viewer pages:
  * - Allows `'wasm-unsafe-eval'` for WebAssembly instantiation (never JS `'unsafe-eval'`).
- * - Allows `'unsafe-inline'` styles and `frame-src 'self' blob:` so XSLT-transformed HTML forms
- *   render inside `sandbox=""` iframes with scripts blocked.
+ * - Allows `style-src 'self' blob:` and `frame-src 'self' blob:` so XSLT-transformed HTML forms
+ *   render inside `sandbox=""` iframes with scripts blocked (zero `'unsafe-inline'`).
  * - Restricts `connect-src` to `'self'` (plus GA if configured) so local documents cannot be
  *   exfiltrated to third-party origins.
  */
@@ -185,7 +193,7 @@ export function buildViewerContentSecurityPolicy(
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc.join(" ")}`,
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self' blob:",
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src ${connectSrc.join(" ")}`,
@@ -198,18 +206,45 @@ export function buildViewerContentSecurityPolicy(
   return directives.join("; ");
 }
 
+function normalizeCspHashes(hashes?: readonly string[]): string[] {
+  if (!hashes?.length) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of hashes) {
+    const cleaned = sanitizeHeaderValue(raw);
+    const unquoted = cleaned.replace(/^'(.*)'$/, "$1");
+    if (!/^sha(?:256|384|512)-[A-Za-z0-9+/=]+$/.test(unquoted)) continue;
+    const token = `'${unquoted}'`;
+    if (!seen.has(token)) {
+      seen.add(token);
+      out.push(token);
+    }
+  }
+  return out;
+}
+
 /**
  * Build a scoped Content-Security-Policy matching the self-contained offline `@sorane/xml`
  * single-file `viewer.html` (`default-src 'none'`, `connect-src 'none'`, `worker-src blob:`,
- * `'wasm-unsafe-eval'`, and `frame-ancestors 'none'`).
+ * `'wasm-unsafe-eval'`, zero `'unsafe-inline'`, and `frame-ancestors 'none'`).
  */
-export function buildStandaloneOfflineViewerContentSecurityPolicy(): string {
+export function buildStandaloneOfflineViewerContentSecurityPolicy(opts?: {
+  readonly scriptHashes?: readonly string[];
+  readonly styleHashes?: readonly string[];
+}): string {
+  const scriptHashes = normalizeCspHashes(opts?.scriptHashes);
+  const styleHashes = normalizeCspHashes(opts?.styleHashes);
+  const scriptSrc =
+    scriptHashes.length > 0
+      ? [...scriptHashes, "'wasm-unsafe-eval'"].join(" ")
+      : "'self' 'wasm-unsafe-eval'";
+  const styleSrc = styleHashes.length > 0 ? styleHashes.join(" ") : "'self' blob:";
   return [
     "default-src 'none'",
-    "script-src 'unsafe-inline' 'wasm-unsafe-eval'",
+    `script-src ${scriptSrc}`,
     "worker-src blob:",
     "connect-src 'none'",
-    "style-src 'unsafe-inline'",
+    `style-src ${styleSrc}`,
     "font-src data:",
     "img-src data:",
     "frame-src 'self' blob:",
@@ -364,7 +399,7 @@ export function buildSecurityHeadersFile(
   const csp = buildContentSecurityPolicy(profile, opts.googleAnalyticsScriptHash);
   const globalLines = [
     "/*",
-    "  Strict-Transport-Security: max-age=63072000; includeSubDomains",
+    "  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload",
     "  X-Content-Type-Options: nosniff",
     "  Referrer-Policy: strict-origin-when-cross-origin",
     "  Cross-Origin-Opener-Policy: same-origin",
@@ -512,10 +547,14 @@ export function buildSecurityHeadersFile(
     }
   }
 
-  const standaloneLocations = expandViewerLocations(opts.standaloneViewerPaths ?? []);
-  if (standaloneLocations.length > 0) {
-    const standaloneCsp = buildStandaloneOfflineViewerContentSecurityPolicy();
-    for (const loc of standaloneLocations) {
+  for (const rawTarget of opts.standaloneViewerPaths ?? []) {
+    const targetPath = typeof rawTarget === "string" ? rawTarget : rawTarget.path;
+    const standaloneCsp = buildStandaloneOfflineViewerContentSecurityPolicy(
+      typeof rawTarget === "string"
+        ? undefined
+        : { scriptHashes: rawTarget.scriptHashes, styleHashes: rawTarget.styleHashes },
+    );
+    for (const loc of expandViewerLocations([targetPath])) {
       ensurePathLines(loc).push(
         "  ! Content-Security-Policy",
         `  Content-Security-Policy: ${standaloneCsp}`,
@@ -524,6 +563,12 @@ export function buildSecurityHeadersFile(
         "  Cache-Control: no-transform",
       );
     }
+  }
+  if (opts.hasSecurityTxt) {
+    ensurePathLines("/.well-known/security.txt").push(
+      "  Content-Type: text/plain; charset=utf-8",
+      "  Cache-Control: public, max-age=3600",
+    );
   }
   const strictWorkerCsp = buildStrictCspViewerWorkerContentSecurityPolicy();
   for (const rawTarget of opts.strictViewerPaths ?? []) {

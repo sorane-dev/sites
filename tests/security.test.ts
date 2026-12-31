@@ -1,7 +1,7 @@
 import { describe, expect, test } from "./_expect.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unified } from "unified";
@@ -37,6 +37,8 @@ import { buildFtsWebIndex } from "../packages/search/src/web-export.ts";
 import { stripUnsafeHtmlEmbeds } from "../packages/core/src/import/strip-unsafe-html.ts";
 import { emergencyBannerHtml } from "../packages/core/src/emergency-banner.ts";
 import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
+import { buildSecurityTxt } from "../packages/core/src/security-txt.ts";
+import { computeSha384Integrity, injectHtmlSubresourceIntegrity } from "../packages/core/src/sri.ts";
 import type { ChunkRow } from "../packages/search/src/store.ts";
 
 describe("safe-url", () => {
@@ -153,15 +155,74 @@ describe("emergency banner", () => {
 });
 
 describe("security headers", () => {
-  test("emits CSP, HSTS, COOP, CORP and X-Frame-Options", () => {
-    const file = buildSecurityHeadersFile({ csp_profile: "strict" });
-    expect(file).toContain("Content-Security-Policy:");
-    expect(file).toContain("connect-src 'self'");
-    expect(file).toContain("frame-ancestors 'none'");
-    expect(file).toContain("Strict-Transport-Security: max-age=63072000; includeSubDomains");
-    expect(file).toContain("Cross-Origin-Opener-Policy: same-origin");
-    expect(file).toContain("Cross-Origin-Resource-Policy: same-origin");
-    expect(file).toContain("X-Frame-Options: DENY");
+  test("defaults to strict CSP, HSTS preload, COOP, CORP and X-Frame-Options", () => {
+    const defaultFile = buildSecurityHeadersFile(undefined);
+    expect(defaultFile).toContain("script-src 'self';");
+    expect(defaultFile).not.toContain("cloudflareinsights");
+    expect(defaultFile).toContain("connect-src 'self'");
+    expect(defaultFile).toContain("frame-ancestors 'none'");
+    expect(defaultFile).toContain("Strict-Transport-Security: max-age=63072000; includeSubDomains; preload");
+    expect(defaultFile).toContain("Cross-Origin-Opener-Policy: same-origin");
+    expect(defaultFile).toContain("Cross-Origin-Resource-Policy: same-origin");
+    expect(defaultFile).toContain("X-Frame-Options: DENY");
+  });
+
+  test("injectHtmlSubresourceIntegrity adds SHA-384 SRI to local scripts and stylesheets", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sorane-sri-test-"));
+    try {
+      mkdirSync(join(dir, "assets"), { recursive: true });
+      const cssBytes = "body{color:#111}";
+      const jsBytes = "console.log('ok');";
+      writeFileSync(join(dir, "assets/main.css"), cssBytes);
+      writeFileSync(join(dir, "assets/app.js"), jsBytes);
+      const html =
+        '<!doctype html><html><head>' +
+        '<link rel="stylesheet" href="./assets/main.css">' +
+        '<link rel="stylesheet" href="https://cdn.example/ext.css">' +
+        '<script type="module" src="./assets/app.js"></script>' +
+        '<script src="./assets/pinned.js" integrity="sha384-existing" crossorigin="anonymous"></script>' +
+        '</head></html>';
+      const result = injectHtmlSubresourceIntegrity(html, "index.html", dir);
+      expect(result.injected).toBe(2);
+      expect(result.html).toContain(`integrity="${computeSha384Integrity(cssBytes)}" crossorigin="anonymous"`);
+      expect(result.html).toContain(`integrity="${computeSha384Integrity(jsBytes)}" crossorigin="anonymous"`);
+      expect(result.html).toContain('integrity="sha384-existing"');
+      expect(result.html).toContain('href="https://cdn.example/ext.css"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("buildSecurityTxt generates RFC 9116 output and rejects unsafe schemes or CRLF injection", () => {
+    const txt = buildSecurityTxt({
+      securityTxt: {
+        contact: ["mailto:security@example.jp", "mailto:bad@example.jp\r\nInjected: bad", "javascript:alert(1)"],
+        policy: "https://example.jp/security-policy",
+        encryption: ["openpgp4fpr:0123456789ABCDEF0123456789ABCDEF01234567", "http://insecure.example/key"],
+      },
+      baseUrl: "https://example.jp",
+      preferredLanguages: ["ja", "en"],
+      now: new Date("2026-01-01T12:34:56Z"),
+    });
+    assert.ok(txt !== null);
+    assert.match(txt, /^Contact: mailto:security@example\.jp$/m);
+    assert.doesNotMatch(txt, /bad@example\.jp|Injected:|javascript:|insecure\.example/);
+    assert.match(txt, /^Expires: 2026-06-30T00:00:00Z$/m);
+    assert.match(txt, /^Preferred-Languages: ja, en$/m);
+    assert.match(txt, /^Canonical: https:\/\/example\.jp\/\.well-known\/security\.txt$/m);
+    assert.match(txt, /^Policy: https:\/\/example\.jp\/security-policy$/m);
+    assert.match(txt, /^Encryption: openpgp4fpr:0123456789ABCDEF0123456789ABCDEF01234567$/m);
+  });
+
+  test("admin-worker applySecurityHeaders strips unsafe-inline CSP and sets Permissions-Policy and HSTS preload", () => {
+    const workerSource = readFileSync(
+      join(process.cwd(), "packages/admin-worker/src/worker.ts"),
+      "utf8",
+    );
+    expect(workerSource).toContain('headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");');
+    expect(workerSource).toContain('if (csp?.includes("\'unsafe-inline\'"))');
+    expect(workerSource).toContain("max-age=63072000; includeSubDomains; preload");
+    expect(workerSource).toContain('headers.set("X-Frame-Options", "DENY");');
   });
 });
 

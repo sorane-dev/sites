@@ -407,7 +407,12 @@ describe("soraneSend .well-known publication & validation", () => {
       assert.match(contactHtml, /総務受付/);
       assert.match(contactHtml, /<input name="attachment" type="file"/);
       assert.match(contactHtml, /data-sorane-contact-receipt/);
-      assert.ok(contactHtml.includes(`<script type="module" src="./assets/${expectedBundleFile}"></script>`));
+      assert.match(
+        contactHtml,
+        new RegExp(
+          `<script type="module" src="\\.\\/assets\\/${expectedBundleFile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"><\\/script>`,
+        ),
+      );
       assert.equal(existsSync(join(root, "dist", "assets", expectedBundleFile)), true);
       assert.equal(existsSync(join(root, "dist", "assets", CONTACT_SCRIPT_FILE)), false);
 

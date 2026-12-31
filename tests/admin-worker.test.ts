@@ -29,7 +29,13 @@ test("Mikaki-backed management Worker: real runtime, D1 and authorization bounda
     assert.equal((await editor.get("/api/sites/alpha/audit")).status, 403);
     const session = await (await owner.get("/api/session")).json() as { sub: string; csrf: string };
     assert.equal(session.sub, "owner"); assert.equal(session.csrf, owner.headers["X-CSRF-Token"]);
-    const html = await (await owner.get("/sites/alpha")).text();
+    const htmlRes = await owner.get("/sites/alpha");
+    const html = await htmlRes.text();
+    assert.doesNotMatch(htmlRes.headers.get("Content-Security-Policy") ?? "", /unsafe-inline/);
+    assert.equal(htmlRes.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
+    const apiRes = await owner.get("/api/sites");
+    assert.doesNotMatch(apiRes.headers.get("Content-Security-Policy") ?? "", /unsafe-inline/);
+    assert.equal(apiRes.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
     assert.match(html, /確認・公開/); assert.match(html, /記事を検索/);
     assert.doesNotMatch(html, /name="commit"|name="changes"|name="sub"/);
     assert.match(await (await owner.get('/sites/alpha?view=settings')).text(), /メンバーと権限/);

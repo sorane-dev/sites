@@ -480,7 +480,10 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
             port: addr.port,
             path: "/",
             method,
-            headers: { Host: hostHeader },
+            headers: {
+              Host: hostHeader,
+              "X-Sorane-Preview-Token": server.previewToken,
+            },
           },
           (res) => {
             const chunks: Buffer[] = [];

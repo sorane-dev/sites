@@ -99,6 +99,8 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
 
   const viewerCsp = buildViewerContentSecurityPolicy("strict");
   assert.match(viewerCsp, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.match(viewerCsp, /style-src 'self' blob:/);
+  assert.doesNotMatch(viewerCsp, /'unsafe-inline'/);
   assert.match(viewerCsp, /connect-src 'self'/);
   assert.match(viewerCsp, /frame-src 'self' blob:/);
   assert.doesNotMatch(viewerCsp, /'unsafe-eval'/);
@@ -122,8 +124,9 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   assert.match(restText, /\/xml-viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
   assert.match(
     restText,
-    /\/static\/viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none';.*\n  ! Referrer-Policy\n  Referrer-Policy: no-referrer\n  Cache-Control: no-transform/,
+    /\/static\/viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; style-src 'self' blob:;.*\n  ! Referrer-Policy\n  Referrer-Policy: no-referrer\n  Cache-Control: no-transform/,
   );
+  assert.doesNotMatch(restText, /'unsafe-inline'/);
   assert.match(
     restText,
     /\/static\/viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none';/,
@@ -135,6 +138,7 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   assert.match(offlineCsp, /worker-src blob:/);
   assert.match(offlineCsp, /font-src data:/);
   assert.match(offlineCsp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(offlineCsp, /'unsafe-inline'/);
   assert.equal(
     isStandaloneOfflineViewerHtmlHead(
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\'; worker-src blob:; connect-src \'none\'">',

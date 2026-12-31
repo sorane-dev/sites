@@ -1,3 +1,6 @@
+# syntax=docker/dockerfile:1
+# Base image: node:24-bookworm-slim pinned by digest (CLI image running @sorane/cli with native addons;
+# immutable runtime files under /opt/sorane are owned read-only by root:root, only /workspace is writable by node).
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 
 RUN apt-get update \
@@ -17,11 +20,13 @@ FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05
 LABEL org.opencontainers.image.source="https://github.com/sorane-dev/sites"
 
 WORKDIR /opt/sorane
-COPY --from=build /opt/sorane/package.json /opt/sorane/package.json
-COPY --from=build /opt/sorane/node_modules /opt/sorane/node_modules
-COPY --from=build /opt/sorane/packages /opt/sorane/packages
-RUN mkdir -p /workspace && chown node:node /workspace
+COPY --chown=root:root --from=build /opt/sorane/package.json /opt/sorane/package.json
+COPY --chown=root:root --from=build /opt/sorane/node_modules /opt/sorane/node_modules
+COPY --chown=root:root --from=build /opt/sorane/packages /opt/sorane/packages
+RUN chmod -R a+rX,go-w,u-w /opt/sorane && mkdir -p /workspace && chown node:node /workspace
 
 WORKDIR /workspace
 USER node
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["node", "/opt/sorane/packages/cli/bin/sorane.mjs", "--version"]
 ENTRYPOINT ["node", "/opt/sorane/packages/cli/bin/sorane.mjs"]

@@ -1,10 +1,55 @@
-import { createServer, type Server } from "node:http";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import { readFileSync, realpathSync, statSync, existsSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { contentTypeForPath } from "./mime-types.ts";
 import { isPathInside } from "./safe-path.ts";
 
 const LOCAL_HOST_RE = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
+const PREVIEW_COOKIE_NAME = "__sorane_preview";
+
+export type PreviewServer = Server & { readonly previewToken: string };
+
+export interface PreviewServerOptions {
+  readonly token?: string;
+  readonly requireToken?: boolean;
+}
+
+function constantTimeTokenMatch(provided: string | undefined, expected: string): boolean {
+  if (!provided) return false;
+  const a = createHash("sha256").update(provided, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
+}
+
+function readCookieValue(cookieHeader: string | undefined, name: string): string | undefined {
+  if (!cookieHeader) return undefined;
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${name}=`)) {
+      return trimmed.slice(name.length + 1);
+    }
+  }
+  return undefined;
+}
+
+function extractRequestTokens(req: IncomingMessage): {
+  queryToken?: string;
+  headerToken?: string;
+  cookieToken?: string;
+} {
+  let queryToken: string | undefined;
+  try {
+    const parsed = new URL(req.url ?? "/", "http://127.0.0.1");
+    queryToken = parsed.searchParams.get("token") ?? undefined;
+  } catch {
+    queryToken = undefined;
+  }
+  const rawHeader = req.headers["x-sorane-preview-token"];
+  const headerToken = typeof rawHeader === "string" ? rawHeader : undefined;
+  const cookieToken = readCookieValue(req.headers.cookie, PREVIEW_COOKIE_NAME);
+  return { queryToken, headerToken, cookieToken };
+}
 
 function isAllowedPreviewHost(hostHeader: string | undefined, bindHost: string): boolean {
   if (!hostHeader) return false;
@@ -50,9 +95,12 @@ export function startPreviewServer(
   port: number,
   onListen?: (url: string) => void,
   host = "127.0.0.1",
-): Server {
+  options: PreviewServerOptions = {},
+): PreviewServer {
   const root = resolve(rootDir);
   const rootReal = existsSync(root) ? realpathSync(root) : root;
+  const previewToken = options.token ?? randomBytes(32).toString("hex");
+  const requireToken = options.requireToken ?? true;
   const securityHeaders = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -61,7 +109,7 @@ export function startPreviewServer(
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Content-Security-Policy":
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   };
   const plainErrorHeaders = { "Content-Type": "text/plain; charset=utf-8", ...securityHeaders };
   const server = createServer((req, res) => {
@@ -76,6 +124,32 @@ export function startPreviewServer(
       res.end("Forbidden");
       return;
     }
+    const originHeader = req.headers.origin;
+    if (typeof originHeader === "string" && originHeader !== `http://${req.headers.host}`) {
+      res.writeHead(403, plainErrorHeaders);
+      res.end("Forbidden");
+      return;
+    }
+
+    const { queryToken, headerToken, cookieToken } = extractRequestTokens(req);
+    const hasValidQueryToken = constantTimeTokenMatch(queryToken, previewToken);
+    const hasValidHeaderToken = constantTimeTokenMatch(headerToken, previewToken);
+    const hasValidCookieToken = constantTimeTokenMatch(cookieToken, previewToken);
+
+    const secFetchSite = req.headers["sec-fetch-site"];
+    const secFetchMode = req.headers["sec-fetch-mode"];
+    if (secFetchSite === "cross-site" && !(secFetchMode === "navigate" && hasValidQueryToken)) {
+      res.writeHead(403, plainErrorHeaders);
+      res.end("Forbidden");
+      return;
+    }
+
+    if (requireToken && !hasValidQueryToken && !hasValidHeaderToken && !hasValidCookieToken) {
+      res.writeHead(403, plainErrorHeaders);
+      res.end("Forbidden");
+      return;
+    }
+
     const filePath = resolvePreviewFilePath(rootReal, req.url ?? "/");
     if (!filePath) {
       res.writeHead(403, plainErrorHeaders);
@@ -109,15 +183,30 @@ export function startPreviewServer(
         return;
       }
       const type = contentTypeForPath(target);
-      res.writeHead(200, { "Content-Type": type, ...securityHeaders });
+      const responseHeaders: Record<string, string> = {
+        "Content-Type": type,
+        ...securityHeaders,
+      };
+      if (hasValidQueryToken) {
+        responseHeaders["Set-Cookie"] =
+          `${PREVIEW_COOKIE_NAME}=${previewToken}; HttpOnly; SameSite=Strict; Path=/`;
+      }
+      res.writeHead(200, responseHeaders);
       res.end(method === "HEAD" ? undefined : readFileSync(target));
     } catch {
       res.writeHead(404, plainErrorHeaders);
       res.end("Not Found");
     }
+  }) as PreviewServer;
+  Object.defineProperty(server, "previewToken", {
+    value: previewToken,
+    enumerable: true,
+    writable: false,
   });
   server.listen(port, host, () => {
-    onListen?.(`http://${host}:${port}/`);
+    const addr = server.address();
+    const actualPort = typeof addr === "object" && addr ? addr.port : port;
+    onListen?.(`http://${host}:${actualPort}/?token=${previewToken}`);
   });
   return server;
 }

@@ -77,7 +77,7 @@ function headers(preview = false, contact = false): Headers {
   const scriptSrc = preview ? "'none'" : "'self'";
   const imgSrc = preview ? "'self' data:" : "'self' data: https:";
   return new Headers({
-    "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+    "Strict-Transport-Security":"max-age=63072000; includeSubDomains; preload",
     "Cache-Control":preview?"no-store":"public, max-age=0, must-revalidate",
     "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":preview?"no-referrer":"same-origin",
     "Cross-Origin-Opener-Policy":"same-origin","Cross-Origin-Resource-Policy":"same-origin",
