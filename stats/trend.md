@@ -6,36 +6,35 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 
 | Field | Value |
 |-------|-------|
-| Timestamp | 2026-12-31T01:54:31.187Z |
-| Commit | `0ef6e51` |
+| Timestamp | 2026-12-31T02:36:29.892Z |
+| Commit | `55af9ce` |
 | Version | `1.0.0` |
-| Packages LOC | 46,657 |
-| Test functions | 873 |
-| Total LOC | 86,876 |
+| Packages LOC | 46,698 |
+| Test functions | 875 |
+| Total LOC | 87,096 |
 | Line coverage | 90.5% |
 
 ## Δ vs previous run
 
 | Metric | Δ |
 |--------|---|
-| Packages LOC | +1,679 |
-| Test functions | +14 |
-| Total LOC | +2,771 |
-| Coverage | +0.1% |
+| Packages LOC | +41 |
+| Test functions | +2 |
+| Total LOC | +220 |
+| Coverage | 0.0% |
 
 ## Δ vs oldest in window (30 runs)
 
 | Metric | Start | Latest | Δ |
 |--------|-------|--------|---|
-| Packages LOC | 38,664 | 46,657 | +7,993 |
-| Test functions | 766 | 873 | +107 |
-| Total LOC | 69,919 | 86,876 | +16,957 |
+| Packages LOC | 38,664 | 46,698 | +8,034 |
+| Test functions | 766 | 875 | +109 |
+| Total LOC | 69,919 | 87,096 | +17,177 |
 
 ## History
 
 | At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |
 |----------|--------|-----|---------|-------|-----------|------|-------|
-| 2026-12-27 02:28 | `c2ba367` | 0.15.0 | 38,664 | 766 | 69,919 | — | — |
 | 2026-12-27 02:41 | `de02bed` | 0.15.0 | 38,664 | 766 | 69,919 | — | — |
 | 2026-12-27 02:52 | `90e2db3` | 0.15.0 | 38,665 | 768 | 70,418 | — | +1 |
 | 2026-12-27 04:32 | `cdefe99` | 0.15.0 | 38,733 | 769 | 71,106 | — | +68 |
@@ -65,6 +64,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 | 2026-12-30 04:39 | `d0ced86` | 1.0.0 | 43,262 | 808 | 80,025 | 90.3 | +211 |
 | 2026-12-31 00:57 | `da0ad18` | 1.0.0 | 44,978 | 859 | 84,105 | 90.4 | +1,716 |
 | 2026-12-31 01:54 | `0ef6e51` | 1.0.0 | 46,657 | 873 | 86,876 | 90.5 | +1,679 |
+| 2026-12-31 02:36 | `55af9ce` | 1.0.0 | 46,698 | 875 | 87,096 | 90.5 | +41 |
 
 ## Workspace LOC (latest)
 
@@ -72,7 +72,7 @@ Auto-generated from `stats/history.jsonl` on each CI run on `main`.
 |-----------|-------|
 | `@sorane/core` | 33,724 |
 | `@sorane/okf` | 3,557 |
-| `@sorane/admin-worker` | 3,266 |
+| `@sorane/admin-worker` | 3,307 |
 | `@sorane/cli` | 1,926 |
 | `@sorane/ssg-worker` | 1,306 |
 | `@sorane/public-worker` | 1,257 |
