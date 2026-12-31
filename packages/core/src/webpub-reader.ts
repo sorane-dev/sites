@@ -131,6 +131,17 @@ function humanizePartSlug(slug: string, lang: string): string {
     xml: { en: "XML & Viewer", ja: "XML・公文書" },
     gov: { en: "Government APIs", ja: "電子申請・法令" },
     "publishing-and-services": { en: "Publishing & Services", ja: "組版・公開・配送" },
+    syntax: { en: "Syntax", ja: "記法・インライン" },
+    "spec-suite": { en: "Spec-Suite", ja: "仕様スイート" },
+    fences: { en: "Fences", ja: "フェンス・図表" },
+    tooling: { en: "Tooling", ja: "CLI・LSP・Lint" },
+    "incident-response": { en: "Incident Response", ja: "インシデント対応" },
+    "crypto-ops": { en: "Crypto Ops", ja: "暗号・鍵運用" },
+    "release-assurance": { en: "Release Assurance", ja: "リリース保証" },
+    "access-and-disposal": { en: "Access & Disposal", ja: "権限・廃棄" },
+    "identity-consent": { en: "Identity & Consent", ja: "認証・同意" },
+    "procedure-portal": { en: "Procedure Portal", ja: "手続ポータル" },
+    "workbench-moji": { en: "Workbench & Fonts", ja: "スタジオ・文字基盤" },
   };
   const hit = known[slug.toLowerCase()];
   if (hit) return ja ? hit.ja : hit.en;
