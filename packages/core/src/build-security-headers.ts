@@ -11,6 +11,7 @@ import {
   type PathPolicyHeaders,
 } from "./security-headers.ts";
 import {
+  SORANE_PORTAL_WELL_KNOWN_PATH,
   SORANE_SEND_WELL_KNOWN_PATH,
   WEBFINGER_WELL_KNOWN_PATH,
 } from "./sorane-send.ts";
@@ -216,9 +217,18 @@ export function emitSiteSecurityHeaders(opts: EmitSiteSecurityHeadersOptions): v
 
   const hasSendDescriptor = existsSync(join(outDir, SORANE_SEND_WELL_KNOWN_PATH));
   const hasSendWebFinger = existsSync(join(outDir, WEBFINGER_WELL_KNOWN_PATH));
+  const hasPortalPointer = existsSync(join(outDir, SORANE_PORTAL_WELL_KNOWN_PATH));
+  const hasFaqData = existsSync(join(outDir, "data/faq.json"));
+  const hasOkfc = existsSync(join(outDir, "okf/site.okfc"));
   const sendWellKnown =
-    hasSendDescriptor || hasSendWebFinger
-      ? { descriptor: hasSendDescriptor, webfinger: hasSendWebFinger }
+    hasSendDescriptor || hasSendWebFinger || hasPortalPointer
+      ? {
+          descriptor: hasSendDescriptor,
+          webfinger: hasSendWebFinger,
+          portalPointer: hasPortalPointer,
+          faqData: hasFaqData,
+          okfc: hasOkfc,
+        }
       : undefined;
   const contactSendPage =
     contact?.transport === "sorane-send"

@@ -284,6 +284,8 @@ export {
   type BuildSecurityHeadersOptions,
 } from "./security-headers.ts";
 export {
+  SORANE_PORTAL_POINTER_SCHEMA,
+  SORANE_PORTAL_WELL_KNOWN_PATH,
   SORANE_SEND_WEBFINGER_REL,
   SORANE_SEND_WELL_KNOWN_PATH,
   SORANE_SEND_WELL_KNOWN_SCHEMA,
@@ -292,11 +294,13 @@ export {
   computeDidJwkKeyHash,
   loadAndValidateSiteSend,
   resolveSiteSendConfig,
+  validateSoranePortalPointer,
   validateSoraneSendDescriptor,
   type LoadedSiteSendBundle,
   type ResolvedSiteSendConfig,
   type SiteSendConfig,
   type SiteSendValidationFinding,
+  type SoranePortalPointerV1,
   type SoraneSendDepartmentEndpoint,
   type SoraneSendRelayEndpoint,
   type SoraneSendWebFingerDocument,
