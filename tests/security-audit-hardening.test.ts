@@ -667,6 +667,56 @@ describe("Security audit hardening regressions", () => {
         badArtifactJson.result?.isError === true ||
         (badArtifactJson.result?.content?.[0]?.text ?? "").includes('"count": 0'),
     );
+
+    const listRes = await handleJsonRpcMcpRequest(
+      new Request("https://site.example/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+      }),
+      backend,
+    );
+    assert.equal(listRes.status, 200);
+    assert.match(
+      listRes.headers.get("Strict-Transport-Security") ?? "",
+      /preload/,
+    );
+    const listJson = (await listRes.json()) as {
+      result?: {
+        tools?: Array<{
+          name: string;
+          annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+          inputSchema?: { additionalProperties?: boolean };
+        }>;
+      };
+    };
+    const tools = listJson.result?.tools ?? [];
+    assert.equal(tools.length, 5);
+    for (const tool of tools) {
+      assert.equal(tool.annotations?.readOnlyHint, true, `${tool.name} missing readOnlyHint`);
+      assert.equal(tool.annotations?.destructiveHint, false, `${tool.name} missing destructiveHint`);
+      assert.equal(
+        tool.inputSchema?.additionalProperties,
+        false,
+        `${tool.name} missing additionalProperties: false`,
+      );
+    }
+
+    const unknownArgRes = await handleJsonRpcMcpRequest(
+      new Request("https://site.example/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "get_page", arguments: { path: "index.md", extra: "nope" } },
+        }),
+      }),
+      backend,
+    );
+    const unknownArgJson = (await unknownArgRes.json()) as { error?: { code: number } };
+    assert.equal(unknownArgJson.error?.code, -32602);
   });
 
   test("admin-worker UI enforces fail-closed attestation before accepting office downloads or saves", () => {
@@ -773,7 +823,15 @@ describe("Security audit hardening regressions", () => {
 
     const reqPath = (path: string): Promise<{ status: number; headers: Record<string, string | string[] | undefined> }> =>
       new Promise((resolve, reject) => {
-        const req = httpRequest({ host: "127.0.0.1", port: addr.port, path, method: "GET" }, (res) => {
+        const req = httpRequest(
+          {
+            host: "127.0.0.1",
+            port: addr.port,
+            path,
+            method: "GET",
+            headers: { "X-Sorane-Preview-Token": server.previewToken },
+          },
+          (res) => {
           res.resume();
           res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
         });

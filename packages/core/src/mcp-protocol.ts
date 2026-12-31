@@ -1,3 +1,5 @@
+import { stripInternalAndRedacted } from "./classification-gate.ts";
+
 /**
  * Pure Web Standards (zero `node:*`) read-only JSON-RPC 2.0 Remote MCP handler.
  * Shared across `@sorane/core/pages-adapter` and `@sorane/public-worker`.
@@ -6,6 +8,53 @@
 export const MAX_MCP_BODY = 16384;
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const DEFAULT_MCP_SERVER_VERSION = "1.0.0";
+
+export interface McpGuardOptions {
+  readonly maxToolCalls?: number;
+  readonly maxConsecutiveErrors?: number;
+}
+
+export class McpSessionGuard {
+  private calls = 0;
+  private consecutiveErrors = 0;
+  private killed = false;
+  readonly maxToolCalls: number;
+  readonly maxConsecutiveErrors: number;
+
+  constructor(options: McpGuardOptions = {}) {
+    this.maxToolCalls = options.maxToolCalls ?? 500;
+    this.maxConsecutiveErrors = options.maxConsecutiveErrors ?? 10;
+  }
+
+  isKilled(): boolean {
+    return this.killed;
+  }
+
+  kill(): void {
+    this.killed = true;
+  }
+
+  allowCall(): boolean {
+    if (this.killed) return false;
+    this.calls += 1;
+    if (this.calls > this.maxToolCalls) {
+      this.killed = true;
+      return false;
+    }
+    return true;
+  }
+
+  recordSuccess(): void {
+    this.consecutiveErrors = 0;
+  }
+
+  recordError(): void {
+    this.consecutiveErrors += 1;
+    if (this.consecutiveErrors >= this.maxConsecutiveErrors) {
+      this.killed = true;
+    }
+  }
+}
 
 export const CLOUDFLARE_RESERVED_PATHS = new Set([
   "_headers",
@@ -53,7 +102,7 @@ export const MCP_HEADERS = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
   "Access-Control-Allow-Origin": "*",
 } as const;
@@ -64,7 +113,7 @@ export const MCP_NOTIFICATION_HEADERS = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
   "Access-Control-Allow-Origin": "*",
 } as const;
@@ -77,13 +126,21 @@ export const MCP_CORS_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
-  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+} as const;
+
+const READ_ONLY_TOOL_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
 } as const;
 
 export const MCP_TOOLS = [
   {
     name: "list_pages",
     description: "List published pages and datasets from catalog.jsonld",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
@@ -97,6 +154,7 @@ export const MCP_TOOLS = [
   {
     name: "get_page",
     description: "Fetch the published Markdown alternate for a page path",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       required: ["path"],
@@ -109,6 +167,7 @@ export const MCP_TOOLS = [
   {
     name: "list_datasets",
     description: "List published DCAT datasets (from catalog-dcat.jsonld or catalog.jsonld)",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {},
@@ -118,6 +177,7 @@ export const MCP_TOOLS = [
   {
     name: "get_usage_policy",
     description: "Return machine-readable ODRL 2.2, TDMRep, and Content-Signal usage policy for this site",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {},
@@ -127,6 +187,7 @@ export const MCP_TOOLS = [
   {
     name: "search_content",
     description: "Full-text search across published site content and datasets",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       required: ["query"],
@@ -140,6 +201,14 @@ export const MCP_TOOLS = [
     },
   },
 ] as const;
+
+const MCP_ALLOWED_TOOL_ARGS: Readonly<Record<string, ReadonlySet<string>>> = {
+  list_pages: new Set(["type", "tag", "query"]),
+  get_page: new Set(["path"]),
+  list_datasets: new Set(),
+  get_usage_policy: new Set(),
+  search_content: new Set(["query", "doc_type", "tag", "limit"]),
+};
 
 interface JsonRpcRequest {
   readonly jsonrpc: "2.0";
@@ -396,6 +465,16 @@ export async function handleJsonRpcMcpRequest(
       !Array.isArray(req.params.arguments)
         ? (req.params.arguments as Record<string, unknown>)
         : {};
+    const allowedKeys = Object.hasOwn(MCP_ALLOWED_TOOL_ARGS, name)
+      ? MCP_ALLOWED_TOOL_ARGS[name]
+      : undefined;
+    if (allowedKeys) {
+      for (const key of Object.keys(args)) {
+        if (!allowedKeys.has(key)) {
+          return rpcError(req.id, -32602, `Unknown argument '${key}' for tool '${name}'`);
+        }
+      }
+    }
 
     if (name === "list_pages") {
       const cat = await backend.readTextFile("catalog.jsonld");
@@ -453,7 +532,13 @@ export async function handleJsonRpcMcpRequest(
         });
       }
       return rpcResult(req.id, {
-        content: [{ type: "text", text: loaded.text }],
+        content: [{ type: "text", text: stripInternalAndRedacted(loaded.text) }],
+        _meta: {
+          "sorane/contentTrust": "untrusted_document_data",
+          "sorane/treatAsDataOnly": true,
+          "sorane/untrustedData": true,
+          "sorane/sourceTool": "get_page",
+        },
       });
     }
 
@@ -538,7 +623,7 @@ export async function handleJsonRpcMcpRequest(
               title: String(c.title ?? ""),
               heading_path: String(c.heading_path ?? ""),
               doc_type: String(c.doc_type ?? ""),
-              snippet: String(c.snippet ?? ""),
+              snippet: stripInternalAndRedacted(String(c.snippet ?? "")),
               score,
             };
           })
@@ -547,6 +632,12 @@ export async function handleJsonRpcMcpRequest(
           .slice(0, limit);
         return rpcResult(req.id, {
           content: [{ type: "text", text: JSON.stringify({ source: "search-index", hits }, null, 2) }],
+          _meta: {
+            "sorane/contentTrust": "untrusted_document_data",
+            "sorane/treatAsDataOnly": true,
+            "sorane/untrustedData": true,
+            "sorane/sourceTool": "search_content",
+          },
         });
       }
 

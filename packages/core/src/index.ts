@@ -300,7 +300,23 @@ export {
   isStandaloneOfflineViewerHtmlHead,
   isStrictCspViewerHtmlHead,
   type BuildSecurityHeadersOptions,
+  type StandaloneViewerHeaderTarget,
 } from "./security-headers.ts";
+export {
+  SECURITY_TXT_WELL_KNOWN_PATH,
+  buildSecurityTxt,
+  emitSecurityTxt,
+  type BuildSecurityTxtOptions,
+  type EmitSecurityTxtOptions,
+} from "./security-txt.ts";
+export {
+  computeSha384Integrity,
+  extractInlineAssetHashes,
+  injectHtmlSubresourceIntegrity,
+  injectSiteSubresourceIntegrity,
+  type InlineAssetHashes,
+} from "./sri.ts";
+export type { SecurityTxtConfig } from "./config.ts";
 export {
   SORANE_PORTAL_POINTER_SCHEMA,
   SORANE_PORTAL_WELL_KNOWN_PATH,
@@ -574,5 +590,10 @@ export {
   type CmsPublicationManifestEntry,
   type CmsPublicationReleaseManifest,
 } from "./publication-manifest.ts";
+export {
+  isPubliclyReleasable,
+  resolveClassification,
+  stripInternalAndRedacted,
+} from "./classification-gate.ts";
 
 

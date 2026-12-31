@@ -9,7 +9,10 @@ import {
   isStrictCspViewerHtmlHead,
   type BuildSecurityHeadersOptions,
   type PathPolicyHeaders,
+  type StandaloneViewerHeaderTarget,
 } from "./security-headers.ts";
+import { SECURITY_TXT_WELL_KNOWN_PATH } from "./security-txt.ts";
+import { extractInlineAssetHashes } from "./sri.ts";
 import {
   SORANE_PORTAL_WELL_KNOWN_PATH,
   SORANE_SEND_WELL_KNOWN_PATH,
@@ -96,16 +99,22 @@ export function collectPathPolicyHeaders({
 export function discoverStandaloneViewerPaths(
   outDir: string,
   staticDirName: string,
-): string[] {
-  const standaloneViewerPaths: string[] = [];
+): StandaloneViewerHeaderTarget[] {
+  const standaloneViewerPaths: StandaloneViewerHeaderTarget[] = [];
   for (const rel of ["viewer.html", `${staticDirName}/viewer.html`]) {
     const candidate = join(outDir, rel);
     if (!existsSync(candidate)) continue;
     try {
       if (!statSync(candidate).isFile()) continue;
-      const head = readFileSync(candidate, "utf8").slice(0, 2048);
+      const html = readFileSync(candidate, "utf8");
+      const head = html.slice(0, 2048);
       if (isStandaloneOfflineViewerHtmlHead(head)) {
-        standaloneViewerPaths.push(`/${rel.replaceAll("\\", "/")}`);
+        const { scriptHashes, styleHashes } = extractInlineAssetHashes(html);
+        standaloneViewerPaths.push({
+          path: `/${rel.replaceAll("\\", "/")}`,
+          ...(scriptHashes.length > 0 ? { scriptHashes } : {}),
+          ...(styleHashes.length > 0 ? { styleHashes } : {}),
+        });
       }
     } catch {
       // Ignore unreadable candidates; standard CSP remains in effect.
@@ -238,6 +247,8 @@ export function emitSiteSecurityHeaders(opts: EmitSiteSecurityHeadersOptions): v
         }
       : undefined;
 
+  const hasSecurityTxt = existsSync(join(outDir, SECURITY_TXT_WELL_KNOWN_PATH));
+
   const sharedHeaderOpts: BuildSecurityHeadersOptions = {
     googleAnalyticsScriptHash,
     ...(websubHub ? { websubHub } : {}),
@@ -247,6 +258,7 @@ export function emitSiteSecurityHeaders(opts: EmitSiteSecurityHeadersOptions): v
     ...(emittedXmlSchemas ? { xmlSchemasOutDir: emittedXmlSchemas.outDirRel } : {}),
     ...(sendWellKnown ? { sendWellKnown } : {}),
     ...(contactSendPage ? { contactSendPage } : {}),
+    ...(hasSecurityTxt ? { hasSecurityTxt: true } : {}),
   };
 
   const policyHeaderOpts: BuildSecurityHeadersOptions = siteUsagePolicy.enabled

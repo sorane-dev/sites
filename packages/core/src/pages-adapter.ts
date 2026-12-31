@@ -51,6 +51,7 @@ const WELL_KNOWN_DISCOVERY_FILES: ReadonlyArray<{
   { path: "datapackage.json", mimeType: "application/json" },
   { path: "policy.odrl.jsonld", mimeType: "application/ld+json" },
   { path: ".well-known/tdmrep.json", mimeType: "application/json" },
+  { path: ".well-known/security.txt", mimeType: "text/plain" },
   { path: ".well-known/sorane-send.json", mimeType: "application/json" },
   { path: ".well-known/sorane-portal.json", mimeType: "application/json" },
   { path: ".well-known/webfinger", mimeType: "application/jrd+json" },

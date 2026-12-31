@@ -99,8 +99,16 @@ function applySecurityHeaders(env: SoraneAdminEnv, response: Response): Response
   const headers = new Headers(response.headers);
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "same-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  const csp = headers.get("Content-Security-Policy");
+  if (csp?.includes("'unsafe-inline'")) {
+    headers.set(
+      "Content-Security-Policy",
+      `default-src 'none'; form-action 'self' ${env.ISSUER}; frame-ancestors 'none'; base-uri 'none'`,
+    );
+  }
   if (String(env.RP_ORIGIN).startsWith("https://")) {
-    headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+    headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

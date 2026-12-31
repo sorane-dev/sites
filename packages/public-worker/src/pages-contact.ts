@@ -6,7 +6,7 @@ import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocati
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const headers = {
-      "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+      "Strict-Transport-Security":"max-age=63072000; includeSubDomains; preload",
       "Cache-Control":"no-store",
       "X-Content-Type-Options":"nosniff",
       "X-Frame-Options":"DENY",

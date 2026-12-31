@@ -93,7 +93,7 @@ async function input(request: Request) {
 
 function response(request: Request, status: number, receipt?: string, reason?: string): Response {
   const headers = new Headers({
-    "Strict-Transport-Security":"max-age=63072000; includeSubDomains",
+    "Strict-Transport-Security":"max-age=63072000; includeSubDomains; preload",
     "Cache-Control":"no-store",
     "X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY",

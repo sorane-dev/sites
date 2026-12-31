@@ -84,6 +84,8 @@ import {
 import { rubyCharsetExtraFromBody } from "./ruby/ruby-font-extra.ts";
 import { isPathInside } from "./safe-path.ts";
 import type { PathPolicyHeaders } from "./security-headers.ts";
+import { emitSecurityTxt } from "./security-txt.ts";
+import { injectSiteSubresourceIntegrity } from "./sri.ts";
 import { renderSiteFooterInfo } from "./site-footer.ts";
 import { siteChromeText } from "./site-labels.ts";
 import { resolveSiteLicense } from "./site-license.ts";
@@ -836,6 +838,27 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   });
   if (faqData) emitFaqData(outDir, faqData);
 
+  const contactPageUrl =
+    baseUrl && contact?.page
+      ? `${baseUrl.replace(/\/$/, "")}/${contact.page.replace(/^\/+/, "")}`
+      : undefined;
+  const preferredLanguages = i18n.enabled
+    ? [i18n.defaultLang, ...Object.values(i18n.locales).map((l) => l.lang)]
+    : config.site.lang
+      ? [config.site.lang]
+      : [];
+  const emittedSecTxt = emitSecurityTxt({
+    outDir,
+    securityTxt: security.security_txt,
+    baseUrl,
+    organizationEmail: config.site.contact?.email,
+    contactPageUrl,
+    preferredLanguages,
+  });
+  if (emittedSecTxt) {
+    process.stdout.write("[sorane] security.txt → .well-known/security.txt\n");
+  }
+
   const redirectOpts = redirectValidationOptions(config);
   const redirectFindings = [
     ...validateRedirectConfigRules(config.build.redirects, redirectOpts),
@@ -879,6 +902,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   });
 
   await emitSiteSearchAssets(ctx, topicPages, webmcpPacks, webpubSearchChunks);
+
+  injectSiteSubresourceIntegrity(outDir);
 
   if (pwa) emitPwaAssets(outDir, config, searchPageRel ? [searchPageRel] : []);
   return {

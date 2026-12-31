@@ -1,0 +1,215 @@
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { isPathInside } from "./safe-path.ts";
+
+export function computeSha384Integrity(data: Uint8Array | Buffer | string): string {
+  const hash = createHash("sha384").update(data).digest("base64");
+  return `sha384-${hash}`;
+}
+
+function getHtmlAttr(attrs: string, name: string): string | undefined {
+  const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + "`" + `]+))`, "i");
+  const match = re.exec(attrs);
+  if (!match) return undefined;
+  return match[1] ?? match[2] ?? match[3];
+}
+
+function hasHtmlAttr(attrs: string, name: string): boolean {
+  const re = new RegExp(`(?:^|\\s)${name}(?:\\s*=|\\s|$)`, "i");
+  return re.test(attrs);
+}
+
+const NON_EXECUTABLE_SCRIPT_TYPES = new Set([
+  "application/ld+json",
+  "application/json",
+  "importmap",
+  "speculationrules",
+  "text/plain",
+  "text/template",
+  "text/x-template",
+]);
+
+export interface InlineAssetHashes {
+  readonly scriptHashes: string[];
+  readonly styleHashes: string[];
+}
+
+export function extractInlineAssetHashes(html: string): InlineAssetHashes {
+  const scriptHashes: string[] = [];
+  const scriptSeen = new Set<string>();
+  const styleHashes: string[] = [];
+  const styleSeen = new Set<string>();
+
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (const match of html.matchAll(scriptRe)) {
+    const attrs = match[1] ?? "";
+    const body = match[2] ?? "";
+    if (hasHtmlAttr(attrs, "src")) continue;
+    const typeAttr = getHtmlAttr(attrs, "type")?.trim().toLowerCase().split(";")[0]?.trim();
+    if (typeAttr && NON_EXECUTABLE_SCRIPT_TYPES.has(typeAttr)) continue;
+    if (body.trim().length === 0) continue;
+    const token = `'${computeSha384Integrity(body)}'`;
+    if (!scriptSeen.has(token)) {
+      scriptSeen.add(token);
+      scriptHashes.push(token);
+    }
+  }
+
+  const styleRe = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+  for (const match of html.matchAll(styleRe)) {
+    const body = match[1] ?? "";
+    if (body.trim().length === 0) continue;
+    const token = `'${computeSha384Integrity(body)}'`;
+    if (!styleSeen.has(token)) {
+      styleSeen.add(token);
+      styleHashes.push(token);
+    }
+  }
+
+  return { scriptHashes, styleHashes };
+}
+
+function isLocalSubresourceUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(trimmed)) return false;
+  return true;
+}
+
+function resolveLocalAssetIntegrity(
+  rawUrl: string,
+  htmlRelPath: string,
+  outDirReal: string,
+  hashCache: Map<string, string | null>,
+): string | null {
+  if (!isLocalSubresourceUrl(rawUrl)) return null;
+  const cleanUrl = rawUrl.trim().split(/[?#]/, 1)[0] ?? "";
+  if (!cleanUrl) return null;
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(cleanUrl);
+  } catch {
+    return null;
+  }
+  if (decodedPath.includes("\0") || decodedPath.includes("\\")) return null;
+
+  const baseDir = dirname(resolve(outDirReal, htmlRelPath));
+  const candidate = decodedPath.startsWith("/")
+    ? resolve(outDirReal, `.${decodedPath}`)
+    : resolve(baseDir, decodedPath);
+
+  const cached = hashCache.get(candidate);
+  if (cached !== undefined) return cached;
+
+  try {
+    if (!existsSync(candidate) || !isPathInside(outDirReal, candidate, { realpath: true })) {
+      hashCache.set(candidate, null);
+      return null;
+    }
+    const st = statSync(candidate);
+    if (!st.isFile()) {
+      hashCache.set(candidate, null);
+      return null;
+    }
+    const integrity = computeSha384Integrity(readFileSync(candidate));
+    hashCache.set(candidate, integrity);
+    return integrity;
+  } catch {
+    hashCache.set(candidate, null);
+    return null;
+  }
+}
+
+function appendSriAttributes(attrs: string, integrity: string): string {
+  const extra = hasHtmlAttr(attrs, "crossorigin")
+    ? ` integrity="${integrity}"`
+    : ` integrity="${integrity}" crossorigin="anonymous"`;
+  return `${attrs}${extra}`;
+}
+
+export function injectHtmlSubresourceIntegrity(
+  html: string,
+  htmlRelPath: string,
+  outDir: string,
+  hashCache = new Map<string, string | null>(),
+): { readonly html: string; readonly injected: number } {
+  if (!existsSync(outDir)) return { html, injected: 0 };
+  const outDirReal = realpathSync(outDir);
+  let injected = 0;
+
+  let updated = html.replace(/<link\b([^>]*?)(\s*\/?)>/gi, (full, attrs: string, selfClose: string) => {
+    if (hasHtmlAttr(attrs, "integrity")) return full;
+    const rel = getHtmlAttr(attrs, "rel")?.toLowerCase() ?? "";
+    const relTokens = rel.split(/\s+/).filter(Boolean);
+    if (!relTokens.includes("stylesheet") && !relTokens.includes("modulepreload")) return full;
+    const href = getHtmlAttr(attrs, "href");
+    if (!href) return full;
+    const integrity = resolveLocalAssetIntegrity(href, htmlRelPath, outDirReal, hashCache);
+    if (!integrity) return full;
+    injected += 1;
+    return `<link${appendSriAttributes(attrs, integrity)}${selfClose}>`;
+  });
+
+  updated = updated.replace(/<script\b([^>]*)>/gi, (full, attrs: string) => {
+    if (hasHtmlAttr(attrs, "integrity")) return full;
+    const src = getHtmlAttr(attrs, "src");
+    if (!src) return full;
+    const integrity = resolveLocalAssetIntegrity(src, htmlRelPath, outDirReal, hashCache);
+    if (!integrity) return full;
+    injected += 1;
+    return `<script${appendSriAttributes(attrs, integrity)}>`;
+  });
+
+  return { html: updated, injected };
+}
+
+function collectHtmlFiles(rootDir: string, currentRel: string, out: string[]): void {
+  const absDir = currentRel ? join(rootDir, currentRel) : rootDir;
+  let entries;
+  try {
+    entries = readdirSync(absDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const rel = currentRel ? `${currentRel}/${entry.name}` : entry.name;
+    const abs = join(rootDir, rel);
+    try {
+      const lst = lstatSync(abs);
+      if (lst.isSymbolicLink()) continue;
+      if (lst.isDirectory()) {
+        collectHtmlFiles(rootDir, rel, out);
+      } else if (lst.isFile() && entry.name.toLowerCase().endsWith(".html")) {
+        out.push(rel);
+      }
+    } catch {
+      // Ignore unreadable entries.
+    }
+  }
+}
+
+export function injectSiteSubresourceIntegrity(
+  outDir: string,
+): { readonly filesUpdated: number; readonly tagsUpdated: number } {
+  if (!existsSync(outDir)) return { filesUpdated: 0, tagsUpdated: 0 };
+  const htmlFiles: string[] = [];
+  collectHtmlFiles(outDir, "", htmlFiles);
+  const hashCache = new Map<string, string | null>();
+  let filesUpdated = 0;
+  let tagsUpdated = 0;
+
+  for (const rel of htmlFiles) {
+    const abs = join(outDir, rel);
+    const original = readFileSync(abs, "utf8");
+    const result = injectHtmlSubresourceIntegrity(original, rel, outDir, hashCache);
+    if (result.injected > 0) {
+      writeFileSync(abs, result.html, "utf8");
+      filesUpdated += 1;
+      tagsUpdated += result.injected;
+    }
+  }
+
+  return { filesUpdated, tagsUpdated };
+}
