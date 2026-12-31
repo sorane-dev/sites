@@ -77,8 +77,36 @@ export function stripInternalAndRedacted(text: string): string {
       continue;
     }
 
-    out.push(line.replace(/\[redacted(?::[^\]]*)?\]/gi, "[REDACTED]"));
+    out.push(scrubRedactedSpans(line));
   }
 
   return out.join("");
+}
+
+function scrubRedactedSpans(input: string): string {
+  let out = "";
+  let pos = 0;
+  while (pos < input.length) {
+    const open = input.indexOf("[", pos);
+    if (open === -1) {
+      out += input.slice(pos);
+      break;
+    }
+    out += input.slice(pos, open);
+    const prefix = input.slice(open + 1, open + 9).toLowerCase();
+    if (prefix === "redacted") {
+      const nextChar = input[open + 9];
+      if (nextChar === "]" || nextChar === ":") {
+        const close = input.indexOf("]", open + 9);
+        if (close !== -1) {
+          out += "[REDACTED]";
+          pos = close + 1;
+          continue;
+        }
+      }
+    }
+    out += "[";
+    pos = open + 1;
+  }
+  return out;
 }

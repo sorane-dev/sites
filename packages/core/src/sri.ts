@@ -41,7 +41,7 @@ export function extractInlineAssetHashes(html: string): InlineAssetHashes {
   const styleHashes: string[] = [];
   const styleSeen = new Set<string>();
 
-  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script(?:\s[^>]*)?>/gi;
   for (const match of html.matchAll(scriptRe)) {
     const attrs = match[1] ?? "";
     const body = match[2] ?? "";
@@ -138,17 +138,20 @@ export function injectHtmlSubresourceIntegrity(
   const outDirReal = realpathSync(outDir);
   let injected = 0;
 
-  let updated = html.replace(/<link\b([^>]*?)(\s*\/?)>/gi, (full, attrs: string, selfClose: string) => {
-    if (hasHtmlAttr(attrs, "integrity")) return full;
-    const rel = getHtmlAttr(attrs, "rel")?.toLowerCase() ?? "";
+  let updated = html.replace(/<link\b([^>]*)>/gi, (full, attrs: string) => {
+    const trimmedEnd = attrs.trimEnd();
+    const selfClose = trimmedEnd.endsWith("/") ? attrs.slice(trimmedEnd.length - 1) : "";
+    const cleanAttrs = selfClose ? attrs.slice(0, trimmedEnd.length - 1) : attrs;
+    if (hasHtmlAttr(cleanAttrs, "integrity")) return full;
+    const rel = getHtmlAttr(cleanAttrs, "rel")?.toLowerCase() ?? "";
     const relTokens = rel.split(/\s+/).filter(Boolean);
     if (!relTokens.includes("stylesheet") && !relTokens.includes("modulepreload")) return full;
-    const href = getHtmlAttr(attrs, "href");
+    const href = getHtmlAttr(cleanAttrs, "href");
     if (!href) return full;
     const integrity = resolveLocalAssetIntegrity(href, htmlRelPath, outDirReal, hashCache);
     if (!integrity) return full;
     injected += 1;
-    return `<link${appendSriAttributes(attrs, integrity)}${selfClose}>`;
+    return `<link${appendSriAttributes(cleanAttrs, integrity)}${selfClose}>`;
   });
 
   updated = updated.replace(/<script\b([^>]*)>/gi, (full, attrs: string) => {
