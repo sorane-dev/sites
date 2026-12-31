@@ -12,6 +12,7 @@ export interface FaqDataEntry {
   readonly page: string;
   readonly question: string;
   readonly answer: string;
+  readonly answer_markdown?: string;
   readonly url: string;
   readonly lang: string;
   readonly updated: string;

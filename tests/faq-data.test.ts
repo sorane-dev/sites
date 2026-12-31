@@ -26,6 +26,7 @@ test("FAQ data follows published FAQ pages, keeps their links and escapes CSV ce
   const data = JSON.parse(readFileSync(jsonPath, "utf8"));
   assert.deepEqual(data.entries, [{
     page: '=Published "guide"', question: "When?", answer: "The answer.",
+    answer_markdown: "The answer.",
     url: "https://example.test/guide/public.html#%E5%8F%97%E4%BB%98",
     lang: "ja", updated: "2026-12-08",
   }]);
@@ -62,7 +63,7 @@ test("FAQ optional metadata emits in faq.json while procedure and portal build i
       "",
       "## How to join?",
       "",
-      "Submit onboarding form.",
+      "Use **bold**, `code`, and [docs](https://example.test/docs).",
       "",
     ].join("\n"),
   );
@@ -128,7 +129,8 @@ test("FAQ optional metadata emits in faq.json while procedure and portal build i
     id: "faq-join",
     page: "Single FAQ",
     question: "How to join?",
-    answer: "Submit onboarding form.",
+    answer: "Use bold, code, and docs.",
+    answer_markdown: "Use **bold**, `code`, and [docs](https://example.test/docs).",
     url: "https://example.test/site/single-faq.html",
     lang: "ja",
     updated: "2026-12-30",
