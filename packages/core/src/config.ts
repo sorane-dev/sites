@@ -470,6 +470,42 @@ export interface SiteMcpConfig {
   readonly enabled?: boolean;
 }
 
+export interface WebPubPublicationEditionLink {
+  readonly label: string;
+  /** Path relative to the mounted publication root (e.g. `sorane-security-standard.pdf`, `slides/`) or absolute URL. */
+  readonly href: string;
+  readonly format?: string;
+}
+
+export interface WebPubPublicationConfig {
+  /** Stable publication ID (e.g. `security`, `manual`). */
+  readonly id: string;
+  /** Directory containing a built `sorane-render --spec-suite` WebPub bundle (`publication.json` / `toc.html`). */
+  readonly source_dir?: string;
+  /** Environment variable name overriding `source_dir` (e.g. `SORANE_SECURITY_DIR`). */
+  readonly source_env?: string;
+  /** Output mount path under `build.out_dir` (default: `id`). */
+  readonly mount_path?: string;
+  /** Link back to the publication overview/landing page (e.g. `/security.html`). */
+  readonly landing_href?: string;
+  /** Optional title override (falls back to `publication.json` / `spec-ir.json`). */
+  readonly title?: string;
+  /** Optional document code badge (falls back to `spec-ir.json` `suite_id`). */
+  readonly code?: string;
+  /** Optional version badge (falls back to `spec-ir.json` `version`). */
+  readonly version?: string;
+  /** Optional status badge (e.g. `draft`, `living`, `stable`). */
+  readonly status?: string;
+  /** Optional TLP classification badge (e.g. `TLP:CLEAR`). */
+  readonly tlp?: string;
+  /** Optional edition switcher links (PDF, EPUB, Slides); auto-discovered if omitted. */
+  readonly editions?: readonly WebPubPublicationEditionLink[];
+  /** Skip gracefully if `source_dir` is absent (default: `true` when `source_env` is set). */
+  readonly optional?: boolean;
+  /** Index chapters into `search-index.json` and WebMCP (default: `true`). */
+  readonly index_search?: boolean;
+}
+
 export interface RedirectRuleConfig {
   /** 旧 URL パス（`/old.html` または `old.html`）。ホスト付き URL も可（Cloudflare Pages `_redirects`）。 */
   readonly from: string;
@@ -547,6 +583,8 @@ export interface SoraneConfig {
     readonly outputs?: BuildOutputsConfig;
     /** OKFC packing policy (units / auto directories / registry). */
     readonly okfc?: OkfcBuildConfig;
+    /** WebPub / `sorane-render --spec-suite` multi-chapter publications mounted with 3-column Book Reader chrome. */
+    readonly publications?: readonly WebPubPublicationConfig[];
     /**
      * サイト移行用リダイレクト。ビルド時に `dist/_redirects`（Cloudflare Pages / Netlify 形式）を出力する。
      * 記事 frontmatter の `redirect` と併用可（同一 `from` は後勝ち）。
