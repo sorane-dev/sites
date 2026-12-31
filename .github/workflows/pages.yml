@@ -219,6 +219,10 @@ jobs:
 
           SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-textbook.sh "$RUNNER_TEMP/textbook"
+
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
           bash .work/sorane/scripts/build-architecture.sh "$RUNNER_TEMP/architecture"
 
           SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
@@ -239,6 +243,7 @@ jobs:
           SORANE_MANUAL_DIR: ${{ runner.temp }}/manual
           SORANE_MARK_GUIDE_DIR: ${{ runner.temp }}/mark-guide
           SORANE_SECURITY_DIR: ${{ runner.temp }}/security-standard
+          SORANE_TEXTBOOK_DIR: ${{ runner.temp }}/textbook
           SORANE_ARCH_DIR: ${{ runner.temp }}/architecture
           SORANE_CODE_DIR: ${{ runner.temp }}/coding-practice
           SORANE_OPS_DIR: ${{ runner.temp }}/operations
@@ -279,6 +284,13 @@ jobs:
             portfolio/dist/security/ja/sorane-security-standard.pdf \
             portfolio/dist/security/ja/slides/index.html \
             portfolio/dist/security/ja/slides/sorane-security-slides.pdf \
+            portfolio/dist/textbook.html \
+            portfolio/dist/textbook/toc.html \
+            portfolio/dist/textbook/spec-ir.json \
+            portfolio/dist/textbook/decisions-verification.json \
+            portfolio/dist/textbook/llms-full.txt \
+            portfolio/dist/textbook/sorane-security-textbook.pdf \
+            portfolio/dist/textbook/sorane-security-textbook.epub \
             portfolio/dist/architecture.html \
             portfolio/dist/architecture/toc.html \
             portfolio/dist/architecture/sorane-architecture.pdf \
