@@ -12,7 +12,8 @@ import { escapeHtml } from "../render.ts";
 const MAIN_CSS_LINK_RE =
   /(<link rel="stylesheet" href="([^"]*)assets\/main\.css">)/;
 
-const ANY_SCRIPT_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*/gi;
+const ANY_SCRIPT_RE =
+  /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*|<script\b[^>]*\/>\s*/gi;
 
 const PRINT_CSP_META =
   `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline';">`;
@@ -47,7 +48,6 @@ function stripClientScripts(html: string): string {
 }
 
 function injectPrintCsp(html: string): string {
-  if (/http-equiv=["']Content-Security-Policy["']/i.test(html)) return html;
   return html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${PRINT_CSP_META}`);
 }
 

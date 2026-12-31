@@ -285,6 +285,26 @@ function searchBackend(indexUrl, onLoading) {
   return { loadIndex, findResults };
 }
 
+function safeUrl(raw) {
+  try {
+    const str = String(raw || "").trim();
+    if (!str || /[\x00-\x1f\x7f]/.test(str) || str.startsWith("//") || str.startsWith("/\\") || str.startsWith("\\")) {
+      return null;
+    }
+    const base = typeof document !== "undefined" ? document.baseURI : "https://example.invalid/";
+    const baseUrl = new URL(base);
+    const parsed = new URL(str, baseUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (typeof document !== "undefined" && baseUrl.origin !== "null" && parsed.origin !== baseUrl.origin) {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    /* ignore invalid URLs */
+  }
+  return null;
+}
+
 function setup(root) {
   const form = root.querySelector(".search-form");
   const input = root.querySelector(".search-input");
@@ -377,11 +397,19 @@ function setup(root) {
       const li = document.createElement("li");
       li.className = "search-hit";
 
-      const a = document.createElement("a");
-      a.className = "search-hit-title";
-      a.href = result.url;
-      a.textContent = result.heading || result.title;
-      li.appendChild(a);
+      const href = safeUrl(result.url);
+      if (href) {
+        const a = document.createElement("a");
+        a.className = "search-hit-title";
+        a.href = href;
+        a.textContent = result.heading || result.title;
+        li.appendChild(a);
+      } else {
+        const span = document.createElement("span");
+        span.className = "search-hit-title";
+        span.textContent = result.heading || result.title;
+        li.appendChild(span);
+      }
 
       const meta = document.createElement("p");
       meta.className = "search-hit-meta";

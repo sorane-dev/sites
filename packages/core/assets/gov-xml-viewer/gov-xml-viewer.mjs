@@ -4484,7 +4484,7 @@ const VIEWER_BLOCKED_SVG_TAGS = new Set([
 ]);
 const VIEWER_SVG_URL_PRESENTATION_ATTRS = new Set([
   "fill", "stroke", "filter", "clip-path", "mask",
-  "marker-start", "marker-mid", "marker-end", "cursor",
+  "marker", "marker-start", "marker-mid", "marker-end", "cursor",
 ]);
 
 function isSafeViewerUrl(raw, allowExternal = true) {
@@ -4514,16 +4514,26 @@ function isSameOriginViewerUrl(url) {
 }
 
 function isSafeSvgPresentationValue(value) {
-  const text = String(value ?? "");
+  const raw = String(value ?? "");
+  if (raw.includes("\\")) return false;
+  let text = raw;
+  let prev = "";
+  while (text !== prev) {
+    prev = text;
+    text = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  }
+  if (/\/\*|\*\/|@import\b|expression\s*\(|image-set\s*\(|(?<![a-z0-9_-])src\s*\(/i.test(text)) {
+    return false;
+  }
   if (!/url\s*\(/i.test(text)) return true;
-  const urls = text.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi);
-  let matched = false;
+  const urls = [...text.matchAll(/url\s*\(([^)]*)(\)?)/gi)];
+  if (urls.length === 0) return false;
   for (const m of urls) {
-    matched = true;
-    const target = (m[1] ?? m[2] ?? m[3] ?? "").trim();
+    if (!m[2]) return false;
+    const target = (m[1] ?? "").trim().replace(/^['"]|['"]$/g, "");
     if (!/^#[A-Za-z0-9._:-]+$/.test(target)) return false;
   }
-  return matched;
+  return true;
 }
 
 /** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/xml`. */

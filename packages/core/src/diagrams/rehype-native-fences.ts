@@ -3,7 +3,11 @@ import rehypeParse from "rehype-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { isSafeUrl } from "../safe-url.ts";
-import { sanitizeSvgMarkup } from "./compile-mermaid.ts";
+import {
+  hasUnsafeCssUrl,
+  sanitizeCssText,
+  sanitizeSvgMarkup,
+} from "./compile-mermaid.ts";
 
 const BLOCKED_FENCE_TAGS = new Set([
   "script",
@@ -26,6 +30,7 @@ const BLOCKED_FENCE_TAGS = new Set([
   "animatecolor",
   "set",
   "handler",
+  "listener",
   "discard",
   "feimage",
   "xmp",
@@ -34,6 +39,7 @@ const BLOCKED_FENCE_TAGS = new Set([
   "noframes",
   "frameset",
   "frame",
+  "fencedframe",
 ]);
 
 const URL_PRESENTATION_PROPS = new Set([
@@ -53,31 +59,25 @@ const URL_PRESENTATION_PROPS = new Set([
   "cursor",
 ]);
 
-function sanitizeCssText(css: string): string {
-  // Strip CSS comments and backslash escapes before checking for @import / external url().
-  let prev = "";
-  let out = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  while (out !== prev) {
-    prev = out;
-    out = out
-      .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "")
-      .replace(/@import\b[^;{}]*(?:;|$)/gi, "")
-      .replace(/url\s*\(\s*(?!['"]?#[^'")\s]+['"]?\s*\))[^)]*\)/gi, "none");
-  }
-  return out;
-}
+const BLOCKED_FENCE_ATTRS = new Set([
+  "formaction",
+  "action",
+  "srcset",
+  "imagesrcset",
+  "poster",
+  "background",
+  "ping",
+  "dynsrc",
+  "lowsrc",
+  "codebase",
+  "xml:base",
+  "xmlbase",
+]);
 
-function hasUnsafeCssUrl(value: string): boolean {
-  const normalized = value
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "");
-  if (/@import\b|expression\s*\(/i.test(normalized)) return true;
-  for (const m of normalized.matchAll(/url\s*\(([^)]*)\)/gi)) {
-    const target = (m[1] ?? "").trim().replace(/^['"]|['"]$/g, "");
-    if (!target.startsWith("#")) return true;
-  }
-  return false;
-}
+// Strict allowlist for sandboxed iframes: only empty sandbox="" (no tokens) is allowed.
+// All capability-granting tokens (allow-scripts, allow-same-origin, allow-popups,
+// allow-popups-to-escape-sandbox, allow-top-navigation*, allow-forms, etc.) are rejected.
+const ALLOWED_IFRAME_SANDBOX_TOKENS = new Set<string>();
 
 function isSafeSandboxedIframe(el: Element): boolean {
   const props = el.properties ?? {};
@@ -85,10 +85,14 @@ function isSafeSandboxedIframe(el: Element): boolean {
   if (rawSandbox === undefined || rawSandbox === false || rawSandbox === null) {
     return false;
   }
-  const sandboxStr = Array.isArray(rawSandbox)
-    ? rawSandbox.map(String).join(" ")
-    : String(rawSandbox === true ? "" : rawSandbox);
-  if (/allow-scripts|allow-same-origin|allow-top-navigation/i.test(sandboxStr)) {
+  const tokens = (
+    Array.isArray(rawSandbox)
+      ? rawSandbox.map(String)
+      : String(rawSandbox === true ? "" : rawSandbox).split(/\s+/)
+  )
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  if (tokens.some((token) => !ALLOWED_IFRAME_SANDBOX_TOKENS.has(token))) {
     return false;
   }
   if (props.src !== undefined) {
@@ -99,6 +103,7 @@ function isSafeSandboxedIframe(el: Element): boolean {
 }
 
 function sanitizeFenceElement(el: Element): Element | null {
+  if (el.tagName.includes(":")) return null;
   const tag = el.tagName.toLowerCase();
   if (BLOCKED_FENCE_TAGS.has(tag)) return null;
   if (tag === "iframe" && !isSafeSandboxedIframe(el)) return null;
@@ -107,7 +112,10 @@ function sanitizeFenceElement(el: Element): Element | null {
   const cleanProps: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(props)) {
     const lower = key.toLowerCase();
-    if (lower.startsWith("on") || lower === "formaction" || lower === "action") continue;
+    const local = lower.includes(":") ? lower.slice(lower.indexOf(":") + 1) : lower;
+    if (lower.startsWith("on") || local.startsWith("on")) continue;
+    if (BLOCKED_FENCE_ATTRS.has(lower) || BLOCKED_FENCE_ATTRS.has(local)) continue;
+    if (lower === "srcdoc" && tag !== "iframe") continue;
     if (lower === "style") {
       const s = String(val ?? "");
       if (hasUnsafeCssUrl(s)) continue;
