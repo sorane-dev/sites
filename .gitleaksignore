@@ -1,0 +1,14 @@
+# Reviewed false positives in reachable Git history (CODE-CI-02).
+# Never add path-wide ignores; list exact commit:file:rule:line fingerprints only.
+
+# Synthetic SHA-384/asset integrity fixture hashes in tests/static-assets.test.ts.
+622016cfd47e61519dd2a53f3d87f21426f50669:tests/static-assets.test.ts:generic-api-key:164
+622016cfd47e61519dd2a53f3d87f21426f50669:tests/static-assets.test.ts:generic-api-key:315
+622016cfd47e61519dd2a53f3d87f21426f50669:tests/static-assets.test.ts:generic-api-key:354
+622016cfd47e61519dd2a53f3d87f21426f50669:tests/static-assets.test.ts:generic-api-key:392
+
+# Synthetic viewer manifest integrity fixture in tests/verify-viewer.test.ts.
+125cc521a0ceed80942a9035a01b3b182fc3dcbd:tests/verify-viewer.test.ts:generic-api-key:76
+
+# Disposable synthetic ES256 test signing key for offline C2PA unit tests (never used in production).
+d0f3c3d5cfb58f0a6860b5ccd55d324f229de318:tests/fixtures/c2pa/es256_private.key:private-key:1
