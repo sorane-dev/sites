@@ -19,10 +19,13 @@ export interface BuildSecurityHeadersOptions {
   readonly pathPolicies?: readonly PathPolicyHeaders[];
   /** Site-root paths (e.g. `"/xml-viewer.html"`) that host the client-side `@sorane/xml` Wasm viewer. */
   readonly viewerPaths?: readonly string[];
-  /** Emit scoped CORS/CORP/Content-Type rules for soraneSend discovery endpoints under `/.well-known/`. */
+  /** Emit scoped CORS/CORP/Content-Type rules for soraneSend discovery endpoints under `/.well-known/` and portal companion packs. */
   readonly sendWellKnown?: {
     readonly descriptor?: boolean;
     readonly webfinger?: boolean;
+    readonly portalPointer?: boolean;
+    readonly faqData?: boolean;
+    readonly okfc?: boolean;
   };
   /** Emit a scoped CSP override on the soraneSend E2EE contact page pinning relay origin(s) in `connect-src`. */
   readonly contactSendPage?: {
@@ -480,6 +483,33 @@ export function buildSecurityHeadersFile(
       "  Cross-Origin-Resource-Policy: cross-origin",
       "  Cache-Control: public, max-age=300",
     );
+  }
+  if (opts.sendWellKnown?.portalPointer) {
+    ensurePathLines("/.well-known/sorane-portal.json").push(
+      "  Content-Type: application/json; charset=utf-8",
+      "  Access-Control-Allow-Origin: *",
+      "  ! Cross-Origin-Resource-Policy",
+      "  Cross-Origin-Resource-Policy: cross-origin",
+      "  Cache-Control: public, max-age=300",
+    );
+    if (opts.sendWellKnown.faqData) {
+      ensurePathLines("/data/faq.json").push(
+        "  Content-Type: application/json; charset=utf-8",
+        "  Access-Control-Allow-Origin: *",
+        "  ! Cross-Origin-Resource-Policy",
+        "  Cross-Origin-Resource-Policy: cross-origin",
+        "  Cache-Control: public, max-age=300",
+      );
+    }
+    if (opts.sendWellKnown.okfc) {
+      ensurePathLines("/okf/site.okfc").push(
+        "  Content-Type: application/vnd.sqlite3",
+        "  Access-Control-Allow-Origin: *",
+        "  ! Cross-Origin-Resource-Policy",
+        "  Cross-Origin-Resource-Policy: cross-origin",
+        "  Cache-Control: public, max-age=300",
+      );
+    }
   }
 
   const standaloneLocations = expandViewerLocations(opts.standaloneViewerPaths ?? []);

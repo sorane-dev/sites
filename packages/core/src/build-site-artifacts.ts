@@ -52,7 +52,11 @@ import {
   buildSitemapXml,
   type FeedEntry,
 } from "./site-meta.ts";
-import { SORANE_SEND_WELL_KNOWN_PATH, WEBFINGER_WELL_KNOWN_PATH } from "./sorane-send.ts";
+import {
+  SORANE_PORTAL_WELL_KNOWN_PATH,
+  SORANE_SEND_WELL_KNOWN_PATH,
+  WEBFINGER_WELL_KNOWN_PATH,
+} from "./sorane-send.ts";
 import { tarBytes } from "./tar.ts";
 import {
   ODRL_POLICY_FILENAME,
@@ -192,6 +196,12 @@ export async function emitSiteFeedsAndCatalogs(
       mkdirSync(dirname(sendDescPath), { recursive: true });
       writeFileSync(sendDescPath, siteSend.descriptorJson, "utf8");
       process.stdout.write(`[sorane] send descriptor → ${SORANE_SEND_WELL_KNOWN_PATH}\n`);
+    }
+    if (siteSend.portalPointerJson) {
+      const portalPath = join(outDir, SORANE_PORTAL_WELL_KNOWN_PATH);
+      mkdirSync(dirname(portalPath), { recursive: true });
+      writeFileSync(portalPath, siteSend.portalPointerJson, "utf8");
+      process.stdout.write(`[sorane] portal pointer → ${SORANE_PORTAL_WELL_KNOWN_PATH}\n`);
     }
     if (siteSend.webfingerJson) {
       const wfPath = join(outDir, WEBFINGER_WELL_KNOWN_PATH);
