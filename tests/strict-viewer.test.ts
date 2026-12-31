@@ -534,14 +534,21 @@ embed_mode: strict-embed
     const schemaIndex = JSON.parse(readFileSync(join(work, "dist/schemas/index.json"), "utf8")) as {
       schemas: { id: string; file: string; sha384: string }[];
     };
-    assert.equal(schemaIndex.schemas.length, 8);
+    assert.equal(schemaIndex.schemas.length, 9);
     assert.ok(schemaIndex.schemas.some((s) => s.id === "https://sorane.dev/schemas/gov-document.schema.json"));
+    assert.ok(schemaIndex.schemas.some((s) => s.id === "https://sorane.dev/schemas/render-envelope.schema.json"));
     const govDocSchema = JSON.parse(readFileSync(join(work, "dist/schemas/gov-document.schema.json"), "utf8")) as {
       $schema: string;
       $id: string;
     };
     assert.equal(govDocSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
     assert.equal(govDocSchema.$id, "https://sorane.dev/schemas/gov-document.schema.json");
+    const renderEnvSchema = JSON.parse(readFileSync(join(work, "dist/schemas/render-envelope.schema.json"), "utf8")) as {
+      $schema: string;
+      $id: string;
+    };
+    assert.equal(renderEnvSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
+    assert.equal(renderEnvSchema.$id, "https://sorane.dev/schemas/render-envelope.schema.json");
 
     const headers = readFileSync(join(work, "dist/_headers"), "utf8");
     assert.ok(headers.includes("/viewer-strict/index.html\n"));

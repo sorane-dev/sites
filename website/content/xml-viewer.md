@@ -8,7 +8,7 @@ view: gov-xml-viewer
 
 `@sorane/xml` v1.0.0（旧 `@sorane/gov-xml` 統合版）の WebAssembly エンジンをブラウザ内だけで実行し、行政・公共・金融・地理空間・セキュリティ・学術出版系の XML / ZIP / PDF ファイルを外部送信せずに閲覧・静的セキュリティ監査・無害化（CDR）・変換・印刷できます。
 
-> **単体オフライン版「公文書ビューア 1.0.0」（デジタル庁デザインシステム DADS v2・ワンクリック体験サンプル 8 本［気象庁 防災情報 XML（実データ）／法務局 登記所備付地図 XML・千代田区紀尾井町1番（実データ）／PLATEAU 3D 都市モデル・紀尾井町（実データ・インタラクティブ 3D 回転＆GeoJSON/GLB/OBJ 書き出し）／J-LandXML 1.2 紀尾井坂（実データ・3D 道路線形・サーフェス＆GLB/OBJ）／基盤地図情報 DEM10B 富士山（実データ・3D 標高メッシュ＆GLB/OBJ）／ハイブリッド PDF/A-3 適格請求書 + 埋込 JP PINT XML（純 Rust SVG ページ描画＆埋込 XML 切替）／PII 仮名化＆行政事務標準文字 IVS／デジタル庁設置法 改正前後 2 文書意味差分（実データ）］・純 Rust ブラウザ非依存 PDF→SVG ページ描画＆PDF 静的セキュリティ監査（JavaScript/XFA/Shadow Attack）・PDF CDR 無害化・PAdES 検証・公式 Draft 2020-12 JSON Schema 8 本・国内外新規 7 公文書フォーマット［EEGS 環境・エネルギー報告・国立国会図書館 DC-NDL・PMDA/ICH E2B(R3) ICSR・OECD 国際税務交換 CRS/CbCR/Pillar Two・EU eForms・UN/CEFACT CII・OASIS Akoma Ntoso］および 6 行政／統計フォーマット［納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat/SDMX・年金／ハローワーク通知・JP-CLINS］・文書全体の文泉明朝フォント統合＆IVS 解析・2 文書意味差分 UI・PII 仮名化エクスポート・オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP 10 ツール＆静的サーバーハンドオフ `sorane.handoff.v1`・XXE/XSLT/XSW 静的セキュリティ監査・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
+> **単体オフライン版「公文書ビューア 1.0.0」（デジタル庁デザインシステム DADS v2・ワンクリック体験サンプル 8 本［気象庁 防災情報 XML（実データ）／法務局 登記所備付地図 XML・千代田区紀尾井町1番（実データ）／PLATEAU 3D 都市モデル・紀尾井町（実データ・インタラクティブ 3D 回転＆GeoJSON/GLB/OBJ 書き出し）／J-LandXML 1.2 紀尾井坂（実データ・3D 道路線形・サーフェス＆GLB/OBJ）／基盤地図情報 DEM10B 富士山（実データ・3D 標高メッシュ＆GLB/OBJ）／ハイブリッド PDF/A-3 適格請求書 + 埋込 JP PINT XML（純 Rust SVG ページ描画＆埋込 XML 切替）／PII 仮名化＆行政事務標準文字 IVS／デジタル庁設置法 改正前後 2 文書意味差分（実データ）］・純 Rust ブラウザ非依存 PDF→SVG ページ描画＆PDF 静的セキュリティ監査（JavaScript/XFA/Shadow Attack）・PDF CDR 無害化・PAdES 検証・公式 Draft 2020-12 JSON Schema 9 本・国内外新規 7 公文書フォーマット［EEGS 環境・エネルギー報告・国立国会図書館 DC-NDL・PMDA/ICH E2B(R3) ICSR・OECD 国際税務交換 CRS/CbCR/Pillar Two・EU eForms・UN/CEFACT CII・OASIS Akoma Ntoso］および 6 行政／統計フォーマット［納税証明書／電子委任状・政治資金収支報告書・電子車検証・e-Stat/SDMX・年金／ハローワーク通知・JP-CLINS］・文書全体の文泉明朝フォント統合＆IVS 解析・2 文書意味差分 UI・PII 仮名化エクスポート・オフライン LTV 証拠バンドル検証＆ゼロアップロード LTV リクエスト・検証レポート A4 印刷・無害化 CDR / SARIF・WebMCP 10 ツール＆静的サーバーハンドオフ `sorane.handoff.v1`・XXE/XSLT/XSW 静的セキュリティ監査・GPKI/LGPKI/法務省商業登記/JPKI 公式トラストアンカー・16 MiB XML 署名対応）**
 > - [単体オフラインビューアを開く (`static/viewer.html`)](static/viewer.html)（ファイルを保存すれば完全オフラインのローカル HTML としても利用できます）
 > - [Strict-CSP 分割版ビューアを開く (`xml-viewer-strict.html`)](xml-viewer-strict.html)（`'unsafe-inline'` ゼロ・SHA-384 SRI・静的 XSL カタログ連携の埋め込みデモ / [単独タブ `viewer-strict/`](viewer-strict/index.html)）
 > - [WASM ビューアの真正性と Blob 検証の仕組み (`viewer-authenticity.html`)](viewer-authenticity.html)（SHA-384 マニフェスト検証・Pre-handoff Gate・サンプル XML による仕組み解説）
@@ -36,6 +36,7 @@ view: gov-xml-viewer
 - [`xsl-catalog-manifest.schema.json`](schemas/xsl-catalog-manifest.schema.json) — SHA-384 署名付き XSL / `xml_view` カタログマニフェスト
 - [`font-bundle-manifest.schema.json`](schemas/font-bundle-manifest.schema.json) — 文泉明朝 WOFF2 チャンクバンドルマニフェスト
 - [`xml-view.schema.json`](schemas/xml-view.schema.json) — 宣言的 `xml_view` v2 フォーマット定義
+- [`render-envelope.schema.json`](schemas/render-envelope.schema.json) — ブラウザ→サーバー間レンダリング結果契約 `RenderEnvelope`（ADR-003 Lane C / Mode A 決定論的再検証・OOXML 添付対応）
 
 ## 同梱サンプルデータの出典
 

@@ -627,9 +627,10 @@ function bundledXmlSchemasDir(): string {
 }
 
 /**
- * Emit the 8 bundled official `@sorane/xml` Draft 2020-12 JSON Schemas into `dist/<out_dir>/`
+ * Emit the 9 bundled official `@sorane/xml` Draft 2020-12 JSON Schemas into `dist/<out_dir>/`
  * (default: `dist/schemas/*.schema.json`) so canonical `$id` URIs such as
- * `https://sorane.dev/schemas/gov-document.schema.json` resolve directly, alongside an
+ * `https://sorane.dev/schemas/gov-document.schema.json` and
+ * `https://sorane.dev/schemas/render-envelope.schema.json` resolve directly, alongside an
  * `index.json` directory listing with SHA-384 digests.
  */
 export function emitXmlSchemas(opts: {
