@@ -49,8 +49,8 @@ build:
       strict_viewer:
         source_dir: vendor/viewer-strict
         mount_path: viewer-strict
-        expected_manifest_sha384: sha384-reAfj9wNru6RJlR1Mm8tLKEhnyR/CnSQbKifW9EMomKzzSayanbE9dGHMYORmcgc
-        approved_sums_sha256: 56321522527c84f0490388ba406046708f2789fe15b7b346587ea92c918b2d42
+        expected_manifest_sha384: sha384-xsUOkXkSnNvpiMyuGYCA55pUN0zh/C3XXBDbfYibJV8iJMY42QGG7W/cYTOt8EGm
+        approved_sums_sha256: 01904679d8d9cb36b6cfb61984536f4c59bc079de624242c8779b8d304cada34
   blog:
     archives: true
     tags: false

@@ -32,7 +32,7 @@ let wasm_bindgen = (function(exports) {
     exports.audit_pdf_security_json = audit_pdf_security_json;
 
     /**
-     * Return the static security audit for XML, XSL, SVG, or ZIP content as JSON.
+     * Return the static security audit for XML, XSL, SVG, ZIP, or PDF content as JSON.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -59,7 +59,7 @@ let wasm_bindgen = (function(exports) {
     exports.audit_xml_security_json = audit_xml_security_json;
 
     /**
-     * Build a zero-upload LTV upgrade request (digests + RFC 3161 TimeStampReq DER).
+     * Build a zero-upload LTV upgrade request (SHA-256 digests + RFC 3161 TimeStampReq DER only).
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -86,7 +86,7 @@ let wasm_bindgen = (function(exports) {
     exports.build_ltv_upgrade_request_json = build_ltv_upgrade_request_json;
 
     /**
-     * Compute a semantic diff comparing two XML documents.
+     * Compute a semantic XML diff report comparing two XML documents.
      * @param {Uint8Array | number[]} before_bytes
      * @param {Uint8Array | number[]} after_bytes
      * @returns {string}
@@ -123,7 +123,9 @@ let wasm_bindgen = (function(exports) {
     exports.diff_xml_json = diff_xml_json;
 
     /**
-     * Disarm and reconstruct raw XML, SVG, or ZIP bytes using CDR and return a JSON manifest.
+     * Disarm and reconstruct raw XML, SVG, or ZIP bytes using Content Disarm & Reconstruction (CDR),
+     * returning a JSON object with `kind`, `mime_type`, `extension`, `report`, optional `output_base64`,
+     * and optional `sarif_json`.
      * @param {Uint8Array | number[]} bytes
      * @param {string | null} [options_json]
      * @returns {string}
@@ -160,7 +162,6 @@ let wasm_bindgen = (function(exports) {
     exports.disarm_document_json = disarm_document_json;
 
     /**
-     * Disarm and reconstruct a document for the standalone offline viewer.
      * @param {Uint8Array | number[]} bytes
      * @param {string} kind
      * @param {string} profile
@@ -201,7 +202,7 @@ let wasm_bindgen = (function(exports) {
     exports.disarm_local_document_json = disarm_local_document_json;
 
     /**
-     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML/ZIP) and export as Binary glTF 2.0 (GLB).
+     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML or ZIP) and export as Binary glTF 2.0 (GLB).
      * @param {Uint8Array | number[]} bytes
      * @param {string | null} [color_mode]
      * @returns {Uint8Array}
@@ -229,7 +230,7 @@ let wasm_bindgen = (function(exports) {
     exports.export_3d_glb = export_3d_glb;
 
     /**
-     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML/ZIP) and export as Wavefront OBJ.
+     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML or ZIP) and export as Wavefront OBJ.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -365,7 +366,8 @@ let wasm_bindgen = (function(exports) {
     exports.extract_font_coverage_html_json = extract_font_coverage_html_json;
 
     /**
-     * Extract full-document character and IVS coverage from raw XML bytes.
+     * Extract full-document character and IVS coverage from raw XML bytes (for unified Bunsen Mincho
+     * static chunk loading or dynamic `sorane-font` subsetting).
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -420,7 +422,6 @@ let wasm_bindgen = (function(exports) {
     exports.extract_local_pdf_embedded_bytes = extract_local_pdf_embedded_bytes;
 
     /**
-     * Extract a single attachment entry from a ZIP package for the local viewer.
      * @param {Uint8Array | number[]} bytes
      * @param {string} entry_path
      * @returns {Uint8Array}
@@ -448,7 +449,7 @@ let wasm_bindgen = (function(exports) {
     exports.extract_local_zip_entry_bytes = extract_local_zip_entry_bytes;
 
     /**
-     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML/ZIP) and return a unified 3D scene JSON.
+     * Auto-detect PLATEAU CityGML, LandXML, or GSI DEM (XML or ZIP) and return a unified tagged 3D scene JSON.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -502,7 +503,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_pdf_json = inspect_pdf_json;
 
     /**
-     * Extract a compact local-metric 3D scene JSON for interactive PLATEAU rendering.
+     * Extract a compact local-metric 3D scene JSON for interactive client-side PLATEAU rendering.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -556,7 +557,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_html = inspect_xml_html;
 
     /**
-     * Inspect raw XML or ZIP bytes and return a JSON-serialized document summary.
+     * Inspect raw XML or ZIP bytes and return a JSON-serialized [`crate::GovDocument`].
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -610,7 +611,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_markdown = inspect_xml_markdown;
 
     /**
-     * Inspect raw XML or ZIP bytes and return a standalone printable HTML document.
+     * Inspect raw XML or ZIP bytes and return a standalone printable HTML document with `@page` print CSS.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -664,7 +665,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_svg = inspect_xml_svg;
 
     /**
-     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return HTML summary markup.
+     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered HTML summary markup.
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -701,7 +702,8 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_with_views_html = inspect_xml_with_views_html;
 
     /**
-     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return JSON.
+     * Inspect raw XML or ZIP bytes with one or more custom JSON view definitions (object or array)
+     * and return a JSON-serialized [`crate::GovDocument`].
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -738,7 +740,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_with_views_json = inspect_xml_with_views_json;
 
     /**
-     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return Markdown.
+     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return rendered Markdown.
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -775,7 +777,7 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_with_views_markdown = inspect_xml_with_views_markdown;
 
     /**
-     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return printable HTML.
+     * Inspect raw XML or ZIP bytes with custom JSON view definitions and return a standalone printable HTML document.
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -812,7 +814,8 @@ let wasm_bindgen = (function(exports) {
     exports.inspect_xml_with_views_printable_html = inspect_xml_with_views_printable_html;
 
     /**
-     * List registered format handlers as a JSON array.
+     * List registered format handlers (optionally including custom JSON view definitions)
+     * as a JSON array matching `sorane-xml list-formats --json`.
      * @param {string | null} [views_json]
      * @returns {string}
      */
@@ -839,7 +842,8 @@ let wasm_bindgen = (function(exports) {
     exports.list_formats_json = list_formats_json;
 
     /**
-     * Match raw XML bytes against declarative JSON view definitions.
+     * Match raw XML bytes against one or more declarative JSON view definitions (object or array),
+     * returning a discriminated JSON object with `status` set to `"none"`, `"unique"`, or `"multiple"`.
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -876,7 +880,35 @@ let wasm_bindgen = (function(exports) {
     exports.match_views_json = match_views_json;
 
     /**
-     * Render document content for the standalone offline viewer.
+     * Parse an ETSI TS 119 602 JSON List of Trusted Entities (LoTE) payload into a JSON-serialized
+     * [`crate::TrustListSnapshot`] (structural extraction only; verify JAdES signature first via
+     * `verify_lote_jades_json` before trusting anchors).
+     * @param {string} lote_json
+     * @returns {string}
+     */
+    function parse_lote_json_str(lote_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(lote_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.parse_lote_json_str(ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.parse_lote_json_str = parse_lote_json_str;
+
+    /**
      * @param {Uint8Array | number[]} bytes
      * @param {string} kind
      * @returns {string}
@@ -913,7 +945,8 @@ let wasm_bindgen = (function(exports) {
     exports.preview_local_document_json = preview_local_document_json;
 
     /**
-     * Run the one-shot security audit, structured IR/Markdown extraction, and CDR pipeline.
+     * Run the unified one-shot security audit, inspection/Markdown extraction, and CDR pipeline
+     * over raw XML, SVG, or ZIP bytes, returning a JSON-serialized [`crate::ProcessedDocument`].
      * @param {Uint8Array | number[]} bytes
      * @param {string | null} [options_json]
      * @returns {string}
@@ -950,7 +983,7 @@ let wasm_bindgen = (function(exports) {
     exports.process_document_json = process_document_json;
 
     /**
-     * Detect and redact or pseudonymize PII in an XML document.
+     * Detect and redact or pseudonymize PII in an inspected XML document (`mode`: `"mask"` or `"pseudonymize"`).
      * @param {Uint8Array | number[]} bytes
      * @param {string | null} [mode]
      * @returns {string}
@@ -987,7 +1020,35 @@ let wasm_bindgen = (function(exports) {
     exports.redact_document_json = redact_document_json;
 
     /**
-     * Transform and sanitize a document ZIP package and return a JSON summary object.
+     * Render an ETSI TS 119 102-2 XML `<vr:ValidationReport>` string from a JSON-serialized
+     * `EidasValidationReport` (or JSON array of `{ report, signature_id?, document_name?, ... }`).
+     * @param {string} eidas_reports_json
+     * @returns {string}
+     */
+    function render_etsi_validation_report_xml_json(eidas_reports_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(eidas_reports_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.render_etsi_validation_report_xml_json(ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.render_etsi_validation_report_xml_json = render_etsi_validation_report_xml_json;
+
+    /**
+     * Transform and sanitize an official document ZIP package and return a JSON summary object.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
      */
@@ -1014,7 +1075,8 @@ let wasm_bindgen = (function(exports) {
     exports.render_package_json = render_package_json;
 
     /**
-     * Transform and sanitize a document ZIP package using custom JSON view definitions.
+     * Transform and sanitize an official document ZIP package using custom JSON view definitions
+     * and return a JSON summary object.
      * @param {Uint8Array | number[]} bytes
      * @param {string} views_json
      * @returns {string}
@@ -1109,7 +1171,7 @@ let wasm_bindgen = (function(exports) {
     exports.render_pdf_pages_svg_json = render_pdf_pages_svg_json;
 
     /**
-     * Render an isometric 3D SVG for a PLATEAU CityGML document.
+     * Render an isometric 3D SVG for a PLATEAU CityGML document with optional JSON camera/color options.
      * @param {Uint8Array | number[]} bytes
      * @param {string | null} [options_json]
      * @returns {string}
@@ -1183,7 +1245,8 @@ let wasm_bindgen = (function(exports) {
     exports.render_xml_with_xsl_json = render_xml_with_xsl_json;
 
     /**
-     * Transform a single XML document using an explicit XSL stylesheet and custom JSON views.
+     * Transform a single XML document using an explicit XSL stylesheet and custom JSON view
+     * definitions, returning a JSON summary.
      * @param {Uint8Array | number[]} xml_bytes
      * @param {Uint8Array | number[]} xsl_bytes
      * @param {string} views_json
@@ -1224,7 +1287,8 @@ let wasm_bindgen = (function(exports) {
     exports.render_xml_with_xsl_with_views_json = render_xml_with_xsl_with_views_json;
 
     /**
-     * Validate one or more declarative JSON view definitions and return a JSON summary.
+     * Validate one or more declarative JSON view definitions (object or array) and return
+     * a JSON summary `{ "valid": true, "count": N, "ids": [...] }`.
      * @param {string} views_json
      * @returns {string}
      */
@@ -1251,7 +1315,70 @@ let wasm_bindgen = (function(exports) {
     exports.validate_view_json = validate_view_json;
 
     /**
-     * Verify original document bytes with separate local signer and TSA inputs.
+     * Verify detached XAdES, CAdES (`.p7s`), RFC 3161 (`.tst`), and `ASiCManifest` digests
+     * inside an ETSI ASiC-E or ASiC-S ZIP container and return JSON.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    function verify_asic_zip_json(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.verify_asic_zip_json(ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    exports.verify_asic_zip_json = verify_asic_zip_json;
+
+    /**
+     * Verify a Compact JAdES (`ETSI TS 119 182-1`) token against explicit DER trust anchors and
+     * return a JSON report (including `lote_snapshot` when the payload is an ETSI TS 119 602 LoTE).
+     * @param {string} compact_jades
+     * @param {Array<any>} trust_anchors
+     * @param {Array<any>} intermediates
+     * @param {Array<any>} crls
+     * @param {Array<any>} ocsp_responses
+     * @param {bigint} verification_time_unix_seconds
+     * @param {boolean} require_revocation
+     * @returns {string}
+     */
+    function verify_jades_json(compact_jades, trust_anchors, intermediates, crls, ocsp_responses, verification_time_unix_seconds, require_revocation) {
+        let deferred5_0;
+        let deferred5_1;
+        try {
+            const val2 = BigInt.asIntN(64, verification_time_unix_seconds);
+            const val3 = +require_revocation;
+            const ptr0 = passStringToWasm0(compact_jades, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.verify_jades_json(ptr0, len0, trust_anchors, intermediates, crls, ocsp_responses, val2, val3);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        }
+    }
+    exports.verify_jades_json = verify_jades_json;
+
+    /**
      * @param {Uint8Array | number[]} bytes
      * @param {string} kind
      * @param {any} signer_inputs
@@ -1292,6 +1419,90 @@ let wasm_bindgen = (function(exports) {
         }
     }
     exports.verify_local_document_json = verify_local_document_json;
+
+    /**
+     * Verify a Compact JAdES-signed ETSI TS 119 602 JSON LoTE against explicit DER trust anchors,
+     * enforce `NextUpdate` freshness, and return a JSON summary including `snapshot`, `freshness`,
+     * `warnings`, and active CA/TSA anchor counts.
+     * @param {string} compact_jades
+     * @param {Array<any>} trust_anchors
+     * @param {Array<any>} intermediates
+     * @param {Array<any>} crls
+     * @param {Array<any>} ocsp_responses
+     * @param {bigint} verification_time_unix_seconds
+     * @param {boolean} require_revocation
+     * @returns {string}
+     */
+    function verify_lote_jades_json(compact_jades, trust_anchors, intermediates, crls, ocsp_responses, verification_time_unix_seconds, require_revocation) {
+        let deferred5_0;
+        let deferred5_1;
+        try {
+            const val2 = BigInt.asIntN(64, verification_time_unix_seconds);
+            const val3 = +require_revocation;
+            const ptr0 = passStringToWasm0(compact_jades, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.verify_lote_jades_json(ptr0, len0, trust_anchors, intermediates, crls, ocsp_responses, val2, val3);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        }
+    }
+    exports.verify_lote_jades_json = verify_lote_jades_json;
+
+    /**
+     * Perform 2-stage offline verification of an ETSI TS 119 612 LOTL XML followed by a referenced
+     * national/regional TSL XML against explicit LOTL trust anchors, returning JSON.
+     * @param {Uint8Array | number[]} lotl_xml
+     * @param {Uint8Array | number[]} child_tsl_xml
+     * @param {Array<any>} lotl_anchors
+     * @param {bigint} verification_time_unix_seconds
+     * @param {boolean} allow_expired_next_update
+     * @param {string | null} [territory_filter]
+     * @returns {string}
+     */
+    function verify_lotl_and_child_tsl_json(lotl_xml, child_tsl_xml, lotl_anchors, verification_time_unix_seconds, allow_expired_next_update, territory_filter) {
+        let deferred7_0;
+        let deferred7_1;
+        try {
+            const val4 = BigInt.asIntN(64, verification_time_unix_seconds);
+            const val5 = +allow_expired_next_update;
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passArray8ToWasm0(lotl_xml, wasm.__wbindgen_malloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray8ToWasm0(child_tsl_xml, wasm.__wbindgen_malloc);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = isLikeNone(territory_filter) ? 0 : passStringToWasm0(territory_filter, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.verify_lotl_and_child_tsl_json(ptr0, len0, ptr1, len1, lotl_anchors, val4, val5, ptr2, len2);
+            var ptr6 = ret[0];
+            var len6 = ret[1];
+            if (ret[3]) {
+                ptr6 = 0; len6 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred7_0 = ptr6;
+            deferred7_1 = len6;
+            return getStringFromWasm0(ptr6, len6);
+        } finally {
+            wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+        }
+    }
+    exports.verify_lotl_and_child_tsl_json = verify_lotl_and_child_tsl_json;
 
     /**
      * Verify PDF / PAdES signatures (ByteRange, CMS/CAdES, RFC 3161 DocTimeStamp, Shadow Attack check) as JSON.
@@ -1356,6 +1567,45 @@ let wasm_bindgen = (function(exports) {
     exports.verify_pdf_signatures_with_trust_json = verify_pdf_signatures_with_trust_json;
 
     /**
+     * Verify an ETSI TS 119 612 Trust Service Status List (TSL) XML against explicit LOTL trust
+     * anchors and return a JSON summary including `is_trusted`, `ca_anchor_count`,
+     * `tsa_anchor_count`, `next_update_expired`, `rejection_reasons`, and the parsed TSL.
+     * @param {Uint8Array | number[]} bytes
+     * @param {Array<any>} lotl_anchors
+     * @param {Array<any>} intermediates
+     * @param {Array<any>} crls
+     * @param {Array<any>} ocsp_responses
+     * @param {bigint} verification_time_unix_seconds
+     * @param {boolean} require_revocation
+     * @param {boolean} allow_expired_next_update
+     * @returns {string}
+     */
+    function verify_tsl_and_extract_trust_json(bytes, lotl_anchors, intermediates, crls, ocsp_responses, verification_time_unix_seconds, require_revocation, allow_expired_next_update) {
+        let deferred6_0;
+        let deferred6_1;
+        try {
+            const val2 = BigInt.asIntN(64, verification_time_unix_seconds);
+            const val3 = +require_revocation;
+            const val4 = +allow_expired_next_update;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.verify_tsl_and_extract_trust_json(ptr0, len0, lotl_anchors, intermediates, crls, ocsp_responses, val2, val3, val4);
+            var ptr5 = ret[0];
+            var len5 = ret[1];
+            if (ret[3]) {
+                ptr5 = 0; len5 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred6_0 = ptr5;
+            deferred6_1 = len5;
+            return getStringFromWasm0(ptr5, len5);
+        } finally {
+            wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+        }
+    }
+    exports.verify_tsl_and_extract_trust_json = verify_tsl_and_extract_trust_json;
+
+    /**
      * Verify the XMLDSig signature values and same-document reference digests.
      * @param {Uint8Array | number[]} bytes
      * @returns {string}
@@ -1416,6 +1666,42 @@ let wasm_bindgen = (function(exports) {
         }
     }
     exports.verify_xml_signatures_with_trust_json = verify_xml_signatures_with_trust_json;
+
+    /**
+     * Verify standalone XMLDSig/XAdES signatures with offline DER trust inputs and render the
+     * result directly as an ETSI TS 119 102-2 XML `<vr:ValidationReport>`.
+     * @param {Uint8Array | number[]} bytes
+     * @param {Array<any>} trust_anchors
+     * @param {Array<any>} intermediates
+     * @param {Array<any>} crls
+     * @param {Array<any>} ocsp_responses
+     * @param {bigint} verification_time_unix_seconds
+     * @param {boolean} require_revocation
+     * @returns {string}
+     */
+    function verify_xml_to_etsi_report_xml(bytes, trust_anchors, intermediates, crls, ocsp_responses, verification_time_unix_seconds, require_revocation) {
+        let deferred5_0;
+        let deferred5_1;
+        try {
+            const val2 = BigInt.asIntN(64, verification_time_unix_seconds);
+            const val3 = +require_revocation;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.verify_xml_to_etsi_report_xml(ptr0, len0, trust_anchors, intermediates, crls, ocsp_responses, val2, val3);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        }
+    }
+    exports.verify_xml_to_etsi_report_xml = verify_xml_to_etsi_report_xml;
     function __wbg_get_imports() {
         const import0 = {
             __proto__: null,
