@@ -12,6 +12,7 @@ on:
       - "scripts/deploy-pages.ts"
       - "scripts/pages-publication.ts"
       - "scripts/site-build-evidence.mjs"
+      - "scripts/export-publication-manifest.ts"
       - "deployment/production/contact.jsonc"
       - "deployment/production/pages-tls-observations.json"
       - "cbom.json"
@@ -22,6 +23,7 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "scripts/site-build-evidence.mjs"
+      - "scripts/export-publication-manifest.ts"
       - "deployment/production/pages-tls-observations.json"
   workflow_dispatch:
     inputs:
@@ -101,6 +103,24 @@ jobs:
           path: .work/typeset
           persist-credentials: false
 
+      - name: Check out sorane-xml schemas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/xml
+          ref: main
+          path: .work/xml
+          sparse-checkout: schemas
+          persist-credentials: false
+
+      - name: Check out soraneSend schemas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/send
+          ref: main
+          path: .work/send
+          sparse-checkout: docs/schemas
+          persist-credentials: false
+
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.96.0 --profile minimal
@@ -124,11 +144,15 @@ jobs:
           cargo build --locked --manifest-path .work/mark/Cargo.toml --bin sorane-render
           cargo build --locked --manifest-path .work/typeset/Cargo.toml -p sorane-typeset --features cli --bin sorane-typeset
 
-      - name: Build Sorane Stack Manual, Security Guidelines, and Subordinate Specs
+      - name: Build Sorane Manual, Mark Guide, Security Guidelines, and Subordinate Specs
         run: |
           SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
           bash .work/sorane/scripts/build-manual.sh "$RUNNER_TEMP/manual"
+
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-mark-guide.sh "$RUNNER_TEMP/mark-guide"
 
           SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
@@ -142,21 +166,51 @@ jobs:
           SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
           bash .work/sorane/scripts/build-coding-practice.sh "$RUNNER_TEMP/coding-practice"
 
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-operations.sh "$RUNNER_TEMP/operations"
+
+          SORANE_RENDER_BIN="$PWD/.work/mark/target/debug/sorane-render" \
+          SORANE_TYPESET_BIN="$PWD/.work/typeset/target/debug/sorane-typeset" \
+          bash .work/sorane/scripts/build-integration.sh "$RUNNER_TEMP/integration"
+
       - name: Validate and build the product site
         env:
           SORANE_SITES_DIR: ${{ github.workspace }}
           SORANE_MANUAL_DIR: ${{ runner.temp }}/manual
+          SORANE_MARK_GUIDE_DIR: ${{ runner.temp }}/mark-guide
           SORANE_SECURITY_DIR: ${{ runner.temp }}/security-standard
           SORANE_ARCH_DIR: ${{ runner.temp }}/architecture
           SORANE_CODE_DIR: ${{ runner.temp }}/coding-practice
+          SORANE_OPS_DIR: ${{ runner.temp }}/operations
+          SORANE_INTEGRATION_DIR: ${{ runner.temp }}/integration
+          SORANE_MARK_SCHEMAS_DIR: ${{ github.workspace }}/.work/mark/schemas
+          SORANE_XML_SCHEMAS_DIR: ${{ github.workspace }}/.work/xml/schemas
+          SORANE_SEND_SCHEMAS_DIR: ${{ github.workspace }}/.work/send/docs/schemas
         run: |
           npm --prefix portfolio run validate
           npm --prefix portfolio run build
+          node --experimental-strip-types scripts/export-publication-manifest.ts \
+            --site portfolio \
+            --out portfolio/dist/data/publications-manifest.json
           for f in \
             portfolio/dist/index.html \
+            portfolio/dist/schemas.html \
+            portfolio/dist/schemas/index.json \
+            portfolio/dist/schemas/sorane-mark.toml.schema.json \
+            portfolio/dist/schemas/spec-suite.toml.schema.json \
+            portfolio/dist/schemas/gov-document.schema.json \
+            portfolio/dist/schemas/verification-report.schema.json \
+            portfolio/dist/schemas/delivery-protocol-v2.schema.json \
+            portfolio/dist/schemas/delivery-relay-v1.openapi.json \
             portfolio/dist/manual/toc.html \
+            portfolio/dist/manual/ja/toc.html \
             portfolio/dist/manual/sorane-manual.pdf \
             portfolio/dist/manual/sorane-manual.epub \
+            portfolio/dist/mark.html \
+            portfolio/dist/mark/toc.html \
+            portfolio/dist/mark/sorane-mark-guide.pdf \
+            portfolio/dist/mark/sorane-mark-guide.epub \
             portfolio/dist/security/toc.html \
             portfolio/dist/security/sorane-security-standard.pdf \
             portfolio/dist/security/sorane-security-standard.epub \
@@ -173,7 +227,16 @@ jobs:
             portfolio/dist/coding-practice.html \
             portfolio/dist/coding-practice/toc.html \
             portfolio/dist/coding-practice/sorane-coding-practice.pdf \
-            portfolio/dist/coding-practice/sorane-coding-practice.epub; do
+            portfolio/dist/coding-practice/sorane-coding-practice.epub \
+            portfolio/dist/operations.html \
+            portfolio/dist/operations/toc.html \
+            portfolio/dist/operations/sorane-operations.pdf \
+            portfolio/dist/operations/sorane-operations.epub \
+            portfolio/dist/integration.html \
+            portfolio/dist/integration/toc.html \
+            portfolio/dist/integration/sorane-integration.pdf \
+            portfolio/dist/integration/sorane-integration.epub \
+            portfolio/dist/data/publications-manifest.json; do
             test -s "$f" || { echo "::error::missing or empty bundled artifact: $f"; exit 1; }
           done
 

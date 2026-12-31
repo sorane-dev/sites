@@ -78,7 +78,12 @@ const SAFE_MOUNT_RE = /^[a-z0-9][a-z0-9/_-]*$/i;
 const MAX_CHUNK_CHARS = 1800;
 
 export function sanitizePublicationMountPath(raw: string): string {
-  const cleaned = raw.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const normalized = raw.replace(/\\/g, "/");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && normalized.charCodeAt(start) === 47) start++;
+  while (end > start && normalized.charCodeAt(end - 1) === 47) end--;
+  const cleaned = normalized.slice(start, end);
   if (!cleaned || !SAFE_MOUNT_RE.test(cleaned) || cleaned.split("/").some((s) => !s || s === "." || s === "..")) {
     throw new Error(`unsafe publication mount_path: ${raw}`);
   }
@@ -131,6 +136,17 @@ function humanizePartSlug(slug: string, lang: string): string {
     xml: { en: "XML & Viewer", ja: "XML・公文書" },
     gov: { en: "Government APIs", ja: "電子申請・法令" },
     "publishing-and-services": { en: "Publishing & Services", ja: "組版・公開・配送" },
+    syntax: { en: "Syntax", ja: "記法・インライン" },
+    "spec-suite": { en: "Spec-Suite", ja: "仕様スイート" },
+    fences: { en: "Fences", ja: "フェンス・図表" },
+    tooling: { en: "Tooling", ja: "CLI・LSP・Lint" },
+    "incident-response": { en: "Incident Response", ja: "インシデント対応" },
+    "crypto-ops": { en: "Crypto Ops", ja: "暗号・鍵運用" },
+    "release-assurance": { en: "Release Assurance", ja: "リリース保証" },
+    "access-and-disposal": { en: "Access & Disposal", ja: "権限・廃棄" },
+    "identity-consent": { en: "Identity & Consent", ja: "認証・同意" },
+    "procedure-portal": { en: "Procedure Portal", ja: "手続ポータル" },
+    "workbench-moji": { en: "Workbench & Fonts", ja: "スタジオ・文字基盤" },
   };
   const hit = known[slug.toLowerCase()];
   if (hit) return ja ? hit.ja : hit.en;

@@ -282,7 +282,9 @@ function normalizeReleaseInput(
   if (!LANG_RE.test(lang)) fail(400, "invalid_cms_publication");
   const scope = optionalStr(rec.scope, 160);
   const landing_path = safeRelPath(optionalStr(rec.landing_path, 200), true);
-  const mount_path = optionalStr(rec.mount_path, 120).replace(/^\/+|\/+$/g, "");
+  let mount_path = optionalStr(rec.mount_path, 120);
+  while (mount_path.startsWith("/")) mount_path = mount_path.slice(1);
+  while (mount_path.endsWith("/")) mount_path = mount_path.slice(0, -1);
   if (
     mount_path &&
     (!MOUNT_RE.test(mount_path) || mount_path.split("/").some((s) => !s || s === "." || s === ".."))

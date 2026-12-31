@@ -567,5 +567,12 @@ export type {
   WebPubPublicationConfig,
   WebPubPublicationEditionLink,
 } from "./config.ts";
+export {
+  buildCmsPublicationManifest,
+  type CmsArtifactKind,
+  type CmsPublicationManifestArtifact,
+  type CmsPublicationManifestEntry,
+  type CmsPublicationReleaseManifest,
+} from "./publication-manifest.ts";
 
 
