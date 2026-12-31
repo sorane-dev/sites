@@ -527,6 +527,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           page: p.concept.title,
           question: item.question,
           answer: plainTextFromHtml(faqAnswerHtmls[index]).trim() || item.answerMarkdown,
+          answer_markdown: item.answerMarkdown.trim(),
           url: (canonicalUrl ?? outRel) + anchor,
           lang: pageLang,
           updated: updated ?? p.concept.timestamp ?? "",
