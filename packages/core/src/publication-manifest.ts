@@ -86,7 +86,11 @@ function readLandingPublicationFrontmatter(
   if (!slug || slug.includes("..") || slug.includes("\\")) {
     return { landingPath: "", fm: null };
   }
-  const relPath = `${contentDir.replace(/\/+$/, "")}/${slug}.md`;
+  let trimmedContentDir = contentDir;
+  while (trimmedContentDir.endsWith("/")) {
+    trimmedContentDir = trimmedContentDir.slice(0, -1);
+  }
+  const relPath = `${trimmedContentDir}/${slug}.md`;
   const absPath = resolve(cwd, relPath);
   if (!existsSync(absPath)) {
     return { landingPath: "", fm: null };

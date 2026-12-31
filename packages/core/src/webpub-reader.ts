@@ -78,7 +78,12 @@ const SAFE_MOUNT_RE = /^[a-z0-9][a-z0-9/_-]*$/i;
 const MAX_CHUNK_CHARS = 1800;
 
 export function sanitizePublicationMountPath(raw: string): string {
-  const cleaned = raw.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const normalized = raw.replace(/\\/g, "/");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && normalized.charCodeAt(start) === 47) start++;
+  while (end > start && normalized.charCodeAt(end - 1) === 47) end--;
+  const cleaned = normalized.slice(start, end);
   if (!cleaned || !SAFE_MOUNT_RE.test(cleaned) || cleaned.split("/").some((s) => !s || s === "." || s === "..")) {
     throw new Error(`unsafe publication mount_path: ${raw}`);
   }
