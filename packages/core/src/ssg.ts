@@ -123,6 +123,7 @@ export interface PageShellOptions {
   readonly searchPath?: string;
   readonly pageKind?: "website" | "article";
   readonly docsLayout?: boolean;
+  readonly bookLayout?: boolean;
   readonly docsSidebarHtml?: string;
   readonly headerSearchHtml?: string;
   readonly ogImageUrl?: string;
@@ -327,7 +328,11 @@ export function buildPage(opts: PageShellOptions): string {
       : "";
   const skipLink =
     `<a href="#main" class="skip-link">${escapeHtml(labels.skipToContent)}</a>\n`;
-  const bodyClass = opts.docsLayout ? ' class="docs-site"' : "";
+  const bodyClass = opts.bookLayout
+    ? ' class="book-site"'
+    : opts.docsLayout
+      ? ' class="docs-site"'
+      : "";
   let mainBlock = `<main id="main">\n${opts.bodyHtml}\n</main>\n`;
   if (opts.docsLayout && opts.docsSidebarHtml) {
     mainBlock =

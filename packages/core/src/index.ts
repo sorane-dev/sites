@@ -524,4 +524,26 @@ export {
   type PublicationEdition,
   type PublicationLandingMeta,
 } from "./publication-landing.ts";
+export {
+  emitWebPubPublications,
+  extractChapterHeadings,
+  extractDocumentInnerHtml,
+  extractHtmlLang,
+  extractHtmlTitle,
+  extractJsonLdScripts,
+  extractLinkedStylesheets,
+  extractMetaContent,
+  extractSearchChunksFromChapter,
+  renderWebPubReaderBody,
+  sanitizePublicationMountPath,
+  type WebPubChapterItem,
+  type WebPubHeading,
+  type WebPubMountResult,
+  type WebPubSearchChunk,
+} from "./webpub-reader.ts";
+export type {
+  WebPubPublicationConfig,
+  WebPubPublicationEditionLink,
+} from "./config.ts";
+
 

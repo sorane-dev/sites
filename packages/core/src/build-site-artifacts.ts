@@ -534,6 +534,7 @@ export async function emitSiteSearchAssets(
   ctx: BuildContext,
   topicPages: readonly BuildTopicPage[],
   webmcpPacks: readonly WebMcpPack[],
+  webpubSearchChunks: readonly import("./webpub-reader.ts").WebPubSearchChunk[] = [],
 ): Promise<void> {
   const {
     cwd,
@@ -571,6 +572,7 @@ export async function emitSiteSearchAssets(
       emitted.has(outHtmlRelForParsed(p, config, i18n)));
     const searchPathById = new Map<string, string>();
     const metadataBySource = new Map<string, { lang: string; updated?: string }>();
+    const webpubUrlBySource = new Map<string, string>();
     for (const p of searchEligible) {
       const source = p.relPath.replace(/\\/g, "/");
       searchPathById.set(
@@ -579,6 +581,17 @@ export async function emitSiteSearchAssets(
       );
       metadataBySource.set(source, { lang: resolvePageLocaleInfo(p, config, i18n).lang, updated: webMcpUpdated(p.concept) });
     }
+    for (const chunk of webpubSearchChunks) {
+      webpubUrlBySource.set(chunk.source, chunk.url);
+      if (!metadataBySource.has(chunk.source)) {
+        metadataBySource.set(chunk.source, {
+          lang: chunk.lang,
+          ...(chunk.timestamp ? { updated: chunk.timestamp } : {}),
+        });
+      }
+    }
+    const resolveSourceUrl = (source: string): string =>
+      webpubUrlBySource.get(source) ?? sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html");
     const searchIr = buildKnowledgeIr(
       searchEligible.map((p) => ({
         concept: p.concept,
@@ -594,20 +607,35 @@ export async function emitSiteSearchAssets(
           : undefined,
         generatedPages: [...topicPages, ...generatedLists], siteLang: config.site.lang,
         topicIds: topics ? href => topics.ids(href) : undefined,
-        sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
+        sourceToUrl: resolveSourceUrl,
         machineReadable: siteAiFlags.machineReadable,
         defaultLicense: config.site.open_data?.default_license,
         publisher: config.site.organization,
         packs: [...webmcpPacks],
       }) : undefined;
+    const irChunks = searchChunksFromKnowledgeIr(searchIr).map(chunk => {
+      const url = sourceToUrl.get(chunk.source);
+      return topics && url
+        ? { ...chunk, tags: topics.searchTags(url, chunk.headingSlug, chunk.tags) }
+        : chunk;
+    });
+    const combinedChunks = [
+      ...irChunks,
+      ...webpubSearchChunks.map((c) => ({
+        source: c.source,
+        chunkIndex: c.chunkIndex,
+        text: c.text,
+        headingPath: c.headingPath,
+        headingSlug: c.headingSlug,
+        docType: c.docType,
+        title: c.title,
+        timestamp: c.timestamp,
+        tags: c.tags,
+      })),
+    ];
     await emitSearchAssets({
       outDir,
-      chunks: searchChunksFromKnowledgeIr(searchIr).map(chunk => {
-        const url = sourceToUrl.get(chunk.source);
-        return topics && url
-          ? { ...chunk, tags: topics.searchTags(url, chunk.headingSlug, chunk.tags) }
-          : chunk;
-      }),
+      chunks: combinedChunks,
       contentDir,
       machineReadable: siteAiFlags.machineReadable,
       snippetOnly: security.search_snippet_only,
@@ -616,7 +644,7 @@ export async function emitSiteSearchAssets(
       navigationPages: webmcpContent?.pages,
       searchPageRel,
       offlineServiceWorker: searchHeadOptions.offlineServiceWorker,
-      sourceToUrl: (source) => sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html"),
+      sourceToUrl: resolveSourceUrl,
       onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
     });
   } catch (err) {

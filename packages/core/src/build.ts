@@ -36,6 +36,7 @@ import { emitDerivedBlogAndTopicPages, emitNotFoundPage } from "./build-derived-
 import { collectPathPolicyHeaders, emitSiteSecurityHeaders } from "./build-security-headers.ts";
 import { emitSiteFeedsAndCatalogs, emitSiteSearchAssets } from "./build-site-artifacts.ts";
 import { emitIndexPages } from "./build-index-pages.ts";
+import { emitWebPubPublications } from "./webpub-reader.ts";
 import {
   DEFAULT_DIAGRAMS_CONFIG,
   mergeConfig,
@@ -752,6 +753,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   await emitIndexPages(ctx);
   // Phase C: derived blog pagination, archives, tags, and topic pages
   const topicPages = await emitDerivedBlogAndTopicPages(ctx);
+  // Phase D: WebPub / spec-suite 3-column Book Reader mounts (before sitemap & search index)
+  const webpubMounts = emitWebPubPublications(ctx);
+  const webpubSearchChunks = webpubMounts.flatMap((m) => m.searchChunks);
   // Feeds, robots, sitemap, ODRL/TDMRep, catalogs, OKF/OKFC bundles, contact assets
   const webmcpPacks = await emitSiteFeedsAndCatalogs(ctx, directoryIndexBundleRows);
 
@@ -854,7 +858,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
-  await emitSiteSearchAssets(ctx, topicPages, webmcpPacks);
+  await emitSiteSearchAssets(ctx, topicPages, webmcpPacks, webpubSearchChunks);
 
   if (pwa) emitPwaAssets(outDir, config, searchPageRel ? [searchPageRel] : []);
   return {
