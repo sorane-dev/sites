@@ -10,7 +10,9 @@ on:
       - "scripts/supply-chain-status.ts"
       - "scripts/cloudflare-pages-auth.mjs"
       - "scripts/deploy-pages.ts"
+      - "scripts/detect-upstream-drift.mjs"
       - "scripts/pages-publication.ts"
+      - "scripts/post-deploy-smoke.mjs"
       - "scripts/site-build-evidence.mjs"
       - "scripts/export-publication-manifest.ts"
       - "deployment/production/contact.jsonc"
@@ -22,9 +24,17 @@ on:
   pull_request:
     paths:
       - ".github/workflows/pages.yml"
+      - "scripts/detect-upstream-drift.mjs"
+      - "scripts/post-deploy-smoke.mjs"
       - "scripts/site-build-evidence.mjs"
       - "scripts/export-publication-manifest.ts"
       - "deployment/production/pages-tls-observations.json"
+  repository_dispatch:
+    types: [sorane-upstream-updated]
+  schedule:
+    # Zero-secret upstream drift reconciliation (sorane.dev, sorane, and mark/xml/send schemas).
+    # Skips build & deploy in ~5 seconds whenever live site-manifest.json is already up to date.
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       rollback_deployment:
@@ -45,8 +55,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  detect:
+    name: Detect upstream drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      reason: ${{ steps.check.outputs.reason }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Determine whether a full site build is required
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ROLLBACK_DEPLOYMENT: ${{ inputs.rollback_deployment }}
+          SYNC_CURRENT: ${{ inputs.sync_current }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SORANE_DEPLOY_VERIFY_TOKEN: ${{ secrets.SORANE_DEPLOY_VERIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request|push)
+              printf 'should_build=true\nreason=%s\n' "$EVENT_NAME" >> "$GITHUB_OUTPUT"
+              ;;
+            workflow_dispatch)
+              if [ -n "$ROLLBACK_DEPLOYMENT" ] || [ "$SYNC_CURRENT" = "true" ]; then
+                printf 'should_build=false\nreason=rollback_or_sync\n' >> "$GITHUB_OUTPUT"
+              else
+                printf 'should_build=true\nreason=manual_dispatch\n' >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            repository_dispatch)
+              node scripts/detect-upstream-drift.mjs --host sorane.dev --force-on-error
+              ;;
+            schedule)
+              node scripts/detect-upstream-drift.mjs --host sorane.dev
+              ;;
+            *)
+              printf 'should_build=false\nreason=unsupported_event\n' >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
   build:
-    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.rollback_deployment == '' && inputs.sync_current != true)
+    needs: [detect]
+    if: needs.detect.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -279,8 +338,8 @@ jobs:
       provenance-name: site-provenance.intoto.jsonl
 
   deploy:
-    if: github.ref == 'refs/heads/main' && !cancelled() && (needs.provenance.result == 'success' || (needs.build.result == 'skipped' && (inputs.rollback_deployment != '' || inputs.sync_current == true)))
-    needs: [build, provenance]
+    if: github.ref == 'refs/heads/main' && !cancelled() && (needs.provenance.result == 'success' || (needs.build.result == 'skipped' && github.event_name == 'workflow_dispatch' && (inputs.rollback_deployment != '' || inputs.sync_current == true)))
+    needs: [detect, build, provenance]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -394,3 +453,9 @@ jobs:
               done
             done
           done
+
+      - name: Run post-deploy synthetic E2E smoke checks
+        if: needs.provenance.result == 'success'
+        env:
+          SORANE_DEPLOY_VERIFY_TOKEN: ${{ secrets.SORANE_DEPLOY_VERIFY_TOKEN }}
+        run: node scripts/post-deploy-smoke.mjs --host sorane.dev --host ssg.sorane.dev --max-attempts 6 --retry-delay-ms 3000
