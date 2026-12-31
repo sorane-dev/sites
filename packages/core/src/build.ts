@@ -124,6 +124,10 @@ import {
   isSendReceiptVerifierView,
 } from "./viewer/send-receipt-verifier.ts";
 import {
+  emitConfiguredSlideDecks,
+  resetSlidesViewerEmitCache,
+} from "./viewer/slides-viewer.ts";
+import {
   emitFontBundle,
   emitStrictViewerBundle,
   emitXmlSchemas,
@@ -748,7 +752,23 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   };
 
   // Phase A: content pages, glossary terms index, directory indexes
+  resetSlidesViewerEmitCache();
   const directoryIndexBundleRows = await emitContentPages(ctx);
+  // Phase A2: configured Strict-CSP slide decks (build.viewer.slides.decks)
+  const authoredOutRels = new Set(ctx.siteEntries.map((entry) => entry.url));
+  const emittedSlideDecks = await emitConfiguredSlideDecks({
+    cwd,
+    outDir,
+    config,
+    authoredOutRels,
+  });
+  for (const deck of emittedSlideDecks) {
+    ctx.builtPages += 1;
+    ctx.siteEntries.push({ url: deck.outRel, lastmod: undefined, isIndex: false });
+    process.stdout.write(
+      `[sorane] slides: ${deck.slideCount} slide(s) → ${deck.outRel}\n`,
+    );
+  }
   // Phase B & B2: default and locale index pages
   await emitIndexPages(ctx);
   // Phase C: derived blog pagination, archives, tags, and topic pages

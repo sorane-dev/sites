@@ -39,6 +39,7 @@ import type {
   UsagePolicyDirectives,
 } from "./usage-policy.ts";
 import type { emitGovXmlViewerAssets, resolveGovXmlViewerConfig } from "./viewer/gov-xml-viewer.ts";
+import { isSlideViewerView } from "./viewer/slides-viewer.ts";
 import type { EmittedStrictViewerResult } from "./viewer/strict-viewer.ts";
 import type { WebMcpListSection } from "./webmcp-lists.ts";
 
@@ -73,6 +74,7 @@ export function isBlogArticle(concept: ParsedConcept["concept"], relPath: string
     !isSystemPage(concept) &&
     !isNotFoundSource(relPath) &&
     !isSearchView(concept.frontmatter) &&
+    !isSlideViewerView(concept.frontmatter) &&
     !isRedirectPage(concept.frontmatter) &&
     concept.frontmatter.excludeFromList !== true
   );
