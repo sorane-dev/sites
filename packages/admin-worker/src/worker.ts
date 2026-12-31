@@ -9,7 +9,7 @@ import { enqueueBuilds, preview, redactProposal } from "./builds.ts";
 import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
 import { readBoundedUtf8Body } from '../../core/src/mcp-protocol.ts';
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
-import { workspace, articleList, editorPage, editorDraft } from './editor.ts';
+import { article, workspace, articleList, editorPage, editorDraft } from './editor.ts';
 import { ibisOfficeOrigin, ibisOfficeExpectedVersion, ibisOfficeHandoffMode, soraneDocsExpectedManifestSha384, soraneDocsExpectedWasmSha256, sha384Sri, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';
 import { reviewPage, settingsPage, type WebhookNotice } from './site-views.ts';
 import { listInquiries, getInquiry, updateInquiry, cleanupInquiries, INQUIRY_STATUSES } from "./inquiries.ts";
@@ -23,8 +23,22 @@ import {
 import { addSource, cmsConflicts, cmsRuns, cmsSources, collectDueSources, manualCollection, setSourceEnabled } from "./cms-collect.ts";
 import { cmsDocumentHistory, cmsDocuments, cmsPolicy, saveDocuments, setNewsSince } from "./cms-documents.ts";
 import { cmsDraft, cmsItems, saveNews } from "./cms-news.ts";
+import {
+  cmsPublication,
+  cmsPublicationHistory,
+  cmsPublications,
+  savePublicationReleases,
+  syncPublicationToLandingDraft,
+} from "./cms-publications.ts";
 import { cmsResource, cmsResources } from "./cms-resources.ts";
 import { cmsPage } from "./cms-ui.ts";
+import {
+  buildCompareItemsFromFrontmatter,
+  buildCompareItemsFromRelease,
+  previewComparePage,
+  resolveConstrainedPreviewUrl,
+  type ComparePreviewItem,
+} from "./preview-compare.ts";
 
 const SITE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -208,13 +222,108 @@ async function sitePage(request: Request, env: SoraneAdminEnv, session: Session,
   const { members, proposals, publication, webhooks = [], webhook_deliveries = [] } = await siteDetails(env, site);
   const browser = cookie(request, BROWSER) || random(), token = await hash(browser);
   const hidden = () => fields(token, site.revision), url = new URL(request.url);
-  const editor=url.pathname.endsWith('/editor'), office=url.pathname.endsWith('/office');
+  const editor=url.pathname.endsWith('/editor'), office=url.pathname.endsWith('/office'), compare=url.pathname.endsWith('/preview-compare');
   const requested=url.searchParams.get('view')??'articles';
-  const view=(editor||office)?'articles':requested;
+  const view=compare?(url.searchParams.get('publication')?'cms':'review'):(editor||office)?'articles':requested;
   if(!['articles','review','settings','cms'].includes(view)) fail(404,'not_found');
   if(view==='settings' && site.role!=='owner') fail(403,'permission_denied');
   let content:string, extraCsp='';
-  if(view==='review') content=reviewPage(env,site,proposals,publication,token,hidden);
+  if(compare) {
+    extraCsp=`frame-src ${env.PUBLIC_ORIGIN}`;
+    const pubId=url.searchParams.get('publication');
+    const proposalParam=url.searchParams.get('proposal');
+    const pathParam=url.searchParams.get('path');
+    let baseUrl=`${env.PUBLIC_ORIGIN}/${site.id}/`;
+    let isCandidatePreview=false;
+    const targetProposal=proposalParam?proposals.find((p)=>p.id===proposalParam):undefined;
+    if(proposalParam && !targetProposal) fail(404,'proposal_not_found');
+    if(targetProposal && targetProposal.build_status==='ready') {
+      const fresh=await requireSession(request,env,true);
+      const ticket=await preview(env,fresh,site,targetProposal.id);
+      baseUrl=ticket.url;
+      isCandidatePreview=true;
+    }
+    if(pubId) {
+      const rel=await cmsPublication(env,site.id,pubId);
+      if(!rel) fail(404,'publication_not_found');
+      const items=buildCompareItemsFromRelease(env.PUBLIC_ORIGIN,baseUrl,rel);
+      content=previewComparePage({
+        site,
+        title:rel.title,
+        code:rel.code||undefined,
+        version:rel.version,
+        status:rel.status,
+        tlp:rel.tlp,
+        bundleDigest:rel.bundle_digest,
+        isCandidatePreview,
+        backHref:`/sites/${site.id}?view=cms&tab=publications&publication=${encodeURIComponent(rel.id)}`,
+        backLabel:'出版物バンドルへ戻る',
+        items,
+      });
+    } else if(targetProposal && pathParam) {
+      const source=await workspace(env,site.id,targetProposal.id);
+      const file=source.articles.find((f)=>f.path===pathParam);
+      if(!file) fail(404,'article_not_found');
+      const parsed=article(file.text);
+      const pub=parsed.publication??{};
+      const items=buildCompareItemsFromFrontmatter(env.PUBLIC_ORIGIN,baseUrl,file.path,pub);
+      content=previewComparePage({
+        site,
+        title:parsed.title,
+        code:typeof pub.code==='string'?pub.code:undefined,
+        version:typeof pub.version==='string'?pub.version:undefined,
+        status:typeof pub.status==='string'?pub.status:undefined,
+        tlp:typeof pub.tlp==='string'?pub.tlp:undefined,
+        isCandidatePreview,
+        backHref:`/sites/${site.id}/editor?${new URLSearchParams({proposal:targetProposal.id,path:file.path})}`,
+        backLabel:'原稿エディタへ戻る',
+        items,
+      });
+    } else {
+      const releases=await cmsPublications(env,site.id);
+      const items: ComparePreviewItem[]=[];
+      const seen=new Set<string>();
+      for(const rel of releases) {
+        for(const item of buildCompareItemsFromRelease(env.PUBLIC_ORIGIN,baseUrl,rel)) {
+          if(seen.has(item.url)) continue;
+          seen.add(item.url);
+          items.push({...item,label:`${rel.code||rel.id}: ${item.label}`});
+        }
+      }
+      if(targetProposal?.governance_summary) {
+        try {
+          const parsed=JSON.parse(targetProposal.governance_summary) as {publications?:Array<{mountPath:string;hasSlides?:boolean}>};
+          for(const p of parsed.publications??[]) {
+            const tocUrl=resolveConstrainedPreviewUrl(env.PUBLIC_ORIGIN,baseUrl,`${p.mountPath}/toc.html`);
+            if(tocUrl && !seen.has(tocUrl)) {
+              seen.add(tocUrl);
+              items.push({label:`/${p.mountPath}/ 目次 (WebPub)`,kind:'WebPub',format:'HTML',url:tocUrl,pane:'web'});
+            }
+            if(p.hasSlides) {
+              const slidesUrl=resolveConstrainedPreviewUrl(env.PUBLIC_ORIGIN,baseUrl,`${p.mountPath}/slides/`);
+              if(slidesUrl && !seen.has(slidesUrl)) {
+                seen.add(slidesUrl);
+                items.push({label:`/${p.mountPath}/ スライド`,kind:'Slides',format:'HTML',url:slidesUrl,pane:'companion'});
+              }
+            }
+          }
+        } catch { /* ignore malformed summary */ }
+      }
+      const indexUrl=resolveConstrainedPreviewUrl(env.PUBLIC_ORIGIN,baseUrl,'index.html');
+      if(items.length===0 && indexUrl) {
+        items.push({label:'サイトトップ (Web)',kind:'HTML',format:'Web',url:indexUrl,pane:'web'});
+      }
+      content=previewComparePage({
+        site,
+        title:targetProposal?`並置プレビュー：${targetProposal.message}`:`${site.title} の並置プレビュー`,
+        isCandidatePreview,
+        backHref:`/sites/${site.id}?view=review`,
+        backLabel:'確認・公開へ戻る',
+        items,
+      });
+    }
+  }
+  else if(view==='review') content=reviewPage(env,site,proposals,publication,token,hidden);
   else if(view==='cms') content=await cmsPage(env,site,token,url.searchParams);
   else if(view==='settings') {
     const rawNotice = url.searchParams.get('webhook_notice');
@@ -342,7 +451,7 @@ export default {
       if (!match || !SITE_ID.test(match[2])) fail(404, "not_found");
       const [, api, siteId, tail] = match;
       if (String(env.ADMIN_MODE) === "inquiries" && (api || tail) && !/^\/inquiries(?:\/[0-9a-f-]+)?$/.test(tail)) fail(404,"not_found");
-      if (!api && (!tail || tail === "/editor" || tail === "/office") && request.method === "GET") return await sitePage(request, env, session, siteId);
+      if (!api && (!tail || tail === "/editor" || tail === "/office" || tail === "/preview-compare") && request.method === "GET") return await sitePage(request, env, session, siteId);
       const site = await getSite(env, siteId, session.sub);
       if (api && !tail && request.method === "GET") return json(env, await siteDetails(env, site));
       if (api && tail === "/audit" && request.method === "GET") {
@@ -358,6 +467,9 @@ export default {
           if (cmsTail==="/documents") return json(env,{documents:await cmsDocuments(env,site.id)});
           const documentHistory=/^\/documents\/([a-z0-9][a-z0-9_-]{0,99})\/history$/.exec(cmsTail);
           if (documentHistory) return json(env,{revisions:await cmsDocumentHistory(env,site.id,documentHistory[1])});
+          if (cmsTail==="/publications") return json(env,{publications:await cmsPublications(env,site.id)});
+          const pubHistory=/^\/publications\/([a-z0-9][a-z0-9_-]{0,79})\/history$/.exec(cmsTail);
+          if (pubHistory) return json(env,{revisions:await cmsPublicationHistory(env,site.id,pubHistory[1])});
           if (cmsTail==="/resources") return json(env,{resources:await cmsResources(env,site.id,url.searchParams.get("before")??undefined)});
           const resourceRoute=/^\/resources\/([a-f0-9]{64})$/.exec(cmsTail);
           if (resourceRoute) {
@@ -406,6 +518,34 @@ export default {
             await saveDocuments(env,site,fresh,documents);
             return reply({},route+"&tab=documents");
           }
+          if (cmsTail==="/publications") {
+            let incoming: unknown = form ? value : (value.publications ?? value);
+            if (form && typeof value.bundle === "string") {
+              try {
+                const parsed = JSON.parse(value.bundle) as { publications?: unknown };
+                incoming = parsed.publications ?? parsed;
+              } catch {
+                fail(400, "invalid_cms_publication");
+              }
+            }
+            const saved = await savePublicationReleases(env, site, fresh, incoming);
+            return reply({ publications: saved }, route + "&tab=publications", 201);
+          }
+          const pubSync = /^\/publications\/([a-z0-9][a-z0-9_-]{0,79})\/sync$/.exec(cmsTail);
+          if (pubSync) {
+            const operation = input(
+              { operationId: value.operationId, revision: value.revision, commit: "0".repeat(40), message: "出版物同期" },
+              "proposal.submit",
+            );
+            const synced = await syncPublicationToLandingDraft(env, site, fresh, pubSync[1]);
+            const result = await mutate(env, fresh, site, "proposal.submit", { ...operation, ...synced });
+            ctx.waitUntil(enqueueBuilds(env).catch(() => console.error(JSON.stringify({ event: "build_outbox_send_failed" }))));
+            return reply(
+              { proposal_id: operation.operationId, replay: result.replay },
+              `/sites/${site.id}?view=review`,
+              result.replay ? 200 : 201,
+            );
+          }
           const sourceRoute=/^\/sources\/([0-9a-f-]+)\/(run|enabled)$/.exec(cmsTail);
           if (sourceRoute && UUID.test(sourceRoute[1])) {
             const [,id,action]=sourceRoute;
@@ -443,7 +583,7 @@ export default {
         const isOffice=tail==='/office';
         if (isOffice && !ibisOfficeOrigin(env)) fail(404, 'not_found');
         const value=await body(request,env,isOffice?MAX_OFFICE_DRAFT_REQUEST:MAX_DRAFT_REQUEST), rebuild=tail.endsWith('/rebuild');
-        const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64','outputSha384']:['path','title','body','timestamp'])];
+        const allowed=['operationId','revision','proposalId',...(rebuild?[]:isOffice?['path','base64','outputSha384']:['path','title','body','timestamp','publication'])];
         if(Object.keys(value).some(key=>!allowed.includes(key))) fail(400,'unknown_field');
         const operation=input({operationId:value.operationId,revision:value.revision,commit:'0'.repeat(40),message:'原稿を更新'},'proposal.submit');
         if(typeof value.proposalId!=='string' || !UUID.test(value.proposalId)) fail(400,'invalid_operation');

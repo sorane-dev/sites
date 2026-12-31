@@ -5,7 +5,7 @@
  */
 
 import { formatScalar } from "./serialize.ts";
-import { parseYaml } from "./yaml.ts";
+import { dumpYaml, parseYaml } from "./yaml.ts";
 
 function parseMapping(source: string): Record<string, unknown> | null {
   try {
@@ -202,6 +202,89 @@ export function patchFrontmatterActorEvent(
         : lineEnding;
 
     const updated = `${rawFrontmatter.slice(0, start)}${key}: ${formatted}${trailingNewline}${rawFrontmatter.slice(blockEnd)}`;
+    const reparsed = parseMapping(updated);
+    return reparsed && deepEqual(reparsed, expected) ? updated : null;
+  }
+
+  return null;
+}
+
+/**
+ * Surgically replace, append, or remove a top-level structured YAML mapping/sequence block
+ * (e.g. `publication:`) without re-serializing untouched frontmatter keys or comments (OKF v0.3 §4).
+ */
+export function patchFrontmatterBlock(
+  rawFrontmatter: string,
+  key: string,
+  newValue: Record<string, unknown> | undefined,
+): string | null {
+  if (!SAFE_PATCH_KEY_RE.test(key) || PROTO_KEYS.has(key)) return null;
+  const original = parseMapping(rawFrontmatter);
+  if (!original) return null;
+
+  const expected: Record<string, unknown> = { ...original };
+  if (newValue === undefined) {
+    delete expected[key];
+  } else {
+    expected[key] = newValue;
+  }
+
+  const newline = rawFrontmatter.includes("\r\n") ? "\r\n" : "\n";
+  const renderedBlock =
+    newValue === undefined
+      ? ""
+      : dumpYaml({ [key]: newValue })
+          .trimEnd()
+          .replace(/\r?\n/g, newline);
+
+  if (!Object.prototype.hasOwnProperty.call(original, key)) {
+    if (newValue === undefined) return rawFrontmatter;
+    const sep = rawFrontmatter.length === 0 || rawFrontmatter.endsWith("\n") ? "" : newline;
+    const updated = `${rawFrontmatter}${sep}${renderedBlock}`;
+    const reparsed = parseMapping(updated);
+    return reparsed && deepEqual(reparsed, expected) ? updated : null;
+  }
+
+  const lines = rawFrontmatter.match(/[^\n]*\n|[^\n]+/g) ?? [];
+  let offset = 0;
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx]!;
+    const start = offset;
+    offset += line.length;
+
+    const colonIdx = line.indexOf(":");
+    if (colonIdx <= 0) continue;
+    const name = line.slice(0, colonIdx);
+    if (/^\s/.test(name) || name.trimEnd() !== key) continue;
+
+    // Consume indented child lines (and internal blank lines followed by more indented lines).
+    let lastChild = idx;
+    let j = idx + 1;
+    while (j < lines.length) {
+      const next = lines[j]!;
+      if (/^[ \t]+\S/.test(next)) {
+        lastChild = j;
+        j++;
+      } else if (/^[ \t]*\r?\n?$/.test(next)) {
+        j++;
+      } else {
+        break;
+      }
+    }
+    let blockEnd = offset;
+    for (let k = idx + 1; k <= lastChild; k++) {
+      blockEnd += lines[k]!.length;
+    }
+
+    const lastLine = lines[lastChild]!;
+    const trailingNewline = lastLine.endsWith("\r\n")
+      ? "\r\n"
+      : lastLine.endsWith("\n")
+        ? "\n"
+        : "";
+    const replacement =
+      newValue === undefined ? "" : `${renderedBlock}${trailingNewline}`;
+    const updated = `${rawFrontmatter.slice(0, start)}${replacement}${rawFrontmatter.slice(blockEnd)}`;
     const reparsed = parseMapping(updated);
     return reparsed && deepEqual(reparsed, expected) ? updated : null;
   }

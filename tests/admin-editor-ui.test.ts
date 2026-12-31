@@ -170,3 +170,133 @@ test('editorDraft preserves untouched frontmatter comments and x-ibis-* keys (OK
   assert.ok(withActorText.includes('x-ibis-format: document'));
   assert.ok(withActorText.includes('generated: { by: human:bob, at: 2026-11-25T12:00:00.000Z }'));
 });
+
+test('editorDraft patches publication frontmatter non-destructively and rejects unsafe URLs', async () => {
+  const originalText = [
+    '---',
+    '# Managed publication',
+    'type: article',
+    'title: Security Guidelines # keep comment',
+    'x-ibis-format: document',
+    'publication:',
+    '  code: SORANE-SEC-GL',
+    '  version: 0.1.0-draft',
+    '  status: draft',
+    '  tlp: CLEAR',
+    '---',
+    '',
+    'Body prose.',
+  ].join('\n');
+  const source = {
+    proposalId: '00000000-0000-4000-8000-000000000002',
+    repositoryId: 'demo-repo',
+    contentDir: 'content',
+    createdAt: 1700000000,
+    changes: [],
+    articles: [{ path: 'content/security.md', before: 'b'.repeat(64), text: originalText }],
+  };
+
+  // Updating publication metadata alone (title & body unchanged) succeeds and preserves comments
+  const pubOnly = await editorDraft(
+    source,
+    {
+      path: 'content/security.md',
+      title: 'Security Guidelines',
+      body: 'Body prose.',
+      operationId: 'op-pub-1',
+      publication: {
+        code: 'SORANE-SEC-GL',
+        version: '1.0.0',
+        status: 'stable',
+        tlp: 'CLEAR',
+        primary_cta: { label: 'Read Online', href: '/security/toc.html', format: 'WebPub' },
+        editions: [{ group: 'Full', title: 'PDF Edition', href: '/security/standard.pdf', format: 'PDF/A-3b' }],
+      },
+    },
+    { actor: 'human:alice' },
+  );
+  const patchedText = pubOnly.draft.changes[0]!.text!;
+  assert.ok(patchedText.includes('# Managed publication'));
+  assert.ok(patchedText.includes('title: Security Guidelines # keep comment'));
+  assert.ok(patchedText.includes('x-ibis-format: document'));
+  assert.ok(patchedText.includes('version: 1.0.0'));
+  assert.ok(patchedText.includes('status: stable'));
+  assert.ok(patchedText.includes('/security/toc.html'));
+
+  // Removing publication block cleanly with null
+  const removed = await editorDraft(source, {
+    path: 'content/security.md',
+    title: 'Security Guidelines',
+    body: 'Body prose.',
+    operationId: 'op-pub-2',
+    publication: null,
+  });
+  assert.ok(!removed.draft.changes[0]!.text!.includes('SORANE-SEC-GL'));
+  assert.ok(removed.draft.changes[0]!.text!.includes('# Managed publication'));
+
+  // Unsafe javascript: URL in primary_cta is rejected
+  await assert.rejects(
+    () =>
+      editorDraft(source, {
+        path: 'content/security.md',
+        title: 'Security Guidelines',
+        body: 'Body prose.',
+        operationId: 'op-pub-3',
+        publication: {
+          code: 'SORANE-SEC-GL',
+          primary_cta: { label: 'Bad', href: 'javascript:alert(1)' },
+        },
+      }),
+    /invalid_editor_content/,
+  );
+});
+
+test('compare preview client script switches iframe URLs (https only) and viewport widths', async () => {
+  const frameAttrs = new Map<string, string>();
+  const openAttrs = new Map<string, string>();
+  const sel = Object.assign(new Target(), {
+    dataset: { compareSelect: 'companion' },
+    value: 'https://public.sorane.example/alpha/security/slides/',
+  });
+  const stage = { dataset: { viewportStage: 'desktop' } };
+  const btnAttrs = new Map<string, string>();
+  const btnMobile = Object.assign(new Target(), {
+    dataset: { viewport: 'mobile' },
+    setAttribute: (k: string, v: string) => btnAttrs.set(`mobile:${k}`, v),
+  });
+  const btnDesktop = Object.assign(new Target(), {
+    dataset: { viewport: 'desktop' },
+    setAttribute: (k: string, v: string) => btnAttrs.set(`desktop:${k}`, v),
+  });
+  const compareRoot = {
+    querySelectorAll: (s: string) =>
+      s === '[data-compare-select]' ? [sel] : s === '[data-viewport]' ? [btnDesktop, btnMobile] : [],
+    querySelector: (s: string) =>
+      s === '[data-compare-frame="companion"]'
+        ? { setAttribute: (k: string, v: string) => frameAttrs.set(k, v) }
+        : s === '[data-compare-open="companion"]'
+          ? { setAttribute: (k: string, v: string) => openAttrs.set(k, v) }
+          : s === '[data-viewport-stage]'
+            ? stage
+            : null,
+  };
+  const page = Object.assign(new Target(), {
+    querySelector: (s: string) => (s === '[data-compare-root]' ? compareRoot : null),
+    querySelectorAll: () => [],
+  });
+  runInNewContext(SCRIPT, { document: page, window: new Target(), location: { assign() {} } });
+
+  await sel.dispatch('change');
+  assert.equal(frameAttrs.get('src'), 'https://public.sorane.example/alpha/security/slides/');
+  assert.equal(openAttrs.get('href'), 'https://public.sorane.example/alpha/security/slides/');
+
+  // Non-https values are ignored
+  sel.value = 'javascript:alert(1)';
+  await sel.dispatch('change');
+  assert.equal(frameAttrs.get('src'), 'https://public.sorane.example/alpha/security/slides/');
+
+  await btnMobile.dispatch('click');
+  assert.equal(stage.dataset.viewportStage, 'mobile');
+  assert.equal(btnAttrs.get('mobile:aria-pressed'), 'true');
+  assert.equal(btnAttrs.get('desktop:aria-pressed'), 'false');
+});

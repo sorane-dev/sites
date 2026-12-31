@@ -3,7 +3,16 @@ import { cmsConflicts, cmsRuns, cmsSources } from "./cms-collect.ts";
 import { cmsDocumentHistory, cmsDocuments, cmsPolicy, documentKinds, documentStates } from "./cms-documents.ts";
 import { japanDate } from "./cms-feed.ts";
 import { cmsItems } from "./cms-news.ts";
+import {
+  ARTIFACT_KIND_LABELS,
+  cmsPublicationHistory,
+  cmsPublications,
+  PUBLICATION_STATUSES,
+  PUBLICATION_TLPS,
+  renderBuildPublicationsYaml,
+} from "./cms-publications.ts";
 import { cmsResource, cmsResources } from "./cms-resources.ts";
+import { summarizeReleaseArtifacts } from "./preview-compare.ts";
 import { can, type Site } from "./store.ts";
 
 function date(seconds: number | null) {
@@ -21,14 +30,95 @@ export async function cmsPage(env: SoraneAdminEnv, site: Site, token: string, pa
   const cms = `/api/sites/${site.id}/cms`;
   const view = `/sites/${site.id}?view=cms`;
   const owner = site.role === "owner";
+  const editable = can(site.role, "proposal.submit");
   const rights = formCsrf(token);
-  const buildDirectory = can(site.role,"proposal.submit") ? `<form method="post" action="${cms}/build">${rights}
+  const buildDirectory = editable ? `<form method="post" action="${cms}/build">${rights}
     <input type="hidden" name="operationId" value="${crypto.randomUUID()}">
     <input type="hidden" name="revision" value="${site.revision}">
     <button class="secondary">情報源と重要文書のプレビューを作る</button>
   </form>` : "";
   const since = await cmsPolicy(env,site.id);
-  const navigation = `<p><a href="${view}">ニュース候補</a> · <a href="${view}&amp;tab=sources">情報源</a> · <a href="${view}&amp;tab=resources">原典</a> · <a href="${view}&amp;tab=documents">重要文書</a></p>`;
+  const navigation = `<p><a href="${view}">ニュース候補</a> · <a href="${view}&amp;tab=sources">情報源</a> · <a href="${view}&amp;tab=resources">原典</a> · <a href="${view}&amp;tab=documents">重要文書</a> · <a href="${view}&amp;tab=publications">出版物バンドル</a></p>`;
+
+  if (params.get("tab") === "publications") {
+    const list = await cmsPublications(env, site.id);
+    const selected = list.find((pub) => pub.id === params.get("publication"));
+    const history = selected ? await cmsPublicationHistory(env, site.id, selected.id) : [];
+    const yamlSnippet = renderBuildPublicationsYaml(list);
+    const artifactHref = (kind: string) => selected?.artifacts.find((a) => a.kind === kind)?.href ?? "";
+    const artifactSha = (kind: string) => selected?.artifacts.find((a) => a.kind === kind)?.sha256 ?? "";
+    return `<div class="heading-row"><div><p class="eyebrow">PUBLICATIONS</p><h1>出版物バンドル管理</h1><p>WebPub・PDF/A-3b・EPUB 3.3・スライド・spec-ir.json・SARIF を不可分なリリース単位で管理します。</p></div></div>${navigation}
+      <section class="surface"><div class="surface-head"><h2>登録済みの出版物リリース <small>${list.length}件</small></h2></div>
+      ${list.length ? `<table><thead><tr><th>出版物</th><th>版・分類</th><th>含まれるエディション</th><th>検証ダイジェスト・操作</th></tr></thead><tbody>
+        ${list.map((pub) => `<tr>
+          <td><strong>${escape(pub.title)}</strong>${pub.code ? ` <span class="pill">${escape(pub.code)}</span>` : ""}
+            <br><small>ID: <code>${escape(pub.id)}</code>${pub.mount_path ? ` · /${escape(pub.mount_path)}/` : ""}${pub.landing_path ? ` · <code>${escape(pub.landing_path)}</code>` : ""}</small>
+            <br><a href="${view}&amp;tab=publications&amp;publication=${encodeURIComponent(pub.id)}">${editable ? "編集・改訂履歴" : "改訂履歴"}</a>
+            · <a href="/sites/${site.id}/preview-compare?publication=${encodeURIComponent(pub.id)}">Web / PDF / スライド並置プレビュー</a></td>
+          <td>v${escape(pub.version)}<br><span class="pill pending">${escape(pub.status.toUpperCase())}</span> <span class="pill neutral">TLP:${escape(pub.tlp)}</span></td>
+          <td>${summarizeReleaseArtifacts(pub.artifacts)}</td>
+          <td><code>${escape(pub.bundle_digest.slice(0, 16))}…</code><br><small>更新 ${date(pub.updated_at)}</small>
+            ${editable && pub.landing_path ? `<form method="post" action="${cms}/publications/${encodeURIComponent(pub.id)}/sync" style="margin-top:8px">${rights}
+              <input type="hidden" name="operationId" value="${crypto.randomUUID()}">
+              <input type="hidden" name="revision" value="${site.revision}">
+              <button class="secondary">ランディング原稿へ同期</button></form>` : ""}</td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty"><h2>出版物バンドルはまだ登録されていません</h2><p>下のフォームから WebPub / PDF / EPUB / スライド一式を登録すると、改訂履歴・SHA-256 ダイジェスト検証・並置プレビューが利用できます。</p></div>`}
+      </section>
+      ${selected ? `<section class="surface"><div class="surface-head"><h2>${escape(selected.title)} のエディション構成と改訂履歴</h2>
+        <a class="button secondary" href="/sites/${site.id}/preview-compare?publication=${encodeURIComponent(selected.id)}">Web / PDF / スライド並置プレビュー</a></div>
+        <table><thead><tr><th>種別</th><th>名称</th><th>URL</th><th>SHA-256</th></tr></thead><tbody>
+          ${selected.artifacts.map((a) => `<tr><td><code>${escape(ARTIFACT_KIND_LABELS[a.kind] ?? a.kind)}</code></td><td>${escape(a.label)}</td><td><code>${escape(a.href)}</code></td><td>${a.sha256 ? `<code>${escape(a.sha256.slice(0, 16))}…</code>` : '<span class="muted">未登録</span>'}</td></tr>`).join("")}
+        </tbody></table>
+        <div style="padding:18px 22px"><h3>改訂スナップショット（${history.length}件）</h3>
+        ${history.length ? `<ol>${history.map((entry) => `<li>Rev.${entry.revision} · v${escape(entry.snapshot.version)} · ${escape(entry.snapshot.status.toUpperCase())} · SHA-256 <code>${escape(entry.bundle_digest.slice(0, 16))}…</code> · ${date(entry.recorded_at)}</li>`).join("")}</ol>` : "<p class=\"muted\">履歴はありません。</p>"}
+        </div></section>` : ""}
+      ${yamlSnippet ? `<section class="surface" style="padding:20px 24px"><details><summary><code>sorane.yaml</code> 用 <code>build.publications</code> 設定スニペット</summary><pre>${escape(yamlSnippet)}</pre></details></section>` : ""}
+      ${editable ? `<section class="surface" style="padding:24px"><h2>${selected ? `出版物「${escape(selected.id)}」を更新` : "出版物リリースバンドルを登録"}</h2>
+        <form method="post" action="${cms}/publications" class="pub-bundle-form">${rights}
+          <div class="pub-meta-grid">
+            <label>出版物 ID<input name="id" value="${escape(selected?.id ?? "")}" pattern="[a-z0-9][a-z0-9_\\-]*" placeholder="security" required${selected ? " readonly" : ""}></label>
+            <label>文書コード<input name="code" value="${escape(selected?.code ?? "")}" placeholder="SORANE-SEC-GL" maxlength="64"></label>
+            <label class="pub-span-2">タイトル<input name="title" value="${escape(selected?.title ?? "")}" required maxlength="300"></label>
+            <label>バージョン<input name="version" value="${escape(selected?.version ?? "")}" placeholder="0.1.0-draft" required maxlength="80"></label>
+            <label>ステータス<select name="status">${PUBLICATION_STATUSES.map((s) => `<option value="${s}"${s === (selected?.status ?? "draft") ? " selected" : ""}>${s}</option>`).join("")}</select></label>
+            <label>TLP 分類<select name="tlp">${PUBLICATION_TLPS.map((t) => `<option value="${t}"${t === (selected?.tlp ?? "CLEAR") ? " selected" : ""}>TLP:${t}</option>`).join("")}</select></label>
+            <label>言語<input name="lang" value="${escape(selected?.lang ?? "en")}" placeholder="en / ja" maxlength="32"></label>
+            <label class="pub-span-2">適用範囲（scope）<input name="scope" value="${escape(selected?.scope ?? "")}" placeholder="Internal Normative · External Informative" maxlength="160"></label>
+            <label>ランディング原稿パス<input name="landing_path" value="${escape(selected?.landing_path ?? "")}" placeholder="content/security.md" maxlength="200"></label>
+            <label>WebPub マウントパス<input name="mount_path" value="${escape(selected?.mount_path ?? "")}" placeholder="security" maxlength="120"></label>
+            <label>環境変数（source_env）<input name="source_env" value="${escape(selected?.source_env ?? "")}" placeholder="SORANE_SECURITY_DIR" maxlength="64"></label>
+            <label>サブディレクトリ（source_subdir）<input name="source_subdir" value="${escape(selected?.source_subdir ?? "")}" placeholder="ja" maxlength="64"></label>
+          </div>
+          <h3 style="margin-top:20px">エディション・成果物 URL と SHA-256（任意）</h3>
+          <div class="pub-meta-grid">
+            <label>WebPub HTML URL<input name="webpub_href" value="${escape(artifactHref("webpub"))}" placeholder="/security/toc.html" maxlength="512"></label>
+            <label>WebPub SHA-256<input name="webpub_sha256" value="${escape(artifactSha("webpub"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>PDF/A-3b URL<input name="pdf_href" value="${escape(artifactHref("pdf"))}" placeholder="/security/sorane-security-standard.pdf" maxlength="512"></label>
+            <label>PDF SHA-256<input name="pdf_sha256" value="${escape(artifactSha("pdf"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>EPUB 3.3 URL<input name="epub_href" value="${escape(artifactHref("epub"))}" placeholder="/security/sorane-security-standard.epub" maxlength="512"></label>
+            <label>EPUB SHA-256<input name="epub_sha256" value="${escape(artifactSha("epub"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>Web スライド URL<input name="slides_href" value="${escape(artifactHref("slides_web"))}" placeholder="/security/slides/" maxlength="512"></label>
+            <label>Web スライド SHA-256<input name="slides_sha256" value="${escape(artifactSha("slides_web"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>PDF スライド URL<input name="slides_pdf_href" value="${escape(artifactHref("slides_pdf"))}" placeholder="/security/slides/sorane-security-slides.pdf" maxlength="512"></label>
+            <label>PDF スライド SHA-256<input name="slides_pdf_sha256" value="${escape(artifactSha("slides_pdf"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>spec-ir.json URL<input name="spec_ir_href" value="${escape(artifactHref("spec_ir"))}" placeholder="/security/spec-ir.json" maxlength="512"></label>
+            <label>spec-ir.json SHA-256<input name="spec_ir_sha256" value="${escape(artifactSha("spec_ir"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+            <label>SARIF URL<input name="sarif_href" value="${escape(artifactHref("sarif"))}" placeholder="/security/conformance.sarif" maxlength="512"></label>
+            <label>SARIF SHA-256<input name="sarif_sha256" value="${escape(artifactSha("sarif"))}" pattern="[a-f0-9]{64}" maxlength="64"></label>
+          </div>
+          <details class="technical"><summary>高度な設定：成果物配列を JSON で直接指定（上記入力より優先）</summary>
+            <label>artifacts_json<textarea name="artifacts_json" rows="6" maxlength="32000" placeholder='[{"kind":"webpub","label":"Online HTML","href":"/security/toc.html"}]'></textarea></label>
+          </details>
+          <p style="margin-top:16px"><button>バンドルを検証して保存</button></p>
+        </form>
+      </section>
+      <section class="surface" style="padding:24px"><details><summary>CI リリースマニフェスト（JSON）を一括取り込み</summary>
+        <form method="post" action="${cms}/publications">${rights}
+          <label>マニフェスト JSON（<code>{"publications":[...]}</code>）<textarea name="bundle" rows="8" maxlength="60000" required></textarea></label>
+          <button style="margin-top:12px">一括取り込み</button>
+        </form>
+      </details></section>` : ""}`;
+  }
 
   if (params.get("tab")==="sources") {
     const list = await cmsSources(env,site.id);
