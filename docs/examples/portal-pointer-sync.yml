@@ -1,0 +1,131 @@
+# Example GitHub Actions workflow: repack and bump `.well-known/sorane-portal.json`
+# when `sorane-dev/sites` emits a `site.published` webhook.
+#
+# Architecture note:
+# 1. A small edge receiver (e.g., Cloudflare Worker) verifies the webhook's
+#    `X-Sorane-Signature-256` HMAC-SHA256 header with `publish_webhook_policy.secret_hmac`
+#    before forwarding the payload to GitHub `repository_dispatch`
+#    (`event_type: sorane-site-published`).
+# 2. This workflow downloads the published `data/faq.json` and `okf/site.okfc`,
+#    computes `NEXT_SEQ = current_seq + 1` monotonically, signs a new pointer and
+#    Signed OKFC via `sorane-dev/send/scripts/pack-procedure-portal.mjs`, and opens
+#    a pull request updating `static/.well-known/sorane-portal.json` (and bumping
+#    `site.send.portal_min_seq` in `sorane.yaml` if desired).
+#
+# Never commit organizer signing private keys; supply them via GitHub Secrets / OIDC KMS.
+
+name: Sync sorane-portal pointer
+
+on:
+  repository_dispatch:
+    types: [sorane-site-published]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  repack-portal-pointer:
+    runs-on: ubuntu-latest
+    env:
+      FAQ_DATA_URL: ${{ github.event.client_payload.faq_data_url }}
+      OKFC_URL: ${{ github.event.client_payload.okfc_url }}
+      PORTAL_POINTER_URL: ${{ github.event.client_payload.portal_pointer_url }}
+      CANDIDATE_DIGEST: ${{ github.event.client_payload.candidate_digest }}
+      PORTAL_DEF_PATH: portal/portal.json
+      OUT_POINTER_PATH: static/.well-known/sorane-portal.json
+    steps:
+      - name: Checkout site repository
+        uses: actions/checkout@v4
+
+      - name: Checkout sorane-dev/send packer
+        uses: actions/checkout@v4
+        with:
+          repository: sorane-dev/send
+          path: .tools/sorane-send
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Download published artifacts (HTTPS only)
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp-portal
+          for url in "$FAQ_DATA_URL" "$OKFC_URL" "$PORTAL_POINTER_URL"; do
+            case "$url" in
+              https://*) ;;
+              *) echo "Refusing non-HTTPS URL: $url" >&2; exit 1 ;;
+            esac
+          done
+          curl --fail --silent --show-error --proto '=https' --max-filesize 8388608 \
+            "$FAQ_DATA_URL" -o .tmp-portal/faq.json
+          curl --fail --silent --show-error --proto '=https' --max-filesize 16777216 \
+            "$OKFC_URL" -o .tmp-portal/site.okfc
+          curl --fail --silent --show-error --proto '=https' --max-filesize 65536 \
+            "$PORTAL_POINTER_URL" -o .tmp-portal/current-pointer.json
+
+      - name: Compute next monotonic sequence number
+        id: seq
+        run: |
+          set -euo pipefail
+          NEXT_SEQ="$(node -e '
+            const fs = require("node:fs");
+            const cur = JSON.parse(fs.readFileSync(".tmp-portal/current-pointer.json", "utf8"));
+            if (!Number.isSafeInteger(cur.seq) || cur.seq < 1) {
+              throw new Error("invalid current portal pointer seq");
+            }
+            console.log(cur.seq + 1);
+          ')"
+          echo "next_seq=${NEXT_SEQ}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign updated portal pointer and Signed OKFC
+        env:
+          ORGANIZER_SIGNING_KEY_JSON: ${{ secrets.SORANE_SEND_ORGANIZER_KEY_JSON }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f .tmp-portal/organizer-key.json' EXIT
+          printf '%s' "$ORGANIZER_SIGNING_KEY_JSON" > .tmp-portal/organizer-key.json
+
+          (
+            cd .tools/sorane-send
+            npm ci
+            npm run build
+          )
+
+          node .tools/sorane-send/scripts/pack-procedure-portal.mjs \
+            --portal "$PORTAL_DEF_PATH" \
+            --faq-json .tmp-portal/faq.json \
+            --faq-url "$FAQ_DATA_URL" \
+            --okfc .tmp-portal/site.okfc \
+            --okfc-url "$OKFC_URL" \
+            --key .tmp-portal/organizer-key.json \
+            --seq "${{ steps.seq.outputs.next_seq }}" \
+            --out-dir .tmp-portal/out \
+            --out-okfc .tmp-portal/out/site.signed.okfc \
+            --out-pointer "$OUT_POINTER_PATH"
+
+          node .tools/sorane-send/scripts/pack-procedure-portal.mjs \
+            --verify .tmp-portal/out/site.signed.okfc
+
+      - name: Open pull request with updated portal pointer
+        run: |
+          set -euo pipefail
+          BRANCH="chore/portal-pointer-seq-${{ steps.seq.outputs.next_seq }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add "$OUT_POINTER_PATH"
+          git commit -m "chore(send): bump sorane-portal pointer to seq ${{ steps.seq.outputs.next_seq }}"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --title "chore(send): bump sorane-portal pointer to seq ${{ steps.seq.outputs.next_seq }}" \
+            --body "Triggered by \`site.published\` (candidate \`${CANDIDATE_DIGEST}\`). Update \`site.send.portal_min_seq\` if desired after verification."
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Cleanup temporary artifacts
+        if: always()
+        run: rm -rf .tmp-portal .tools/sorane-send

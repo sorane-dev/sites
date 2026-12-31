@@ -74,6 +74,8 @@ site:
     descriptor: static/.well-known/sorane-send.json   # 署名済み sorane.delivery.wellknown.v1 JSON
     webfinger: true                                    # RFC 7033 /.well-known/webfinger を出力（既定 true）
     # acct: acct:send@example.go.jp                    # 任意
+    # portal_pointer: static/.well-known/sorane-portal.json  # 署名済みポータルポインタ（単体指定も可）
+    # portal_min_seq: 1                                      # ビルド時のロールバック防止下限（seq >= portal_min_seq）
   contact:
     page: contact.html
     form:
@@ -85,6 +87,9 @@ site:
 ```
 
 - `sorane validate` / `sorane build` は `did:jwk` と `key_hash` の対応、部署設定、HTTPS リレー URL、COSE_Sign1 署名を検証し、`_headers` にスコープ限定の CORS / `connect-src` CSP ルールを自動出力します。
+- `portal_pointer` を設定すると、`/.well-known/sorane-portal.json` の正規化 JSON / COSE_Sign1 署名・`okfc_url` と `okfc_sha256` の組・任意の下限 `portal_min_seq` を検証して配信し、`_headers` と Cloudflare Workers `public-worker` の双方で `/.well-known/sorane-portal.json`・`/data/faq.json`・`/okf/site.okfc` に `Access-Control-Allow-Origin: *` / `Cross-Origin-Resource-Policy: cross-origin` / `Cache-Control: public, max-age=300` を付与します（Remote MCP の `resources/list` / `resources/read` からも `sorane://<siteId>/.well-known/sorane-portal.json` および `data/faq.json` を参照できます）。
+- `okf/site.okfc` の生成は Linux ビルドプロファイル（CLI / GitHub Actions）で行います（`ssg-worker` は `portal_pointer` 検証と `.well-known/sorane-portal.json` 配信に対応し、`outputs.okfc` は対象外です）。
+- `site.published` Webhook（`portal_pointer_url` / `faq_data_url` / `okfc_url` を含む）を受けて `sorane-dev/send` の `pack-procedure-portal.mjs --seq <n+1>` でポータルポインタを自動更新するワークフロー例は [docs/examples/portal-pointer-sync.yml](https://github.com/sorane-dev/sites/blob/main/docs/examples/portal-pointer-sync.yml) を参照してください。
 - フロントマターに `view: send-receipt-verifier` を指定したページを作成すると、3 層 `sorane.delivery.receipt_bundle.v1` JSON バンドルおよび単体 L1/L2/L3 クレデンシャルをネットワーク通信ゼロの厳格 CSP 下で検証するオフライン受領証検証ビューを生成します（`transport: "sorane-send"` の問い合わせページから自動リンクされます）。
 
 ## プリセット

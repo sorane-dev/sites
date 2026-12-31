@@ -176,14 +176,39 @@ export default {
           if (effectivePolicy.tdmPolicy) responseHeaders.set("TDM-Policy", effectivePolicy.tdmPolicy);
           if (effectivePolicy.contentSignal) responseHeaders.set("Content-Signal", effectivePolicy.contentSignal);
         }
+        applyPortalCrossOriginHeaders(responseHeaders, negotiated.path, manifest);
         const discoveryLinks = buildDiscoveryLinks(path, manifest);
         if (discoveryLinks.length > 0) {
           responseHeaders.set("Link", discoveryLinks.join(", "));
         }
       }
-      if (file.type==="application/octet-stream") responseHeaders.set("Content-Disposition","attachment");
+      if (responseHeaders.get("Content-Type")==="application/octet-stream") responseHeaders.set("Content-Disposition","attachment");
       if (notModified(request.headers.get("If-None-Match"),file.digest)) return new Response(null,{status:304,headers:responseHeaders});
       return new Response(request.method==="HEAD"?null:bytes,{headers:responseHeaders});
     } catch {return error(503);}
   },
 } satisfies ExportedHandler<SoranePublicEnv>;
+
+const PORTAL_POINTER_PATH = ".well-known/sorane-portal.json";
+const FAQ_DATA_PATH = "data/faq.json";
+const OKFC_PATH = "okf/site.okfc";
+
+function applyPortalCrossOriginHeaders(
+  responseHeaders: Headers,
+  filePath: string,
+  manifest: Manifest,
+): void {
+  const hasPortalPointer = manifest.files.some((f) => f.path === PORTAL_POINTER_PATH);
+  if (!hasPortalPointer) return;
+  if (filePath === PORTAL_POINTER_PATH || filePath === FAQ_DATA_PATH) {
+    responseHeaders.set("Content-Type", "application/json; charset=utf-8");
+    responseHeaders.set("Access-Control-Allow-Origin", "*");
+    responseHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
+    responseHeaders.set("Cache-Control", "public, max-age=300");
+  } else if (filePath === OKFC_PATH) {
+    responseHeaders.set("Content-Type", "application/vnd.sqlite3");
+    responseHeaders.set("Access-Control-Allow-Origin", "*");
+    responseHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
+    responseHeaders.set("Cache-Control", "public, max-age=300");
+  }
+}
