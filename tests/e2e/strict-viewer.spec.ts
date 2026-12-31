@@ -336,7 +336,10 @@ test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL c
   expect(workerCsp).toContain("script-src 'self' 'wasm-unsafe-eval'");
   expect(workerCsp).toContain("object-src 'none'");
 
-  const verifyReport = await verifyViewerDeployment({ target: baseUrl });
+  const verifyReport = await verifyViewerDeployment({
+    target: baseUrl,
+    fetchImpl: (input, init) => fetch(input, init),
+  });
   expect(verifyReport.ok).toBe(true);
   expect(verifyReport.cspAudits.length).toBe(2);
   expect(verifyReport.cspAudits.every((c) => c.ok)).toBe(true);
