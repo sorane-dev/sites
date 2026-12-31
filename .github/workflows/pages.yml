@@ -284,13 +284,15 @@ jobs:
             portfolio/dist/security/ja/sorane-security-standard.pdf \
             portfolio/dist/security/ja/slides/index.html \
             portfolio/dist/security/ja/slides/sorane-security-slides.pdf \
-            portfolio/dist/textbook.html \
-            portfolio/dist/textbook/toc.html \
-            portfolio/dist/textbook/spec-ir.json \
-            portfolio/dist/textbook/decisions-verification.json \
-            portfolio/dist/textbook/llms-full.txt \
-            portfolio/dist/textbook/sorane-security-textbook.pdf \
-            portfolio/dist/textbook/sorane-security-textbook.epub \
+            portfolio/dist/books.html \
+            portfolio/dist/books/security/index.html \
+            portfolio/dist/books/security/toc.html \
+            portfolio/dist/books/security/spec-ir.json \
+            portfolio/dist/books/security/decisions-verification.json \
+            portfolio/dist/books/security/llms-full.txt \
+            portfolio/dist/books/security/sorane-security-textbook.pdf \
+            portfolio/dist/books/security/sorane-security-textbook.epub \
+            portfolio/dist/_redirects \
             portfolio/dist/architecture.html \
             portfolio/dist/architecture/toc.html \
             portfolio/dist/architecture/sorane-architecture.pdf \
