@@ -57,6 +57,6 @@
     "@mermaid-js/mermaid-cli": "~12.2.0",
     "@sorane/font": "1.0.0",
     "@sorane/search": "1.0.0",
-    "mermaid": "~12.4.1"
+    "mermaid": "~13.0.0"
   }
 }
