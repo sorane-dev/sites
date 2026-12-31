@@ -156,6 +156,7 @@ describe("webpub-reader parsing & sanitization helpers", () => {
         <a class="sorane-skip-link" href="#sorane-main-content">Skip</a>
         <div id="sorane-main-content"></div>
         <h2 id="sec-1">1.1 はじめに #</h2><p>本文1</p>
+        <table><thead><tr><th>ID</th></tr></thead><tbody><tr><td>T-01</td></tr></tbody></table>
         <h3 id="sec-1-1">1.1.1 詳細</h3><p>本文2</p>
         <script>evil()</script>
       </main>
@@ -169,6 +170,7 @@ describe("webpub-reader parsing & sanitization helpers", () => {
     const inner = extractDocumentInnerHtml(html);
     expect(inner).not.toContain("evil()");
     expect(inner).not.toContain("sorane-skip-link");
+    expect(inner).toContain('<div class="book-table-scroll"><table>');
     expect(extractChapterHeadings(inner)).toEqual([
       { depth: 2, id: "sec-1", text: "1.1 はじめに" },
       { depth: 3, id: "sec-1-1", text: "1.1.1 詳細" },

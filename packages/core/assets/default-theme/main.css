@@ -2108,11 +2108,38 @@ body.book-site .site-header {
   max-width: 48rem;
 }
 
-.book-content table {
-  display: block;
-  max-width: 100%;
+.book-content .book-table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  margin: 1.25rem 0;
+}
+
+.book-content .book-table-scroll > table {
+  display: table;
+  width: 100%;
+  min-width: 44rem;
+  margin: 0;
+}
+
+.book-content table th,
+.book-content table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.book-content table thead th,
+.book-content table td > code,
+.book-content .sorane-bilingual-status,
+.book-content .sorane-bilingual-id,
+.book-content .sorane-req-id,
+.book-content .sorane-req-level {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.search--header .search-hit-meta {
+  overflow-wrap: anywhere;
 }
 
 .book-toc-page #toc > ol,

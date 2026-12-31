@@ -201,11 +201,13 @@ export function extractDocumentInnerHtml(html: string): string {
     const bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(html);
     inner = bodyMatch?.[1] ?? html;
   }
-  // Remove standalone skip-link and inline script tags (Strict-CSP safe)
+  // Remove standalone skip-link and inline script tags (Strict-CSP safe),
+  // and wrap tables in a horizontal scroll container so multi-column tables stay readable.
   return inner
     .replace(/<a\b[^>]*\bclass=["'][^"']*\bsorane-skip-link\b[^"']*["'][^>]*>[\s\S]*?<\/a>\s*/gi, "")
     .replace(/<div\b[^>]*\bid=["']sorane-main-content["'][^>]*>\s*<\/div>\s*/gi, "")
     .replace(/<script\b(?![^>]*type=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<table\b[\s\S]*?<\/table>/gi, (table) => `<div class="book-table-scroll">${table}</div>`)
     .trim();
 }
 
