@@ -272,3 +272,106 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   const after = (await (await owner.get("/api/sites/alpha")).json()) as { webhooks: unknown[] };
   assert.equal(after.webhooks.length, 0);
 });
+
+test("WEBHOOK_ALLOWED_ORIGINS enforces operator allowlist across registration, ping, and delivery drain", async (t) => {
+  const f = await fixture(t, {
+    workers: [],
+    engine: "e".repeat(64),
+    bucket: "unused",
+    bindings: { WEBHOOK_ALLOWED_ORIGINS: "https://hooks.example.org, https://hub.example" },
+  });
+  await f.seedSite("alpha", { owner: "owner", publisher: "publisher" });
+  const owner = await f.login("owner");
+
+  const rev0 = await f.db.prepare("SELECT revision FROM site WHERE id='alpha'").first<number>("revision");
+  const disallowedPolicyId = randomUUID();
+  const blockedReg = await owner.post("/api/sites/alpha/webhooks", {
+    operationId: randomUUID(),
+    revision: rev0,
+    policyId: disallowedPolicyId,
+    endpointUrl: "https://unlisted.example.org/hook",
+    format: "webhook",
+    enabled: true,
+  });
+  assert.equal(blockedReg.status, 400);
+  assert.deepEqual(await blockedReg.json(), { error: "webhook_origin_not_allowed" });
+
+  const allowedPolicyId = randomUUID();
+  const allowedReg = await owner.post("/api/sites/alpha/webhooks", {
+    operationId: randomUUID(),
+    revision: rev0,
+    policyId: allowedPolicyId,
+    endpointUrl: "https://hooks.example.org/ingest",
+    format: "webhook",
+    enabled: true,
+  });
+  assert.equal(allowedReg.status, 201, await allowedReg.clone().text());
+
+  // Ping succeeds when origin is allowlisted and fails closed without fetch when allowlist tightens.
+  const pingAllowed = await sendTestWebhookPing(
+    {
+      DB: f.db,
+      PUBLIC_ORIGIN: "https://public.sorane.example",
+      WEBHOOK_ALLOWED_ORIGINS: "https://hooks.example.org",
+    },
+    "alpha",
+    allowedPolicyId,
+    { fetchImpl: async () => new Response("ok", { status: 200 }) },
+  );
+  assert.deepEqual(pingAllowed, { ok: true, status: 200, error_code: null });
+
+  const pingDenied = await sendTestWebhookPing(
+    {
+      DB: f.db,
+      PUBLIC_ORIGIN: "https://public.sorane.example",
+      WEBHOOK_ALLOWED_ORIGINS: "https://hub.example",
+    },
+    "alpha",
+    allowedPolicyId,
+    {
+      fetchImpl: async () => {
+        assert.fail("disallowed webhook origin must not trigger outbound fetch on ping");
+      },
+    },
+  );
+  assert.deepEqual(pingDenied, { ok: false, status: 400, error_code: "webhook_origin_not_allowed" });
+
+  // Drain enforces WEBHOOK_ALLOWED_ORIGINS even for pre-existing policies in D1.
+  const propId = randomUUID();
+  const approvalId = randomUUID();
+  await f.db.batch([
+    f.db
+      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',2,?)")
+      .bind(propId, now()),
+    f.db
+      .prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,state) VALUES(?,'alpha',?,'msg','owner',?,'approved')")
+      .bind(propId, COMMIT, now()),
+    f.db
+      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',3,?)")
+      .bind(approvalId, now()),
+    f.db
+      .prepare("INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest) VALUES(?,?,'alpha',?,'publisher',?,?)")
+      .bind(approvalId, propId, COMMIT, now(), "d".repeat(64)),
+  ]);
+
+  const drainDenied = await drainPublishWebhooks(
+    {
+      DB: f.db,
+      PUBLIC_ORIGIN: "https://public.sorane.example",
+      WEBHOOK_ALLOWED_ORIGINS: "https://hub.example",
+    },
+    {
+      siteId: "alpha",
+      fetchImpl: async () => {
+        assert.fail("disallowed webhook origin must not trigger outbound fetch on drain");
+      },
+    },
+  );
+  assert.deepEqual(drainDenied, { sent: 0, retried: 0, failed: 1, cancelled: 0 });
+  const delivery = await f.db
+    .prepare("SELECT state,error_code FROM publish_webhook_delivery WHERE approval_id=? AND policy_id=?")
+    .bind(approvalId, allowedPolicyId)
+    .first<{ state: string; error_code: string | null }>();
+  assert.deepEqual(delivery, { state: "failed", error_code: "webhook_origin_not_allowed" });
+});
+

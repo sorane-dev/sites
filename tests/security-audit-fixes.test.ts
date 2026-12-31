@@ -31,6 +31,10 @@ import { rehypeNativeFences } from "../packages/core/src/diagrams/rehype-native-
 import { prepareHtmlForPdf } from "../packages/core/src/export/pdf-html.ts";
 import { escapeXml } from "../packages/core/src/html-escape.ts";
 import {
+  parseWebhookAllowedOrigins,
+  validateWebhookEndpointUrl,
+} from "../packages/admin-worker/src/publish-webhooks.ts";
+import {
   assertSafeOfficeArchive,
   decodeOfficeBase64,
 } from "../packages/ssg-worker/src/draft-input.ts";
@@ -573,5 +577,77 @@ describe("security audit fixes regressions", () => {
     assert.match(out, /<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none';/);
 
     assert.equal(escapeXml(`a'b"c<d>e&f`), "a&#39;b&quot;c&lt;d&gt;e&amp;f");
+  });
+
+  test("9. validateWebhookEndpointUrl enforces optional WEBHOOK_ALLOWED_ORIGINS allowlist strictly and fails closed on malformed allowlists", () => {
+    // Backwards-compatible when unset/empty/whitespace
+    assert.equal(parseWebhookAllowedOrigins(undefined), null);
+    assert.equal(parseWebhookAllowedOrigins(""), null);
+    assert.equal(parseWebhookAllowedOrigins("  ,  "), null);
+    assert.equal(
+      validateWebhookEndpointUrl("https://hooks.example.org/sorane"),
+      "https://hooks.example.org/sorane",
+    );
+    assert.equal(
+      validateWebhookEndpointUrl("https://hooks.example.org/sorane", ""),
+      "https://hooks.example.org/sorane",
+    );
+
+    // Allowlisted origins pass (including explicit default :443 port and arbitrary path/query)
+    const allowlist = "https://hooks.example.org, https://hub.example.net";
+    assert.deepEqual(
+      [...(parseWebhookAllowedOrigins(allowlist) ?? [])],
+      ["https://hooks.example.org", "https://hub.example.net"],
+    );
+    assert.equal(
+      validateWebhookEndpointUrl("https://hooks.example.org/ingest?v=1", allowlist),
+      "https://hooks.example.org/ingest?v=1",
+    );
+    assert.equal(
+      validateWebhookEndpointUrl("https://hooks.example.org:443/ingest", allowlist),
+      "https://hooks.example.org/ingest",
+    );
+    assert.equal(
+      validateWebhookEndpointUrl("https://hub.example.net/websub", allowlist),
+      "https://hub.example.net/websub",
+    );
+
+    // Non-allowlisted origins & subdomain/suffix spoofs are rejected
+    for (const disallowed of [
+      "https://evil.example.org/ingest",
+      "https://hooks.example.org.evil.example/ingest",
+      "https://sub.hooks.example.org/ingest",
+    ]) {
+      assert.throws(
+        () => validateWebhookEndpointUrl(disallowed, allowlist),
+        /webhook_origin_not_allowed/,
+      );
+    }
+
+    // Fail-closed when non-empty allowlist contains only invalid/non-canonical/non-HTTPS/blocked entries
+    for (const badAllowlist of [
+      "http://hooks.example.org",
+      "https://hooks.example.org/",
+      "https://hooks.example.org/path",
+      "https://127.0.0.1",
+      "*",
+    ]) {
+      const parsed = parseWebhookAllowedOrigins(badAllowlist);
+      assert.ok(parsed !== null && parsed.size === 0, `expected empty fail-closed set for ${badAllowlist}`);
+      assert.throws(
+        () => validateWebhookEndpointUrl("https://hooks.example.org/ingest", badAllowlist),
+        /webhook_origin_not_allowed/,
+      );
+    }
+
+    // SSRF & protocol protections remain enforced even if listed in allowlist
+    assert.throws(
+      () => validateWebhookEndpointUrl("https://127.0.0.1/hook", "https://127.0.0.1"),
+      /blocked_webhook_host/,
+    );
+    assert.throws(
+      () => validateWebhookEndpointUrl("http://hooks.example.org/hook", allowlist),
+      /invalid_webhook_url/,
+    );
   });
 });

@@ -36,8 +36,44 @@ export interface PublishWebhookDeliveryRow {
   readonly format: "webhook" | "websub";
 }
 
-/** Validate webhook/WebSub endpoint URL (HTTPS only, default port, SSRF-safe). */
-export function validateWebhookEndpointUrl(raw: string): string {
+/**
+ * Parse comma-separated operator allowlist of canonical HTTPS webhook origins
+ * (same strict canonical-origin format as `SOURCE_FEED_ORIGINS`).
+ * Returns `null` when unset or empty (backwards-compatible: allow any SSRF-safe HTTPS origin).
+ * Returns a (possibly empty) `Set<string>` when non-empty entries are configured (fail-closed).
+ */
+export function parseWebhookAllowedOrigins(raw?: string): Set<string> | null {
+  if (!raw) return null;
+  const entries = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (entries.length === 0) return null;
+  const allowed = new Set<string>();
+  for (const entry of entries) {
+    if (/[\r\n\x00-\x1f\x7f]/.test(entry)) continue;
+    try {
+      const parsed = new URL(entry);
+      if (
+        parsed.protocol === "https:" &&
+        parsed.origin === entry &&
+        !parsed.username &&
+        !parsed.password &&
+        (parsed.port === "" || parsed.port === "443") &&
+        !isBlockedHostname(parsed.hostname) &&
+        !isBlockedIpAddress(parsed.hostname)
+      ) {
+        allowed.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed entries; valid origins still apply, or empty set fails closed.
+    }
+  }
+  return allowed;
+}
+
+/** Validate webhook/WebSub endpoint URL (HTTPS only, default port, SSRF-safe, optional origin allowlist). */
+export function validateWebhookEndpointUrl(raw: string, allowedOrigins?: string): string {
   if (/[\r\n\x00-\x1f\x7f]/.test(raw)) {
     throw new Error("invalid_webhook_url");
   }
@@ -58,6 +94,10 @@ export function validateWebhookEndpointUrl(raw: string): string {
   }
   if (isBlockedHostname(url.hostname) || isBlockedIpAddress(url.hostname)) {
     throw new Error("blocked_webhook_host");
+  }
+  const allowlist = parseWebhookAllowedOrigins(allowedOrigins);
+  if (allowlist !== null && !allowlist.has(url.origin)) {
+    throw new Error("webhook_origin_not_allowed");
   }
   return url.href;
 }
@@ -128,6 +168,7 @@ export interface PublishWebhookEnv {
     withSession(constraint?: string): WebhookDbSession;
   };
   readonly PUBLIC_ORIGIN: string;
+  readonly WEBHOOK_ALLOWED_ORIGINS?: string;
 }
 
 export interface DrainPublishWebhooksResult {
@@ -259,7 +300,7 @@ export async function drainPublishWebhooks(
 
     let targetUrl: string;
     try {
-      targetUrl = validateWebhookEndpointUrl(row.endpoint_url);
+      targetUrl = validateWebhookEndpointUrl(row.endpoint_url, env.WEBHOOK_ALLOWED_ORIGINS);
     } catch (err) {
       const code = err instanceof Error ? err.message : "invalid_webhook_url";
       await db
@@ -373,7 +414,7 @@ export async function sendTestWebhookPing(
 
   let targetUrl: string;
   try {
-    targetUrl = validateWebhookEndpointUrl(row.endpoint_url);
+    targetUrl = validateWebhookEndpointUrl(row.endpoint_url, env.WEBHOOK_ALLOWED_ORIGINS);
   } catch (err) {
     return {
       ok: false,
