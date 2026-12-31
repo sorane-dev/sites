@@ -78,8 +78,8 @@ jobs:
       - name: Workers typecheck
         run: npm run workers:types && npm run workers:check
 
-      - name: Cloudflare authentication diagnostic tests
-        run: node --test tests/cloudflare-pages-auth.test.mjs
+      - name: Cloudflare authentication, drift detection, and post-deploy smoke tests
+        run: node --test tests/cloudflare-pages-auth.test.mjs tests/detect-upstream-drift.test.mjs tests/post-deploy-smoke.test.mjs
 
       - name: Test with coverage gate
         run: npm run test:coverage
