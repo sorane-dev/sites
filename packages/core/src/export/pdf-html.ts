@@ -10,7 +10,7 @@ import {
 import { escapeHtml } from "../render.ts";
 
 const MAIN_CSS_LINK_RE =
-  /(<link rel="stylesheet" href="([^"]*)assets\/main\.css">)/;
+  /(<link rel="stylesheet" href="([^"]*)assets\/main\.css"[^>]*>)/;
 
 const ANY_SCRIPT_RE =
   /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*|<script\b[^>]*\/>\s*/gi;
