@@ -121,7 +121,7 @@ async function body(request: Request, env: SoraneAdminEnv, limit=8192): Promise<
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(400, "invalid_json");
   return value as Record<string, unknown>;
 }
-function input(value: Record<string, unknown>, action: Action, proposalId?: string) {
+function input(value: Record<string, unknown>, action: Action, proposalId?: string, allowedWebhookOrigins?: string) {
   const keys = ["operationId", "revision", ...(action === "member.set" ? ["sub", "role"] :
     action === "member.remove" ? ["sub"] : action === "webhook.set" ? ["policyId", "endpointUrl", "format", "enabled", "secretHmac"] :
     action === "webhook.remove" ? ["policyId"] :
@@ -143,7 +143,7 @@ function input(value: Record<string, unknown>, action: Action, proposalId?: stri
     result.policyId = value.policyId;
     if (action === "webhook.set") {
       if (typeof value.endpointUrl !== "string") fail(400, "invalid_webhook_url");
-      try { result.endpointUrl = validateWebhookEndpointUrl(value.endpointUrl.trim()); }
+      try { result.endpointUrl = validateWebhookEndpointUrl(value.endpointUrl.trim(), allowedWebhookOrigins); }
       catch (err) { fail(400, err instanceof Error ? err.message : "invalid_webhook_url"); }
       if (value.format !== "webhook" && value.format !== "websub") fail(400, "invalid_webhook_format");
       result.format = value.format;
@@ -593,7 +593,7 @@ export default {
       const action: Action = tail === "/members" ? "member.set" : tail === "/members/remove" ? "member.remove" :
         tail === "/webhooks" ? "webhook.set" : tail === "/webhooks/remove" ? "webhook.remove" :
         (tail === "/proposals" || tail === "/drafts") ? "proposal.submit" : approve && UUID.test(approve[1]) ? "proposal.approve" : fail(404, "not_found");
-      const value = tail==="/drafts" ? await draftInput(await body(request,env,MAX_DRAFT_REQUEST),request.headers.get('Content-Type')?.split(';')[0]==='application/x-www-form-urlencoded') : input(await body(request, env), action, approve?.[1]);
+      const value = tail==="/drafts" ? await draftInput(await body(request,env,MAX_DRAFT_REQUEST),request.headers.get('Content-Type')?.split(';')[0]==='application/x-www-form-urlencoded') : input(await body(request, env), action, approve?.[1], env.WEBHOOK_ALLOWED_ORIGINS);
       // A fresh managed Mikaki status check is required for every new or retried
       // privileged operation. Cookie/JWT validation alone never grants site rights.
       const fresh = await requireSession(request, env, true);

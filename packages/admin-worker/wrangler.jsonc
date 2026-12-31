@@ -9,6 +9,7 @@
   "vars": {
     "ADMIN_MODE": "full",
     "SOURCE_FEED_ORIGINS": "",
+    "WEBHOOK_ALLOWED_ORIGINS": "",
     "ISSUER": "https://auth.mikaki.org",
     "RP_ORIGIN": "http://localhost:8787",
     "CLIENT_ID": "register-this-rp-with-mikaki",
