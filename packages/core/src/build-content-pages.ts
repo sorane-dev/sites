@@ -79,6 +79,7 @@ import {
   buildSendReceiptVerifierMount,
   isSendReceiptVerifierView,
 } from "./viewer/send-receipt-verifier.ts";
+import { isSlideViewerView, renderSlideViewerPage } from "./viewer/slides-viewer.ts";
 
 /** Phase A: コンテンツページ・用語一覧・ディレクトリ索引を生成する。 */
 export async function emitContentPages(ctx: BuildContext): Promise<DirectoryIndexBundleRow[]> {
@@ -157,6 +158,25 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
     const isSendReceiptVerifier =
       effectiveType === "article" && isSendReceiptVerifierView(p.concept.frontmatter);
+    const isSlideViewer =
+      effectiveType === "article" && isSlideViewerView(p.concept.frontmatter);
+    if (isSlideViewer) {
+      await renderSlideViewerPage({
+        cwd,
+        outDir,
+        outRel,
+        concept: p.concept,
+        config,
+      });
+      ctx.builtPages += 1;
+      const updated = frontmatterString(p.concept.frontmatter, "updated");
+      ctx.siteEntries.push({
+        url: outRel,
+        lastmod: resolveSitemapLastmod(p.concept.timestamp, updated),
+        isIndex: false,
+      });
+      continue;
+    }
     const isDocsPage = docsMode && docsHrefSet.has(outRel);
     const nav = isSearch
       ? undefined

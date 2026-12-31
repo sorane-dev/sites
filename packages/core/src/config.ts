@@ -221,9 +221,48 @@ export interface GovXmlViewerConfig {
   readonly emit_schemas?: boolean | { readonly out_dir?: string };
 }
 
+export interface SlideDeckConfig {
+  /** Project-relative path to a Marp-compatible Markdown slide deck. */
+  readonly source: string;
+  /** Output path relative to `build.out_dir` (must end with `.html`, e.g. `"slides/index.html"`). */
+  readonly out_path: string;
+  readonly title?: string;
+  readonly lang?: string;
+  /** Built-in theme (`"dads"`, `"light"`, `"dark"`) or project-relative YAML theme path. */
+  readonly theme?: string;
+  readonly brand?: string;
+  readonly doc_id?: string;
+  readonly classification?: string;
+  readonly status?: string;
+  readonly draft?: boolean;
+  readonly home_href?: string;
+  readonly home_label?: string;
+  readonly doc_href?: string;
+  readonly doc_label?: string;
+  readonly edit_href?: string;
+  readonly edit_label?: string;
+  readonly pdf_href?: string;
+  readonly pdf_label?: string;
+  /** Site-relative external stylesheet paths loaded before `slides.css` (e.g. Fontsource CSS). */
+  readonly extra_stylesheets?: readonly string[];
+}
+
+export interface SlidesViewerConfig {
+  /** Enable the Strict-CSP 16:9 interactive HTML slide viewer (auto-enabled when decks or `view: slides` pages exist). */
+  readonly enabled?: boolean;
+  /** Default built-in theme (`"dads"`, `"light"`, `"dark"`) or project-relative YAML theme path. */
+  readonly theme?: string;
+  /** Default site-relative external stylesheet paths loaded before `slides.css`. */
+  readonly extra_stylesheets?: readonly string[];
+  /** Slide decks rendered directly from project-relative Markdown sources outside `content/`. */
+  readonly decks?: readonly SlideDeckConfig[];
+}
+
 export interface ViewerConfig {
   /** Client-side Japanese official XML / ZIP viewer powered by `@sorane/xml` WebAssembly. */
   readonly gov_xml?: boolean | GovXmlViewerConfig;
+  /** Strict-CSP 16:9 interactive HTML slide deck viewer powered by `sorane-render --slides-json`. */
+  readonly slides?: boolean | SlidesViewerConfig;
 }
 
 export const DEFAULT_DIAGRAMS_CONFIG: DiagramsConfig & {

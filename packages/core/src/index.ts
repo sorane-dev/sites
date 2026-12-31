@@ -99,6 +99,8 @@ export {
   type GovXmlStrictViewerConfig,
   type GovXmlViewerConfig,
   type GovXmlXslCatalogConfig,
+  type SlideDeckConfig,
+  type SlidesViewerConfig,
   type ViewerConfig,
   type MarkLintConfig,
   type MarkLintProfile,
@@ -202,6 +204,22 @@ export {
   type BuildSendReceiptVerifierMountOptions,
   type SendReceiptVerifierIntegrity,
 } from "./viewer/send-receipt-verifier.ts";
+export {
+  SLIDES_VIEWER_ASSETS_SUBDIR,
+  compileSlideDeckWithMark,
+  emitConfiguredSlideDecks,
+  emitSlidesViewerAssets,
+  isSlideViewerView,
+  isValidSlideLinkUrl,
+  isValidSlideOutPath,
+  renderSlideViewerPage,
+  resolveSlidesViewerConfig,
+  validateSlidesViewerConfig,
+  type CompileSlideDeckOptions,
+  type EmittedSlideDeckInfo,
+  type RenderedSlideDeckBundle,
+  type ResolvedSlidesViewerConfig,
+} from "./viewer/slides-viewer.ts";
 export {
   OPTIONAL_STRICT_VIEWER_FILES,
   REQUIRED_STRICT_VIEWER_FILES,

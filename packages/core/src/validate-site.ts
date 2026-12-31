@@ -14,6 +14,7 @@ import {
 import type { MarkLintConfig, SoraneConfig } from "./config.ts";
 import { validateGovXmlViews } from "./diagrams/compile-gov-xml.ts";
 import { validateGovXmlViewerConfig } from "./viewer/gov-xml-viewer.ts";
+import { isSlideViewerView, validateSlidesViewerConfig } from "./viewer/slides-viewer.ts";
 import { resolveMarkLintConfig, runMarkLint } from "./diagrams/mark-lint.ts";
 import { buildGlossaryLinkIndex } from "./markup/glossary-link-index.ts";
 import { validateTermLinkWarnings } from "./markup/validate-term-links.ts";
@@ -223,7 +224,7 @@ export function validateSiteContent(
         warningCount++;
       }
       const fm = frontmatterRecord(source);
-      if (headingGateEnabled(config.build.quality)) {
+      if (headingGateEnabled(config.build.quality) && !isSlideViewerView(fm)) {
         const hSeverity = headingSeverity(config.build.quality);
         for (const w of validateHeadingWarnings(body)) {
           findings.push(findingWithSeverity(hSeverity, "heading", w));
@@ -520,6 +521,10 @@ export function validateSiteContent(
       security: config.build.security,
     }),
     ...validateGovXmlViewerConfig({
+      cwd,
+      config,
+    }),
+    ...validateSlidesViewerConfig({
       cwd,
       config,
     }),
