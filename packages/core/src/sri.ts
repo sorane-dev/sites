@@ -41,10 +41,40 @@ export function extractInlineAssetHashes(html: string): InlineAssetHashes {
   const styleHashes: string[] = [];
   const styleSeen = new Set<string>();
 
-  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script(?:\s[^>]*)?>/gi;
-  for (const match of html.matchAll(scriptRe)) {
-    const attrs = match[1] ?? "";
-    const body = match[2] ?? "";
+  const lower = html.toLowerCase();
+  let pos = 0;
+  while (pos < html.length) {
+    const openStart = lower.indexOf("<script", pos);
+    if (openStart === -1) break;
+    const afterName = lower[openStart + 7];
+    if (afterName && !/[\s>/]/.test(afterName)) {
+      pos = openStart + 7;
+      continue;
+    }
+    const openEnd = html.indexOf(">", openStart + 7);
+    if (openEnd === -1) break;
+    const attrs = html.slice(openStart + 7, openEnd);
+    const bodyStart = openEnd + 1;
+    let closeSearch = bodyStart;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (closeSearch < html.length) {
+      const idx = lower.indexOf("</script", closeSearch);
+      if (idx === -1) break;
+      const ch = lower[idx + 8];
+      if (!ch || /[\s>]/.test(ch)) {
+        const gt = html.indexOf(">", idx + 8);
+        if (gt !== -1) {
+          closeStart = idx;
+          closeEnd = gt + 1;
+        }
+        break;
+      }
+      closeSearch = idx + 8;
+    }
+    if (closeStart === -1) break;
+    const body = html.slice(bodyStart, closeStart);
+    pos = closeEnd;
     if (hasHtmlAttr(attrs, "src")) continue;
     const typeAttr = getHtmlAttr(attrs, "type")?.trim().toLowerCase().split(";")[0]?.trim();
     if (typeAttr && NON_EXECUTABLE_SCRIPT_TYPES.has(typeAttr)) continue;
