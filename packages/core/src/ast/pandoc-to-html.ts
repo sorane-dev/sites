@@ -38,13 +38,13 @@ function renderBlocks(blocks: readonly Block[], opts?: RenderHtmlOpts): string {
 function renderBlock(block: Block, opts?: RenderHtmlOpts): string {
   switch (block.t) {
     case 'Plain':
-      return renderInlines(block.c);
+      return renderInlines(block.c, opts);
     case 'Para':
-      return `<p>${renderInlines(block.c)}</p>\n`;
+      return `<p>${renderInlines(block.c, opts)}</p>\n`;
     case 'Header': {
       const [level, attr, inlines] = block.c;
       const open = `<h${level}${renderAttr(attr)}>`;
-      return `${open}${renderInlines(inlines)}</h${level}>\n`;
+      return `${open}${renderInlines(inlines, opts)}</h${level}>\n`;
     }
     case 'CodeBlock':
       return renderCodeBlock(block.c[0], block.c[1]);
@@ -62,7 +62,7 @@ function renderBlock(block: Block, opts?: RenderHtmlOpts): string {
     case 'DefinitionList': {
       let html = '<dl>\n';
       for (const [term, defs] of block.c) {
-        html += `<dt>${renderInlines(term)}</dt>\n`;
+        html += `<dt>${renderInlines(term, opts)}</dt>\n`;
         for (const def of defs) html += `<dd>\n${renderBlocks(def, opts)}</dd>\n`;
       }
       return html + '</dl>\n';
@@ -72,12 +72,12 @@ function renderBlock(block: Block, opts?: RenderHtmlOpts): string {
     case 'Div':
       return `<div${renderAttr(block.c[0])}>\n${renderBlocks(block.c[1], opts)}</div>\n`;
     case 'LineBlock': {
-      const lines = block.c.map((line) => renderInlines(line));
+      const lines = block.c.map((line) => renderInlines(line, opts));
       return `<p>${lines.join('<br>\n')}</p>\n`;
     }
     case 'Table': {
       const [attr, , , head, bodies, foot] = block.c;
-      return renderTable(attr, head, bodies, foot);
+      return renderTable(attr, head, bodies, foot, opts);
     }
     default: {
       const _exhaustive: never = block;
@@ -100,13 +100,14 @@ function renderTable(
   head: TableHead,
   bodies: readonly TableBody[],
   foot: TableFoot,
+  opts?: RenderHtmlOpts,
 ): string {
   const attrStr = renderTableAttr(attr);
   let html = `<table${attrStr}>\n`;
   const [, headRows] = head;
   if (headRows.length > 0) {
     html += '<thead>\n';
-    for (const row of headRows) html += renderTableRow(row, true);
+    for (const row of headRows) html += renderTableRow(row, true, opts);
     html += '</thead>\n';
   }
   const allBodyRows: TableRow[] = [];
@@ -117,13 +118,13 @@ function renderTable(
   }
   if (allBodyRows.length > 0) {
     html += '<tbody>\n';
-    for (const row of allBodyRows) html += renderTableRow(row, false);
+    for (const row of allBodyRows) html += renderTableRow(row, false, opts);
     html += '</tbody>\n';
   }
   const [, footRows] = foot;
   if (footRows.length > 0) {
     html += '<tfoot>\n';
-    for (const row of footRows) html += renderTableRow(row, false);
+    for (const row of footRows) html += renderTableRow(row, false, opts);
     html += '</tfoot>\n';
   }
   html += '</table>\n';
@@ -149,24 +150,24 @@ function renderTableAttr(attr: Attr): string {
   return parts.length === 0 ? '' : ' ' + parts.join(' ');
 }
 
-function renderTableRow(row: TableRow, isHeader: boolean): string {
+function renderTableRow(row: TableRow, isHeader: boolean, opts?: RenderHtmlOpts): string {
   const [, cells] = row;
   let html = '<tr>';
-  for (const cell of cells) html += renderTableCell(cell, isHeader);
+  for (const cell of cells) html += renderTableCell(cell, isHeader, opts);
   html += '</tr>\n';
   return html;
 }
 
-function renderTableCell(cell: TableCell, isHeader: boolean): string {
+function renderTableCell(cell: TableCell, isHeader: boolean, opts?: RenderHtmlOpts): string {
   const [, align, , , blocks] = cell;
   void align; // 028: alignment は CSP 厳格 (no inline style=) と allowlist 制約のため HTML 出力では捨てる (将来拡張)
   const tag = isHeader ? 'th' : 'td';
   // 028: cell content は Plain ([Inline...]) のみ想定 (mdast-to-pandoc が Plain で包む)。
   let inner = '';
   for (const b of blocks) {
-    if (b.t === 'Plain') inner += renderInlines(b.c);
-    else if (b.t === 'Para') inner += renderInlines(b.c);
-    else inner += renderBlock(b);
+    if (b.t === 'Plain') inner += renderInlines(b.c, opts);
+    else if (b.t === 'Para') inner += renderInlines(b.c, opts);
+    else inner += renderBlock(b, opts);
   }
   return `<${tag}>${inner}</${tag}>`;
 }
@@ -191,8 +192,8 @@ function renderListItemBody(blocks: readonly Block[], opts?: RenderHtmlOpts): st
   if (blocks.length === 0) return '';
   if (blocks.length === 1) {
     const only = blocks[0]!;
-    if (only.t === 'Plain') return renderInlines(only.c);
-    if (only.t === 'Para') return `\n<p>${renderInlines(only.c)}</p>\n`;
+    if (only.t === 'Plain') return renderInlines(only.c, opts);
+    if (only.t === 'Para') return `\n<p>${renderInlines(only.c, opts)}</p>\n`;
     return `\n${renderBlock(only, opts)}`;
   }
   let html = '';
@@ -200,7 +201,7 @@ function renderListItemBody(blocks: readonly Block[], opts?: RenderHtmlOpts): st
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]!;
     if (i === 0 && b.t === 'Plain') {
-      html += renderInlines(b.c) + '\n';
+      html += renderInlines(b.c, opts) + '\n';
       firstPlainEmitted = true;
       continue;
     }
@@ -251,11 +252,11 @@ const SAFE_BLOCK_TAGS = new Set([
 ]);
 
 const STRICT_RAW_UNSAFE_TAG_RE =
-  /<(?:script|iframe|embed|object|applet|svg|math|style|form|input|button|textarea|select|base|meta|link|template|noscript|audio|video|source|marquee|isindex|xmp|plaintext|title|noembed|noframes|frameset|frame|dialog|portal|area|bgsound)\b/i;
+  /<\/?\s*(?:script|iframe|fencedframe|embed|object|applet|svg|math|style|form|input|button|textarea|select|base|meta|link|template|noscript|audio|video|source|track|picture|canvas|marquee|isindex|xmp|plaintext|title|noembed|noframes|frameset|frame|dialog|portal|area|bgsound|body|head|html|param|slot|keygen|xml|annotation-xml|[a-z][a-z0-9_-]*:[a-z0-9_-]+)\b|<!--|<!\[CDATA\[|<\?/i;
 const STRICT_RAW_UNSAFE_ATTR_RE =
-  /\b(?:on[a-z]+|srcdoc|formaction|style|action|background|ping|poster|xlink:href)\s*=/i;
+  /\b(?:on[a-z0-9_-]*|srcdoc|srcset|imagesrcset|attributionsrc|formaction|style|action|background|ping|poster|dynsrc|lowsrc|codebase|xlink:href|xmlns)\s*=/i;
 const STRICT_RAW_UNSAFE_SCHEME_RE =
-  /(?:javascript|vbscript|data|file|blob)\s*:|\b(?:href|src)\s*=\s*["']?\s*(?:\/\/|\\|\/\\)/i;
+  /(?:javascript|vbscript|data|file|blob)\s*:|\b(?:href|src|srcset|poster|background|ping)\s*=\s*["']?\s*(?:\/\/|\\|\/\\)/i;
 
 function decodeHtmlRefsForSecurityCheck(raw: string): string {
   return raw
@@ -268,6 +269,10 @@ function decodeHtmlRefsForSecurityCheck(raw: string): string {
       return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
     })
     .replace(/&colon;/gi, ":")
+    .replace(/&sol;/gi, "/")
+    .replace(/&bsol;/gi, "\\")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
     .replace(/&tab;|&#9;/gi, "")
     .replace(/&newline;|&#10;/gi, "")
     .replace(/[\x00-\x1f\x7f]/g, "");
@@ -317,13 +322,13 @@ function sanitizeImgAttrs(attrs: string): string | null {
   return kept.length === 0 ? null : kept.join(' ');
 }
 
-function renderInlines(inlines: readonly Inline[]): string {
+function renderInlines(inlines: readonly Inline[], opts?: RenderHtmlOpts): string {
   let out = '';
-  for (const i of inlines) out += renderInline(i);
+  for (const i of inlines) out += renderInline(i, opts);
   return out;
 }
 
-function renderInline(inline: Inline): string {
+function renderInline(inline: Inline, opts?: RenderHtmlOpts): string {
   switch (inline.t) {
     case 'Str':
       return escapeText(inline.c);
@@ -334,27 +339,27 @@ function renderInline(inline: Inline): string {
     case 'LineBreak':
       return '<br>';
     case 'Emph':
-      return `<em>${renderInlines(inline.c)}</em>`;
+      return `<em>${renderInlines(inline.c, opts)}</em>`;
     case 'Strong':
-      return `<strong>${renderInlines(inline.c)}</strong>`;
+      return `<strong>${renderInlines(inline.c, opts)}</strong>`;
     case 'Strikeout':
-      return `<del>${renderInlines(inline.c)}</del>`;
+      return `<del>${renderInlines(inline.c, opts)}</del>`;
     case 'Superscript':
-      return `<sup>${renderInlines(inline.c)}</sup>`;
+      return `<sup>${renderInlines(inline.c, opts)}</sup>`;
     case 'Subscript':
-      return `<sub>${renderInlines(inline.c)}</sub>`;
+      return `<sub>${renderInlines(inline.c, opts)}</sub>`;
     case 'SmallCaps':
-      return `<span class="small-caps">${renderInlines(inline.c)}</span>`;
+      return `<span class="small-caps">${renderInlines(inline.c, opts)}</span>`;
     case 'Code':
       return `<code${renderAttr(inline.c[0])}>${escapeText(inline.c[1])}</code>`;
     case 'Quoted': {
       const [qt, items] = inline.c;
       const open = qt === 'DoubleQuote' ? '“' : '‘';
       const close = qt === 'DoubleQuote' ? '”' : '’';
-      return `${open}${renderInlines(items)}${close}`;
+      return `${open}${renderInlines(items, opts)}${close}`;
     }
     case 'Cite':
-      return renderInlines(inline.c[1]);
+      return renderInlines(inline.c[1], opts);
     case 'Math': {
       const [mt, src] = inline.c;
       const cls = mt === 'DisplayMath' ? 'math display' : 'math inline';
@@ -363,13 +368,13 @@ function renderInline(inline: Inline): string {
     case 'RawInline':
       return renderRawInline(inline.c[0], inline.c[1]);
     case 'Link':
-      return renderLink(inline.c[0], inline.c[1], inline.c[2]);
+      return renderLink(inline.c[0], inline.c[1], inline.c[2], opts);
     case 'Image':
       return renderImage(inline.c[0], inline.c[1], inline.c[2]);
     case 'Note':
-      return `<sup>${renderBlocks(inline.c)}</sup>`;
+      return `<sup>${renderBlocks(inline.c, opts)}</sup>`;
     case 'Span':
-      return renderSpan(inline.c[0], inline.c[1]);
+      return renderSpan(inline.c[0], inline.c[1], opts);
     default: {
       const _exhaustive: never = inline;
       void _exhaustive;
@@ -387,16 +392,16 @@ function renderRawInline(format: string, _content: string): string {
   return '';
 }
 
-function renderSpan(attr: Attr, inlines: readonly Inline[]): string {
+function renderSpan(attr: Attr, inlines: readonly Inline[], opts?: RenderHtmlOpts): string {
   const [, , kvs] = attr;
   const rt = kvs.find(([k]) => k === 'data-sorane-rt');
   if (rt !== undefined) {
-    return `<ruby>${renderInlines(inlines)}<rt>${escapeText(rt[1])}</rt></ruby>`;
+    return `<ruby>${renderInlines(inlines, opts)}<rt>${escapeText(rt[1])}</rt></ruby>`;
   }
-  return `<span${renderAttr(attr)}>${renderInlines(inlines)}</span>`;
+  return `<span${renderAttr(attr)}>${renderInlines(inlines, opts)}</span>`;
 }
 
-function renderLink(attr: Attr, inlines: readonly Inline[], target: Target): string {
+function renderLink(attr: Attr, inlines: readonly Inline[], target: Target, opts?: RenderHtmlOpts): string {
   const [url, title] = target;
   const safeUrl = isSafeUrl(url) ? encodeUrl(url) : null;
   const [id, classes, kvs] = attr;
@@ -408,7 +413,7 @@ function renderLink(attr: Attr, inlines: readonly Inline[], target: Target): str
     if (!isSafeAttrName(k)) continue;
     attrs += ` ${k}="${escapeAttr(v)}"`;
   }
-  return `<a${attrs}>${renderInlines(inlines)}</a>`;
+  return `<a${attrs}>${renderInlines(inlines, opts)}</a>`;
 }
 
 function renderImage(attr: Attr, inlines: readonly Inline[], target: Target): string {

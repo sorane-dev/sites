@@ -1,11 +1,21 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { extname, isAbsolute, join, resolve } from "node:path";
 import { resolveDigitalSourceType } from "@sorane/okf";
 import type { AssetProvenanceEntry } from "./asset-provenance.ts";
 import type { C2paAlgorithm, C2paConfig } from "./config.ts";
+import { assertFetchUrlAllowed } from "./fetch-url-guard.ts";
 import { isBlockedHostname, isBlockedIpAddress } from "./ip-guard.ts";
+import { isPathInside, resolveConfinedPath } from "./safe-path.ts";
 import type { UsagePolicyDirectives } from "./usage-policy.ts";
 import { computeSha384Sri } from "./viewer/viewer-integrity.ts";
 
@@ -45,6 +55,8 @@ export interface SignRasterOptions {
   readonly credentials: C2paCredentials;
   readonly usagePolicy?: UsagePolicyDirectives;
   readonly manifestContext?: C2paManifestContext;
+  /** Optional DNS lookup override for testing TSA SSRF validation without external DNS. */
+  readonly tsaDnsLookup?: (hostname: string) => readonly string[];
 }
 
 export interface C2paInspectionReport {
@@ -104,19 +116,219 @@ export function isC2paSupportedPath(
   return formats.some((f) => f.trim().replace(/^\./, "").toLowerCase() === ext);
 }
 
+function resolveConfinedConfigFile(
+  cwd: string,
+  rawPath: string,
+  label: string,
+): string | null {
+  if (/[\x00-\x1f\x7f]/.test(rawPath)) {
+    throw new Error(`${label} contains control characters`);
+  }
+  const rootReal = realpathSync(resolve(cwd));
+  const candidate = isAbsolute(rawPath) ? resolve(rawPath) : resolve(rootReal, rawPath);
+  if (!isPathInside(rootReal, candidate, { realpath: true, allowEqual: false })) {
+    throw new Error(`${label} escapes project root: ${rawPath}`);
+  }
+  if (!existsSync(candidate)) {
+    return null;
+  }
+  return resolveConfinedPath(cwd, rawPath, label, "file");
+}
+
+function parseSafeTsaUrl(rawUrl: string): URL {
+  const rawTsa = rawUrl.trim();
+  if (!rawTsa || /[\r\n\x00-\x1f\x7f]/.test(rawTsa)) {
+    throw new Error(`invalid C2PA TSA URL: ${rawUrl}`);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawTsa);
+  } catch {
+    throw new Error(`invalid C2PA TSA URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`C2PA TSA URL must use https: ${parsed.protocol}`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("credentials are not allowed in C2PA TSA URL");
+  }
+  const host =
+    parsed.hostname.startsWith("[") && parsed.hostname.endsWith("]")
+      ? parsed.hostname.slice(1, -1)
+      : parsed.hostname;
+  if (!host || isBlockedHostname(host) || isBlockedIpAddress(host)) {
+    throw new Error(`blocked C2PA TSA host: ${host || rawUrl}`);
+  }
+  return parsed;
+}
+
+const SETTINGS_URL_KEY_RE = /(?:tsa_url|ta_url|ocsp_responder|endpoint|url|uri)$/i;
+const TOML_URL_ASSIGN_RE =
+  /^\s*(?:[A-Za-z0-9_.-]+\.)?(?:tsa_url|ta_url|ocsp_responder|endpoint|url|uri)\s*=\s*(.+)$/i;
+
+function unescapeTomlBasicString(raw: string): string {
+  return raw.replace(
+    /\\(?:(["\\/bfnrt])|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g,
+    (_m, esc: string | undefined, u4: string | undefined, u8: string | undefined) => {
+      if (u4) return String.fromCodePoint(Number.parseInt(u4, 16));
+      if (u8) return String.fromCodePoint(Number.parseInt(u8, 16));
+      switch (esc) {
+        case '"': return '"';
+        case "\\": return "\\";
+        case "/": return "/";
+        case "b": return "\b";
+        case "f": return "\f";
+        case "n": return "\n";
+        case "r": return "\r";
+        case "t": return "\t";
+        default: return "";
+      }
+    },
+  );
+}
+
+function collectJsonUrls(value: unknown, out: string[]): void {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectJsonUrls(item, out);
+    return;
+  }
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (SETTINGS_URL_KEY_RE.test(key)) {
+      if (typeof val === "string" && val.trim().length > 0) {
+        out.push(val.trim());
+      } else if (Array.isArray(val)) {
+        for (const entry of val) {
+          if (typeof entry === "string" && entry.trim().length > 0) out.push(entry.trim());
+        }
+      }
+    } else if (val && typeof val === "object") {
+      collectJsonUrls(val, out);
+    }
+  }
+}
+
+export function extractUrlsFromC2paSettings(content: string): string[] {
+  const trimmed = content.trim();
+  if (trimmed.length === 0) return [];
+  const urls: string[] = [];
+  if (trimmed.startsWith("{")) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error("invalid JSON in C2PA settings file");
+    }
+    collectJsonUrls(parsed, urls);
+    return urls;
+  }
+  for (const rawLine of content.split(/\r?\n/)) {
+    const match = TOML_URL_ASSIGN_RE.exec(rawLine);
+    if (!match) continue;
+    const rhs = match[1]!.trim();
+    if (rhs.startsWith('"""') || rhs.startsWith("'''")) {
+      throw new Error("multiline URL values are not allowed in C2PA settings");
+    }
+    const dq = /^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/.exec(rhs);
+    if (dq) {
+      const val = unescapeTomlBasicString(dq[1]!).trim();
+      if (val.length > 0) urls.push(val);
+      continue;
+    }
+    const sq = /^'([^']*)'\s*(?:#.*)?$/.exec(rhs);
+    if (sq) {
+      const val = sq[1]!.trim();
+      if (val.length > 0) urls.push(val);
+      continue;
+    }
+    throw new Error("unsupported URL syntax in C2PA settings file");
+  }
+  return urls;
+}
+
+function lookupHostIpsSync(hostname: string): readonly string[] {
+  const res = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      "import { lookup } from 'node:dns/promises'; const r = await lookup(process.argv[1], { all: true }); process.stdout.write(JSON.stringify(r.map((x) => x.address)));",
+      hostname,
+    ],
+    { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  if (res.status !== 0 || !res.stdout) {
+    throw new Error(`failed to resolve C2PA TSA host: ${hostname}`);
+  }
+  const ips = JSON.parse(res.stdout) as unknown;
+  if (!Array.isArray(ips) || ips.length === 0 || !ips.every((x) => typeof x === "string")) {
+    throw new Error(`no DNS addresses returned for C2PA TSA host: ${hostname}`);
+  }
+  return ips;
+}
+
+function validateTsaUrlSync(
+  rawUrl: string,
+  dnsLookup: (hostname: string) => readonly string[] = lookupHostIpsSync,
+): string {
+  const parsed = parseSafeTsaUrl(rawUrl);
+  const host =
+    parsed.hostname.startsWith("[") && parsed.hostname.endsWith("]")
+      ? parsed.hostname.slice(1, -1)
+      : parsed.hostname;
+  const ips = dnsLookup(host);
+  if (ips.length === 0) {
+    throw new Error(`no DNS addresses returned for C2PA TSA host: ${host}`);
+  }
+  for (const ip of ips) {
+    if (isBlockedIpAddress(ip)) {
+      throw new Error(`blocked C2PA TSA address for ${host}: ${ip}`);
+    }
+  }
+  return parsed.href;
+}
+
+/** Async DNS-resolving SSRF validation for C2PA TSA / settings URLs via `assertFetchUrlAllowed`. */
+export async function validateC2paTsaUrl(tsaUrl: string): Promise<string> {
+  const parsed = parseSafeTsaUrl(tsaUrl);
+  await assertFetchUrlAllowed(parsed.href, { allowInsecureHttp: false });
+  return parsed.href;
+}
+
+/** Validate all network URLs referenced by `C2paCredentials` (`tsaUrl` and URLs inside `settingsPath`). */
+export async function validateC2paCredentialsNetwork(creds: C2paCredentials): Promise<void> {
+  if (creds.tsaUrl) {
+    await validateC2paTsaUrl(creds.tsaUrl);
+  }
+  if (creds.settingsPath && existsSync(creds.settingsPath)) {
+    const content = readFileSync(creds.settingsPath, "utf8");
+    for (const url of extractUrlsFromC2paSettings(content)) {
+      await validateC2paTsaUrl(url);
+    }
+  }
+}
+
 export function resolveC2paCredentials(
   config: C2paConfig | undefined,
+  cwd: string = process.cwd(),
 ): C2paCredentials | null {
   if (config?.enabled !== true) return null;
 
+  // Paths from sorane.yaml (config.*) must stay confined inside cwd;
+  // out-of-tree paths remain allowed when supplied explicitly via environment variables.
+  const settingsPath =
+    config.settings_path !== undefined
+      ? (resolveConfinedConfigFile(cwd, config.settings_path, "build.c2pa.settings_path") ?? undefined)
+      : undefined;
+
   const signCert =
-    config.certificate_path ??
-    process.env.SORANE_C2PA_CERT ??
-    process.env.C2PA_SIGN_CERT;
+    config.certificate_path !== undefined
+      ? resolveConfinedConfigFile(cwd, config.certificate_path, "build.c2pa.certificate_path")
+      : (process.env.SORANE_C2PA_CERT ?? process.env.C2PA_SIGN_CERT ?? null);
   const privateKey =
-    config.private_key_path ??
-    process.env.SORANE_C2PA_KEY ??
-    process.env.C2PA_PRIVATE_KEY;
+    config.private_key_path !== undefined
+      ? resolveConfinedConfigFile(cwd, config.private_key_path, "build.c2pa.private_key_path")
+      : (process.env.SORANE_C2PA_KEY ?? process.env.C2PA_PRIVATE_KEY ?? null);
 
   if (!signCert || !privateKey) return null;
   if (!existsSync(signCert) || !existsSync(privateKey)) return null;
@@ -129,22 +341,33 @@ export function resolveC2paCredentials(
   return {
     signCert,
     privateKey,
-    settingsPath: config.settings_path,
+    settingsPath,
     algorithm,
     tsaUrl: config.tsa_url,
   };
 }
 
 /** c2patool 0.26+ 向けの署名環境（settings ファイルまたは一時 0600 TOML）。 */
-function prepareSigningEnv(creds: C2paCredentials): {
+function prepareSigningEnv(
+  creds: C2paCredentials,
+  tsaDnsLookup?: (hostname: string) => readonly string[],
+): {
   readonly env: NodeJS.ProcessEnv;
   readonly cleanup: () => void;
 } {
   const env = { ...process.env };
   delete env.C2PA_PRIVATE_KEY;
   delete env.C2PA_SIGN_CERT;
+
+  const validatedTsaUrl = creds.tsaUrl ? validateTsaUrlSync(creds.tsaUrl, tsaDnsLookup) : undefined;
+
   if (creds.settingsPath && existsSync(creds.settingsPath)) {
-    env.C2PATOOL_SETTINGS = resolve(creds.settingsPath);
+    const resolvedSettings = resolve(creds.settingsPath);
+    const settingsContent = readFileSync(resolvedSettings, "utf8");
+    for (const url of extractUrlsFromC2paSettings(settingsContent)) {
+      validateTsaUrlSync(url, tsaDnsLookup);
+    }
+    env.C2PATOOL_SETTINGS = resolvedSettings;
     return { env, cleanup: () => {} };
   }
   const tmpDir = mkdtempSync(join(tmpdir(), "sorane-c2pa-"));
@@ -159,25 +382,8 @@ function prepareSigningEnv(creds: C2paCredentials): {
     `sign_cert = ${JSON.stringify(certPem)}`,
     `private_key = ${JSON.stringify(keyPem)}`,
   ];
-  if (creds.tsaUrl) {
-    const rawTsa = creds.tsaUrl.trim();
-    if (!/[\r\n\x00-\x1f\x7f]/.test(rawTsa)) {
-      try {
-        const parsedTsa = new URL(rawTsa);
-        if (
-          parsedTsa.protocol === "https:" &&
-          !parsedTsa.username &&
-          !parsedTsa.password &&
-          parsedTsa.hostname &&
-          !isBlockedHostname(parsedTsa.hostname) &&
-          !isBlockedIpAddress(parsedTsa.hostname)
-        ) {
-          lines.push(`tsa_url = ${JSON.stringify(parsedTsa.href)}`);
-        }
-      } catch {
-        // Ignore invalid TSA URL
-      }
-    }
+  if (validatedTsaUrl) {
+    lines.push(`tsa_url = ${JSON.stringify(validatedTsaUrl)}`);
   }
   writeFileSync(settingsFile, lines.join("\n") + "\n", { encoding: "utf8", mode: 0o600 });
   env.C2PATOOL_SETTINGS = settingsFile;
@@ -330,7 +536,16 @@ export function signRasterWithC2pa(
   const binary = opts.binary ?? "c2patool";
   const resolvedInput = resolve(inputPath);
   const resolvedOutput = resolve(outputPath);
-  const { env, cleanup } = prepareSigningEnv(opts.credentials);
+  let signingEnv: { readonly env: NodeJS.ProcessEnv; readonly cleanup: () => void };
+  try {
+    signingEnv = prepareSigningEnv(opts.credentials, opts.tsaDnsLookup);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+  const { env, cleanup } = signingEnv;
 
   try {
     const args = [

@@ -39,28 +39,53 @@ const URL_PRESENTATION_ATTRS = new Set([
 ]);
 
 function hasUnsafeCssUrl(value) {
-  const normalized = String(value ?? "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "");
-  if (/@import\b|expression\s*\(/i.test(normalized)) return true;
-  for (const m of normalized.matchAll(/url\s*\(([^)]*)\)/gi)) {
+  const raw = String(value ?? "");
+  if (raw.includes("\\")) return true;
+  let normalized = raw;
+  let prev = "";
+  while (normalized !== prev) {
+    prev = normalized;
+    normalized = normalized.replace(/\/\*[\s\S]*?\*\//g, "");
+  }
+  if (/\/\*|\*\//.test(normalized)) return true;
+  if (/@import\b|expression\s*\(|image-set\s*\(|(?<![a-z0-9_-])src\s*\(/i.test(normalized)) {
+    return true;
+  }
+  for (const m of normalized.matchAll(/url\s*\(([^)]*)(\)?)/gi)) {
+    if (!m[2]) return true;
     const target = (m[1] ?? "").trim().replace(/^['"]|['"]$/g, "");
-    if (!target.startsWith("#")) return true;
+    if (!target.startsWith("#") || target.length < 2) return true;
   }
   return false;
 }
 
+function decodeCssEscapes(css) {
+  return css
+    .replace(/\\([0-9a-f]{1,6})[\t\r\n\f ]?/gi, (_m, hex) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/\\([\s\S])/g, "$1");
+}
+
 function sanitizeSvgStyleText(css) {
   let prev = "";
-  let out = String(css ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+  let out = String(css ?? "");
   while (out !== prev) {
     prev = out;
-    out = out
-      .replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "")
+    out = decodeCssEscapes(out.replace(/\/\*[\s\S]*?\*\//g, ""))
       .replace(/@import\b[^;{}]*(?:;|$)/gi, "")
+      .replace(/expression\s*\([^)]*\)/gi, "none")
+      .replace(/image-set\s*\([^)]*\)/gi, "none")
+      .replace(/(?<![a-z0-9_-])src\s*\([^)]*\)/gi, "none")
       .replace(/url\s*\(\s*(?!['"]?#[^'")\s]+['"]?\s*\))[^)]*\)/gi, "none");
   }
-  return out;
+  return out
+    .replace(/\\/g, "")
+    .replace(/\/\*|\*\//g, "")
+    .replace(/(?:expression|image-set)\s*\(/gi, "none(")
+    .replace(/(?<![a-z0-9_-])src\s*\(/gi, "none(")
+    .replace(/url\s*\((?!\s*['"]?#[^'")\s]+['"]?\s*\))/gi, "none(");
 }
 
 function isSafeSvgHref(value, tagName) {

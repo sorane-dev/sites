@@ -22,6 +22,7 @@ import {
   isC2paSupportedPath,
   resolveC2paCredentials,
   signRasterWithC2pa,
+  validateC2paCredentialsNetwork,
   type C2paCredentials,
   type C2paSiteMetadata,
 } from "./c2pa-pass.ts";
@@ -170,7 +171,7 @@ export async function processStaticAssets(
 
   if (c2paConfig?.enabled === true && !skipC2pa) {
     assertBinaryAllowed(configShim, "build.c2pa.binary", c2paBinary, ["c2patool"]);
-    credentials = resolveC2paCredentials(c2paConfig);
+    credentials = resolveC2paCredentials(c2paConfig, opts.cwd);
     if (!credentials) {
       const msg =
         "c2pa.enabled but signing credentials missing (set certificate_path/private_key_path or SORANE_C2PA_CERT/SORANE_C2PA_KEY); static images copied unsigned";
@@ -181,6 +182,8 @@ export async function processStaticAssets(
       if (failOnC2paError) throw new Error(msg);
       warn(msg);
       credentials = null;
+    } else {
+      await validateC2paCredentialsNetwork(credentials);
     }
   }
 

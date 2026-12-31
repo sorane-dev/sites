@@ -146,6 +146,8 @@ describe("processStaticAssets", () => {
     const contentDir = join(root, "content");
     mkdirSync(staticSrc, { recursive: true });
     mkdirSync(contentDir, { recursive: true });
+    writeFileSync(join(root, "es256_certs.pem"), readFileSync(C2PA_TEST_CERT));
+    writeFileSync(join(root, "es256_private.key"), readFileSync(C2PA_TEST_KEY));
     writeFileSync(join(staticSrc, "pixel.png"), TINY_PNG);
     const warnings: string[] = [];
     try {
@@ -158,8 +160,8 @@ describe("processStaticAssets", () => {
         c2pa: {
           enabled: true,
           binary: "__sorane_no_c2patool__",
-          certificate_path: C2PA_TEST_CERT,
-          private_key_path: C2PA_TEST_KEY,
+          certificate_path: "es256_certs.pem",
+          private_key_path: "es256_private.key",
         },
         onWarning: (m) => warnings.push(m),
       });
@@ -296,6 +298,8 @@ describe("processStaticAssets", () => {
     const contentDir = join(root, "content");
     mkdirSync(staticSrc, { recursive: true });
     mkdirSync(contentDir, { recursive: true });
+    writeFileSync(join(root, "es256_certs.pem"), readFileSync(C2PA_TEST_CERT));
+    writeFileSync(join(root, "es256_private.key"), readFileSync(C2PA_TEST_KEY));
     writeFileSync(join(staticSrc, "bad.png"), "not-a-png", "utf8");
     const warnings: string[] = [];
     try {
@@ -307,8 +311,8 @@ describe("processStaticAssets", () => {
         contentDir,
         c2pa: {
           enabled: true,
-          certificate_path: C2PA_TEST_CERT,
-          private_key_path: C2PA_TEST_KEY,
+          certificate_path: "es256_certs.pem",
+          private_key_path: "es256_private.key",
         },
         onWarning: (m) => warnings.push(m),
       });
@@ -327,6 +331,8 @@ describe("processStaticAssets", () => {
     const contentDir = join(root, "content");
     mkdirSync(staticSrc, { recursive: true });
     mkdirSync(contentDir, { recursive: true });
+    writeFileSync(join(root, "es256_certs.pem"), readFileSync(C2PA_TEST_CERT));
+    writeFileSync(join(root, "es256_private.key"), readFileSync(C2PA_TEST_KEY));
     writeFileSync(join(staticSrc, "pixel.png"), TINY_PNG);
     writeFileSync(
       join(contentDir, "asset-provenance.yaml"),
@@ -344,8 +350,8 @@ describe("processStaticAssets", () => {
         imageMetadata: { enabled: true },
         c2pa: {
           enabled: true,
-          certificate_path: C2PA_TEST_CERT,
-          private_key_path: C2PA_TEST_KEY,
+          certificate_path: "es256_certs.pem",
+          private_key_path: "es256_private.key",
         },
         onProgress: (m) => progress.push(m),
       });
@@ -365,6 +371,8 @@ describe("processStaticAssets", () => {
     const contentDir = join(root, "content");
     mkdirSync(staticSrc, { recursive: true });
     mkdirSync(contentDir, { recursive: true });
+    writeFileSync(join(root, "es256_certs.pem"), readFileSync(C2PA_TEST_CERT));
+    writeFileSync(join(root, "es256_private.key"), readFileSync(C2PA_TEST_KEY));
     writeFileSync(join(staticSrc, "pixel.png"), TINY_PNG);
     writeFileSync(
       join(contentDir, "asset-provenance.yaml"),
@@ -380,8 +388,8 @@ describe("processStaticAssets", () => {
         contentDir,
         c2pa: {
           enabled: true,
-          certificate_path: C2PA_TEST_CERT,
-          private_key_path: C2PA_TEST_KEY,
+          certificate_path: "es256_certs.pem",
+          private_key_path: "es256_private.key",
         },
       });
       expect(result.rasterCopied).toBe(1);

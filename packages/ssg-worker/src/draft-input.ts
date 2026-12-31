@@ -66,6 +66,7 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     if (cursor + 46 > cdOffset + cdSize || view.getUint32(cursor, true) !== 0x02014b50) {
       throw new Error('invalid_content_draft');
     }
+    const versionMadeBy = view.getUint16(cursor + 4, true);
     const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
     const compressedSize = view.getUint32(cursor + 20, true);
@@ -73,6 +74,7 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     const nameLen = view.getUint16(cursor + 28, true);
     const extraLen = view.getUint16(cursor + 30, true);
     const commentLen = view.getUint16(cursor + 32, true);
+    const externalAttrs = view.getUint32(cursor + 38, true);
     const localHeaderOffset = view.getUint32(cursor + 42, true);
     const nameStart = cursor + 46;
     const nextCursor = nameStart + nameLen + extraLen + commentLen;
@@ -80,6 +82,18 @@ function parseZipEntries(out: Uint8Array): ZipEntryMeta[] {
     // Reject encrypted entries or unsupported compression methods (only stored=0 and deflate=8)
     if ((flags & 0x0001) !== 0 || (method !== 0 && method !== 8)) {
       throw new Error('invalid_content_draft');
+    }
+    // Reject Unix/macOS symlinks and special file types (FIFO, char/block devices, sockets)
+    const hostOs = versionMadeBy >> 8;
+    if (hostOs === 3 || hostOs === 19) {
+      const unixFileType = (externalAttrs >>> 16) & 0o170000;
+      if (
+        unixFileType !== 0 &&
+        unixFileType !== 0o100000 &&
+        (unixFileType !== 0o040000 || uncompressedSize > 0)
+      ) {
+        throw new Error('invalid_content_draft');
+      }
     }
     const nameBytes = out.subarray(nameStart, nameStart + nameLen);
     const name = decoder.decode(nameBytes);
@@ -204,7 +218,155 @@ function decodeSafeXmlPart(rawBytes: Uint8Array): string {
   return xml;
 }
 
-function checkXmlPart(name: string, rawBytes: Uint8Array): void {
+interface ContentTypesInfo {
+  readonly xmlExtensions: ReadonlySet<string>;
+  readonly xmlPartNames: ReadonlySet<string>;
+  readonly relsExtensions: ReadonlySet<string>;
+  readonly relsPartNames: ReadonlySet<string>;
+}
+
+const EMPTY_CONTENT_TYPES: ContentTypesInfo = {
+  xmlExtensions: new Set(),
+  xmlPartNames: new Set(),
+  relsExtensions: new Set(),
+  relsPartNames: new Set(),
+};
+
+const XML_CONTENT_TYPE_RE = /(?:\+xml|\/xml\b|vmlDrawing)/i;
+const RELS_CONTENT_TYPE_RE = /openxmlformats-package\.relationships\+xml/i;
+const XML_LEADING_RE = /^(?:<\?xml\b|<svg\b|<xml\b|<!doctype\b|<!entity\b)/i;
+
+function parseContentTypesInfo(xml: string): ContentTypesInfo {
+  const xmlExtensions = new Set<string>();
+  const xmlPartNames = new Set<string>();
+  const relsExtensions = new Set<string>();
+  const relsPartNames = new Set<string>();
+
+  for (const m of xml.matchAll(/<Default\b([^>]*)\/?>/gi)) {
+    const attrs = m[1] ?? "";
+    const extMatch = /\bExtension\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const ctMatch = /\bContentType\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const ext = decodeXmlEntities(extMatch?.[1] ?? extMatch?.[2] ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/^\./, "");
+    const ct = decodeXmlEntities(ctMatch?.[1] ?? ctMatch?.[2] ?? "").trim();
+    if (!ext || !ct) continue;
+    if (XML_CONTENT_TYPE_RE.test(ct)) xmlExtensions.add(ext);
+    if (RELS_CONTENT_TYPE_RE.test(ct)) relsExtensions.add(ext);
+  }
+  for (const m of xml.matchAll(/<Override\b([^>]*)\/?>/gi)) {
+    const attrs = m[1] ?? "";
+    const partMatch = /\bPartName\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const ctMatch = /\bContentType\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const part = decodeXmlEntities(partMatch?.[1] ?? partMatch?.[2] ?? "")
+      .trim()
+      .replace(/^\/+/, "")
+      .toLowerCase();
+    const ct = decodeXmlEntities(ctMatch?.[1] ?? ctMatch?.[2] ?? "").trim();
+    if (!part || !ct) continue;
+    if (XML_CONTENT_TYPE_RE.test(ct)) xmlPartNames.add(part);
+    if (RELS_CONTENT_TYPE_RE.test(ct)) relsPartNames.add(part);
+  }
+  return { xmlExtensions, xmlPartNames, relsExtensions, relsPartNames };
+}
+
+function entryExtension(lowerName: string): string {
+  const slash = lowerName.lastIndexOf('/');
+  const dot = lowerName.lastIndexOf('.');
+  return dot > slash ? lowerName.slice(dot + 1) : '';
+}
+
+function classifyXmlEntry(lowerName: string, ctInfo: ContentTypesInfo): {
+  readonly isRels: boolean;
+  readonly isDeclaredXml: boolean;
+} {
+  const ext = entryExtension(lowerName);
+  const isRels =
+    lowerName.endsWith('.rels') ||
+    ctInfo.relsPartNames.has(lowerName) ||
+    (ext.length > 0 && ctInfo.relsExtensions.has(ext));
+  const isDeclaredXml =
+    isRels ||
+    lowerName.endsWith('.xml') ||
+    lowerName.endsWith('.vml') ||
+    lowerName.endsWith('.svg') ||
+    ctInfo.xmlPartNames.has(lowerName) ||
+    (ext.length > 0 && ctInfo.xmlExtensions.has(ext));
+  return { isRels, isDeclaredXml };
+}
+
+function looksLikeXmlBytes(rawBytes: Uint8Array): boolean {
+  if (rawBytes.length === 0) return false;
+  if (
+    rawBytes.length >= 2 &&
+    ((rawBytes[0] === 0xfe && rawBytes[1] === 0xff) ||
+      (rawBytes[0] === 0xff && rawBytes[1] === 0xfe))
+  ) {
+    const isBe = rawBytes[0] === 0xfe;
+    let ascii = "";
+    for (let i = 2; i + 1 < rawBytes.length && ascii.length < 32; i += 2) {
+      const hi = isBe ? rawBytes[i]! : rawBytes[i + 1]!;
+      const lo = isBe ? rawBytes[i + 1]! : rawBytes[i]!;
+      if (hi !== 0) break;
+      ascii += String.fromCharCode(lo);
+    }
+    if (XML_LEADING_RE.test(ascii.trimStart())) return true;
+  }
+  if (rawBytes.length >= 8) {
+    let leAscii = "";
+    let beAscii = "";
+    for (let i = 0; i + 1 < rawBytes.length && leAscii.length < 32; i += 2) {
+      if (rawBytes[i + 1] === 0) leAscii += String.fromCharCode(rawBytes[i]!);
+      else { leAscii = ""; break; }
+    }
+    for (let i = 0; i + 1 < rawBytes.length && beAscii.length < 32; i += 2) {
+      if (rawBytes[i] === 0) beAscii += String.fromCharCode(rawBytes[i + 1]!);
+      else { beAscii = ""; break; }
+    }
+    if (
+      (leAscii && XML_LEADING_RE.test(leAscii.trimStart())) ||
+      (beAscii && XML_LEADING_RE.test(beAscii.trimStart()))
+    ) {
+      return true;
+    }
+  }
+  let idx =
+    rawBytes.length >= 3 &&
+    rawBytes[0] === 0xef &&
+    rawBytes[1] === 0xbb &&
+    rawBytes[2] === 0xbf
+      ? 3
+      : 0;
+  while (
+    idx < rawBytes.length &&
+    (rawBytes[idx] === 0x20 ||
+      rawBytes[idx] === 0x09 ||
+      rawBytes[idx] === 0x0a ||
+      rawBytes[idx] === 0x0d)
+  ) {
+    idx++;
+  }
+  if (idx >= rawBytes.length || rawBytes[idx] !== 0x3c) return false;
+  const end = Math.min(rawBytes.length, idx + 32);
+  let head = "";
+  for (let i = idx; i < end; i++) {
+    head += String.fromCharCode(rawBytes[i]!);
+  }
+  return XML_LEADING_RE.test(head);
+}
+
+function concatChunks(chunks: readonly Uint8Array[], totalLength: number): Uint8Array {
+  const full = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const c of chunks) {
+    full.set(c, offset);
+    offset += c.length;
+  }
+  return full;
+}
+
+function checkXmlPart(name: string, rawBytes: Uint8Array, treatAsRels = false): string {
   const xml = decodeSafeXmlPart(rawBytes);
   const lower = name.toLowerCase();
   if (lower === '[content_types].xml') {
@@ -212,9 +374,10 @@ function checkXmlPart(name: string, rawBytes: Uint8Array): void {
       throw new Error('invalid_content_draft');
     }
   }
-  if (lower.endsWith('.rels')) {
+  if (treatAsRels || lower.endsWith('.rels')) {
     checkRelsXml(xml);
   }
+  return xml;
 }
 
 function checkRelsXml(xml: string): void {
@@ -244,69 +407,120 @@ export function decodeOfficeBase64(base64:string): Uint8Array {
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   const entries = parseZipEntries(out);
+  let ctInfo: ContentTypesInfo = EMPTY_CONTENT_TYPES;
+  const ctEntry = entries.find((e) => e.name === '[Content_Types].xml');
+  if (ctEntry && ctEntry.method === 0) {
+    const ctXml = checkXmlPart(ctEntry.name, out.subarray(ctEntry.dataOffset, ctEntry.dataOffset + ctEntry.compressedSize));
+    ctInfo = parseContentTypesInfo(ctXml);
+  }
   for (const entry of entries) {
+    if (entry === ctEntry && entry.method === 0) continue;
+    if (entry.method !== 0) continue;
     const lower = entry.name.toLowerCase();
-    const isXmlOrRels = lower.endsWith('.rels') || lower.endsWith('.xml');
-    if (isXmlOrRels && entry.method === 0) {
-      if (lower.endsWith('.rels') && entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
-      checkXmlPart(entry.name, out.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize));
+    const { isRels, isDeclaredXml } = classifyXmlEntry(lower, ctInfo);
+    const slice = out.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+    if (isDeclaredXml || looksLikeXmlBytes(slice)) {
+      if (isRels && entry.compressedSize > MAX_RELS_BYTES) throw new Error('invalid_content_draft');
+      checkXmlPart(entry.name, slice, isRels);
     }
   }
   return out;
 }
 
+async function inflateEntryBytes(
+  bytes: Uint8Array,
+  entry: ZipEntryMeta,
+  entryLimit: number,
+  alwaysBuffer: boolean,
+): Promise<{ readonly totalBytes: number; readonly xmlBytes?: Uint8Array }> {
+  const slice = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+  if (entry.method === 0) {
+    if (slice.byteLength !== entry.uncompressedSize || slice.byteLength > entryLimit) {
+      throw new Error('invalid_content_draft');
+    }
+    const needInspect = alwaysBuffer || looksLikeXmlBytes(slice);
+    return { totalBytes: slice.byteLength, ...(needInspect ? { xmlBytes: slice } : {}) };
+  }
+  if (entryLimit < 0) throw new Error('invalid_content_draft');
+  const stream = new Blob([new Uint8Array(slice)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const reader = stream.getReader();
+  let chunks: Uint8Array[] | null = [];
+  let buffering = alwaysBuffer;
+  let sniffDecided = alwaysBuffer;
+  let entryTotal = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    entryTotal += value.byteLength;
+    if (entryTotal > entryLimit) {
+      await reader.cancel();
+      throw new Error('invalid_content_draft');
+    }
+    if (chunks !== null) {
+      chunks.push(value);
+      if (!sniffDecided) {
+        const prefix = concatChunks(chunks, entryTotal);
+        // Decide once we have enough non-whitespace bytes or >= 64 bytes buffered
+        const hasNonWs = prefix.some(
+          (b) => b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d && b !== 0xef && b !== 0xbb && b !== 0xbf,
+        );
+        if ((hasNonWs && entryTotal >= 16) || entryTotal >= 4096) {
+          sniffDecided = true;
+          if (looksLikeXmlBytes(prefix)) {
+            buffering = true;
+          } else {
+            chunks = null;
+          }
+        }
+      }
+    }
+  }
+  if (entryTotal !== entry.uncompressedSize) {
+    throw new Error('invalid_content_draft');
+  }
+  if (entryTotal > 1024 && (entry.compressedSize === 0 || entryTotal / entry.compressedSize > MAX_ZIP_RATIO)) {
+    throw new Error('invalid_content_draft');
+  }
+  if (chunks !== null && chunks.length > 0) {
+    const full = concatChunks(chunks, entryTotal);
+    if (buffering || looksLikeXmlBytes(full)) {
+      return { totalBytes: entryTotal, xmlBytes: full };
+    }
+  }
+  return { totalBytes: entryTotal };
+}
+
 export async function assertSafeOfficeArchive(bytes: Uint8Array): Promise<void> {
   const entries = parseZipEntries(bytes);
   let totalInflated = 0;
+
+  // Validate and parse [Content_Types].xml first so XML/rels overrides and extensions apply to all parts.
+  const ctEntry = entries.find((e) => e.name === '[Content_Types].xml');
+  if (!ctEntry) throw new Error('invalid_content_draft');
+  const ctResult = await inflateEntryBytes(bytes, ctEntry, MAX_ZIP_UNCOMPRESSED_BYTES, true);
+  totalInflated += ctResult.totalBytes;
+  if (totalInflated > MAX_ZIP_UNCOMPRESSED_BYTES || !ctResult.xmlBytes) {
+    throw new Error('invalid_content_draft');
+  }
+  const ctXml = checkXmlPart(ctEntry.name, ctResult.xmlBytes);
+  const ctInfo = parseContentTypesInfo(ctXml);
+
   for (const entry of entries) {
+    if (entry === ctEntry) continue;
     const lower = entry.name.toLowerCase();
-    const isRels = lower.endsWith('.rels');
-    const isXmlOrRels = isRels || lower.endsWith('.xml');
+    const { isRels, isDeclaredXml } = classifyXmlEntry(lower, ctInfo);
     if (isRels && entry.uncompressedSize > MAX_RELS_BYTES) {
       throw new Error('invalid_content_draft');
     }
-    const slice = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
-    if (entry.method === 0) {
-      if (slice.byteLength !== entry.uncompressedSize) {
-        throw new Error('invalid_content_draft');
-      }
-      totalInflated += slice.byteLength;
-      if (totalInflated > MAX_ZIP_UNCOMPRESSED_BYTES) {
-        throw new Error('invalid_content_draft');
-      }
-      if (isXmlOrRels) {
-        checkXmlPart(entry.name, slice);
-      }
-      continue;
-    }
-    const entryLimit = isRels ? Math.min(MAX_RELS_BYTES, MAX_ZIP_UNCOMPRESSED_BYTES - totalInflated) : (MAX_ZIP_UNCOMPRESSED_BYTES - totalInflated);
-    if (entryLimit < 0) throw new Error('invalid_content_draft');
-    const stream = new Blob([new Uint8Array(slice)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const reader = stream.getReader();
-    const chunks: Uint8Array[] = [];
-    let entryTotal = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      entryTotal += value.byteLength;
-      if (entryTotal > entryLimit) {
-        await reader.cancel();
-        throw new Error('invalid_content_draft');
-      }
-      if (isXmlOrRels) chunks.push(value);
-    }
-    if (entryTotal !== entry.uncompressedSize) {
+    const remaining = MAX_ZIP_UNCOMPRESSED_BYTES - totalInflated;
+    const entryLimit = isRels ? Math.min(MAX_RELS_BYTES, remaining) : remaining;
+    const inflated = await inflateEntryBytes(bytes, entry, entryLimit, isDeclaredXml);
+    totalInflated += inflated.totalBytes;
+    if (totalInflated > MAX_ZIP_UNCOMPRESSED_BYTES) {
       throw new Error('invalid_content_draft');
     }
-    totalInflated += entryTotal;
-    if (entryTotal > 1024 && (entry.compressedSize === 0 || entryTotal / entry.compressedSize > MAX_ZIP_RATIO)) {
-      throw new Error('invalid_content_draft');
-    }
-    if (isXmlOrRels) {
-      const full = new Uint8Array(entryTotal);
-      let offset = 0;
-      for (const c of chunks) { full.set(c, offset); offset += c.length; }
-      checkXmlPart(entry.name, full);
+    if (inflated.xmlBytes) {
+      checkXmlPart(entry.name, inflated.xmlBytes, isRels);
     }
   }
 }
