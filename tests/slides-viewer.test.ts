@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -118,8 +118,56 @@ test("validateSlidesViewerConfig rejects traversal, duplicates, and unsafe URLs"
   }
 });
 
-test("runBuild emits configured slide decks and view: slides pages with Strict-CSP", async () => {
+function installMockSlidesRender(dir: string): string {
+  const bin = join(dir, "mock-sorane-render.mjs");
+  const script = `#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const argVal = (flag) => {
+  const i = args.indexOf(flag);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const source = readFileSync(0, "utf8");
+const cssHref = argVal("--slides-css-href") || "slides.css";
+const jsHref = argVal("--slides-js-href") || "slides.js";
+const homeHref = argVal("--slides-home-href");
+const hasChart = source.includes("_chart:");
+const svgB64 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>').toString("base64");
+const html = [
+  '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">',
+  '<title>Mock Deck</title>',
+  '<link rel="stylesheet" href="' + cssHref + '">',
+  '</head><body>',
+  homeHref ? '<a href="' + homeHref + '">home</a>' : '',
+  source.includes("Inline Deck") ? '<h1>Inline Deck</h1>' : '',
+  source.includes("visual-top") ? '<section class="slide" data-layout="visual-top"></section>' : '',
+  source.includes("timeline") ? '<section class="slide" data-layout="timeline"></section>' : '',
+  hasChart ? '<img src="data:image/svg+xml;base64,' + svgB64 + '" alt="chart">' : '',
+  '<script defer src="' + jsHref + '"></script>',
+  '</body></html>',
+].join("\\n");
+process.stdout.write(JSON.stringify({
+  title: "Mock Deck",
+  lang: "ja",
+  slide_count: 3,
+  html,
+  css: ".slide { display: flex; }",
+  js: "/* mock */",
+}));
+`;
+  writeFileSync(bin, script, "utf8");
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+test("runBuild emits configured slide decks and view: slides pages with Strict-CSP", {
+  skip: process.platform === "win32" && !process.env.SORANE_MARKUP_BIN,
+}, async () => {
   const dir = mkdtempSync(join(tmpdir(), "sorane-slides-build-"));
+  const originalBin = process.env.SORANE_MARKUP_BIN;
+  if (!originalBin) {
+    process.env.SORANE_MARKUP_BIN = installMockSlidesRender(dir);
+  }
   try {
     mkdirSync(join(dir, "content"), { recursive: true });
     mkdirSync(join(dir, "manuscript"), { recursive: true });
@@ -184,6 +232,8 @@ test("runBuild emits configured slide decks and view: slides pages with Strict-C
     assert.ok(existsSync(join(dist, "assets/slides-viewer/slides.css")));
     assert.ok(existsSync(join(dist, "assets/slides-viewer/slides.js")));
   } finally {
+    if (originalBin === undefined) delete process.env.SORANE_MARKUP_BIN;
+    else process.env.SORANE_MARKUP_BIN = originalBin;
     rmSync(dir, { recursive: true, force: true });
   }
 });
