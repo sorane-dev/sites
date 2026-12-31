@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Base image: node:24-bookworm-slim pinned by digest (CLI image running @sorane/cli with native addons;
 # immutable runtime files under /opt/sorane are owned read-only by root:root, only /workspace is writable by node).
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 make g++ \
@@ -15,7 +15,7 @@ RUN npm ci \
     && npm run build:packages \
     && npm prune --omit=dev
 
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 LABEL org.opencontainers.image.source="https://github.com/sorane-dev/sites"
 
