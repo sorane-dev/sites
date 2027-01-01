@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-viewer-mode="strict-csp" data-public-trust-integrity="sha384-XzG678OS8a3dfsBMnMLRGgNqAaK35zqJNj+PsSjrDZAlhIqwkKoFb/6OzfZ0L3ME" data-wasm-integrity="sha384-bd5z1ee/iXyNcv2Dk1r+97b8WBONnIAZywyUL6F+eUTpleytxMemc0vGRquetNPR">
+<html lang="ja" data-viewer-mode="strict-csp" data-public-trust-integrity="sha384-XzG678OS8a3dfsBMnMLRGgNqAaK35zqJNj+PsSjrDZAlhIqwkKoFb/6OzfZ0L3ME" data-wasm-integrity="sha384-cXQPHQceYwQyS/VjUmAZgOAm3HtppFOfZcxhJmD49PCXJ1ZljV7KOKB/DfRKFbFP">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,7 +28,7 @@
     </span>
     <label class="button primary file-button" title="文書を開く（XMLとXSLを複数選択して同時に開くこともできます）">
       開く
-      <input id="document-file" type="file" multiple aria-label="文書を開く" accept=".xml,.xsl,.xslt,.gml,.landxml,.kml,.xtx,.xbrl,.xhtml,.htm,.zip,.pdf,application/xml,text/xml,application/xhtml+xml,application/zip,application/pdf">
+      <input id="document-file" type="file" multiple aria-label="文書を開く" accept=".xml,.xsl,.xslt,.gml,.landxml,.kml,.xtx,.xbrl,.xhtml,.htm,.zip,.pdf,.docx,.xlsx,.pptx,.docm,.xlsm,.pptm,application/xml,text/xml,application/xhtml+xml,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation">
     </label>
     <label class="button folder-button" title="解凍済みの公文書フォルダを選択">
       フォルダ
@@ -210,6 +210,26 @@
           <p id="handoff-status" class="setting-note" aria-live="polite" hidden></p>
           <p id="webmcp-status" class="setting-note" hidden></p>
         </details>
+        <details id="ooxml-render-tools" class="settings" hidden>
+          <summary>OOXML レンダリング出力・RenderEnvelope（Mode A 検証用）</summary>
+          <p class="setting-note">Strict-CSP HTML5 / SVG / 構造化 IR JSON と暗号学的ハッシュ契約（<code>RenderEnvelope</code> JSON）を出力します。サーバ側の <code>sorane-xml verify-render</code> や Lane C API で改ざん検知・決定論的再検証が可能です。</p>
+          <div class="setting-actions">
+            <label>出力形式
+              <select id="ooxml-export-format">
+                <option value="strict-csp-html" selected>Strict-CSP HTML5（印刷用 @page 付）</option>
+                <option value="strict-csp-svg">Strict-CSP SVG（PPTX スライド向け）</option>
+                <option value="ir-json">構造化 IR JSON（業務システム連携向け）</option>
+              </select>
+            </label>
+            <div class="cdr-actions">
+              <button id="run-ooxml-export" type="button" class="button primary" disabled>レンダリング結果＋Envelopeを生成</button>
+              <a id="download-ooxml-render" class="button" hidden>レンダリング結果を保存</a>
+              <a id="download-ooxml-envelope" class="button" download="render-envelope.json" hidden>RenderEnvelope (JSON) を保存</a>
+              <button id="submit-ooxml-render" type="button" class="button" disabled hidden>Lane C サーバへ安全送信</button>
+            </div>
+          </div>
+          <p id="ooxml-export-status" class="setting-note" aria-live="polite" hidden></p>
+        </details>
         <details id="diff-tools" class="settings" hidden>
           <summary>XML 差分比較（セマンティック Diff）</summary>
           <p class="setting-note">表示中の XML を比較元として、別の XML ファイルとの構造化差分（追加・削除・変更）をブラウザ内で計算します。</p>
@@ -281,6 +301,6 @@
       <a id="external-link-open" class="button primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">別タブで開く</a>
     </div>
   </dialog>
-  <script type="module" src="./viewer.mjs" integrity="sha384-4U6Yk2ZrtRWPHbKw+y3ii7+eBhIm3NhdkFoe0yeW0IdlpOGbN7IradNyHKWwN027" crossorigin="anonymous"></script>
+  <script type="module" src="./viewer.mjs" integrity="sha384-uDfU7NJkidowPzR3OBD2E+9lzYIzbmnaajHdD5ibq673BFAETF9exIz2Oimbx5Th" crossorigin="anonymous"></script>
 </body>
 </html>
