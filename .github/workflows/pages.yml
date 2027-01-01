@@ -293,6 +293,12 @@ jobs:
             portfolio/dist/books/security/llms-full.txt \
             portfolio/dist/books/security/sorane-security-textbook.pdf \
             portfolio/dist/books/security/sorane-security-textbook.epub \
+            portfolio/dist/books/security/ja/toc.html \
+            portfolio/dist/books/security/ja/spec-ir.json \
+            portfolio/dist/books/security/ja/decisions-verification.json \
+            portfolio/dist/books/security/ja/llms-full.txt \
+            portfolio/dist/books/security/ja/sorane-security-textbook.pdf \
+            portfolio/dist/books/security/ja/sorane-security-textbook.epub \
             portfolio/dist/_redirects \
             portfolio/dist/architecture.html \
             portfolio/dist/architecture/toc.html \
