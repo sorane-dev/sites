@@ -1,0 +1,20 @@
+{
+  "schema": "sorane-viewer-manifest/1",
+  "viewer_id": "@sorane/xml",
+  "mode": "strict-csp",
+  "protocol_version": 1,
+  "wasm_file": "full/sorane_xml_bg.wasm",
+  "wasm_sha384": "sha384-rErTt0SEW7SSqMHxXO71RMTNJ6p1lOyRtXkP54FgMaEpa3Fxt5zrUiAuoAPVeppU",
+  "files": {
+    "full/sorane_xml.js": {
+      "bytes": 59823,
+      "sha256": "e0f916ea25df629218c1e2c3f964280e5fb1fe91342726c5cb607d6cc6362e7a",
+      "integrity": "sha384-X2caKwfb+tqqydgmC9qMzCZqN0JKDSEqYs0h3mWTLyUxJDLMEpwYPXnTAze5x1pn"
+    },
+    "full/sorane_xml_bg.wasm": {
+      "bytes": 7747807,
+      "sha256": "633f78aa778d4ff5dbbe77d0d4c10ed9ea47aa33d32f33cbca172118f0ea51b6",
+      "integrity": "sha384-rErTt0SEW7SSqMHxXO71RMTNJ6p1lOyRtXkP54FgMaEpa3Fxt5zrUiAuoAPVeppU"
+    }
+  }
+}
