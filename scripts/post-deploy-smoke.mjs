@@ -21,6 +21,7 @@ export const DEFAULT_HTML_ROUTES = [
   "/books.html",
   "/books/security/",
   "/books/security/toc.html",
+  "/books/security/ja/toc.html",
   "/coding-practice/toc.html",
   "/operations/toc.html",
 ];
@@ -49,6 +50,10 @@ export const DEFAULT_JSON_CHECKS = [
   },
   {
     path: "/books/security/spec-ir.json",
+    validate: (data) => Boolean(data && typeof data === "object"),
+  },
+  {
+    path: "/books/security/ja/spec-ir.json",
     validate: (data) => Boolean(data && typeof data === "object"),
   },
   {
