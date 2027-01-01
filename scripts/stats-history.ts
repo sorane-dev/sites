@@ -127,16 +127,15 @@ export async function appendHistory(
   if (last?.commit === snapshot.commit) {
     return { appended: false, total: existing.length };
   }
-  const next = [...existing, snapshot];
-  const pruned =
-    next.length > MAX_ENTRIES ? next.slice(next.length - MAX_ENTRIES) : next;
-  await mkdir(dirname(historyPath), { recursive: true });
-  await writeFile(
-    historyPath,
-    pruned.map((s) => JSON.stringify(s)).join("\n") + "\n",
-    "utf-8",
-  );
-  return { appended: true, total: pruned.length };
+  const total = await writeHistory(historyPath, [...existing, snapshot]);
+  return { appended: true, total };
+}
+
+export async function writeHistory(path: string, history: StatsSnapshot[]): Promise<number> {
+  const pruned = history.slice(-MAX_ENTRIES);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, pruned.map((row) => JSON.stringify(row) + "\n").join(""), "utf-8");
+  return pruned.length;
 }
 
 function fmt(n: number): string {
@@ -164,7 +163,7 @@ export function renderTrendMarkdown(
   lines.push("# sorane Project Stats — Trend");
   lines.push("");
   lines.push(
-    "Auto-generated from `stats/history.jsonl` on each CI run on `main`.",
+    "The Test workflow publishes the latest trend in the `project-stats` artifact on `main`. Pull requests produce a separate preview.",
   );
   lines.push("");
 

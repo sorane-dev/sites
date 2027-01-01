@@ -55,6 +55,10 @@ npm run build -- --cwd examples/minimal --clean
 npm run stats                  # project size / test ratio snapshot
 ```
 
+The [Test workflow](https://github.com/sorane-dev/sites/actions/workflows/test.yml) publishes `latest.json`, `history.jsonl` and `trend.md` in the `project-stats` artifact on each push to `main`. The job summary shows the last 30 observations. Pull requests publish an isolated `project-stats-preview`.
+
+CI restores up to 400 observations from earlier Test runs on `main`. If the artifacts have expired, collection resumes from the [checked-in history](stats/history.jsonl). To refresh that checkpoint, copy the latest main report's `history.jsonl` into `stats/`, run `npm run stats:trend` and submit both files in a PR.
+
 ### Start a new site (AI-assisted)
 
 Run `npx sorane init my-site` for a clean starter, or copy [`template/site/`](template/site/) into your repository for AI-assisted authoring (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `/sorane-content` skill instructions, and a sample CI workflow). See [AI onboarding](https://sorane.dev/ai-onboarding.html).
