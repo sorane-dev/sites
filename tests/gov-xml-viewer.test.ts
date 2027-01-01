@@ -726,7 +726,7 @@ test("emitGovXmlViewerAssets forwards @sorane/xml wasm/manifest.json when presen
         },
       },
     });
-    await runBuild({ cwd, config: cfg, log: () => {} });
+    await runBuild({ cwd, config: cfg });
 
     const emittedManifestPath = join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "manifest.json");
     assert.equal(existsSync(emittedManifestPath), true);
