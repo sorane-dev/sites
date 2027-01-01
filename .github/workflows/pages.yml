@@ -15,6 +15,8 @@ on:
       - "scripts/post-deploy-smoke.mjs"
       - "scripts/site-build-evidence.mjs"
       - "scripts/export-publication-manifest.ts"
+      - "scripts/verify-publications.mjs"
+      - "scripts/install-publication-validators.sh"
       - "deployment/production/contact.jsonc"
       - "deployment/production/pages-tls-observations.json"
       - "cbom.json"
@@ -28,11 +30,13 @@ on:
       - "scripts/post-deploy-smoke.mjs"
       - "scripts/site-build-evidence.mjs"
       - "scripts/export-publication-manifest.ts"
+      - "scripts/verify-publications.mjs"
+      - "scripts/install-publication-validators.sh"
       - "deployment/production/pages-tls-observations.json"
   repository_dispatch:
     types: [sorane-upstream-updated]
   schedule:
-    # Zero-secret upstream drift reconciliation (sorane.dev, sorane, and mark/xml/send schemas).
+    # Zero-secret upstream drift reconciliation (sorane.dev, sorane, mark, typeset and published schemas).
     # Skips build & deploy in ~5 seconds whenever live site-manifest.json is already up to date.
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -115,6 +119,8 @@ jobs:
     outputs:
       product_commit: ${{ steps.evidence.outputs.product_commit }}
       sorane_commit: ${{ steps.evidence.outputs.sorane_commit }}
+      mark_commit: ${{ steps.evidence.outputs.mark_commit }}
+      typeset_commit: ${{ steps.evidence.outputs.typeset_commit }}
       subjects: ${{ steps.evidence.outputs.subjects }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -320,19 +326,33 @@ jobs:
             test -s "$f" || { echo "::error::missing or empty bundled artifact: $f"; exit 1; }
           done
 
+      - name: Check PDF/A-3b, PDF/UA-1 and EPUB before signing the build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash scripts/install-publication-validators.sh "$RUNNER_TEMP/validators"
+          VERAPDF_BIN="$RUNNER_TEMP/validators/verapdf/verapdf" \
+          EPUBCHECK_JAR="$RUNNER_TEMP/validators/epubcheck-5.4.0/epubcheck.jar" \
+          node scripts/verify-publications.mjs --dist portfolio/dist
+
       - name: Inventory the exact site files and build dependencies
         id: evidence
         run: |
           product_commit="$(git -C portfolio rev-parse HEAD)"
           sorane_commit="$(git -C .work/sorane rev-parse HEAD)"
+          mark_commit="$(git -C .work/mark rev-parse HEAD)"
+          typeset_commit="$(git -C .work/typeset rev-parse HEAD)"
           npm sbom --package-lock-only --sbom-format=cyclonedx > "$RUNNER_TEMP/build-sbom.json"
           node scripts/site-build-evidence.mjs prepare --dist portfolio/dist --name "Sorane product site" \
             --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
             --source "github.com/sorane-dev/sorane.dev@$product_commit" \
             --source "github.com/sorane-dev/sorane@$sorane_commit" \
+            --source "github.com/sorane-dev/mark@$mark_commit" \
+            --source "github.com/sorane-dev/typeset@$typeset_commit" \
             --hash-usage "Product stylesheet fingerprint and offline cache version (portfolio/scripts/postbuild.mjs)" \
             --build-sbom "$RUNNER_TEMP/build-sbom.json" \
             --tls-observations deployment/production/pages-tls-observations.json
+          printf 'mark_commit=%s\ntypeset_commit=%s\n' "$mark_commit" "$typeset_commit" >> "$GITHUB_OUTPUT"
           subjects="$(cd portfolio/dist/build-evidence && sha256sum site-manifest.json | base64 -w0)"
           printf 'product_commit=%s\nsorane_commit=%s\nsubjects=%s\n' "$product_commit" "$sorane_commit" "$subjects" >> "$GITHUB_OUTPUT"
 
@@ -422,12 +442,16 @@ jobs:
         env:
           PRODUCT_COMMIT: ${{ needs.build.outputs.product_commit }}
           SORANE_COMMIT: ${{ needs.build.outputs.sorane_commit }}
+          MARK_COMMIT: ${{ needs.build.outputs.mark_commit }}
+          TYPESET_COMMIT: ${{ needs.build.outputs.typeset_commit }}
         run: |
           cp "${RUNNER_TEMP}/slsa-attestations/provenance.intoto.json" portfolio/dist/build-evidence/site-provenance.intoto.jsonl
           node scripts/site-build-evidence.mjs verify --dist portfolio/dist \
             --source "github.com/sorane-dev/sites@$GITHUB_SHA" \
             --source "github.com/sorane-dev/sorane.dev@$PRODUCT_COMMIT" \
-            --source "github.com/sorane-dev/sorane@$SORANE_COMMIT"
+            --source "github.com/sorane-dev/sorane@$SORANE_COMMIT" \
+            --source "github.com/sorane-dev/mark@$MARK_COMMIT" \
+            --source "github.com/sorane-dev/typeset@$TYPESET_COMMIT"
 
       - name: Verify publication coordinator
         run: node --test tests/pages-publication.test.ts
@@ -483,6 +507,12 @@ jobs:
               done
             done
           done
+
+      - name: Compare published books to the verified local publication manifest
+        if: needs.provenance.result == 'success'
+        env:
+          SORANE_DEPLOY_VERIFY_TOKEN: ${{ secrets.SORANE_DEPLOY_VERIFY_TOKEN }}
+        run: node scripts/verify-publications.mjs --dist portfolio/dist --host sorane.dev --host ssg.sorane.dev
 
       - name: Run post-deploy synthetic E2E smoke checks
         if: needs.provenance.result == 'success'
