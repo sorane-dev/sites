@@ -20,6 +20,8 @@ function makeManifest({ siteSha = shaA, soraneSha = shaB, schemas = {} } = {}) {
       `github.com/sorane-dev/sites@${"1".repeat(40)}`,
       `github.com/sorane-dev/sorane.dev@${siteSha}`,
       `github.com/sorane-dev/sorane@${soraneSha}`,
+      `github.com/sorane-dev/mark@${shaB}`,
+      `github.com/sorane-dev/typeset@${shaB}`,
     ],
     files: Object.entries(schemas).map(([name, body]) => ({
       path: `schemas/${name}`,
@@ -149,4 +151,21 @@ test("detectUpstreamDrift rejects non-raw.githubusercontent.com download_url (SS
     }),
     /Unexpected schema download host/,
   );
+});
+
+test("a renderer update alone or a missing build source requires a new site", async () => {
+  for (const tool of ["sorane-dev/typeset", "sorane-dev/mark"]) {
+    for (const missing of [false, true]) {
+      const manifest = makeManifest();
+      if (missing) manifest.sources = manifest.sources.filter((s) => !s.includes(`/${tool}@`));
+      const result = await detectUpstreamDrift({
+        checkSchemas: false,
+        fetchImpl: async () => Response.json(manifest),
+        lsRemoteImpl: async (repo) => repo === tool && !missing ? shaC : repo === "sorane-dev/sorane.dev" ? shaA : shaB,
+      });
+      assert.equal(result.shouldBuild, true);
+      assert.equal(result.repos[tool].drifted, true);
+      assert.equal(result.repos["sorane-dev/sorane"].drifted, false);
+    }
+  }
 });

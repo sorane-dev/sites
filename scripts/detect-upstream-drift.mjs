@@ -9,6 +9,8 @@ export const DEFAULT_HOST = "sorane.dev";
 export const TRACKED_REPOS = [
   "sorane-dev/sorane.dev",
   "sorane-dev/sorane",
+  "sorane-dev/mark",
+  "sorane-dev/typeset",
 ];
 
 export const TRACKED_SCHEMA_SOURCES = [
