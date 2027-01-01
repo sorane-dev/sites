@@ -700,3 +700,48 @@ test("gov-xml-viewer emits SHA-384 viewer-manifest.json, SRI head tags, fail-clo
   }
 });
 
+test("emitGovXmlViewerAssets forwards @sorane/xml wasm/manifest.json when present in wasm_dir", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "sorane-gov-xml-wasm-manifest-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    mkdirSync(join(cwd, "custom-wasm", "full"), { recursive: true });
+    writeFileSync(join(cwd, "custom-wasm", "loader.mjs"), "export async function initXml() { return {}; }\n");
+    writeFileSync(join(cwd, "custom-wasm", "full", "sorane_xml.js"), "export default async function() {}\n");
+    writeFileSync(join(cwd, "custom-wasm", "full", "sorane_xml_bg.wasm"), new Uint8Array([0x00, 0x61, 0x73, 0x6d]));
+    const upstreamManifest = JSON.stringify({ schema: "sorane-wasm-manifest/1", files: {} }, null, 2);
+    writeFileSync(join(cwd, "custom-wasm", "manifest.json"), upstreamManifest);
+
+    writeFileSync(
+      join(cwd, "content", "viewer.md"),
+      "---\ntitle: Viewer\ntype: article\nview: gov-xml-viewer\n---\n\nViewer test.\n",
+    );
+
+    const cfg = mergeConfig({
+      ...DEFAULT_CONFIG,
+      build: {
+        ...DEFAULT_CONFIG.build,
+        content_dir: "content",
+        out_dir: "dist",
+        viewer: {
+          gov_xml: {
+            enabled: true,
+            wasm_dir: "custom-wasm",
+          },
+        },
+      },
+    });
+    await runBuild({ cwd, config: cfg });
+
+    const emittedManifestPath = join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "manifest.json");
+    assert.equal(existsSync(emittedManifestPath), true);
+    assert.equal(readFileSync(emittedManifestPath, "utf8"), upstreamManifest);
+    const viewerManifest = JSON.parse(
+      readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json"), "utf8"),
+    ) as { files: Record<string, { sha384: string }> };
+    assert.match(viewerManifest.files["wasm/manifest.json"]?.sha384 ?? "", /^sha384-[A-Za-z0-9+/]{64}$/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+

@@ -495,6 +495,13 @@ export function emitGovXmlViewerAssets(
     writeFileSync(dest, bytes);
     manifestFiles[`wasm/${rel}`] = entryFromBytes(bytes);
   }
+  const wasmManifestCandidate = join(wasmSrcRoot, "manifest.json");
+  if (existsSync(wasmManifestCandidate)) {
+    const src = assertFileConfined(wasmConfineRoot, wasmManifestCandidate, "build.viewer.gov_xml.wasm_dir");
+    const bytes = readFileSync(src);
+    writeFileSync(join(destWasm, "manifest.json"), bytes);
+    manifestFiles["wasm/manifest.json"] = entryFromBytes(bytes);
+  }
   for (const licenseFile of ["LICENSE-MIT", "LICENSE-APACHE"]) {
     const candidate = join(wasmSrcRoot, licenseFile);
     if (existsSync(candidate)) {
