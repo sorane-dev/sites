@@ -75,12 +75,15 @@ export function checkPdfBatch(report, paths, profile) {
 export function checkEpub(report, path) {
   const c = report.checker;
   const findings = report.messages?.filter(({ severity }) => ["FATAL", "ERROR", "WARNING"].includes(severity)) ?? [];
-  if (c?.path !== path || c.nFatal !== 0 || c.nError !== 0 || c.nWarning !== 0 || findings.length) {
+  // For files below its working directory EPUBCheck may emit ././portfolio/dist/...
+  const samePath = typeof c?.path === "string" && c.path.length > 0 && resolve(c.path) === resolve(path);
+  if (!samePath || c.nFatal !== 0 || c.nError !== 0 || c.nWarning !== 0 || findings.length) {
     const brief = findings.slice(0, 3).map(({ ID, message, locations }) => {
       const point = locations?.[0];
       const where = point ? `${point.path}:${point.line}` : path;
       return `${ID} ${where} ${message}`.replace(/[\r\n]/g, " ").slice(0, 500);
     });
+    if (!samePath) brief.unshift(`unexpected report path ${JSON.stringify(c?.path)}`);
     throw new Error(`EPUBCheck failed: ${path} ${brief.join(" | ")}`.trim());
   }
 }

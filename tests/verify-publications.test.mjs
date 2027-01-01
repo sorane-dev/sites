@@ -82,6 +82,16 @@ test("a successful process status alone cannot pass either standards check", () 
   }
 });
 
+test("EPUBCheck identifies the exact file for both in-tree and out-of-tree builds", () => {
+  const path = join(process.cwd(), "portfolio/dist/manual/ja/book.epub");
+  const checker = { path: "././portfolio/dist/manual/ja/book.epub", nFatal: 0, nError: 0, nWarning: 0 };
+  checkEpub({ checker }, path);
+  checkEpub({ checker: { ...checker, path } }, path);
+  for (const wrong of ["portfolio/dist/manual/book.epub", "book.epub", "", undefined]) {
+    assert.throws(() => checkEpub({ checker: { ...checker, path: wrong } }, path), /unexpected report path/);
+  }
+});
+
 test("downloads must match the local manifest, with bounded retries and no redirects", async (t) => {
   const { read } = fixture(t);
   const books = read().slice(0, 1);
