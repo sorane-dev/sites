@@ -24,8 +24,9 @@ Optional: `npm run stats -- --save out` writes `out/project-stats.{json,md}`.
 Coverage overlay: `npm run test:coverage:lcov` then
 `node scripts/project-stats.ts --coverage coverage/lcov.info`.
 
-CI on `main` appends to `stats/history.jsonl` and updates `stats/trend.md`
-(committed by github-actions). Local: `node scripts/project-stats.ts --json > stats/latest.json`
+The Test workflow carries history forward in the `project-stats` artifact on `main`.
+PRs publish a separate `project-stats-preview`. The checked-in files are a fallback.
+For local runs, use `node scripts/project-stats.ts --json > stats/latest.json`
 then `npm run stats:history -- append` / `npm run stats:trend`.
 
 Agent-facing features to keep aligned:
