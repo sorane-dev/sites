@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@sorane/okf": "1.0.0",
-    "iconv-lite": "^0.7.3",
+    "iconv-lite": "^1.1.0",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-parse": "^9.0.1",
     "rehype-raw": "^7.0.0",
@@ -50,7 +50,7 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "undici": "8.14.1",
-    "unified": "^11.0.5",
+    "unified": "^11.0.6",
     "unist-util-visit": "^5.2.0"
   },
   "optionalDependencies": {
