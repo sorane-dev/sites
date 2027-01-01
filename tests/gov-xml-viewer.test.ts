@@ -218,6 +218,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       "assets/gov-xml-viewer/gov-xml-viewer.css",
       "assets/gov-xml-viewer/views.json",
       "assets/gov-xml-viewer/wasm/loader.mjs",
+      "assets/gov-xml-viewer/wasm/manifest.json",
       "assets/gov-xml-viewer/wasm/full/sorane_xml.js",
       "assets/gov-xml-viewer/wasm/full/sorane_xml_bg.wasm",
       "assets/gov-xml-viewer/wasm/LICENSE-MIT",
@@ -249,17 +250,20 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
     assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
 
-    // Verify the actual emitted @sorane/xml v0.14.0 Wasm bundle executes cleanly end-to-end!
+    // Verify the actual emitted @sorane/xml v1.4.1 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
       join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "full", "sorane_xml_bg.wasm"),
     );
+    const emittedViewerManifest = JSON.parse(
+      readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json"), "utf8"),
+    ) as { wasm_sha384: string };
     const loaderHref = new URL(
       "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
       import.meta.url,
     ).href;
     const wasmApi = await import(loaderHref);
     assert.equal(typeof wasmApi.initXml, "function");
-    const wasmOpts = { wasmBytes };
+    const wasmOpts = { wasmBytes, wasmIntegrity: emittedViewerManifest.wasm_sha384 };
     const bundledViews = JSON.parse(
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "views.json"), "utf8"),
     );
@@ -414,7 +418,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       }),
     );
     assert.equal(disarmed.kind, "xml");
-    assert.equal(disarmed.report.engine_version, "1.3.1");
+    assert.equal(disarmed.report.engine_version, "1.4.1");
     assert.equal(
       disarmed.report.actions.some((a: { rule_id?: string }) => a.rule_id === "CDR-XML-COMMENT"),
       true,
@@ -426,6 +430,95 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(processed.security_audit.safe, true);
     assert.equal(processed.document.title, "CDR Test");
     assert.match(processed.markdown, /# CDR Test/);
+
+    // Verify @sorane/xml v1.4.1 OOXML Wasm APIs on a synthetic Japanese official DOCX.
+    assert.equal(typeof wasmApi.auditOoxmlJson, "function");
+    assert.equal(typeof wasmApi.inspectOoxmlJson, "function");
+    assert.equal(typeof wasmApi.renderOoxmlHtmlJson, "function");
+    assert.equal(typeof wasmApi.renderPptxSlidesSvgJson, "function");
+    assert.equal(typeof wasmApi.renderOoxmlIrJson, "function");
+    const crc32 = (buf: Uint8Array): number => {
+      let crc = 0xffffffff;
+      for (const byte of buf) {
+        crc ^= byte;
+        for (let i = 0; i < 8; i++) {
+          crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+    const buildStoredZip = (entries: Array<[string, string]>): Uint8Array => {
+      const chunks: Buffer[] = [];
+      const central: Buffer[] = [];
+      let offset = 0;
+      for (const [name, content] of entries) {
+        const nameBuf = Buffer.from(name, "utf8");
+        const dataBuf = Buffer.from(content, "utf8");
+        const sum = crc32(dataBuf);
+        const lfh = Buffer.alloc(30);
+        lfh.writeUInt32LE(0x04034b50, 0);
+        lfh.writeUInt16LE(20, 4);
+        lfh.writeUInt16LE(0, 6);
+        lfh.writeUInt16LE(0, 8);
+        lfh.writeUInt32LE(sum, 14);
+        lfh.writeUInt32LE(dataBuf.length, 18);
+        lfh.writeUInt32LE(dataBuf.length, 22);
+        lfh.writeUInt16LE(nameBuf.length, 26);
+        chunks.push(lfh, nameBuf, dataBuf);
+
+        const cdh = Buffer.alloc(46);
+        cdh.writeUInt32LE(0x02014b50, 0);
+        cdh.writeUInt16LE(20, 4);
+        cdh.writeUInt16LE(20, 6);
+        cdh.writeUInt16LE(0, 8);
+        cdh.writeUInt16LE(0, 10);
+        cdh.writeUInt32LE(sum, 16);
+        cdh.writeUInt32LE(dataBuf.length, 20);
+        cdh.writeUInt32LE(dataBuf.length, 24);
+        cdh.writeUInt16LE(nameBuf.length, 28);
+        cdh.writeUInt32LE(offset, 42);
+        central.push(cdh, nameBuf);
+        offset += lfh.length + nameBuf.length + dataBuf.length;
+      }
+      const cdBuf = Buffer.concat(central);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(entries.length, 8);
+      eocd.writeUInt16LE(entries.length, 10);
+      eocd.writeUInt32LE(cdBuf.length, 12);
+      eocd.writeUInt32LE(offset, 16);
+      return new Uint8Array(Buffer.concat([...chunks, cdBuf, eocd]));
+    };
+    const syntheticDocx = buildStoredZip([
+      [
+        "[Content_Types].xml",
+        `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+      ],
+      [
+        "_rels/.rels",
+        `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+      ],
+      [
+        "word/document.xml",
+        `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>電子申請添付書類</w:t></w:r><w:r><w:ruby><w:rt><w:r><w:t>そらね</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>空音</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p></w:body></w:document>`,
+      ],
+    ]);
+    const ooxmlAudit = JSON.parse(
+      await wasmApi.auditOoxmlJson(syntheticDocx, { ...wasmOpts, filename: "attachment.docx" }),
+    );
+    assert.equal(ooxmlAudit.kind, "docx");
+    assert.equal(ooxmlAudit.safe, true);
+    const ooxmlInspected = JSON.parse(await wasmApi.inspectOoxmlJson(syntheticDocx, wasmOpts));
+    assert.match(ooxmlInspected.extracted_text, /電子申請添付書類/);
+    const ooxmlRendered = JSON.parse(await wasmApi.renderOoxmlHtmlJson(syntheticDocx, wasmOpts));
+    assert.match(ooxmlRendered.document_html, /電子申請添付書類/);
+    assert.match(
+      ooxmlRendered.document_html,
+      /<ruby class="ooxml-ruby"><rb>空音<\/rb><rp>\(<\/rp><rt>そらね<\/rt><rp>\)<\/rp><\/ruby>/,
+    );
+    assert.equal(ooxmlRendered.envelope?.output?.format, "strict-csp-html");
+    const ooxmlIr = JSON.parse(await wasmApi.renderOoxmlIrJson(syntheticDocx, wasmOpts));
+    assert.equal(ooxmlIr.envelope?.output?.format, "ir-json");
 
     // Verify @sorane/xml v1.0.0 Wasm APIs: font coverage, PII redaction, semantic diff, LTV request, and PDF APIs.
     assert.equal(typeof wasmApi.inspectPdfJson, "function");

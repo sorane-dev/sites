@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sorane-dev/xml
-          ref: f680a62b8208f8190602c6c9adb09053ed22c768 # v1.1.0
+          ref: 6e4c166dff0850cc0244fa8c196236d55a9d0522 # v1.4.1
           path: .deps/xml
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

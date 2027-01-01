@@ -1,6 +1,43 @@
 /* @ts-self-types="./sorane_xml.d.ts" */
 
 /**
+ * Audit an OOXML (`.docx` / `.xlsx` / `.pptx`) attachment for macros, active external links,
+ * DDE, OLE/ActiveX, XXE, Zip Slip, encrypted containers, and review disclosures as JSON.
+ * @param {Uint8Array | number[]} bytes
+ * @param {string | null} [filename]
+ * @returns {string}
+ */
+export function audit_ooxml_json(bytes, filename) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(filename) ? 0 : passStringToWasm0(filename, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.audit_ooxml_json(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Statically audit raw PDF bytes for JS, active actions, XFA, URIs, embedded files, and Shadow Attacks.
  * @param {Uint8Array | number[]} bytes
  * @returns {string}
@@ -349,6 +386,32 @@ export function inspect_3d_scene_json(bytes) {
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.inspect_3d_scene_json(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Inspect an OOXML attachment's OPC metadata, structure, media assets, and unrendered objects as JSON.
+ * @param {Uint8Array | number[]} bytes
+ * @returns {string}
+ */
+export function inspect_ooxml_json(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.inspect_ooxml_json(ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {
@@ -883,6 +946,60 @@ export function render_etsi_validation_report_xml_json(eidas_reports_json) {
 }
 
 /**
+ * Render an OOXML attachment (DOCX / XLSX / PPTX) into deterministic Strict-CSP HTML5 + CSS Paged Media
+ * together with its Mode A [`crate::RenderEnvelope`] as JSON.
+ * @param {Uint8Array | number[]} bytes
+ * @returns {string}
+ */
+export function render_ooxml_html_json(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.render_ooxml_html_json(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Render an OOXML attachment into deterministic Lane C IR JSON together with its Mode A
+ * [`crate::RenderEnvelope`] as JSON.
+ * @param {Uint8Array | number[]} bytes
+ * @returns {string}
+ */
+export function render_ooxml_ir_json(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.render_ooxml_ir_json(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Transform and sanitize an official document ZIP package and return a JSON summary object.
  * @param {Uint8Array | number[]} bytes
  * @returns {string}
@@ -1034,6 +1151,33 @@ export function render_plateau_isometric_svg(bytes, options_json) {
         return getStringFromWasm0(ptr3, len3);
     } finally {
         wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Render a PPTX attachment into deterministic Strict-CSP SVGs together with its Mode A
+ * [`crate::RenderEnvelope`] as JSON.
+ * @param {Uint8Array | number[]} bytes
+ * @returns {string}
+ */
+export function render_pptx_slides_svg_json(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.render_pptx_slides_svg_json(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -1480,17 +1624,17 @@ export function verify_xml_to_etsi_report_xml(bytes, trust_anchors, intermediate
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg___wbindgen_throw_a69a1cfc42edeaa0: function(arg0, arg1) {
+        __wbg___wbindgen_throw_5fdf39e2e70b75b3: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
         __wbg_getRandomValues_2dd18d196cda08aa: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
         }, arguments); },
-        __wbg_get_unchecked_d336d9096ad9175f: function(arg0, arg1) {
+        __wbg_get_unchecked_c433d9bd21adda30: function(arg0, arg1) {
             const ret = arg0[arg1 >>> 0];
             return ret;
         },
-        __wbg_instanceof_Uint8Array_0ac50cdf1cf32205: function(arg0) {
+        __wbg_instanceof_Uint8Array_12e63a09294277d5: function(arg0) {
             let result;
             try {
                 result = arg0 instanceof Uint8Array;
@@ -1500,15 +1644,15 @@ function __wbg_get_imports() {
             const ret = result;
             return ret;
         },
-        __wbg_length_b759258cbcb7eee4: function(arg0) {
+        __wbg_length_3ab5ad809ab3438d: function(arg0) {
             const ret = arg0.length;
             return ret;
         },
-        __wbg_length_f910e4387e9c59ad: function(arg0) {
+        __wbg_length_6113f018ede03ea4: function(arg0) {
             const ret = arg0.length;
             return ret;
         },
-        __wbg_prototypesetcall_bbd428f999d16198: function(arg0, arg1, arg2) {
+        __wbg_prototypesetcall_b166d12b7c89fd45: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {

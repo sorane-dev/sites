@@ -4,17 +4,17 @@
   "mode": "strict-csp",
   "protocol_version": 1,
   "wasm_file": "full/sorane_xml_bg.wasm",
-  "wasm_sha384": "sha384-rErTt0SEW7SSqMHxXO71RMTNJ6p1lOyRtXkP54FgMaEpa3Fxt5zrUiAuoAPVeppU",
+  "wasm_sha384": "sha384-ZnJamFfPsyputveBtyTRnO5b4QEVZilP9ks0uT8jzKGZOQXBx6pEzPvP5M/MawV2",
   "files": {
     "full/sorane_xml.js": {
-      "bytes": 59823,
-      "sha256": "e0f916ea25df629218c1e2c3f964280e5fb1fe91342726c5cb607d6cc6362e7a",
-      "integrity": "sha384-X2caKwfb+tqqydgmC9qMzCZqN0JKDSEqYs0h3mWTLyUxJDLMEpwYPXnTAze5x1pn"
+      "bytes": 64445,
+      "sha256": "bc7660e9a97a52fe77a69d3244c4f835f6e8066aa67128541e38e75de2c0d6aa",
+      "integrity": "sha384-ulfrPk30mkuHBPR1Zgrn0UWdhpmmlp6APYyrQgK6fq+fRn+B9BiSuF+C1fhtPWVi"
     },
     "full/sorane_xml_bg.wasm": {
-      "bytes": 7747807,
-      "sha256": "633f78aa778d4ff5dbbe77d0d4c10ed9ea47aa33d32f33cbca172118f0ea51b6",
-      "integrity": "sha384-rErTt0SEW7SSqMHxXO71RMTNJ6p1lOyRtXkP54FgMaEpa3Fxt5zrUiAuoAPVeppU"
+      "bytes": 8229703,
+      "sha256": "ff8bb354eb2e587d20da7371997f39ca99af0a614d9c310a874f4e95cb902f77",
+      "integrity": "sha384-ZnJamFfPsyputveBtyTRnO5b4QEVZilP9ks0uT8jzKGZOQXBx6pEzPvP5M/MawV2"
     }
   }
 }
