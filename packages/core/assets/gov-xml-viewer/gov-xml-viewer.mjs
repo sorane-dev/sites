@@ -4537,6 +4537,18 @@ function isSafeSvgPresentationValue(value) {
 }
 
 /** Belt-and-suspenders DOM sanitizer for HTML fragments returned by `@sorane/xml`. */
+const VIEWER_XML_NS = "http://www.w3.org/XML/1998/namespace";
+
+function hasUnsafeSvgXmlConstruct(rawXml) {
+  const text = String(rawXml ?? "");
+  if (!text) return false;
+  if (/^\s*\+(?:\/v[89+\/]|AD[wxyz])/i.test(text)) return true;
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(text)) return true;
+  if (/<\?xml-stylesheet\b/i.test(text)) return true;
+  if (/https?:\/\/www\.w3\.org\/200[13]\/XInclude/i.test(text)) return true;
+  return false;
+}
+
 function toSafeFragment(rawHtml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawHtml, "text/html");
@@ -4556,6 +4568,10 @@ function toSafeFragment(rawHtml) {
         if (
           local.startsWith("on") ||
           full.startsWith("on") ||
+          full === "xml:base" ||
+          (attr.namespaceURI === VIEWER_XML_NS && local === "base") ||
+          full === "xlink:actuate" ||
+          full === "xlink:show" ||
           local === "srcdoc" ||
           local === "style" ||
           local === "srcset" ||
@@ -4591,10 +4607,14 @@ function toSafeFragment(rawHtml) {
 
 /** Safely parse a summary SVG returned by `@sorane/xml`. */
 function toSafeSvgElement(rawSvg) {
+  if (hasUnsafeSvgXmlConstruct(rawSvg)) {
+    return null;
+  }
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawSvg, "image/svg+xml");
   const svg = doc.documentElement;
   if (
+    doc.doctype ||
     !svg ||
     svg.namespaceURI !== VIEWER_SVG_NS ||
     (svg.localName ?? svg.nodeName).toLowerCase() !== "svg" ||
@@ -4618,6 +4638,10 @@ function toSafeSvgElement(rawSvg) {
       if (
         local.startsWith("on") ||
         full.startsWith("on") ||
+        full === "xml:base" ||
+        (attr.namespaceURI === VIEWER_XML_NS && local === "base") ||
+        full === "xlink:actuate" ||
+        full === "xlink:show" ||
         local === "style" ||
         local === "srcdoc" ||
         local === "srcset" ||
