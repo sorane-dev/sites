@@ -18,12 +18,8 @@ import {
   summarizeSecurityAudit,
   summarizeSignatures,
 } from "./reports.ts";
-import {
-  isSameOriginViewerUrl,
-  isSafeViewerUrl,
-  toSafeFragment,
-  toSafeSvgElement,
-} from "./sanitize.ts";
+import { toSafeFragment, toSafeSvgElement } from "./dom-sanitize.ts";
+import { isSameOriginViewerUrl, isSafeViewerUrl } from "./sanitize.ts";
 import { STRINGS } from "./strings.ts";
 import type {
   CdrDisarmResult,

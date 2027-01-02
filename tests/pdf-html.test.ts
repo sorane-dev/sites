@@ -24,6 +24,16 @@ describe("prepareHtmlForPdf", () => {
     const out = prepareHtmlForPdf(html);
     expect(out).toContain('href="../assets/print.css"');
   });
+
+  test("空白・属性付き </script> や自己終了 script も除去する", () => {
+    const html =
+      "<head></head><body><scriptx>keep</scriptx><SCRIPT>alert('</scriptx>')</SCRIPT\t\n bar><script src=\"a.js\"/><p>ok</p></body>";
+    const out = prepareHtmlForPdf(html);
+    expect(out).toContain("<scriptx>keep</scriptx>");
+    expect(out).toContain("<p>ok</p>");
+    expect(out.toLowerCase().includes("alert")).toBe(false);
+    expect(out.includes("a.js")).toBe(false);
+  });
 });
 
 describe("prepareHtmlForPdfAsync diagram fallback", () => {

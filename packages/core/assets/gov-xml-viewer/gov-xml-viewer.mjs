@@ -507,6 +507,8 @@ function hasUnsafeSvgXmlConstruct(rawXml) {
   if (/https?:\/\/www\.w3\.org\/200[13]\/XInclude/i.test(text)) return true;
   return false;
 }
+
+// src/viewer/browser/dom-sanitize.ts
 function toSafeFragment(rawHtml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawHtml, "text/html");

@@ -128,20 +128,20 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   const restText = restBlocks.join("\n\n");
   assert.match(
     restText,
-    /\/xml-viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/,
+    /\/xml-viewer\.html\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: .*'wasm-unsafe-eval'/,
   );
   assert.match(
     restText,
-    /\/xml-viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/,
+    /\/xml-viewer\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: .*'wasm-unsafe-eval'/,
   );
   assert.match(
     restText,
-    /\/static\/viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; style-src 'self' blob:;.*\n  ! Referrer-Policy\n  Referrer-Policy: no-referrer\n  Cache-Control: no-transform/,
+    /\/static\/viewer\.html\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; style-src 'self' blob:;.*\n {2}! Referrer-Policy\n {2}Referrer-Policy: no-referrer\n {2}Cache-Control: no-transform/,
   );
   assert.doesNotMatch(restText, /'unsafe-inline'/);
   assert.match(
     restText,
-    /\/static\/viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none';/,
+    /\/static\/viewer\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: default-src 'none';/,
   );
 
   const offlineCsp = buildStandaloneOfflineViewerContentSecurityPolicy();
@@ -262,8 +262,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
 
     // Scoped CSP only for /xml-viewer.html & /xml-viewer.
     const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
-    assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
-    assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
+    assert.match(headers, /\/xml-viewer\.html\n {2}! Content-Security-Policy/);
+    assert.match(headers, /\/xml-viewer\n {2}! Content-Security-Policy/);
 
     // Verify the actual emitted @sorane/xml v1.4.1 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
@@ -960,6 +960,35 @@ test("gov-xml-viewer omits inline samples, supports help_url, and modular browse
   assert.match(sri, integrity.SHA384_SRI_RE);
   assert.match(integrity.formatShortSri(sri), /^sha384-.+….+$/);
   assert.equal(integrity.formatShortSri("short"), "short");
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(sampleBytes, { status: 200 })) as unknown as typeof fetch;
+    const fetched = await integrity.fetchVerifiedBytes("https://example.test/a.wasm", sri, "wasm");
+    assert.deepEqual(fetched, sampleBytes);
+
+    await assert.rejects(
+      integrity.fetchVerifiedBytes("https://example.test/a.wasm", "sha256-bad", "wasm"),
+      /Invalid expected SHA-384 SRI/,
+    );
+    await assert.rejects(
+      integrity.fetchVerifiedBytes(
+        "https://example.test/a.wasm",
+        `sha384-${"A".repeat(64)}`,
+        "wasm",
+      ),
+      /SHA-384 mismatch/,
+    );
+    globalThis.fetch = (async () =>
+      new Response("missing", { status: 404 })) as unknown as typeof fetch;
+    await assert.rejects(
+      integrity.fetchVerifiedBytes("https://example.test/a.wasm", sri, "wasm"),
+      /HTTP 404/,
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 
   const sanitize = await import("../packages/core/src/viewer/browser/sanitize.ts");
   assert.equal(sanitize.isSafeViewerUrl("#section", false), true);

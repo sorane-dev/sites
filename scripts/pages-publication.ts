@@ -40,15 +40,75 @@ const SHA = /^[0-9a-f]{64}$/;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const formPresent = (html: string) =>
   /<form\b[^>]*data-sorane-contact\b[^>]*action="\/_contact"/.test(html);
+function rewriteScriptElements(html: string, transform: (script: string) => string): string {
+  const lower = html.toLowerCase();
+  let out = "";
+  let i = 0;
+  while (i < html.length) {
+    const start = lower.indexOf("<script", i);
+    if (start === -1) {
+      out += html.slice(i);
+      break;
+    }
+    const boundary = lower[start + 7];
+    if (
+      boundary !== ">" &&
+      boundary !== " " &&
+      boundary !== "\t" &&
+      boundary !== "\n" &&
+      boundary !== "\r" &&
+      boundary !== "\f" &&
+      boundary !== "/"
+    ) {
+      out += html.slice(i, start + 7);
+      i = start + 7;
+      continue;
+    }
+    const openEnd = html.indexOf(">", start + 7);
+    if (openEnd === -1) {
+      out += html.slice(i);
+      break;
+    }
+    const closeStart = lower.indexOf("</script", openEnd + 1);
+    if (closeStart === -1) {
+      out += html.slice(i);
+      break;
+    }
+    const closeEnd = html.indexOf(">", closeStart + 8);
+    if (closeEnd === -1) {
+      out += html.slice(i);
+      break;
+    }
+    out += html.slice(i, start);
+    out += transform(html.slice(start, closeEnd + 1));
+    i = closeEnd + 1;
+  }
+  return out;
+}
+
+const CF_BEACON_SRC_RE = /\bsrc="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js[^"]*"/;
+
 // Pages injects this analytics script after the uploaded HTML has been hashed.
 // No other HTML changes are ignored.
 export const withoutPagesAnalytics = (html: string) =>
-  html.replace(
-    /<script\b(?=[^>]*\bsrc="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js[^\"]*")[^>]*><\/script>/g,
-    "",
-  );
+  rewriteScriptElements(html, (script) => {
+    const openEnd = script.indexOf(">");
+    const openTag = script.slice(0, openEnd + 1);
+    const body = script.slice(openEnd + 1, script.lastIndexOf("<"));
+    if (
+      body === "" &&
+      script.startsWith("<script") &&
+      script.endsWith("</script>") &&
+      CF_BEACON_SRC_RE.test(openTag)
+    ) {
+      return "";
+    }
+    return script;
+  });
+
 export function withoutPagesTransforms(html: string) {
-  return withoutPagesAnalytics(html).replace(/<script>[\s\S]*?<\/script>/g, (script) => {
+  return rewriteScriptElements(withoutPagesAnalytics(html), (script) => {
+    if (!script.startsWith("<script>") || !script.endsWith("</script>")) return script;
     // Bot Management adds this reviewed bootstrap on custom domains, with a
     // fresh ray and timestamp. Pin its entire remaining source: a script that
     // merely mentions Cloudflare, or contains extra code, must still fail.

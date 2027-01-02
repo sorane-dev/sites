@@ -41,8 +41,8 @@ describe("buildIptcXmpExiftoolArgs", () => {
     });
     expect(args.includes("-overwrite_original")).toBe(true);
     expect(
-      args.some((a) =>
-        a.includes("http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"),
+      args.includes(
+        "-XMP-iptcExt:DigitalSourceType=http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
       ),
     ).toBe(true);
     expect(args.some((a) => a.includes("AIPromptInformation=prompt used"))).toBe(true);

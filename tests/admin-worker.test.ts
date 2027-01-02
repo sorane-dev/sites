@@ -742,7 +742,7 @@ test("content draft admission uses Mikaki sessions and the existing atomic propo
       assert.equal(data.digest, row.digest);
       const html = await (await viewer.get(path.replace("/api/", "/"))).text();
       assert.match(html, /&lt;script&gt;/);
-      assert.doesNotMatch(html, /<script>/);
+      assert.equal(html.toLowerCase().includes("<script>"), false);
       assert.match(
         await (await owner.get("/sites/drafts?view=review")).text(),
         /原稿の変更内容を見る/,

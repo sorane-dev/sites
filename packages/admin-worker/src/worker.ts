@@ -1118,7 +1118,7 @@ export default {
             if (id) {
               const inquiry = await getInquiry(env, fresh, siteId, id);
               if (api) return json(env, { inquiry });
-              const recipient = encodeURIComponent(inquiry.email).replace("%40", "@");
+              const recipient = encodeURIComponent(inquiry.email).replaceAll("%40", "@");
               const replySubject = encodeURIComponent(
                 `お問い合わせへの返信（受付番号 ${inquiry.id}）`,
               );

@@ -12,8 +12,6 @@ import { escapeHtml } from "../render/render.ts";
 
 const MAIN_CSS_LINK_RE = /(<link rel="stylesheet" href="([^"]*)assets\/main\.css"[^>]*>)/;
 
-const ANY_SCRIPT_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*|<script\b[^>]*\/>\s*/gi;
-
 const PRINT_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline';">`;
 
 const DIAGRAM_PRE_RE =
@@ -27,12 +25,67 @@ export interface PrepareHtmlForPdfOptions {
   readonly prerenderDiagrams?: boolean;
 }
 
+function isTagNameBoundary(ch: string | undefined): boolean {
+  return (
+    ch === undefined ||
+    ch === ">" ||
+    ch === "/" ||
+    ch === " " ||
+    ch === "\t" ||
+    ch === "\n" ||
+    ch === "\r" ||
+    ch === "\f"
+  );
+}
+
+function stripClientScriptsPass(html: string): string {
+  const lower = html.toLowerCase();
+  let out = "";
+  let i = 0;
+  while (i < html.length) {
+    const start = lower.indexOf("<script", i);
+    if (start === -1) {
+      out += html.slice(i);
+      break;
+    }
+    if (!isTagNameBoundary(lower[start + 7])) {
+      out += html.slice(i, start + 7);
+      i = start + 7;
+      continue;
+    }
+    out += html.slice(i, start);
+    const openEnd = html.indexOf(">", start + 7);
+    if (openEnd === -1) break;
+    let next = openEnd + 1;
+    if (html[openEnd - 1] !== "/") {
+      let searchFrom = openEnd + 1;
+      let foundClose = false;
+      while (searchFrom < html.length) {
+        const closeStart = lower.indexOf("</script", searchFrom);
+        if (closeStart === -1) break;
+        if (!isTagNameBoundary(lower[closeStart + 8])) {
+          searchFrom = closeStart + 8;
+          continue;
+        }
+        const closeEnd = html.indexOf(">", closeStart + 8);
+        next = closeEnd === -1 ? html.length : closeEnd + 1;
+        foundClose = true;
+        break;
+      }
+      if (!foundClose) break;
+    }
+    while (next < html.length && /\s/.test(html[next]!)) next++;
+    i = next;
+  }
+  return out;
+}
+
 function stripClientScripts(html: string): string {
   let prev = "";
   let out = html;
   while (out !== prev) {
     prev = out;
-    out = out.replace(ANY_SCRIPT_RE, "");
+    out = stripClientScriptsPass(out);
   }
   return out;
 }

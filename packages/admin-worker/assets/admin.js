@@ -246,13 +246,25 @@ const compareRoot = document.querySelector("[data-compare-root]");
 if (compareRoot) {
   for (const sel of compareRoot.querySelectorAll("[data-compare-select]")) {
     sel.addEventListener("change", () => {
-      const pane = sel.dataset.compareSelect,
-        url = sel.value;
-      if (!/^https:\/\//.test(url)) return;
-      const frame = compareRoot.querySelector('[data-compare-frame="' + pane + '"]');
-      const open = compareRoot.querySelector('[data-compare-open="' + pane + '"]');
-      if (frame) frame.setAttribute("src", url);
-      if (open) open.setAttribute("href", url);
+      const pane = sel.dataset.compareSelect;
+      let safeUrl = "";
+      try {
+        const parsed = new URL(sel.value);
+        if (parsed.protocol === "https:") {
+          safeUrl = `https://${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+        }
+      } catch {
+        return;
+      }
+      if (!safeUrl.startsWith("https://")) return;
+      const frame = [...compareRoot.querySelectorAll("[data-compare-frame]")].find(
+        (el) => el.dataset.compareFrame === pane,
+      );
+      const open = [...compareRoot.querySelectorAll("[data-compare-open]")].find(
+        (el) => el.dataset.compareOpen === pane,
+      );
+      if (frame instanceof HTMLIFrameElement) frame.src = safeUrl;
+      if (open instanceof HTMLAnchorElement) open.href = safeUrl;
     });
   }
   const stage = compareRoot.querySelector("[data-viewport-stage]");

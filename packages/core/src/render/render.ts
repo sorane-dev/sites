@@ -28,14 +28,36 @@ export type { DiagramRenderMeta };
 
 /** 相対 .md リンクを .html に書き換える。 */
 export function rewriteLinks(markdown: string): string {
-  return markdown.replace(/\]\(([^)]+)\)/g, (full, target: string) => {
+  let out = "";
+  let pos = 0;
+  while (pos < markdown.length) {
+    const open = markdown.indexOf("](", pos);
+    if (open === -1) {
+      out += markdown.slice(pos);
+      break;
+    }
+    const close = markdown.indexOf(")", open + 2);
+    if (close === -1) {
+      out += markdown.slice(pos);
+      break;
+    }
+    const target = markdown.slice(open + 2, close);
     const trimmed = target.trim();
-    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return full;
-    if (trimmed.startsWith("#")) return full;
-    const m = trimmed.match(/^([^#]*?)\.md(#.*)?$/i);
-    if (!m) return full;
-    return `](${m[1]}.html${m[2] ?? ""})`;
-  });
+    if (trimmed.length > 0 && !/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !trimmed.startsWith("#")) {
+      const hashIdx = trimmed.indexOf("#");
+      const pathPart = hashIdx === -1 ? trimmed : trimmed.slice(0, hashIdx);
+      const fragPart = hashIdx === -1 ? "" : trimmed.slice(hashIdx);
+      if (pathPart.toLowerCase().endsWith(".md")) {
+        out += markdown.slice(pos, open);
+        out += `](${pathPart.slice(0, -3)}.html${fragPart})`;
+        pos = close + 1;
+        continue;
+      }
+    }
+    out += markdown.slice(pos, close + 1);
+    pos = close + 1;
+  }
+  return out;
 }
 
 /** ヘッダ h1 と重複する先頭 `# title` 行を除く。 */

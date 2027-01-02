@@ -7,6 +7,13 @@ describe("plainTextFromHtml", () => {
     const t = plainTextFromHtml("<p>今日<strong>開発</strong></p>");
     expect(t).toBe("今日開発");
   });
+
+  test("script/style と属性付き終了タグを除去する", () => {
+    const t = plainTextFromHtml(
+      "<p>前</p><SCRIPT>var x = '</scriptx>';</SCRIPT\t\n bar><style>.a{color:red}</style><p>後</p>末尾<unclosed",
+    );
+    expect(t).toBe("前後末尾<unclosed");
+  });
 });
 
 describe("extractCharset extra", () => {

@@ -122,7 +122,10 @@ function loadCbomAlgorithms(): SupplyChainStatus["cbom"]["algorithms"] {
 
 export function renderStatusMarkdown(status: SupplyChainStatus): string {
   const algoRows = status.cbom.algorithms
-    .map((a) => `| ${a.name} | ${a.role} | \`${a.oid}\` | ${a.description.replace(/\|/g, "\\|")} |`)
+    .map(
+      (a) =>
+        `| ${a.name} | ${a.role} | \`${a.oid}\` | ${a.description.replace(/\\/g, "\\\\").replace(/\|/g, "\\|")} |`,
+    )
     .join("\n");
   const pkgList = status.npm_packages.map((p) => `- \`${p}\``).join("\n");
 

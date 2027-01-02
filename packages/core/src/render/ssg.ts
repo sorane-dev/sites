@@ -56,16 +56,42 @@ export function extractDescription(body: string, maxLen = 200): string | null {
     para.push(line);
   }
   if (para.length === 0) return null;
-  let text = para
-    .join(" ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+  const text = stripMarkdownLinksAndImages(para.join(" "))
     .replace(/[*_`]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
   if (text.length === 0) return null;
   if (text.length <= maxLen) return text;
   return text.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
+}
+
+function stripMarkdownLinksAndImages(input: string): string {
+  let out = "";
+  let i = 0;
+  while (i < input.length) {
+    const isImage = input[i] === "!" && input[i + 1] === "[";
+    if (isImage || input[i] === "[") {
+      const labelStart = isImage ? i + 2 : i + 1;
+      const closeBracket = input.indexOf("]", labelStart);
+      if (closeBracket === -1) {
+        out += input.slice(i);
+        break;
+      }
+      if (input[closeBracket + 1] === "(") {
+        const closeParen = input.indexOf(")", closeBracket + 2);
+        if (closeParen === -1) {
+          out += input.slice(i);
+          break;
+        }
+        if (!isImage) out += input.slice(labelStart, closeBracket);
+        i = closeParen + 1;
+        continue;
+      }
+    }
+    out += input[i]!;
+    i += 1;
+  }
+  return out;
 }
 
 function stripHtmlTags(input: string): string {

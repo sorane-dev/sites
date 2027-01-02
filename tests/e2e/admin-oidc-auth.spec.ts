@@ -67,7 +67,7 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
   const codes = new Map<string, { nonce: string; challenge: string; sid: string; sub: string }>();
   const sessions = new Map<string, { sub: string; authTime: number; active: boolean }>();
   const usedAssertions = new Set<string>();
-  let activeSub = "owner-browser";
+  const activeSub = "owner-browser";
   let lastSid = "";
   let rpOrigin = "";
   let issuerOrigin = "";
@@ -205,8 +205,9 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
         res.writeHead(workerRes.status, outHeaders);
         res.end(Buffer.from(await workerRes.arrayBuffer()));
       } catch (err) {
-        res.writeHead(500);
-        res.end(String(err));
+        console.error("[admin-oidc-auth e2e proxy]", err);
+        res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+        res.end("Internal test proxy error");
       }
     });
     const rpPort = await listenLoopback(rpServer);
