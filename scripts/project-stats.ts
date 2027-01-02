@@ -24,6 +24,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import type { Dirent } from "node:fs";
 import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
 import { extname, join, relative, resolve } from "node:path";
 
@@ -51,7 +52,7 @@ const DEFAULT_EXCLUDES = [
 
 async function walk(dir: string, excludes: RegExp[] = DEFAULT_EXCLUDES): Promise<string[]> {
   const out: string[] = [];
-  let entries: Awaited<ReturnType<typeof readdir>>;
+  let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {
@@ -132,7 +133,7 @@ async function aggregateWithChildren(dir: string, label: string): Promise<Catego
   const self = await aggregate(dir, label);
   const children: CategoryStats[] = [];
 
-  let entries: Awaited<ReturnType<typeof readdir>>;
+  let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {
@@ -187,7 +188,7 @@ async function aggregatePackageWorkspaces(): Promise<CategoryStats> {
   const packagesDir = join(ROOT, "packages");
   const children: CategoryStats[] = [];
 
-  let entries: Awaited<ReturnType<typeof readdir>>;
+  let entries: Dirent[];
   try {
     entries = await readdir(packagesDir, { withFileTypes: true });
   } catch {

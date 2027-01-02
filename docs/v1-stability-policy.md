@@ -7,7 +7,7 @@ This document defines the compatibility contract for **`sorane-dev/sites` `1.x`*
 ## 1. Versioning & Runtime Baseline
 
 - All five published npm workspaces (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`) are versioned in lockstep following [SemVer 2.0.0](https://semver.org/).
-- **Supported Node.js baseline for `1.x`**: **Node.js `>=22.18.0`** (CI, Docker, and official release validation target **Node.js 24 LTS**).
+- **Supported Node.js baseline for `1.x`**: **Node.js `>=22.18.0`** (CI and official release validation target **Node.js 24 LTS**; container images run on `node:26-bookworm-slim`).
 - Published npm packages ship compiled **ESM JavaScript (`.js`) and TypeScript declarations (`.d.ts`)** under `dist/`, so both the `sorane` CLI and programmatic `import` work in plain Node.js without requiring `tsx` or a TypeScript loader.
 
 ---

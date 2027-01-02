@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Base image: node:24-bookworm-slim pinned by digest (CLI image running @sorane/cli with native addons;
+# Base image: node:26-bookworm-slim pinned by digest (CLI image running @sorane/cli with native addons;
 # immutable runtime files under /opt/sorane are owned read-only by root:root, only /workspace is writable by node).
 FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 

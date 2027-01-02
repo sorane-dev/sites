@@ -8,8 +8,8 @@
   "exclude-after-remap": true,
   "check-coverage": true,
   "lines": 90,
-  "branches": 65,
-  "functions": 60,
+  "branches": 75,
+  "functions": 85,
   "reporter": ["text-summary", "lcov", "json-summary"],
   "reports-dir": "coverage"
 }

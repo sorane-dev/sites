@@ -43,6 +43,19 @@ test("cbom-check catches unexempted banned hash and drifted website cbom", () =>
     assert.ok(errors.some((e) => e.includes("banned hash 'sha1'") && e.includes("packages/core/src/bad.ts")));
 
     rmSync(join(dir, "packages/core/src/bad.ts"));
+    mkdirSync(join(dir, "packages/core/assets/demo"), { recursive: true });
+    writeFileSync(
+      join(dir, "packages/core/assets/demo/bad.mjs"),
+      `export const h = (b) => subtle.digest("SHA-1", b);\n`,
+    );
+    const assetErrors = checkCbomCompliance(dir);
+    assert.ok(
+      assetErrors.some(
+        (e) => e.includes("banned hash 'sha1'") && e.includes("packages/core/assets/demo/bad.mjs"),
+      ),
+    );
+
+    rmSync(join(dir, "packages/core/assets/demo/bad.mjs"));
     mkdirSync(join(dir, "website/static"), { recursive: true });
     writeFileSync(join(dir, "website/static/cbom.json"), JSON.stringify({ components: [] }));
     const driftErrors = checkCbomCompliance(dir);
