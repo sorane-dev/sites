@@ -31,10 +31,8 @@ describe("searchSourceFacetOptionsHtml", () => {
 });
 
 describe("matchesSourceFacet", () => {
-  const aiUri =
-    "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
-  const humanUri =
-    "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture";
+  const aiUri = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+  const humanUri = "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture";
 
   test("空 facet は常に true", () => {
     expect(matchesSourceFacet(undefined, "")).toBe(true);

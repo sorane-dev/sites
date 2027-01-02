@@ -74,7 +74,12 @@ function blockToSource(node: RootContent): string {
     case "blockquote":
       return node.children
         .map((c) => blockToSource(c))
-        .map((line) => line.split("\n").map((l) => `> ${l}`).join("\n"))
+        .map((line) =>
+          line
+            .split("\n")
+            .map((l) => `> ${l}`)
+            .join("\n"),
+        )
         .join("\n");
     case "code": {
       const lang = typeof node.lang === "string" && node.lang.length > 0 ? node.lang : "";

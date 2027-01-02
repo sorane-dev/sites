@@ -116,11 +116,7 @@ export function isC2paSupportedPath(
   return formats.some((f) => f.trim().replace(/^\./, "").toLowerCase() === ext);
 }
 
-function resolveConfinedConfigFile(
-  cwd: string,
-  rawPath: string,
-  label: string,
-): string | null {
+function resolveConfinedConfigFile(cwd: string, rawPath: string, label: string): string | null {
   if (/[\x00-\x1f\x7f]/.test(rawPath)) {
     throw new Error(`${label} contains control characters`);
   }
@@ -173,15 +169,24 @@ function unescapeTomlBasicString(raw: string): string {
       if (u4) return String.fromCodePoint(Number.parseInt(u4, 16));
       if (u8) return String.fromCodePoint(Number.parseInt(u8, 16));
       switch (esc) {
-        case '"': return '"';
-        case "\\": return "\\";
-        case "/": return "/";
-        case "b": return "\b";
-        case "f": return "\f";
-        case "n": return "\n";
-        case "r": return "\r";
-        case "t": return "\t";
-        default: return "";
+        case '"':
+          return '"';
+        case "\\":
+          return "\\";
+        case "/":
+          return "/";
+        case "b":
+          return "\b";
+        case "f":
+          return "\f";
+        case "n":
+          return "\n";
+        case "r":
+          return "\r";
+        case "t":
+          return "\t";
+        default:
+          return "";
       }
     },
   );
@@ -318,7 +323,8 @@ export function resolveC2paCredentials(
   // out-of-tree paths remain allowed when supplied explicitly via environment variables.
   const settingsPath =
     config.settings_path !== undefined
-      ? (resolveConfinedConfigFile(cwd, config.settings_path, "build.c2pa.settings_path") ?? undefined)
+      ? (resolveConfinedConfigFile(cwd, config.settings_path, "build.c2pa.settings_path") ??
+        undefined)
       : undefined;
 
   const signCert =
@@ -435,8 +441,14 @@ export function buildC2paManifestConfig(
 
   const entry = context.entry;
   const site = context.site;
-  const dstResolved = entry?.digitalSourceType ? resolveDigitalSourceType(entry.digitalSourceType) : undefined;
-  const dstUri = dstResolved?.uri ?? (context.createIntent ? `http://cv.iptc.org/newscodes/digitalsourcetype/${context.createIntent}` : undefined);
+  const dstResolved = entry?.digitalSourceType
+    ? resolveDigitalSourceType(entry.digitalSourceType)
+    : undefined;
+  const dstUri =
+    dstResolved?.uri ??
+    (context.createIntent
+      ? `http://cv.iptc.org/newscodes/digitalsourcetype/${context.createIntent}`
+      : undefined);
 
   if (dstUri || (entry?.aiSystems && entry.aiSystems.length > 0) || entry?.aiDisclosureNote) {
     const primaryAgent = entry?.aiSystems?.[0];
@@ -589,12 +601,11 @@ const FATAL_VALIDATION_CODES = new Set([
 ]);
 
 /** Structured C2PA manifest inspector via `c2patool` JSON output (plus CNSA 2.0 / PQC readiness flags). */
-export function inspectC2paManifest(
-  filePath: string,
-  binary = "c2patool",
-): C2paInspectionReport {
+export function inspectC2paManifest(filePath: string, binary = "c2patool"): C2paInspectionReport {
   const resolvedFile = resolve(filePath);
-  const sha384 = existsSync(resolvedFile) ? computeSha384Sri(new Uint8Array(readFileSync(resolvedFile))) : undefined;
+  const sha384 = existsSync(resolvedFile)
+    ? computeSha384Sri(new Uint8Array(readFileSync(resolvedFile)))
+    : undefined;
   const detailed = spawnSync(binary, [resolvedFile], {
     encoding: "utf8",
     timeout: 60_000,
@@ -625,19 +636,22 @@ export function inspectC2paManifest(
       >;
       validation_status?: Array<{ code?: string }>;
     };
-    const activeId = typeof parsed.active_manifest === "string" ? parsed.active_manifest : undefined;
+    const activeId =
+      typeof parsed.active_manifest === "string" ? parsed.active_manifest : undefined;
     const active = activeId ? parsed.manifests?.[activeId] : undefined;
-    const statuses = [
-      ...(parsed.validation_status ?? []),
-      ...(active?.validation_status ?? []),
-    ]
+    const statuses = [...(parsed.validation_status ?? []), ...(active?.validation_status ?? [])]
       .map((s) => (typeof s.code === "string" ? s.code : ""))
       .filter(Boolean);
     const fatalErrors = statuses.filter((code) => FATAL_VALIDATION_CODES.has(code));
     const alg = active?.signature_info?.alg;
     const algLower = (alg ?? "").toLowerCase();
     const pqcReady = /ml-dsa|slh-dsa|dilithium|falcon/.test(algLower);
-    const cnsa20Compliant = pqcReady || algLower === "es384" || algLower === "es512" || algLower === "ps384" || algLower === "ps512";
+    const cnsa20Compliant =
+      pqcReady ||
+      algLower === "es384" ||
+      algLower === "es512" ||
+      algLower === "ps384" ||
+      algLower === "ps512";
 
     return {
       ok: Boolean(activeId) && fatalErrors.length === 0,
@@ -662,16 +676,15 @@ export function inspectC2paManifest(
       cnsa20Compliant: false,
       pqcReady: false,
       validationStatus: [],
-      fatalErrors: [`Invalid c2patool JSON output: ${err instanceof Error ? err.message : String(err)}`],
+      fatalErrors: [
+        `Invalid c2patool JSON output: ${err instanceof Error ? err.message : String(err)}`,
+      ],
     };
   }
 }
 
 /** 出力メディアに有効な C2PA manifest があるか確認（c2patool JSON / --info）。 */
-export function probeC2paManifest(
-  filePath: string,
-  binary = "c2patool",
-): boolean {
+export function probeC2paManifest(filePath: string, binary = "c2patool"): boolean {
   const inspected = inspectC2paManifest(filePath, binary);
   if (inspected.activeManifest) return inspected.ok;
   const resolvedFile = resolve(filePath);

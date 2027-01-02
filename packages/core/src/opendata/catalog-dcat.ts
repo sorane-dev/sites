@@ -42,10 +42,7 @@ function jsonLdUriList(
   return uris.map((u) => ({ "@id": u }));
 }
 
-function resolvedUriArray(
-  raw: unknown,
-  resolver: (v: string) => string | undefined,
-): string[] {
+function resolvedUriArray(raw: unknown, resolver: (v: string) => string | undefined): string[] {
   return parseStringOrArray(raw)
     .map(resolver)
     .filter((u): u is string => u !== undefined);
@@ -95,19 +92,13 @@ function resolveSeriesUri(
   return `${base}#series-${encodeURIComponent(trimmed)}`;
 }
 
-function resolveSeriesConfigUri(
-  s: OpenDataSeriesConfig,
-  baseUrl: string,
-): string {
+function resolveSeriesConfigUri(s: OpenDataSeriesConfig, baseUrl: string): string {
   if (s.url) return s.url;
   const base = catalogAbsUrl(baseUrl, "catalog-dcat.jsonld");
   return `${base}#series-${encodeURIComponent(s.id)}`;
 }
 
-function resolveServiceConfigUri(
-  svc: OpenDataServiceConfig,
-  baseUrl: string,
-): string {
+function resolveServiceConfigUri(svc: OpenDataServiceConfig, baseUrl: string): string {
   if (/^https?:\/\//i.test(svc.id)) return svc.id;
   const base = catalogAbsUrl(baseUrl, "catalog-dcat.jsonld");
   return `${base}#service-${encodeURIComponent(svc.id)}`;
@@ -150,8 +141,7 @@ function groupDatasetEntries(
 
   return order.map((key) => {
     const items = byGroup.get(key)!;
-    const canonical =
-      items.find((e) => e.localeId === "default") ?? items[0]!;
+    const canonical = items.find((e) => e.localeId === "default") ?? items[0]!;
     const siblings: { lang: string; title: string; description?: string }[] = [];
     if (items.length >= 2) {
       const seenLang = new Set<string>();
@@ -198,9 +188,7 @@ function vcardKind(contact: ContactPointRef): Record<string, unknown> {
   };
   if (contact.name) node["vcard:fn"] = contact.name;
   if (contact.email) {
-    const mail = /^mailto:/i.test(contact.email)
-      ? contact.email
-      : `mailto:${contact.email}`;
+    const mail = /^mailto:/i.test(contact.email) ? contact.email : `mailto:${contact.email}`;
     node["vcard:hasEmail"] = { "@id": mail };
   }
   if (contact.url) node["vcard:hasURL"] = { "@id": contact.url };
@@ -371,9 +359,8 @@ function buildDcatDatasetNode(
     const start = (temporal as { start?: unknown }).start;
     const end = (temporal as { end?: unknown }).end;
     if (typeof start === "string" && start.length > 0) {
-      node["dct:temporal"] = end && typeof end === "string" && end.length > 0
-        ? `${start}/${end}`
-        : start;
+      node["dct:temporal"] =
+        end && typeof end === "string" && end.length > 0 ? `${start}/${end}` : start;
     }
   }
 
@@ -501,9 +488,7 @@ function buildDcatServiceNodes(
 ): Record<string, unknown>[] {
   const services = opts?.dataServices ?? [];
   if (services.length === 0) return [];
-  const datasetUrlsBySlug = new Map(
-    groups.map((g) => [g.canonical.slug, g.canonical.url]),
-  );
+  const datasetUrlsBySlug = new Map(groups.map((g) => [g.canonical.slug, g.canonical.url]));
 
   return services.map((svc) => {
     const uri = resolveServiceConfigUri(svc, baseUrl);
@@ -524,7 +509,9 @@ function buildDcatServiceNodes(
     }
     if (svc.servesDataset && svc.servesDataset.length > 0) {
       node["dcat:servesDataset"] = svc.servesDataset.map((ref) => ({
-        "@id": datasetUrlsBySlug.get(ref) ?? (/^https?:\/\//i.test(ref) ? ref : catalogAbsUrl(baseUrl, ref)),
+        "@id":
+          datasetUrlsBySlug.get(ref) ??
+          (/^https?:\/\//i.test(ref) ? ref : catalogAbsUrl(baseUrl, ref)),
       }));
     }
     const svcLeg = jsonLdUriList(svc.applicableLegislation, resolveApplicableLegislationUri);
@@ -655,9 +642,7 @@ function ttlVcardKindBlock(contact: ContactPointRef): string {
   const parts = [`a vcard:Kind`];
   if (contact.name) parts.push(`vcard:fn ${ttlString(contact.name)}`);
   if (contact.email) {
-    const mail = /^mailto:/i.test(contact.email)
-      ? contact.email
-      : `mailto:${contact.email}`;
+    const mail = /^mailto:/i.test(contact.email) ? contact.email : `mailto:${contact.email}`;
     parts.push(`vcard:hasEmail ${ttlIri(mail)}`);
   }
   if (contact.url) parts.push(`vcard:hasURL ${ttlIri(contact.url)}`);
@@ -713,10 +698,7 @@ function ttlDistributionBlock(
       `dcat:accessService ${ttlIri(resolveAccessServiceUri(dist.accessService, baseUrl, opts?.dataServices))}`,
     );
   }
-  const distLeg = resolvedUriArray(
-    dist.applicableLegislation,
-    resolveApplicableLegislationUri,
-  );
+  const distLeg = resolvedUriArray(dist.applicableLegislation, resolveApplicableLegislationUri);
   if (distLeg.length > 0) {
     parts.push(`dcatap:applicableLegislation ${distLeg.map(ttlIri).join(", ")}`);
   }
@@ -886,7 +868,8 @@ function ttlSeriesResources(
     const preds = [`a dcat:DatasetSeries`, `dct:title ${ttlString(s.title)}`];
     if (s.description) preds.push(`dct:description ${ttlString(s.description)}`);
     if (s.contactPoint) preds.push(`dcat:contactPoint ${ttlVcardKindBlock(s.contactPoint)}`);
-    else if (opts?.contactPoint) preds.push(`dcat:contactPoint ${ttlVcardKindBlock(opts.contactPoint)}`);
+    else if (opts?.contactPoint)
+      preds.push(`dcat:contactPoint ${ttlVcardKindBlock(opts.contactPoint)}`);
     if (members.length > 0) {
       preds.push(`dcat:first ${ttlIri(members[0]!.url)}`);
       preds.push(`dcat:last ${ttlIri(members[members.length - 1]!.url)}`);
@@ -911,9 +894,7 @@ function ttlServiceResources(
   opts?: BuildCatalogDcatOptions,
 ): { uris: string[]; blocks: string[] } {
   const services = opts?.dataServices ?? [];
-  const datasetUrlsBySlug = new Map(
-    groups.map((g) => [g.canonical.slug, g.canonical.url]),
-  );
+  const datasetUrlsBySlug = new Map(groups.map((g) => [g.canonical.slug, g.canonical.url]));
   const uris: string[] = [];
   const blocks: string[] = [];
 
@@ -934,7 +915,10 @@ function ttlServiceResources(
     if (svc.license) preds.push(`dct:license ${ttlIri(resolveLicenseUrl(svc.license))}`);
     if (svc.servesDataset && svc.servesDataset.length > 0) {
       const refs = svc.servesDataset.map((ref) =>
-        ttlIri(datasetUrlsBySlug.get(ref) ?? (/^https?:\/\//i.test(ref) ? ref : catalogAbsUrl(baseUrl, ref))),
+        ttlIri(
+          datasetUrlsBySlug.get(ref) ??
+            (/^https?:\/\//i.test(ref) ? ref : catalogAbsUrl(baseUrl, ref)),
+        ),
       );
       preds.push(`dcat:servesDataset ${refs.join(", ")}`);
     }
@@ -962,11 +946,9 @@ function ttlCatalogRecordResources(
     const entry = g.canonical;
     const recordId = `${catalogBase}#record-${encodeURIComponent(entry.slug)}`;
     uris.push(recordId);
-    const preds = [
-      `a dcat:CatalogRecord`,
-      `foaf:primaryTopic ${ttlIri(entry.url)}`,
-    ];
-    if (entry.concept.timestamp) preds.push(`dct:issued ${ttlLiteralDate(entry.concept.timestamp)}`);
+    const preds = [`a dcat:CatalogRecord`, `foaf:primaryTopic ${ttlIri(entry.url)}`];
+    if (entry.concept.timestamp)
+      preds.push(`dct:issued ${ttlLiteralDate(entry.concept.timestamp)}`);
     const modified =
       typeof entry.concept.frontmatter.updated === "string" &&
       entry.concept.frontmatter.updated.length > 0
@@ -1010,11 +992,9 @@ export function buildCatalogDcatTurtle(
     : { uris: [], blocks: [] };
 
   const catalogSubject = baseUrl.length > 0 ? ttlIri(baseUrl) : "[]";
-  const catalogPredicates: string[] = [
-    "a dcat:Catalog",
-    `dct:title ${ttlString(siteTitle)}`,
-  ];
-  if (opts?.siteDescription) catalogPredicates.push(`dct:description ${ttlString(opts.siteDescription)}`);
+  const catalogPredicates: string[] = ["a dcat:Catalog", `dct:title ${ttlString(siteTitle)}`];
+  if (opts?.siteDescription)
+    catalogPredicates.push(`dct:description ${ttlString(opts.siteDescription)}`);
   if (baseUrl.length > 0) catalogPredicates.push(`dct:identifier ${ttlString(baseUrl)}`);
   if (opts?.publisher) {
     catalogPredicates.push(
@@ -1028,9 +1008,7 @@ export function buildCatalogDcatTurtle(
     catalogPredicates.push(`odrl:hasPolicy ${ttlIri(opts.catalogPolicyUri)}`);
   }
   const allDatasetUris = [...groups.map((g) => g.canonical.url), ...seriesTtl.uris];
-  catalogPredicates.push(
-    `dcat:dataset ${allDatasetUris.map((u) => ttlIri(u)).join(", ")}`,
-  );
+  catalogPredicates.push(`dcat:dataset ${allDatasetUris.map((u) => ttlIri(u)).join(", ")}`);
   if (serviceTtl.uris.length > 0) {
     catalogPredicates.push(`dcat:service ${serviceTtl.uris.map((u) => ttlIri(u)).join(", ")}`);
   }

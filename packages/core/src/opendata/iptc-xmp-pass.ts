@@ -11,9 +11,7 @@ export function isImageMetadataPath(filePath: string): boolean {
 }
 
 /** Map `UsagePolicyDirectives` to standard PLUS DataMining vocabulary URI. */
-export function resolveIptcDataMiningUri(
-  usagePolicy?: UsagePolicyDirectives,
-): string | undefined {
+export function resolveIptcDataMiningUri(usagePolicy?: UsagePolicyDirectives): string | undefined {
   if (!usagePolicy) return undefined;
   if (
     usagePolicy.ai_training === "deny" &&

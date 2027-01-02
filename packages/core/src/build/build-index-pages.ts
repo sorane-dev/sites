@@ -7,7 +7,11 @@ import {
   isIndexPage,
   type BuildContext,
 } from "./build-context.ts";
-import { diagramHeadForPage, emptyDiagramMeta, mergeDiagramMeta } from "../diagrams/diagram-meta.ts";
+import {
+  diagramHeadForPage,
+  emptyDiagramMeta,
+  mergeDiagramMeta,
+} from "../diagrams/diagram-meta.ts";
 import { renderBodySectionForConfig } from "../diagrams/render-body-section.ts";
 import { docsSidebarHtml, renderDocsIndexBody } from "../render/docs.ts";
 import { emitPage } from "./emit-page.ts";
@@ -56,9 +60,8 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
   } = ctx;
 
   // --- Phase B: index（任意 — content/index.md がある場合のみ）---
-  const listForPagination = indexParsed && articleSummaries[0]
-    ? articleSummaries.slice(1)
-    : articleSummaries;
+  const listForPagination =
+    indexParsed && articleSummaries[0] ? articleSummaries.slice(1) : articleSummaries;
   const archivePages = paginate(listForPagination, blogOpts.page_size);
 
   if (indexParsed) {
@@ -110,8 +113,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
         archiveHref: blogOpts.archives ? "archive/index.html" : undefined,
         lang: indexLang,
         layout: docsIndexLayout,
-        landingCtas:
-          docsIndexLayout === "landing" ? docsLandingCtas(docsNav) : undefined,
+        landingCtas: docsIndexLayout === "landing" ? docsLandingCtas(docsNav) : undefined,
       });
     } else if (useBlogLayout) {
       const featuredMode = blogOpts.featured_mode;
@@ -125,10 +127,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
           featuredBody = featured.html;
           indexDiagrams = mergeDiagramMeta(indexDiagrams, featured.diagrams);
         } else {
-          featuredBody = renderFeaturedExcerpt(
-            latestParsed.concept,
-            blogOpts.excerpt_length,
-          );
+          featuredBody = renderFeaturedExcerpt(latestParsed.concept, blogOpts.excerpt_length);
         }
       }
       bodyHtml = renderBlogIndexBody({
@@ -164,8 +163,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
     }
 
     const fontCss = await ctx.fontCssFor(p.concept, "./", indexLang, bodyHtml);
-    const indexCanonical =
-      baseUrl.length > 0 ? `${baseUrl}/index.html` : undefined;
+    const indexCanonical = baseUrl.length > 0 ? `${baseUrl}/index.html` : undefined;
     const searchActionUrl =
       siteFindability.searchAction && searchPageRel && baseUrl.length > 0
         ? `${baseUrl}/${searchPageRel}`
@@ -182,11 +180,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
     const indexHeaderSearch = ctx.headerSearchFor("./", {
       docsLayout: indexUsesDocsLayout,
     });
-    const indexDiagramHead = diagramHeadForPage(
-      indexDiagrams,
-      "./",
-      diagramConfig,
-    );
+    const indexDiagramHead = diagramHeadForPage(indexDiagrams, "./", diagramConfig);
     const indexExtraHead = [
       indexJsonLd,
       ...(indexHeaderSearch.extraHead ?? []),
@@ -205,8 +199,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
       lang: indexLang,
       localeId: indexLocale.localeId,
       hreflangAlternates: indexHreflang.length > 0 ? indexHreflang : undefined,
-      ogLocaleAlternates:
-        indexOgLocaleAlternates.length > 0 ? indexOgLocaleAlternates : undefined,
+      ogLocaleAlternates: indexOgLocaleAlternates.length > 0 ? indexOgLocaleAlternates : undefined,
       isIndex: true,
       pageKind: "website",
       extraHead: indexExtraHead,
@@ -246,8 +239,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
         ctx.bodySectionOpts(rootPrefix),
       );
       const useBlogLayout = localeIndex.concept.type === "index";
-      const listForLocalePagination =
-        localeArticles.length > 0 ? localeArticles.slice(1) : [];
+      const listForLocalePagination = localeArticles.length > 0 ? localeArticles.slice(1) : [];
       const localeArchivePages = paginate(listForLocalePagination, blogOpts.page_size);
       let bodyHtml: string;
       if (useBlogLayout) {
@@ -262,8 +254,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
           showListDescriptions: blogOpts.show_list_descriptions,
           showOnLists: siteAiFlags.showOnLists,
           listRootPrefix: rootPrefix,
-          moreArticlesHref:
-            localeArchivePages.length > 1 ? "page/2.html" : undefined,
+          moreArticlesHref: localeArchivePages.length > 1 ? "page/2.html" : undefined,
           yearArchiveHref: blogOpts.archives ? "archive/index.html" : undefined,
         });
       } else {
@@ -284,8 +275,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
         translationMap,
         i18n,
       );
-      const localeCanonical =
-        baseUrl.length > 0 ? `${baseUrl}/${pageLocale.outRel}` : undefined;
+      const localeCanonical = baseUrl.length > 0 ? `${baseUrl}/${pageLocale.outRel}` : undefined;
       const localeJsonLd = buildWebSiteJsonLd({
         title: localeIndex.concept.title || config.site.title,
         description: localeIndex.concept.description ?? config.site.description,
@@ -294,11 +284,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
         organization: siteOrganization,
         licenseUrl: siteLicenseUrl,
       });
-      const localeDiagramHead = diagramHeadForPage(
-        intro.diagrams,
-        rootPrefix,
-        diagramConfig,
-      );
+      const localeDiagramHead = diagramHeadForPage(intro.diagrams, rootPrefix, diagramConfig);
       const localeHeaderSearch = ctx.headerSearchFor(rootPrefix, { docsLayout: false });
       const localeFontCss = await ctx.fontCssFor(
         localeIndex.concept,
@@ -319,8 +305,7 @@ export async function emitIndexPages(ctx: BuildContext): Promise<void> {
         lang: pageLocale.lang,
         localeId: pageLocale.localeId,
         hreflangAlternates: localeHreflang.length > 0 ? localeHreflang : undefined,
-        ogLocaleAlternates:
-          localeOgAlternates.length > 0 ? localeOgAlternates : undefined,
+        ogLocaleAlternates: localeOgAlternates.length > 0 ? localeOgAlternates : undefined,
         isIndex: true,
         pageKind: "website",
         extraHead: [

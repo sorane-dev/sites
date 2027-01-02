@@ -13,9 +13,17 @@ test("a project-local Docs token set updates a site while preserving the stylesh
   mkdirSync(join(root, "DesignSystems", "guide"), { recursive: true });
   mkdirSync(join(root, "templates", "default", "assets"), { recursive: true });
   mkdirSync(join(root, "content"));
-  writeFileSync(join(root, "templates", "default", "assets", "main.css"), "body { max-width: 50rem; }\n");
-  writeFileSync(join(root, "content", "index.md"), "---\ntype: index\ntitle: Guide\n---\n\nWelcome.\n");
-  writeFileSync(tokens, `colors:
+  writeFileSync(
+    join(root, "templates", "default", "assets", "main.css"),
+    "body { max-width: 50rem; }\n",
+  );
+  writeFileSync(
+    join(root, "content", "index.md"),
+    "---\ntype: index\ntitle: Guide\n---\n\nWelcome.\n",
+  );
+  writeFileSync(
+    tokens,
+    `colors:
   primary: "246"
   surface: "#fff"
   text: "#123456"
@@ -38,16 +46,22 @@ spacing:
   heading_after: "6pt"
 slide_size:
   preset: "16:9"
-`);
+`,
+  );
   const config = mergeConfig({ design_system: "guide" });
   assert.ok(validateSiteContent(root, config).ok);
   await runBuild({ cwd: root, config, clean: true });
   const indexPath = join(root, "dist", "index.html");
-  const stylesheet = readFileSync(indexPath, "utf8").match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
+  const stylesheet = readFileSync(indexPath, "utf8").match(
+    /href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/,
+  )?.[1];
   assert.ok(stylesheet);
   const output = join(root, "dist", stylesheet);
   const css = readFileSync(output, "utf8");
-  assert.match(readFileSync(join(root, "dist", "assets", "main.css"), "utf8"), /body \{ max-width: 50rem;/);
+  assert.match(
+    readFileSync(join(root, "dist", "assets", "main.css"), "utf8"),
+    /body \{ max-width: 50rem;/,
+  );
   assert.match(css, /--focus-ring: #246;/);
   assert.match(css, /--sm-primary: #246;/);
   assert.match(css, /--sm-accent: #246;/);
@@ -63,7 +77,9 @@ slide_size:
 
   writeFileSync(tokens, "colors: {link: '#654321'}");
   await runBuild({ cwd: root, config });
-  const updated = readFileSync(indexPath, "utf8").match(/href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/)?.[1];
+  const updated = readFileSync(indexPath, "utf8").match(
+    /href="\.\/(assets\/design-system-[a-f0-9]{12}\.css)"/,
+  )?.[1];
   assert.ok(updated && updated !== stylesheet, "a token change gets a new immutable URL");
   assert.match(readFileSync(join(root, "dist", updated), "utf8"), /--link: #654321;/);
 
@@ -77,7 +93,9 @@ slide_size:
     writeFileSync(tokens, yaml);
     const report = validateSiteContent(root, config);
     assert.equal(report.ok, false);
-    const diagnosticFinding = report.files.flatMap((file) => file.findings).find((finding) => finding.category === "design_system");
+    const diagnosticFinding = report.files
+      .flatMap((file) => file.findings)
+      .find((finding) => finding.category === "design_system");
     assert.match(diagnosticFinding?.message ?? "", diagnostic);
   }
   await assert.rejects(runBuild({ cwd: root, config, clean: true }), /line_height/);

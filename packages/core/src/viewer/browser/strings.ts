@@ -274,7 +274,8 @@ export const STRINGS: Readonly<Record<"ja" | "en", ViewerStrings>> = {
     viewValidated: (count, ids) => `Registered ${count} custom view(s): ${ids.join(", ")}`,
     viewMatched: (m) => {
       if (m.status === "unique") return `Matched custom view: ${m.id}`;
-      if (m.status === "multiple") return `Multiple custom views matched: ${(m.ids || []).join(", ")}`;
+      if (m.status === "multiple")
+        return `Multiple custom views matched: ${(m.ids || []).join(", ")}`;
       return "";
     },
     zipSourceNote: (n) =>

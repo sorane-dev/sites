@@ -1,8 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import {
-  buildPage,
-  renderArticleBodyWithMeta,
-} from "../packages/core/src/render/ssg.ts";
+import { buildPage, renderArticleBodyWithMeta } from "../packages/core/src/render/ssg.ts";
 import { diagramHeadForPage } from "../packages/core/src/diagrams/diagram-meta.ts";
 import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
@@ -35,11 +32,7 @@ describe("renderArticleBodyWithMeta", () => {
 
 describe("buildPage (diagram extraHead)", () => {
   test("diagramHead を head に挿入できる", () => {
-    const head = diagramHeadForPage(
-      { mermaid: 1 },
-      "./",
-      DIAGRAMS_ON,
-    )!;
+    const head = diagramHeadForPage({ mermaid: 1 }, "./", DIAGRAMS_ON)!;
     const html = buildPage({
       title: "T",
       siteTitle: "Site",

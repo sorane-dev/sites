@@ -204,15 +204,9 @@ export function validateSiteContent(
     fileReports.set(rel, { file: rel, ok: true, findings });
   }
 
-  const parsedConcepts = i18nEntries.map((e) =>
-    parseConcept("", e.rel, e.source, okfOpts),
-  );
+  const parsedConcepts = i18nEntries.map((e) => parseConcept("", e.rel, e.source, okfOpts));
 
-  const glossaryLinkIndex = buildGlossaryLinkIndex(
-    parsedConcepts,
-    config,
-    i18n,
-  );
+  const glossaryLinkIndex = buildGlossaryLinkIndex(parsedConcepts, config, i18n);
 
   for (const parsed of parsedConcepts) {
     const rel = parsed.relPath;
@@ -244,10 +238,7 @@ export function validateSiteContent(
         else warningCount++;
       }
     }
-    const pageLang =
-      typeof fm.lang === "string" && fm.lang.length > 0
-        ? fm.lang
-        : config.site.lang;
+    const pageLang = typeof fm.lang === "string" && fm.lang.length > 0 ? fm.lang : config.site.lang;
     for (const w of validateLangMixingWarnings(body, pageLang, config.build.quality)) {
       findings.push(warningToFinding("lang", w));
       warningCount++;
@@ -374,7 +365,11 @@ export function validateSiteContent(
   const siteSendBundle = loadAndValidateSiteSend(cwd, config);
   const contactSendFindings: ValidateFinding[] = [];
   const contactForm = config.site.contact?.form;
-  if (contactForm?.enabled === true && contactForm.transport !== undefined && contactForm.transport !== "native") {
+  if (
+    contactForm?.enabled === true &&
+    contactForm.transport !== undefined &&
+    contactForm.transport !== "native"
+  ) {
     if (contactForm.transport !== "sorane-send") {
       contactSendFindings.push(
         findingWithSeverity(
@@ -411,9 +406,7 @@ export function validateSiteContent(
     ...validateUsagePolicyConfig(config.site).map((f) =>
       findingWithSeverity(f.severity, "policy", f.message),
     ),
-    ...siteSendBundle.findings.map((f) =>
-      findingWithSeverity(f.severity, "okf", f.message),
-    ),
+    ...siteSendBundle.findings.map((f) => findingWithSeverity(f.severity, "okf", f.message)),
     ...contactSendFindings,
   ];
   if (configSecurityFindings.length > 0) {
@@ -428,14 +421,22 @@ export function validateSiteContent(
     readDesignSystemCss(cwd, config.design_system);
   } catch (error) {
     appendFindings("sorane.yaml", [
-      findingWithSeverity("error", "design_system", error instanceof Error ? error.message : String(error)),
+      findingWithSeverity(
+        "error",
+        "design_system",
+        error instanceof Error ? error.message : String(error),
+      ),
     ]);
     errorCount++;
   }
 
   const redirectConfigFindings = [
     ...validateRedirectConfigRules(config.build.redirects, redirectOpts),
-    ...validateRedirectCollisions(parsedConcepts.filter(page => !isDraftFrontmatter(page.concept.frontmatter)), config, i18n),
+    ...validateRedirectCollisions(
+      parsedConcepts.filter((page) => !isDraftFrontmatter(page.concept.frontmatter)),
+      config,
+      i18n,
+    ),
   ];
   if (redirectConfigFindings.length > 0) {
     const findings: ValidateFinding[] = [];

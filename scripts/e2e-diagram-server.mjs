@@ -22,19 +22,30 @@ await buildE2eFixture(root, outDir);
 await buildE2eFixture(join(root, "disabled-site"), join(outDir, "disabled"), { webmcp: false });
 await buildE2eFixture(join(root, "ai-answer-site"), join(outDir, "ai-answer"), { aiAnswer: true });
 await buildE2eFixture(join(root, "subsite"), join(outDir, "subsite"), { snippetOnly: true });
-await buildE2eFixture(join(root, "extended-site"), join(outDir, "extended"), { snippetOnly: true, extended: true });
+await buildE2eFixture(join(root, "extended-site"), join(outDir, "extended"), {
+  snippetOnly: true,
+  extended: true,
+});
 await buildE2eFixture(join(root, "native-site"), join(outDir, "native"), {
-  nativeContact:true, baseUrl:"https://public.sorane.example/native/",
+  nativeContact: true,
+  baseUrl: "https://public.sorane.example/native/",
 });
 await buildE2eFixture(join(root, "pages-site"), join(outDir, "pages"), {
-  nativeContact:true, baseUrl:"https://public.sorane.example/",
+  nativeContact: true,
+  baseUrl: "https://public.sorane.example/",
 });
 const port = Number(process.env.E2E_PORT ?? 4173);
-const contact = await contactE2e(join(outDir,"native"),port);
+const contact = await contactE2e(join(outDir, "native"), port);
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  try {if(await contact.handle(req,res,url)) return;} catch {res.writeHead(500);res.end('test fixture failed');return;}
+  try {
+    if (await contact.handle(req, res, url)) return;
+  } catch {
+    res.writeHead(500);
+    res.end("test fixture failed");
+    return;
+  }
   let rel;
   try {
     rel = decodeURIComponent(url.pathname);

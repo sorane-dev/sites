@@ -16,9 +16,7 @@ export function canonicalFilesystemPath(targetPath: string, depth = 0): string {
   const lstat = lstatSync(abs, { throwIfNoEntry: false });
   if (lstat?.isSymbolicLink()) {
     const linkTarget = readlinkSync(abs);
-    const resolvedLink = isAbsolute(linkTarget)
-      ? linkTarget
-      : resolve(dirname(abs), linkTarget);
+    const resolvedLink = isAbsolute(linkTarget) ? linkTarget : resolve(dirname(abs), linkTarget);
     return canonicalFilesystemPath(resolvedLink, depth + 1);
   }
   const parent = dirname(abs);

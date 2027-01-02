@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  type Dirent,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isPathInside } from "./safe-path.ts";
 
@@ -14,7 +22,10 @@ const attrPresenceRegexCache = new Map<string, RegExp>();
 function getHtmlAttr(attrs: string, name: string): string | undefined {
   let re = attrValueRegexCache.get(name);
   if (!re) {
-    re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + "`" + `]+))`, "i");
+    re = new RegExp(
+      `(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + "`" + `]+))`,
+      "i",
+    );
     attrValueRegexCache.set(name, re);
   }
   const match = re.exec(attrs);
@@ -214,7 +225,7 @@ export function injectHtmlSubresourceIntegrity(
 
 function collectHtmlFiles(rootDir: string, currentRel: string, out: string[]): void {
   const absDir = currentRel ? join(rootDir, currentRel) : rootDir;
-  let entries;
+  let entries: Dirent[];
   try {
     entries = readdirSync(absDir, { withFileTypes: true });
   } catch {
@@ -232,9 +243,10 @@ function collectHtmlFiles(rootDir: string, currentRel: string, out: string[]): v
   }
 }
 
-export function injectSiteSubresourceIntegrity(
-  outDir: string,
-): { readonly filesUpdated: number; readonly tagsUpdated: number } {
+export function injectSiteSubresourceIntegrity(outDir: string): {
+  readonly filesUpdated: number;
+  readonly tagsUpdated: number;
+} {
   if (!existsSync(outDir)) return { filesUpdated: 0, tagsUpdated: 0 };
   const outDirReal = realpathSync(outDir);
   const htmlFiles: string[] = [];

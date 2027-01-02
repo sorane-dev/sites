@@ -366,8 +366,7 @@ export function buildSignatureVerificationPanel(
       if (genIso) {
         const earliest = formatUnixIso(ts?.earliest_unix_seconds);
         const latest = formatUnixIso(ts?.latest_unix_seconds);
-        const bounds =
-          earliest && latest && earliest !== latest ? ` [${earliest}..${latest}]` : "";
+        const bounds = earliest && latest && earliest !== latest ? ` [${earliest}..${latest}]` : "";
         tsParts.push(`Time=${genIso}${bounds}`);
       }
       const tsaCert = matchingCertSummary(ts?.embedded_certificates);

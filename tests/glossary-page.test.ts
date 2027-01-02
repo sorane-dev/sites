@@ -45,7 +45,7 @@ describe("validateGlossaryWarnings", () => {
 
   test("アンカー欠落と空定義を警告", () => {
     const warnings = validateGlossaryWarnings("## Term\n\n## Other {#id}\nDef.\n", {});
-    expect(warnings.some((w) => w.includes('no {#id} anchor'))).toBe(true);
+    expect(warnings.some((w) => w.includes("no {#id} anchor"))).toBe(true);
     expect(warnings.some((w) => w.includes('empty definition for "Term"'))).toBe(true);
   });
 });

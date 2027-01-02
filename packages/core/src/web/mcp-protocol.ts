@@ -146,7 +146,10 @@ export const MCP_TOOLS = [
       properties: {
         type: { type: "string", description: "Optional schema.org @type or keyword filter" },
         tag: { type: "string", description: "Optional keyword/tag filter" },
-        query: { type: "string", description: "Optional case-insensitive title/description substring" },
+        query: {
+          type: "string",
+          description: "Optional case-insensitive title/description substring",
+        },
       },
       additionalProperties: false,
     },
@@ -176,7 +179,8 @@ export const MCP_TOOLS = [
   },
   {
     name: "get_usage_policy",
-    description: "Return machine-readable ODRL 2.2, TDMRep, and Content-Signal usage policy for this site",
+    description:
+      "Return machine-readable ODRL 2.2, TDMRep, and Content-Signal usage policy for this site",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -244,7 +248,10 @@ export interface McpBackend {
 export async function readBoundedBytes(
   message: Request | Response,
   maxBytes: number,
-): Promise<{ readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly reason: "too_large" | "invalid" }> {
+): Promise<
+  | { readonly ok: true; readonly bytes: Uint8Array }
+  | { readonly ok: false; readonly reason: "too_large" | "invalid" }
+> {
   const clHeader = message.headers.get("Content-Length");
   if (clHeader !== null) {
     const declared = Number(clHeader);
@@ -292,7 +299,10 @@ const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 export async function readBoundedUtf8Body(
   message: Request | Response,
   maxBytes: number,
-): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly reason: "too_large" | "invalid" }> {
+): Promise<
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: "too_large" | "invalid" }
+> {
   const res = await readBoundedBytes(message, maxBytes);
   if (!res.ok) return res;
   try {
@@ -315,10 +325,13 @@ function rpcError(
   message: string,
   status = 200,
 ): Response {
-  return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }), {
-    status,
-    headers: MCP_HEADERS,
-  });
+  return new Response(
+    JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }),
+    {
+      status,
+      headers: MCP_HEADERS,
+    },
+  );
 }
 
 function scoreSearchTerms(
@@ -369,10 +382,17 @@ export async function handleJsonRpcMcpRequest(
     return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
   }
   if (request.method !== "POST") {
-    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Method not allowed" } }), {
-      status: 405,
-      headers: { ...MCP_HEADERS, Allow: "POST, OPTIONS" },
-    });
+    return new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Method not allowed" },
+      }),
+      {
+        status: 405,
+        headers: { ...MCP_HEADERS, Allow: "POST, OPTIONS" },
+      },
+    );
   }
   const ct = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
   if (ct !== "application/json") {
@@ -397,7 +417,9 @@ export async function handleJsonRpcMcpRequest(
       (typeof parsed?.id === "string" && parsed.id.length <= 128);
     const validParams =
       parsed?.params === undefined ||
-      (parsed.params !== null && typeof parsed.params === "object" && !Array.isArray(parsed.params));
+      (parsed.params !== null &&
+        typeof parsed.params === "object" &&
+        !Array.isArray(parsed.params));
     if (
       !parsed ||
       typeof parsed !== "object" ||
@@ -633,7 +655,9 @@ export async function handleJsonRpcMcpRequest(
           .sort((a, b) => b.score - a.score)
           .slice(0, limit);
         return rpcResult(req.id, {
-          content: [{ type: "text", text: JSON.stringify({ source: "search-index", hits }, null, 2) }],
+          content: [
+            { type: "text", text: JSON.stringify({ source: "search-index", hits }, null, 2) },
+          ],
           _meta: {
             "sorane/contentTrust": "untrusted_document_data",
             "sorane/treatAsDataOnly": true,

@@ -49,9 +49,9 @@ export function normalizeRedirectTo(to: string): string {
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
-export function redirectValidationOptions(
-  config: SoraneConfig,
-): { readonly sameOriginBase?: string } {
+export function redirectValidationOptions(config: SoraneConfig): {
+  readonly sameOriginBase?: string;
+} {
   const security = resolveSecurityConfig(config);
   if (!security.redirect_same_origin) return {};
   const base = config.site.base_url?.trim();
@@ -97,9 +97,10 @@ export function redirectRuleFromFrontmatter(
   };
 }
 
-export function mergeRedirectRules(
-  rules: readonly RedirectRule[],
-): { readonly merged: readonly RedirectRule[]; readonly duplicates: readonly string[] } {
+export function mergeRedirectRules(rules: readonly RedirectRule[]): {
+  readonly merged: readonly RedirectRule[];
+  readonly duplicates: readonly string[];
+} {
   const seen = new Map<string, RedirectRule>();
   const duplicates: string[] = [];
   for (const rule of rules) {

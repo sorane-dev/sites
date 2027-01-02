@@ -111,12 +111,12 @@ describe("patchFrontmatterActorEvent", () => {
     expect(
       patchFrontmatterActorEvent("type: article", "prototype", { by: "a", at: "2026-01-01" }),
     ).toBe(null);
-    expect(
-      patchFrontmatterActorEvent("type: article", "1bad", { by: "a", at: "2026-01-01" }),
-    ).toBe(null);
-    expect(
-      patchFrontmatterActorEvent("- item", "verified", { by: "a", at: "2026-01-01" }),
-    ).toBe(null);
+    expect(patchFrontmatterActorEvent("type: article", "1bad", { by: "a", at: "2026-01-01" })).toBe(
+      null,
+    );
+    expect(patchFrontmatterActorEvent("- item", "verified", { by: "a", at: "2026-01-01" })).toBe(
+      null,
+    );
   });
 });
 
@@ -164,7 +164,9 @@ describe("patchFrontmatterBlock", () => {
     expect(appended!).toContain("title: Manual");
 
     // Removing a key that doesn't exist is a no-op
-    expect(patchFrontmatterBlock("type: article\n", "publication", undefined)).toBe("type: article\n");
+    expect(patchFrontmatterBlock("type: article\n", "publication", undefined)).toBe(
+      "type: article\n",
+    );
   });
 
   test("rejects unsafe keys and non-mapping YAML", () => {

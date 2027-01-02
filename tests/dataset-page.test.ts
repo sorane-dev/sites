@@ -113,7 +113,13 @@ describe("renderDatasetPageBody", () => {
         publisher: { name: "Org", url: "https://ex.dev" },
         distributions: [
           { title: "Tiny", format: "json", accessURL: "tiny.json", byteSize: 512 },
-          { title: "CSV", format: "csv", accessURL: "data.csv", byteSize: 2048, checksum: "sha256:abc" },
+          {
+            title: "CSV",
+            format: "csv",
+            accessURL: "data.csv",
+            byteSize: 2048,
+            checksum: "sha256:abc",
+          },
         ],
       },
       "<p>Body</p>",

@@ -18,19 +18,19 @@ npx sorane preview --cwd my-site --watch
 
 ## Commands
 
-| Command | Description |
-| --- | --- |
-| `sorane init [dir]` | Scaffold a starter site (`--preset blog\|okf-site\|gov`, `--title`, `--force`) |
-| `sorane validate` | Validate OKF frontmatter, `sorane.yaml`, links, accessibility, and optional `soraneMark` lint |
-| `sorane build` | Compile Markdown concepts into HTML, `_headers`, feeds, JSON-LD, DCAT-AP, ODRL/TDMRep, OKFC, and offline viewers |
-| `sorane preview` | Build drafts into `.sorane/preview` and serve locally on `127.0.0.1` |
-| `sorane watch` | Rebuild on file changes |
-| `sorane policy` | Inspect resolved `site.usage_policy` directives per URL |
-| `sorane index` / `sorane search` | Build and query local SQLite FTS5 / OKFC search indexes (requires `@sorane/search` or `better-sqlite3`) |
-| `sorane export` | Export pages to DOCX or PDF (`sorane-typeset` or Vivliostyle) |
-| `sorane import` | Import Movable Type, Hatena Diary, or WordPress WXR exports |
-| `sorane okfc pack` | Pack standalone `.okfc` SQLite/FTS5 knowledge containers |
-| `sorane office-render` | Render Office documents via `soraneDocs` CLI |
+| Command                          | Description                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `sorane init [dir]`              | Scaffold a starter site (`--preset blog\|okf-site\|gov`, `--title`, `--force`)                                   |
+| `sorane validate`                | Validate OKF frontmatter, `sorane.yaml`, links, accessibility, and optional `soraneMark` lint                    |
+| `sorane build`                   | Compile Markdown concepts into HTML, `_headers`, feeds, JSON-LD, DCAT-AP, ODRL/TDMRep, OKFC, and offline viewers |
+| `sorane preview`                 | Build drafts into `.sorane/preview` and serve locally on `127.0.0.1`                                             |
+| `sorane watch`                   | Rebuild on file changes                                                                                          |
+| `sorane policy`                  | Inspect resolved `site.usage_policy` directives per URL                                                          |
+| `sorane index` / `sorane search` | Build and query local SQLite FTS5 / OKFC search indexes (requires `@sorane/search` or `better-sqlite3`)          |
+| `sorane export`                  | Export pages to DOCX or PDF (`sorane-typeset` or Vivliostyle)                                                    |
+| `sorane import`                  | Import Movable Type, Hatena Diary, or WordPress WXR exports                                                      |
+| `sorane okfc pack`               | Pack standalone `.okfc` SQLite/FTS5 knowledge containers                                                         |
+| `sorane office-render`           | Render Office documents via `soraneDocs` CLI                                                                     |
 
 Run `sorane --help` or `sorane --version` for full usage details.
 

@@ -99,9 +99,6 @@ describe("remarkDiagramFences", () => {
       )
       .runSync(tree);
     const code = firstCode(tree);
-    expect((code.data as { soraneDiagram?: unknown } | undefined)?.soraneDiagram).toBe(
-      undefined,
-    );
+    expect((code.data as { soraneDiagram?: unknown } | undefined)?.soraneDiagram).toBe(undefined);
   });
-
 });

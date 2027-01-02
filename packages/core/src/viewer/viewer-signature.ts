@@ -10,7 +10,8 @@ import { computeSha384Sri, isValidSha384Sri, VIEWER_MANIFEST_SCHEMA } from "./vi
 
 export const VIEWER_SIGNATURE_SCHEMA = "sorane-viewer-signature/1" as const;
 export const PROVENANCE_MANIFEST_SCHEMA = "sorane-provenance-manifest/1" as const;
-export type SignedManifestSchema = typeof VIEWER_MANIFEST_SCHEMA | typeof PROVENANCE_MANIFEST_SCHEMA;
+export type SignedManifestSchema =
+  typeof VIEWER_MANIFEST_SCHEMA | typeof PROVENANCE_MANIFEST_SCHEMA;
 
 const SUPPORTED_MANIFEST_SCHEMAS = new Set<string>([
   VIEWER_MANIFEST_SCHEMA,
@@ -65,7 +66,9 @@ export function generateViewerSigningKeyPair(
   const nodeType = toNodeKeyType(alg);
   let pair: { publicKey: KeyObject; privateKey: KeyObject };
   try {
-    pair = (generateKeyPairSync as (type: string) => { publicKey: KeyObject; privateKey: KeyObject })(nodeType);
+    pair = (
+      generateKeyPairSync as (type: string) => { publicKey: KeyObject; privateKey: KeyObject }
+    )(nodeType);
   } catch (err) {
     throw new Error(
       `Native key generation for ${alg} is unavailable on Node ${process.version} (requires Node 24+ with OpenSSL 3.5+ ML-DSA support): ${err instanceof Error ? err.message : String(err)}`,
@@ -73,7 +76,9 @@ export function generateViewerSigningKeyPair(
   }
   const publicKeyPem = pair.publicKey.export({ type: "spki", format: "pem" }).toString();
   const privateKeyPem = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-  const publicKeySpkiB64 = (pair.publicKey.export({ type: "spki", format: "der" }) as Buffer).toString("base64");
+  const publicKeySpkiB64 = (
+    pair.publicKey.export({ type: "spki", format: "der" }) as Buffer
+  ).toString("base64");
   return { alg, publicKeyPem, privateKeyPem, publicKeySpkiB64 };
 }
 
@@ -138,7 +143,10 @@ export interface ViewerSignatureVerificationResult {
  * Domain-separated signing payload binding schema + manifest SHA-384 + exact raw manifest bytes.
  * Prevents cross-protocol signature replay and catches any whitespace/encoding alteration.
  */
-export function buildViewerSignaturePayload(manifestBytes: Uint8Array, manifestSha384?: string): Uint8Array {
+export function buildViewerSignaturePayload(
+  manifestBytes: Uint8Array,
+  manifestSha384?: string,
+): Uint8Array {
   const sri = manifestSha384 ?? computeSha384Sri(manifestBytes);
   const prefix = new TextEncoder().encode(`${VIEWER_SIGNATURE_SCHEMA}\n${sri}\n`);
   const out = new Uint8Array(prefix.byteLength + manifestBytes.byteLength);
@@ -240,7 +248,9 @@ export async function signViewerManifest(
 
     if (signer.sign) {
       if (!signer.publicKey) {
-        throw new Error(`Signer "${signer.keyId}" with custom sign callback must provide publicKey`);
+        throw new Error(
+          `Signer "${signer.keyId}" with custom sign callback must provide publicKey`,
+        );
       }
       spkiDer = normalizeSpkiDer(signer.publicKey);
       sigBytes = new Uint8Array(await signer.sign(payload));
@@ -338,7 +348,9 @@ function prepareSignatureVerification(
   if (typeof env.manifest_sha384 !== "string" || !isValidSha384Sri(env.manifest_sha384)) {
     errors.push("Signature envelope has invalid manifest_sha384");
   } else if (env.manifest_sha384 !== actualSha384) {
-    errors.push(`Signature manifest_sha384 mismatch: expected ${env.manifest_sha384}, actual ${actualSha384}`);
+    errors.push(
+      `Signature manifest_sha384 mismatch: expected ${env.manifest_sha384}, actual ${actualSha384}`,
+    );
   }
   if (!Array.isArray(env.signatures) || env.signatures.length === 0) {
     errors.push("Signature envelope contains no signatures");
@@ -383,10 +395,15 @@ function prepareSignatureVerification(
     let envSpkiDer: Uint8Array;
     let sigBytes: Uint8Array;
     try {
-      envSpkiDer = decodeCanonicalBase64(sig.public_key_spki_b64, `public_key_spki_b64 (${sig.key_id})`);
+      envSpkiDer = decodeCanonicalBase64(
+        sig.public_key_spki_b64,
+        `public_key_spki_b64 (${sig.key_id})`,
+      );
       sigBytes = decodeCanonicalBase64(sig.signature_b64, `signature_b64 (${sig.key_id})`);
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : `Malformed base64 in signature "${sig.key_id}"`);
+      errors.push(
+        err instanceof Error ? err.message : `Malformed base64 in signature "${sig.key_id}"`,
+      );
       continue;
     }
     const matchingKey = parsedTrusted.find(
@@ -410,7 +427,10 @@ function prepareSignatureVerification(
 
 function finalizeSignatureVerification(
   actualSha384: string,
-  verifiedSignatures: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }>,
+  verifiedSignatures: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+  }>,
   errors: string[],
   requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[],
 ): ViewerSignatureVerificationResult {
@@ -446,7 +466,12 @@ export async function verifyViewerManifestSignature(
   trustedKeys: readonly TrustedViewerPublicKey[],
   opts?: VerifyViewerSignatureOptions,
 ): Promise<ViewerSignatureVerificationResult> {
-  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys, opts?.expectedManifestSchema);
+  const prep = prepareSignatureVerification(
+    manifestBytes,
+    rawEnvelope,
+    trustedKeys,
+    opts?.expectedManifestSchema,
+  );
   if (prep.earlyReturn) return prep.earlyReturn;
 
   const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
@@ -464,7 +489,9 @@ export async function verifyViewerManifestSignature(
         continue;
       }
     } catch (err) {
-      prep.errors.push(`Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`);
+      prep.errors.push(
+        `Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
       continue;
     }
     if (!valid) {
@@ -473,7 +500,12 @@ export async function verifyViewerManifestSignature(
       verifiedSignatures.push({ alg: m.alg, keyId: m.keyId });
     }
   }
-  return finalizeSignatureVerification(prep.actualSha384, verifiedSignatures, prep.errors, opts?.requireAllAlgorithms);
+  return finalizeSignatureVerification(
+    prep.actualSha384,
+    verifiedSignatures,
+    prep.errors,
+    opts?.requireAllAlgorithms,
+  );
 }
 
 /**
@@ -490,20 +522,29 @@ export function verifyViewerManifestSignatureSync(
     readonly requireAllAlgorithms?: readonly ViewerSignatureAlgorithm[];
   },
 ): ViewerSignatureVerificationResult {
-  const prep = prepareSignatureVerification(manifestBytes, rawEnvelope, trustedKeys, opts?.expectedManifestSchema);
+  const prep = prepareSignatureVerification(
+    manifestBytes,
+    rawEnvelope,
+    trustedKeys,
+    opts?.expectedManifestSchema,
+  );
   if (prep.earlyReturn) return prep.earlyReturn;
 
   const verifiedSignatures: { alg: ViewerSignatureAlgorithm; keyId: string }[] = [];
   for (const m of prep.matches) {
     if (!m.keyObj) {
-      prep.errors.push(`No native synchronous verifier available for algorithm ${m.alg} on this runtime`);
+      prep.errors.push(
+        `No native synchronous verifier available for algorithm ${m.alg} on this runtime`,
+      );
       continue;
     }
     let valid = false;
     try {
       valid = cryptoVerify(null, Buffer.from(prep.payload), m.keyObj, Buffer.from(m.sigBytes));
     } catch (err) {
-      prep.errors.push(`Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`);
+      prep.errors.push(
+        `Signature verification error for ${m.keyId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
       continue;
     }
     if (!valid) {
@@ -512,5 +553,10 @@ export function verifyViewerManifestSignatureSync(
       verifiedSignatures.push({ alg: m.alg, keyId: m.keyId });
     }
   }
-  return finalizeSignatureVerification(prep.actualSha384, verifiedSignatures, prep.errors, opts?.requireAllAlgorithms);
+  return finalizeSignatureVerification(
+    prep.actualSha384,
+    verifiedSignatures,
+    prep.errors,
+    opts?.requireAllAlgorithms,
+  );
 }

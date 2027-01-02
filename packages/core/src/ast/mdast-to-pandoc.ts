@@ -26,12 +26,12 @@ import type {
   Table as MdastTable,
   TableRow as MdastTableRow,
   TableCell as MdastTableCell,
-} from 'mdast';
-import * as P from './pandoc-types.ts';
+} from "mdast";
+import * as P from "./pandoc-types.ts";
 
-const NULL_ATTR: P.Attr = ['', [], []];
+const NULL_ATTR: P.Attr = ["", [], []];
 
-const DIAGRAM_LANGS = new Set(['mermaid']);
+const DIAGRAM_LANGS = new Set(["mermaid"]);
 
 function hProperties(node: { data?: unknown }): Record<string, unknown> | undefined {
   const data = node.data as { hProperties?: Record<string, unknown> } | undefined;
@@ -41,9 +41,9 @@ function hProperties(node: { data?: unknown }): Record<string, unknown> | undefi
 function classNamesFromHProps(hProps: Record<string, unknown> | undefined): readonly string[] {
   const className = hProps?.className;
   if (Array.isArray(className)) {
-    return className.filter((c): c is string => typeof c === 'string');
+    return className.filter((c): c is string => typeof c === "string");
   }
-  if (typeof className === 'string' && className.length > 0) return [className];
+  if (typeof className === "string" && className.length > 0) return [className];
   return [];
 }
 
@@ -52,15 +52,15 @@ function linkAttrFromNode(link: Link): P.Attr {
   const classes = classNamesFromHProps(hProps);
   const kvs: (readonly [string, string])[] = [];
   const termId = hProps?.dataSoraneTerm;
-  if (typeof termId === 'string' && termId.length > 0) {
-    kvs.push(['data-sorane-term', termId]);
+  if (typeof termId === "string" && termId.length > 0) {
+    kvs.push(["data-sorane-term", termId]);
   }
-  return ['', classes, kvs];
+  return ["", classes, kvs];
 }
 
 export function mdastToPandoc(tree: Root): P.Doc {
   return {
-    'pandoc-api-version': P.PANDOC_API_VERSION,
+    "pandoc-api-version": P.PANDOC_API_VERSION,
     meta: {},
     blocks: convertBlocks(tree.children),
   };
@@ -80,21 +80,21 @@ function convertBlocks(nodes: readonly RootContent[]): readonly P.Block[] {
 
 function convertBlock(node: RootContent): P.Block | readonly P.Block[] | null {
   switch (node.type) {
-    case 'paragraph':
+    case "paragraph":
       return convertParagraph(node);
-    case 'heading':
+    case "heading":
       return convertHeading(node);
-    case 'code':
+    case "code":
       return convertCodeBlock(node);
-    case 'list':
+    case "list":
       return convertList(node);
-    case 'blockquote':
+    case "blockquote":
       return convertBlockquote(node);
-    case 'thematicBreak':
+    case "thematicBreak":
       return convertThematicBreak();
-    case 'html':
+    case "html":
       return convertHtmlBlock(node);
-    case 'table':
+    case "table":
       return convertTable(node as MdastTable);
     default:
       return null;
@@ -102,35 +102,36 @@ function convertBlock(node: RootContent): P.Block | readonly P.Block[] | null {
 }
 
 function convertParagraph(node: Paragraph): P.Block {
-  return { t: 'Para', c: convertInlines(node.children) };
+  return { t: "Para", c: convertInlines(node.children) };
 }
 
 function convertHeading(node: Heading): P.Block {
-  return { t: 'Header', c: [node.depth, NULL_ATTR, convertInlines(node.children)] };
+  return { t: "Header", c: [node.depth, NULL_ATTR, convertInlines(node.children)] };
 }
 
 function convertCodeBlock(node: Code): P.Block {
-  const lang = typeof node.lang === 'string' && node.lang.length > 0 ? node.lang : null;
+  const lang = typeof node.lang === "string" && node.lang.length > 0 ? node.lang : null;
   const classes: readonly string[] = lang === null ? [] : [lang];
-  const hProps = (node.data as { hProperties?: { dataSoraneAlt?: string } } | undefined)?.hProperties;
+  const hProps = (node.data as { hProperties?: { dataSoraneAlt?: string } } | undefined)
+    ?.hProperties;
   const altText = hProps?.dataSoraneAlt;
   const kvs: readonly (readonly [string, string])[] =
-    typeof altText === 'string' && altText.length > 0 && lang !== null && DIAGRAM_LANGS.has(lang)
-      ? [['data-sorane-alt', altText]]
+    typeof altText === "string" && altText.length > 0 && lang !== null && DIAGRAM_LANGS.has(lang)
+      ? [["data-sorane-alt", altText]]
       : [];
-  return { t: 'CodeBlock', c: [['', classes, kvs], node.value] };
+  return { t: "CodeBlock", c: [["", classes, kvs], node.value] };
 }
 
 function convertHtmlBlock(node: Html): P.Block {
-  return { t: 'RawBlock', c: ['html', node.value] };
+  return { t: "RawBlock", c: ["html", node.value] };
 }
 
 function convertThematicBreak(): P.Block {
-  return { t: 'HorizontalRule' };
+  return { t: "HorizontalRule" };
 }
 
 function convertBlockquote(node: Blockquote): P.Block {
-  return { t: 'BlockQuote', c: convertBlocks(node.children) };
+  return { t: "BlockQuote", c: convertBlocks(node.children) };
 }
 
 function convertList(node: List): P.Block {
@@ -139,19 +140,19 @@ function convertList(node: List): P.Block {
     items.push(convertListItem(item, node.spread === true || item.spread === true));
   }
   if (node.ordered === true) {
-    const start = typeof node.start === 'number' ? node.start : 1;
-    const attrs: P.ListAttributes = [start, 'Decimal', 'Period'];
-    return { t: 'OrderedList', c: [attrs, items] };
+    const start = typeof node.start === "number" ? node.start : 1;
+    const attrs: P.ListAttributes = [start, "Decimal", "Period"];
+    return { t: "OrderedList", c: [attrs, items] };
   }
-  return { t: 'BulletList', c: items };
+  return { t: "BulletList", c: items };
 }
 
 function convertListItem(node: ListItem, loose: boolean): readonly P.Block[] {
   const out: P.Block[] = [];
   for (let i = 0; i < node.children.length; i++) {
     const child = node.children[i]!;
-    if (!loose && child.type === 'paragraph') {
-      out.push({ t: 'Plain', c: convertInlines(child.children) });
+    if (!loose && child.type === "paragraph") {
+      out.push({ t: "Plain", c: convertInlines(child.children) });
       continue;
     }
     const block = convertBlock(child);
@@ -165,19 +166,20 @@ function convertListItem(node: ListItem, loose: boolean): readonly P.Block[] {
 
 function convertTable(node: MdastTable): P.Block {
   const aligns: readonly P.Alignment[] = (node.align ?? []).map((a) => mdastAlignToPandoc(a));
-  const colspecs: readonly P.ColSpec[] = aligns.map((a) => [a, 'ColWidthDefault'] as P.ColSpec);
+  const colspecs: readonly P.ColSpec[] = aligns.map((a) => [a, "ColWidthDefault"] as P.ColSpec);
   const rows: readonly MdastTableRow[] = node.children;
   const headerRow: MdastTableRow | undefined = rows[0];
   const bodyRows: readonly MdastTableRow[] = rows.slice(1);
-  const headRows: readonly P.TableRow[] = headerRow !== undefined
-    ? [convertTableRow(headerRow, true, aligns)]
-    : [];
+  const headRows: readonly P.TableRow[] =
+    headerRow !== undefined ? [convertTableRow(headerRow, true, aligns)] : [];
   const head: P.TableHead = [NULL_ATTR, headRows];
-  const bodyTableRows: readonly P.TableRow[] = bodyRows.map((r) => convertTableRow(r, false, aligns));
+  const bodyTableRows: readonly P.TableRow[] = bodyRows.map((r) =>
+    convertTableRow(r, false, aligns),
+  );
   const body: P.TableBody = [NULL_ATTR, 0, [], bodyTableRows];
   const foot: P.TableFoot = [NULL_ATTR, []];
   const caption: P.Caption = [null, []];
-  return { t: 'Table', c: [NULL_ATTR, caption, colspecs, head, [body], foot] };
+  return { t: "Table", c: [NULL_ATTR, caption, colspecs, head, [body], foot] };
 }
 
 function convertTableRow(
@@ -187,29 +189,27 @@ function convertTableRow(
 ): P.TableRow {
   void isHeader;
   const cells: readonly P.TableCell[] = row.children.map((cell, i) =>
-    convertTableCell(cell, aligns[i] ?? 'AlignDefault'),
+    convertTableCell(cell, aligns[i] ?? "AlignDefault"),
   );
   return [NULL_ATTR, cells];
 }
 
 function convertTableCell(cell: MdastTableCell, align: P.Alignment): P.TableCell {
   const inlines = convertInlines(cell.children as readonly PhrasingContent[]);
-  const blocks: readonly P.Block[] = inlines.length === 0
-    ? []
-    : [{ t: 'Plain', c: inlines }];
+  const blocks: readonly P.Block[] = inlines.length === 0 ? [] : [{ t: "Plain", c: inlines }];
   return [NULL_ATTR, align, 1, 1, blocks];
 }
 
-function mdastAlignToPandoc(a: 'left' | 'right' | 'center' | null | undefined): P.Alignment {
+function mdastAlignToPandoc(a: "left" | "right" | "center" | null | undefined): P.Alignment {
   switch (a) {
-    case 'left':
-      return 'AlignLeft';
-    case 'right':
-      return 'AlignRight';
-    case 'center':
-      return 'AlignCenter';
+    case "left":
+      return "AlignLeft";
+    case "right":
+      return "AlignRight";
+    case "center":
+      return "AlignCenter";
     default:
-      return 'AlignDefault';
+      return "AlignDefault";
   }
 }
 
@@ -227,53 +227,56 @@ function convertInlines(nodes: readonly PhrasingContent[]): readonly P.Inline[] 
 
 function convertInline(node: PhrasingContent): P.Inline | readonly P.Inline[] | null {
   switch (node.type) {
-    case 'text':
+    case "text":
       return splitTextToInlines((node as Text).value);
-    case 'emphasis':
-      return { t: 'Emph', c: convertInlines((node as Emphasis).children) };
-    case 'strong':
-      return { t: 'Strong', c: convertInlines((node as Strong).children) };
-    case 'delete':
-      return { t: 'Strikeout', c: convertInlines((node as Delete).children) };
-    case 'inlineCode':
-      return { t: 'Code', c: [NULL_ATTR, (node as InlineCode).value] };
-    case 'break':
-      return { t: 'LineBreak' } as P.Inline;
-    case 'link': {
+    case "emphasis":
+      return { t: "Emph", c: convertInlines((node as Emphasis).children) };
+    case "strong":
+      return { t: "Strong", c: convertInlines((node as Strong).children) };
+    case "delete":
+      return { t: "Strikeout", c: convertInlines((node as Delete).children) };
+    case "inlineCode":
+      return { t: "Code", c: [NULL_ATTR, (node as InlineCode).value] };
+    case "break":
+      return { t: "LineBreak" } as P.Inline;
+    case "link": {
       const link = node as Link;
-      const title = typeof link.title === 'string' ? link.title : '';
+      const title = typeof link.title === "string" ? link.title : "";
       return {
-        t: 'Link',
-        c: [linkAttrFromNode(link), convertInlines(link.children as readonly PhrasingContent[]), [link.url, title]],
+        t: "Link",
+        c: [
+          linkAttrFromNode(link),
+          convertInlines(link.children as readonly PhrasingContent[]),
+          [link.url, title],
+        ],
       };
     }
-    case 'image': {
+    case "image": {
       const img = node as Image;
-      const title = typeof img.title === 'string' ? img.title : '';
-      const altInlines: readonly P.Inline[] = typeof img.alt === 'string' && img.alt.length > 0
-        ? [{ t: 'Str', c: img.alt }]
-        : [];
-      return { t: 'Image', c: [NULL_ATTR, altInlines, [img.url, title]] };
+      const title = typeof img.title === "string" ? img.title : "";
+      const altInlines: readonly P.Inline[] =
+        typeof img.alt === "string" && img.alt.length > 0 ? [{ t: "Str", c: img.alt }] : [];
+      return { t: "Image", c: [NULL_ATTR, altInlines, [img.url, title]] };
     }
-    case 'html':
-      return { t: 'RawInline', c: ['html', (node as Html).value] };
-    case 'ruby' as PhrasingContent['type']: {
+    case "html":
+      return { t: "RawInline", c: ["html", (node as Html).value] };
+    case "ruby" as PhrasingContent["type"]: {
       const r = node as unknown as { base: string; text: string };
-      const attr: P.Attr = ['', [], [['data-sorane-rt', r.text]]];
-      return { t: 'Span', c: [attr, [{ t: 'Str', c: r.base }]] };
+      const attr: P.Attr = ["", [], [["data-sorane-rt", r.text]]];
+      return { t: "Span", c: [attr, [{ t: "Str", c: r.base }]] };
     }
-    case 'termLink' as PhrasingContent['type']: {
+    case "termLink" as PhrasingContent["type"]: {
       const t = node as unknown as { termId: string; label?: string };
-      const label = typeof t.label === 'string' && t.label.length > 0 ? t.label : t.termId;
+      const label = typeof t.label === "string" && t.label.length > 0 ? t.label : t.termId;
       const attr: P.Attr = [
-        '',
-        ['glossary-term-unresolved'],
+        "",
+        ["glossary-term-unresolved"],
         [
-          ['data-sorane-term', t.termId],
-          ['title', `Unresolved glossary term: ${t.termId}`],
+          ["data-sorane-term", t.termId],
+          ["title", `Unresolved glossary term: ${t.termId}`],
         ],
       ];
-      return { t: 'Span', c: [attr, [{ t: 'Str', c: label }]] };
+      return { t: "Span", c: [attr, [{ t: "Str", c: label }]] };
     }
     default:
       return null;
@@ -287,19 +290,19 @@ function convertInline(node: PhrasingContent): P.Inline | readonly P.Inline[] | 
 function splitTextToInlines(value: string): readonly P.Inline[] {
   if (value.length === 0) return [];
   const out: P.Inline[] = [];
-  let buf = '';
+  let buf = "";
   for (let i = 0; i < value.length; i++) {
     const ch = value[i]!;
-    if (ch === ' ') {
+    if (ch === " ") {
       if (buf.length > 0) {
-        out.push({ t: 'Str', c: buf });
-        buf = '';
+        out.push({ t: "Str", c: buf });
+        buf = "";
       }
-      out.push({ t: 'Space' });
+      out.push({ t: "Space" });
     } else {
       buf += ch;
     }
   }
-  if (buf.length > 0) out.push({ t: 'Str', c: buf });
+  if (buf.length > 0) out.push({ t: "Str", c: buf });
   return out;
 }

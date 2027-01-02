@@ -49,10 +49,7 @@ function provenanceForExternal(
   map: AssetProvenanceMap,
   ref: ExternalMarkdownImageRef,
 ): AssetProvenanceEntry | undefined {
-  return (
-    lookupAssetProvenance(map, { markdownPath: ref.url, publicPath: ref.url }) ??
-    map[ref.url]
-  );
+  return lookupAssetProvenance(map, { markdownPath: ref.url, publicPath: ref.url }) ?? map[ref.url];
 }
 
 function toAssociatedMediaItem(

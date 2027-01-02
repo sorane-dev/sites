@@ -1,16 +1,16 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { parseHatenaDiaryExport } from './adapters/hatena-diary.ts';
-import { parseMtExport } from './adapters/mt.ts';
-import { parseWordPressWxrExport } from './adapters/wordpress.ts';
-import { readImportFile, type EncodingHint } from './decode.ts';
-import { resolveImportFormat } from './detect-format.ts';
-import { importEntryRelPath, importEntryToOkfMarkdown } from './okf-writer.ts';
-import { loadImportManifest, saveImportManifest, upsertManifestEntry } from './manifest.ts';
-import { loadGlyphSubstitutionMap, type GlyphSubstitutionMap } from './glyph-map.ts';
-import { normalizeImportBody } from './normalize-body.ts';
-import type { ImportEntry, ImportFormatId } from './types.ts';
-import { resolveSafeUnderDir } from '../security/safe-path.ts';
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { parseHatenaDiaryExport } from "./adapters/hatena-diary.ts";
+import { parseMtExport } from "./adapters/mt.ts";
+import { parseWordPressWxrExport } from "./adapters/wordpress.ts";
+import { readImportFile, type EncodingHint } from "./decode.ts";
+import { resolveImportFormat } from "./detect-format.ts";
+import { importEntryRelPath, importEntryToOkfMarkdown } from "./okf-writer.ts";
+import { loadImportManifest, saveImportManifest, upsertManifestEntry } from "./manifest.ts";
+import { loadGlyphSubstitutionMap, type GlyphSubstitutionMap } from "./glyph-map.ts";
+import { normalizeImportBody } from "./normalize-body.ts";
+import type { ImportEntry, ImportFormatId } from "./types.ts";
+import { resolveSafeUnderDir } from "../security/safe-path.ts";
 
 export interface RunImportOptions {
   readonly cwd: string;
@@ -36,11 +36,11 @@ export interface RunImportResult {
 
 function parseEntries(format: ImportFormatId, text: string, skipDrafts: boolean): ImportEntry[] {
   switch (format) {
-    case 'mt':
+    case "mt":
       return parseMtExport(text, { skipDrafts });
-    case 'hatena-diary':
+    case "hatena-diary":
       return parseHatenaDiaryExport(text, { skipDrafts });
-    case 'wordpress':
+    case "wordpress":
       return parseWordPressWxrExport(text, { skipDrafts });
     default:
       throw new Error(`unsupported import format: ${format}`);
@@ -56,13 +56,13 @@ export function runImport(opts: RunImportOptions): RunImportResult {
   }
 
   const decoded = readImportFile(inputPath, { encoding: opts.encoding });
-  const format = resolveImportFormat(opts.format ?? 'auto', decoded.text);
+  const format = resolveImportFormat(opts.format ?? "auto", decoded.text);
   const entries = parseEntries(format, decoded.text, opts.skipDrafts !== false);
   if (entries.length === 0) {
-    throw new Error('no importable entries found in export file');
+    throw new Error("no importable entries found in export file");
   }
 
-  const outDir = resolve(cwd, opts.out ?? 'content/article');
+  const outDir = resolve(cwd, opts.out ?? "content/article");
   const manifest = loadImportManifest(cwd);
   let nextManifest = manifest;
   const files: string[] = [];
@@ -77,8 +77,8 @@ export function runImport(opts: RunImportOptions): RunImportResult {
 
   for (const entry of entries) {
     const entryRel = importEntryRelPath(entry);
-    const abs = resolveSafeUnderDir(outDir, entryRel, 'import entry output');
-    const rel = join(opts.out ?? 'content/article', entryRel).replace(/\\/g, '/');
+    const abs = resolveSafeUnderDir(outDir, entryRel, "import entry output");
+    const rel = join(opts.out ?? "content/article", entryRel).replace(/\\/g, "/");
     files.push(abs);
 
     if (opts.dryRun) continue;
@@ -89,7 +89,7 @@ export function runImport(opts: RunImportOptions): RunImportResult {
       strictHtml: opts.strictHtml,
       glyphMap,
     });
-    writeFileSync(abs, importEntryToOkfMarkdown({ ...entry, body }), 'utf8');
+    writeFileSync(abs, importEntryToOkfMarkdown({ ...entry, body }), "utf8");
     nextManifest = upsertManifestEntry(nextManifest, {
       sourceId: entry.sourceId,
       relPath: rel,

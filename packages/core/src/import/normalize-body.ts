@@ -1,7 +1,7 @@
-import type { GlyphSubstitutionMap } from './glyph-map.ts';
-import { applyGlyphSubstitution } from './glyph-map.ts';
-import { normalizeHatenaKeywordLinks } from './normalize-html.ts';
-import { stripUnsafeHtmlEmbeds } from './strip-unsafe-html.ts';
+import type { GlyphSubstitutionMap } from "./glyph-map.ts";
+import { applyGlyphSubstitution } from "./glyph-map.ts";
+import { normalizeHatenaKeywordLinks } from "./normalize-html.ts";
+import { stripUnsafeHtmlEmbeds } from "./strip-unsafe-html.ts";
 
 export interface NormalizeImportBodyOptions {
   readonly normalizeHtml?: boolean;

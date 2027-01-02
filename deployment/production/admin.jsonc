@@ -20,9 +20,7 @@
     "EXPECTED_ENGINE": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "secrets": {
-    "required": [
-      "RP_PRIVATE_JWK"
-    ]
+    "required": ["RP_PRIVATE_JWK"]
   },
   "d1_databases": [
     {
@@ -40,9 +38,7 @@
     }
   ],
   "triggers": {
-    "crons": [
-      "*/10 * * * *"
-    ]
+    "crons": ["*/10 * * * *"]
   },
   "observability": {
     "enabled": true,

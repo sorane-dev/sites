@@ -2,10 +2,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "account_id": "4b749427a0c80c547e726a42aff4b6fc",
   "compatibility_date": "2026-10-10",
-  "compatibility_flags": [
-    "nodejs_compat",
-    "disallow_importable_env"
-  ],
+  "compatibility_flags": ["nodejs_compat", "disallow_importable_env"],
   "workers_dev": false,
   "preview_urls": false,
   "name": "sorane-pages-contact",
@@ -32,11 +29,11 @@
       "zone_id": "6086f7b70dbdc7108abeb6ad95310058"
     }
   ],
-  "send_email": [{"name":"NOTIFY","allowed_sender_addresses":["inquiries@notify.sorane.dev"]}],
-  "triggers": {"crons":["*/5 * * * *"]},
+  "send_email": [{ "name": "NOTIFY", "allowed_sender_addresses": ["inquiries@notify.sorane.dev"] }],
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": {
     "enabled": true,
-    "logs": {"enabled":true,"invocation_logs":false},
-    "traces": {"enabled":false}
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
   }
 }

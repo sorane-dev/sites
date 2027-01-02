@@ -20,7 +20,9 @@ describe("mergeConfig", () => {
   });
 
   test("部分上書き", () => {
-    const cfg = mergeConfig({ site: { title: "X", description: "d", base_url: "https://x", lang: "en" } });
+    const cfg = mergeConfig({
+      site: { title: "X", description: "d", base_url: "https://x", lang: "en" },
+    });
     expect(cfg.site.title).toBe("X");
     expect(cfg.site.lang).toBe("en");
   });
@@ -95,7 +97,9 @@ describe("mergeConfig", () => {
 describe("resolvePermalink", () => {
   test("slug テンプレートを展開", () => {
     expect(resolvePermalink("{{slug}}.html", "post", "2025-01-01T00:00:00Z")).toBe("post.html");
-    expect(resolvePermalink("{{date}}-{{slug}}.html", "post", "2025-01-01T00:00:00Z")).toBe("2025-01-01-post.html");
+    expect(resolvePermalink("{{date}}-{{slug}}.html", "post", "2025-01-01T00:00:00Z")).toBe(
+      "2025-01-01-post.html",
+    );
   });
 });
 

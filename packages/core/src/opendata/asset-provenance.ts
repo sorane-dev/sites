@@ -119,12 +119,9 @@ export function loadAssetProvenance(
     const sourceUrl = parseOptionalHttpUrl(entry.sourceUrl ?? entry.source_url);
     const sourceTitle = parseOptionalString(entry.sourceTitle ?? entry.source_title);
     const license = parseOptionalString(entry.license);
-    const dst =
-      typeof entry.digitalSourceType === "string" ? entry.digitalSourceType : undefined;
-    const note =
-      typeof entry.aiDisclosureNote === "string" ? entry.aiDisclosureNote : undefined;
-    const createIntent =
-      typeof entry.createIntent === "string" ? entry.createIntent : undefined;
+    const dst = typeof entry.digitalSourceType === "string" ? entry.digitalSourceType : undefined;
+    const note = typeof entry.aiDisclosureNote === "string" ? entry.aiDisclosureNote : undefined;
+    const createIntent = typeof entry.createIntent === "string" ? entry.createIntent : undefined;
     const aiSystems = parseAssetAiSystems(entry.aiSystems);
     const ingredients = parseAssetIngredients(entry.ingredients);
     out[normalizeAssetKey(key)] = {
@@ -213,7 +210,10 @@ export function resolveC2paCreateIntent(
   fallback = "digitalCapture",
 ): string {
   if (entry?.createIntent) {
-    if (!ALLOWED_CREATE_INTENTS.has(entry.createIntent) && !/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(entry.createIntent)) {
+    if (
+      !ALLOWED_CREATE_INTENTS.has(entry.createIntent) &&
+      !/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(entry.createIntent)
+    ) {
       throw new Error(`unsafe C2PA createIntent: ${entry.createIntent}`);
     }
     return entry.createIntent;

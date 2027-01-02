@@ -76,7 +76,10 @@ interface ConfinedStaticFile {
   readonly realSrc: string;
 }
 
-function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): ConfinedStaticFile[] {
+function collectConfinedStaticFiles(
+  staticSrc: string,
+  staticRootReal: string,
+): ConfinedStaticFile[] {
   const out: ConfinedStaticFile[] = [];
   const visitedDirs = new Set<string>([staticRootReal]);
 
@@ -85,7 +88,10 @@ function collectConfinedStaticFiles(staticSrc: string, staticRootReal: string): 
       const abs = join(dir, name);
       const lst = lstatSync(abs);
       if (lst.isSymbolicLink()) {
-        if (!existsSync(abs) || !isPathInside(staticRootReal, abs, { realpath: true, allowEqual: false })) {
+        if (
+          !existsSync(abs) ||
+          !isPathInside(staticRootReal, abs, { realpath: true, allowEqual: false })
+        ) {
           throw new Error(`static asset symlink escapes static_dir: ${abs}`);
         }
         const targetReal = realpathSync(abs);
@@ -139,15 +145,18 @@ export async function processStaticAssets(
     }
   }
 
-  const provenance = loadAssetProvenance(
-    opts.contentDir,
-    opts.imageMetadata?.manifest,
-  );
+  const provenance = loadAssetProvenance(opts.contentDir, opts.imageMetadata?.manifest);
 
   const imageMetadataConfig = opts.imageMetadata;
   const imageMetadataEnabled = imageMetadataConfig?.enabled === true;
   const exiftoolBinary = imageMetadataConfig?.exiftool ?? "exiftool";
-  const configShim = { build: { security: resolveSecurityConfig({ build: { security: opts.security } } as Parameters<typeof resolveSecurityConfig>[0]) } };
+  const configShim = {
+    build: {
+      security: resolveSecurityConfig({ build: { security: opts.security } } as Parameters<
+        typeof resolveSecurityConfig
+      >[0]),
+    },
+  };
   if (imageMetadataEnabled) {
     assertBinaryAllowed(configShim, "build.image_metadata.exiftool", exiftoolBinary, ["exiftool"]);
   }
@@ -241,7 +250,10 @@ export async function processStaticAssets(
           ? computeSha384Sri(new Uint8Array(readFileSync(inputFile)))
           : undefined;
         const resolvedIngredients = entry?.ingredients
-          ?.filter((ing): ing is typeof ing & { readonly path: string } => typeof ing.path === "string" && ing.path.length > 0)
+          ?.filter(
+            (ing): ing is typeof ing & { readonly path: string } =>
+              typeof ing.path === "string" && ing.path.length > 0,
+          )
           .flatMap((ing) => {
             try {
               const absIng = resolveSafeUnderDir(opts.cwd, ing.path, "c2pa.ingredient");
@@ -316,7 +328,9 @@ export async function processStaticAssets(
     }
   }
 
-  const contentRootReal = existsSync(opts.contentDir) ? realpathSync(opts.contentDir) : resolve(opts.contentDir);
+  const contentRootReal = existsSync(opts.contentDir)
+    ? realpathSync(opts.contentDir)
+    : resolve(opts.contentDir);
   for (const ref of opts.inlineImages ?? []) {
     if (ref.kind !== "content") continue;
     const outAbs = resolveSafeUnderDir(opts.outDir, ref.outRel, "inline image output");
@@ -361,11 +375,17 @@ export async function processStaticAssets(
       site: opts.siteMetadata,
       generator: c2paConfig?.claim_generator,
     });
-    const manifestOut = resolveSafeUnderDir(opts.outDir, "provenance-manifest.json", "provenance manifest output");
+    const manifestOut = resolveSafeUnderDir(
+      opts.outDir,
+      "provenance-manifest.json",
+      "provenance manifest output",
+    );
     writeFileSync(manifestOut, built.json, "utf8");
     provenanceManifestPath = "provenance-manifest.json";
     provenanceManifestSha384 = built.sha384;
-    log(`provenance: ${Object.keys(provenanceAssets).length} asset(s) → provenance-manifest.json (${built.sha384})`);
+    log(
+      `provenance: ${Object.keys(provenanceAssets).length} asset(s) → provenance-manifest.json (${built.sha384})`,
+    );
   }
 
   if (metadataEmbedded > 0) {

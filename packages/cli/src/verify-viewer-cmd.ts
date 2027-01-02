@@ -41,7 +41,9 @@ export function nextCliArg(args: readonly string[], index: number, flag: string)
 
 export function parseSignatureAlg(raw: string): ViewerSignatureAlgorithm {
   if (raw === "Ed25519" || raw === "ML-DSA-65" || raw === "ML-DSA-87") return raw;
-  throw new Error(`Unsupported signature algorithm: ${raw} (expected Ed25519, ML-DSA-65, or ML-DSA-87)`);
+  throw new Error(
+    `Unsupported signature algorithm: ${raw} (expected Ed25519, ML-DSA-65, or ML-DSA-87)`,
+  );
 }
 
 function detectManifestSchema(manifestBytes: Uint8Array): SignedManifestSchema {
@@ -103,7 +105,10 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
       publicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawKeyAlg ? keyAlg : undefined });
       i += 1;
     } else if (arg === "--pqc-public-key") {
-      pqcPublicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawPqcAlg ? pqcAlg : undefined });
+      pqcPublicKeySpecs.push({
+        path: nextCliArg(args, i, arg),
+        alg: sawPqcAlg ? pqcAlg : undefined,
+      });
       i += 1;
     } else if (arg === "--key-alg") {
       keyAlg = parseSignatureAlg(nextCliArg(args, i, arg));
@@ -164,7 +169,11 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
     const dir = resolve(outDir);
     mkdirSync(dir, { recursive: true });
     const prefix = keyId ?? "sorane-release";
-    const created: Array<{ alg: ViewerSignatureAlgorithm; publicKeyPath: string; privateKeyPath: string }> = [];
+    const created: Array<{
+      alg: ViewerSignatureAlgorithm;
+      publicKeyPath: string;
+      privateKeyPath: string;
+    }> = [];
     for (const alg of algs) {
       const pair = generateViewerSigningKeyPair(alg);
       const slug = alg.toLowerCase();
@@ -179,7 +188,9 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
       process.stdout.write(`${JSON.stringify({ ok: true, keys: created }, null, 2)}\n`);
     } else {
       for (const item of created) {
-        process.stdout.write(`Generated ${item.alg} keypair: ${item.publicKeyPath} (private: ${item.privateKeyPath})\n`);
+        process.stdout.write(
+          `Generated ${item.alg} keypair: ${item.publicKeyPath} (private: ${item.privateKeyPath})\n`,
+        );
       }
     }
     return;
@@ -207,10 +218,14 @@ export async function runVerifyViewerCmd(args: readonly string[]): Promise<void>
     const dest = resolve(outSigPath ?? `${manifestPath}.sig.json`);
     writeFileSync(dest, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
     if (jsonOutput) {
-      process.stdout.write(`${JSON.stringify({ ok: true, signatureFile: dest, envelope }, null, 2)}\n`);
+      process.stdout.write(
+        `${JSON.stringify({ ok: true, signatureFile: dest, envelope }, null, 2)}\n`,
+      );
     } else {
       const algList = envelope.signatures.map((s) => `${s.alg}:${s.key_id}`).join(", ");
-      process.stdout.write(`Signed ${manifestPath} (${envelope.manifest_sha384}, ${algList}) → ${dest}\n`);
+      process.stdout.write(
+        `Signed ${manifestPath} (${envelope.manifest_sha384}, ${algList}) → ${dest}\n`,
+      );
     }
     return;
   }

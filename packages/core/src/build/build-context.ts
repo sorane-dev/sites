@@ -14,7 +14,10 @@ import type {
 import type { resolveContact } from "../web/contact.ts";
 import type { DiagramRenderMeta } from "../diagrams/diagram-meta.ts";
 import { emptyDiagramMeta } from "../diagrams/diagram-meta.ts";
-import { renderBodySectionForConfig, type BodySectionOptions } from "../diagrams/render-body-section.ts";
+import {
+  renderBodySectionForConfig,
+  type BodySectionOptions,
+} from "../diagrams/render-body-section.ts";
 import type { resolveDocsNav } from "../render/docs.ts";
 import type { FaqDataEntry } from "../opendata/faq-data.ts";
 import type { findabilityFlags, organizationFromSite } from "../opendata/findability.ts";
@@ -30,7 +33,13 @@ import { isRedirectPage } from "../security/redirects.ts";
 import type { resolveSiteLicense } from "../config/site-license.ts";
 import type { SiteEntry } from "./site-meta.ts";
 import type { loadAndValidateSiteSend } from "../web/sorane-send.ts";
-import { extractDescription, isSearchView, sanitizeListDescription, type ArticleListEntry, type ArticleNav } from "../render/ssg.ts";
+import {
+  extractDescription,
+  isSearchView,
+  sanitizeListDescription,
+  type ArticleListEntry,
+  type ArticleNav,
+} from "../render/ssg.ts";
 import type { TopicIndex } from "../render/topics.ts";
 import type {
   EffectivePagePolicy,
@@ -38,7 +47,10 @@ import type {
   resolveSiteUsagePolicy,
   UsagePolicyDirectives,
 } from "../opendata/usage-policy.ts";
-import type { emitGovXmlViewerAssets, resolveGovXmlViewerConfig } from "../viewer/gov-xml-viewer.ts";
+import type {
+  emitGovXmlViewerAssets,
+  resolveGovXmlViewerConfig,
+} from "../viewer/gov-xml-viewer.ts";
 import { isSlideViewerView } from "../viewer/slides-viewer.ts";
 import type { EmittedStrictViewerResult } from "../viewer/strict-viewer.ts";
 import type { WebMcpListSection } from "../web/webmcp-lists.ts";
@@ -137,13 +149,11 @@ export function articleSummariesForLocale(
   return parsed
     .filter(
       (p) =>
-        isBlogArticle(p.concept, p.relPath) &&
-        localeIdFromRelPath(p.relPath, i18n) === localeId,
+        isBlogArticle(p.concept, p.relPath) && localeIdFromRelPath(p.relPath, i18n) === localeId,
     )
     .map((p) => {
       const outRel = resolvePageLocaleInfo(p, config, i18n).outRel;
-      const rawDesc =
-        p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
+      const rawDesc = p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
       const aiDisclosure = parseAiDisclosure(p.concept.frontmatter) ?? undefined;
       return {
         title: p.concept.title,
@@ -165,10 +175,7 @@ export function articleNavFor(
 ): ArticleNav | undefined {
   const i = summaries.findIndex((s) => s.href === href);
   if (i < 0) return undefined;
-  const prev =
-    i > 0
-      ? { href: summaries[i - 1]!.href, title: summaries[i - 1]!.title }
-      : undefined;
+  const prev = i > 0 ? { href: summaries[i - 1]!.href, title: summaries[i - 1]!.title } : undefined;
   const next =
     i < summaries.length - 1
       ? { href: summaries[i + 1]!.href, title: summaries[i + 1]!.title }
@@ -336,11 +343,6 @@ export interface BuildContext {
     pageLang: string,
     renderedHtml?: string,
   ) => Promise<string | undefined>;
-  readonly recordGeneratedList: (
-    outRel: string,
-    title: string,
-    lang: string,
-    html: string,
-  ) => void;
+  readonly recordGeneratedList: (outRel: string, title: string, lang: string, html: string) => void;
   readonly emitSyntheticListPage: (page: SyntheticListPageInput) => Promise<void>;
 }

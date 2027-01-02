@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: 検索
 view: search

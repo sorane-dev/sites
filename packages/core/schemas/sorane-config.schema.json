@@ -122,10 +122,7 @@
             "emit_security_headers": { "type": "boolean" },
             "csp_profile": { "type": "string", "enum": ["standard", "strict"] },
             "link_scheme_check": {
-              "oneOf": [
-                { "type": "boolean" },
-                { "type": "string", "enum": ["warn", "error"] }
-              ]
+              "oneOf": [{ "type": "boolean" }, { "type": "string", "enum": ["warn", "error"] }]
             }
           },
           "additionalProperties": false

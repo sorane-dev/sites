@@ -134,8 +134,10 @@ describe("site footer information", () => {
 
   test("rejects unsafe external contact URLs", () => {
     for (const url of ["javascript:alert(1)", "//example.com", "https://u:p@example.com/"]) {
-      assert.throws(() => llmsContactSection({ contact: { url }, baseUrl: "https://ex.dev" }),
-        /site\.contact\.url/);
+      assert.throws(
+        () => llmsContactSection({ contact: { url }, baseUrl: "https://ex.dev" }),
+        /site\.contact\.url/,
+      );
     }
   });
 });

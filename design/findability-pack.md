@@ -4,16 +4,16 @@ Public-sector and agent discoverability improvements for sorane static sites.
 
 ## Scope
 
-| Output | Change |
-|--------|--------|
-| `WebSite` JSON-LD | `publisher` (`GovernmentOrganization`), `SearchAction` |
-| Page JSON-LD | `publisher`, `identifier` / `subject` / `audience` / `coverage` from frontmatter |
-| `BreadcrumbList` JSON-LD | Home → current page |
-| `sitemap.xml` | `lastmod` = max(`timestamp`, `updated`) |
-| `robots.txt` | optional `Disallow` paths |
-| `llms.txt` | `## Publisher`, `## Contact` |
-| `catalog.jsonld` | site-level `publisher` with org type |
-| Client search | `?q=` query on search page (SearchAction target) |
+| Output                   | Change                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `WebSite` JSON-LD        | `publisher` (`GovernmentOrganization`), `SearchAction`                           |
+| Page JSON-LD             | `publisher`, `identifier` / `subject` / `audience` / `coverage` from frontmatter |
+| `BreadcrumbList` JSON-LD | Home → current page                                                              |
+| `sitemap.xml`            | `lastmod` = max(`timestamp`, `updated`)                                          |
+| `robots.txt`             | optional `Disallow` paths                                                        |
+| `llms.txt`               | `## Publisher`, `## Contact`                                                     |
+| `catalog.jsonld`         | site-level `publisher` with org type                                             |
+| Client search            | `?q=` query on search page (SearchAction target)                                 |
 
 ## Configuration (`sorane.yaml`)
 
@@ -22,7 +22,7 @@ site:
   organization:
     name: Example Digital Agency
     url: https://www.example.go.jp/
-    type: GovernmentOrganization   # or Organization
+    type: GovernmentOrganization # or Organization
     same_as:
       - https://github.com/example
   contact:

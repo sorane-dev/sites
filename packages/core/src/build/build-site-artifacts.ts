@@ -125,9 +125,7 @@ export async function emitSiteFeedsAndCatalogs(
       updated: ts.includes("T") ? ts : `${ts}T00:00:00Z`,
       summary: a.description,
       digitalSourceCode:
-        pageFlags.atom && a.aiDisclosure
-          ? a.aiDisclosure.digitalSourceCode
-          : undefined,
+        pageFlags.atom && a.aiDisclosure ? a.aiDisclosure.digitalSourceCode : undefined,
     };
   });
   if (buildOutputs.feed) {
@@ -157,11 +155,7 @@ export async function emitSiteFeedsAndCatalogs(
     );
   }
   if (buildOutputs.sitemap) {
-    writeFileSync(
-      join(outDir, "sitemap.xml"),
-      buildSitemapXml(siteEntries, baseUrl),
-      "utf8",
-    );
+    writeFileSync(join(outDir, "sitemap.xml"), buildSitemapXml(siteEntries, baseUrl), "utf8");
   }
   if (siteUsagePolicy.enabled && siteUsagePolicy.emitOdrl) {
     writeFileSync(
@@ -333,31 +327,19 @@ export async function emitSiteFeedsAndCatalogs(
       dataServices: config.site.open_data?.data_services,
       translationMap,
     };
-    const dcatJson = buildCatalogDcatJsonLd(
-      catalogInputs,
-      config.site.title,
-      baseUrl,
-      dcatOpts,
-    );
+    const dcatJson = buildCatalogDcatJsonLd(catalogInputs, config.site.title, baseUrl, dcatOpts);
     if (dcatJson) {
       writeFileSync(join(outDir, "catalog-dcat.jsonld"), dcatJson, "utf8");
     }
     if (dcatTurtleEnabled) {
-      const dcatTtl = buildCatalogDcatTurtle(
-        catalogInputs,
-        config.site.title,
-        baseUrl,
-        dcatOpts,
-      );
+      const dcatTtl = buildCatalogDcatTurtle(catalogInputs, config.site.title, baseUrl, dcatOpts);
       if (dcatTtl) {
         writeFileSync(join(outDir, "catalog-dcat.ttl"), dcatTtl, "utf8");
       }
     }
   }
   if (aiLabeledCount > 0) {
-    process.stdout.write(
-      `[sorane] AI disclosure: ${aiLabeledCount} labeled article(s)\n`,
-    );
+    process.stdout.write(`[sorane] AI disclosure: ${aiLabeledCount} labeled article(s)\n`);
   }
 
   // Same publish gate as HTML / OKFC: draft: true is not a public corpus entry.
@@ -444,11 +426,8 @@ export async function emitSiteFeedsAndCatalogs(
       try {
         const dbPath = resolveSafeUnderDir(outDir, plan.outRel, "okfc output");
         mkdirSync(dirname(dbPath), { recursive: true });
-        const planIds = new Set(
-          plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)),
-        );
-        const ir =
-          plan.id === "site" ? siteIr : sliceKnowledgeIr(siteIr, planIds);
+        const planIds = new Set(plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)));
+        const ir = plan.id === "site" ? siteIr : sliceKnowledgeIr(siteIr, planIds);
         const okfcResult = await packOkfcFromIr({
           dbPath,
           ir,
@@ -465,10 +444,15 @@ export async function emitSiteFeedsAndCatalogs(
         });
         const planConcepts = new Set(plan.concepts.map((item) => item.concept));
         webmcpPacks.push({
-          id: plan.id, path: plan.outRel, title: plan.meta.title,
-          description: plan.meta.description, concept_count: okfcResult.conceptCount,
-          pages: eligible.filter((entry) => planConcepts.has(entry.concept))
-            .map((entry) => sourceToUrl.get(entry.relPath)).filter((url): url is string => url !== undefined),
+          id: plan.id,
+          path: plan.outRel,
+          title: plan.meta.title,
+          description: plan.meta.description,
+          concept_count: okfcResult.conceptCount,
+          pages: eligible
+            .filter((entry) => planConcepts.has(entry.concept))
+            .map((entry) => sourceToUrl.get(entry.relPath))
+            .filter((url): url is string => url !== undefined),
         });
         registryBundles.push({
           id: plan.id,
@@ -484,18 +468,12 @@ export async function emitSiteFeedsAndCatalogs(
         });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        process.stderr.write(
-          `[sorane] warning: OKFC pack failed for ${plan.outRel}: ${msg}\n`,
-        );
+        process.stderr.write(`[sorane] warning: OKFC pack failed for ${plan.outRel}: ${msg}\n`);
       }
     }
     if (okfcCfg.registry && registryBundles.length > 0) {
       const registry = buildOkfcRegistry(registryBundles);
-      writeFileSync(
-        join(outDir, "okf/registry.json"),
-        okfcRegistryToJson(registry),
-        "utf8",
-      );
+      writeFileSync(join(outDir, "okf/registry.json"), okfcRegistryToJson(registry), "utf8");
     }
   }
 
@@ -562,21 +540,25 @@ export async function emitSiteSearchAssets(
 
   try {
     const { emitSearchAssets, searchChunksFromKnowledgeIr } = await import("@sorane/search");
-    const emitted = new Set(siteEntries.map(entry => entry.url));
-    const searchEligible = parsed.filter((p) =>
-      !isSystemPage(p.concept) && !isNotFoundSource(p.relPath) && !isRedirectPage(p.concept.frontmatter) &&
-      emitted.has(outHtmlRelForParsed(p, config, i18n)));
+    const emitted = new Set(siteEntries.map((entry) => entry.url));
+    const searchEligible = parsed.filter(
+      (p) =>
+        !isSystemPage(p.concept) &&
+        !isNotFoundSource(p.relPath) &&
+        !isRedirectPage(p.concept.frontmatter) &&
+        emitted.has(outHtmlRelForParsed(p, config, i18n)),
+    );
     const searchPathById = new Map<string, string>();
     const metadataBySource = new Map<string, { lang: string; updated?: string }>();
     const disclosureMap = new Map<string, string>();
     const webpubUrlBySource = new Map<string, string>();
     for (const p of searchEligible) {
       const source = p.relPath.replace(/\\/g, "/");
-      searchPathById.set(
-        conceptIdFor(p.concept.type, source.replace(/\.md$/i, "")),
-        source,
-      );
-      metadataBySource.set(source, { lang: resolvePageLocaleInfo(p, config, i18n).lang, updated: webMcpUpdated(p.concept) });
+      searchPathById.set(conceptIdFor(p.concept.type, source.replace(/\.md$/i, "")), source);
+      metadataBySource.set(source, {
+        lang: resolvePageLocaleInfo(p, config, i18n).lang,
+        updated: webMcpUpdated(p.concept),
+      });
       if (siteAiFlags.machineReadable) {
         const disclosure = parseAiDisclosure(p.concept.frontmatter);
         if (disclosure) {
@@ -599,7 +581,8 @@ export async function emitSiteSearchAssets(
     if (siteIr) {
       const existingById = new Map(siteIr.concepts.map((c) => [c.id, c]));
       const reusedIds = new Set<string>();
-      const missing: Array<{ concept: (typeof searchEligible)[number]["concept"]; slug: string }> = [];
+      const missing: Array<{ concept: (typeof searchEligible)[number]["concept"]; slug: string }> =
+        [];
       for (const p of searchEligible) {
         const slug = p.relPath.replace(/\\/g, "/").replace(/\.md$/i, "");
         const id = conceptIdFor(p.concept.type, slug);
@@ -633,21 +616,28 @@ export async function emitSiteSearchAssets(
         { sourcePathByConceptId: searchPathById },
       );
     }
-    const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs || webmcpFeatures.mark_chunks_dir
-      ? buildWebMcpContent(searchIr, {
-        webmcp, metadataBySource,
-        markPassages: webmcpFeatures.mark_chunks_dir
-          ? loadMarkPassages(cwd, webmcpFeatures.mark_chunks_dir, metadataBySource.keys())
-          : undefined,
-        generatedPages: [...topicPages, ...generatedLists], siteLang: config.site.lang,
-        topicIds: topics ? href => topics.ids(href) : undefined,
-        sourceToUrl: resolveSourceUrl,
-        machineReadable: siteAiFlags.machineReadable,
-        defaultLicense: config.site.open_data?.default_license,
-        publisher: config.site.organization,
-        packs: [...webmcpPacks],
-      }) : undefined;
-    const irChunks = searchChunksFromKnowledgeIr(searchIr).map(chunk => {
+    const webmcpContent =
+      webmcpFeatures.read_page ||
+      webmcpFeatures.datasets ||
+      webmcpFeatures.knowledge_packs ||
+      webmcpFeatures.mark_chunks_dir
+        ? buildWebMcpContent(searchIr, {
+            webmcp,
+            metadataBySource,
+            markPassages: webmcpFeatures.mark_chunks_dir
+              ? loadMarkPassages(cwd, webmcpFeatures.mark_chunks_dir, metadataBySource.keys())
+              : undefined,
+            generatedPages: [...topicPages, ...generatedLists],
+            siteLang: config.site.lang,
+            topicIds: topics ? (href) => topics.ids(href) : undefined,
+            sourceToUrl: resolveSourceUrl,
+            machineReadable: siteAiFlags.machineReadable,
+            defaultLicense: config.site.open_data?.default_license,
+            publisher: config.site.organization,
+            packs: [...webmcpPacks],
+          })
+        : undefined;
+    const irChunks = searchChunksFromKnowledgeIr(searchIr).map((chunk) => {
       const url = sourceToUrl.get(chunk.source);
       return topics && url
         ? { ...chunk, tags: topics.searchTags(url, chunk.headingSlug, chunk.tags) }

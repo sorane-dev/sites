@@ -1,7 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildOkfBundle, resolveEffectiveType } from "@sorane/okf";
-import { buildAiBadgeHtml, parseAiDisclosure, resolveAiDisclosureFlags } from "../opendata/ai-disclosure.ts";
+import {
+  buildAiBadgeHtml,
+  parseAiDisclosure,
+  resolveAiDisclosureFlags,
+} from "../opendata/ai-disclosure.ts";
 import { buildAssociatedMediaForArticle } from "../opendata/associated-media.ts";
 import {
   frontmatterString,
@@ -14,7 +18,11 @@ import { buildDatasetPageJsonLd } from "../opendata/catalog.ts";
 import { contactStyleHead, renderContactForm } from "../web/contact.ts";
 import { resolveCatalogCreativeWorkType } from "../opendata/creative-work-type.ts";
 import { renderDatasetPageBody } from "../render/dataset-page.ts";
-import { diagramHeadForPage, emptyDiagramMeta, mergeDiagramMeta } from "../diagrams/diagram-meta.ts";
+import {
+  diagramHeadForPage,
+  emptyDiagramMeta,
+  mergeDiagramMeta,
+} from "../diagrams/diagram-meta.ts";
 import { renderBodySectionForConfig } from "../diagrams/render-body-section.ts";
 import {
   directoryIndexBundlePath,
@@ -24,11 +32,24 @@ import {
   humanizeDirectoryLabel,
   renderDirectoryIndexBody,
 } from "../render/directory-index.ts";
-import { docsNavLinks, docsSidebarHtml, renderDocsArticleFromConceptWithMetaForConfig, type ArticleNav } from "../render/docs.ts";
+import {
+  docsNavLinks,
+  docsSidebarHtml,
+  renderDocsArticleFromConceptWithMetaForConfig,
+  type ArticleNav,
+} from "../render/docs.ts";
 import { emitPage } from "./emit-page.ts";
 import { buildFaqPageJsonLd, parseFaqBody, renderFaqPageBody } from "../render/faq-page.ts";
-import { breadcrumbItemsForPage, buildBreadcrumbJsonLd, resolveSitemapLastmod } from "../opendata/findability.ts";
-import { buildGlossaryPageJsonLd, renderGlossaryPageBody, resolveGlossaryTerms } from "../render/glossary-page.ts";
+import {
+  breadcrumbItemsForPage,
+  buildBreadcrumbJsonLd,
+  resolveSitemapLastmod,
+} from "../opendata/findability.ts";
+import {
+  buildGlossaryPageJsonLd,
+  renderGlossaryPageBody,
+  resolveGlossaryTerms,
+} from "../render/glossary-page.ts";
 import {
   buildGlossaryTermJsonLd,
   renderGlossaryTermIndexBody,
@@ -136,9 +157,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       if (docsNavMap.has(href)) continue;
       const prev = i > 0 ? { href: links[i - 1]!.href, title: links[i - 1]!.title } : undefined;
       const next =
-        i < links.length - 1
-          ? { href: links[i + 1]!.href, title: links[i + 1]!.title }
-          : undefined;
+        i < links.length - 1 ? { href: links[i + 1]!.href, title: links[i + 1]!.title } : undefined;
       if (prev || next) docsNavMap.set(href, { prev, next });
     }
   }
@@ -179,14 +198,11 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     );
     const slug = slugFromRel(pageLocale.logicalRelPath);
     const rootPrefix = rootPrefixFromRel(outRel);
-    const isSearch =
-      effectiveType === "article" && isSearchView(p.concept.frontmatter);
-    const isGovXmlViewer =
-      effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
+    const isSearch = effectiveType === "article" && isSearchView(p.concept.frontmatter);
+    const isGovXmlViewer = effectiveType === "article" && isGovXmlViewerView(p.concept.frontmatter);
     const isSendReceiptVerifier =
       effectiveType === "article" && isSendReceiptVerifierView(p.concept.frontmatter);
-    const isSlideViewer =
-      effectiveType === "article" && isSlideViewerView(p.concept.frontmatter);
+    const isSlideViewer = effectiveType === "article" && isSlideViewerView(p.concept.frontmatter);
     if (isSlideViewer) {
       await renderSlideViewerPage({
         cwd,
@@ -211,10 +227,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
         ? docsNavMap.get(outRel)
         : articleNavMap.get(outRel);
     const aiDisclosure = parseAiDisclosure(p.concept.frontmatter);
-    const pageAiFlags = resolveAiDisclosureFlags(
-      config.build.ai_disclosure,
-      aiDisclosure !== null,
-    );
+    const pageAiFlags = resolveAiDisclosureFlags(config.build.ai_disclosure, aiDisclosure !== null);
     const badgeHtml =
       pageAiFlags.badges && aiDisclosure
         ? buildAiBadgeHtml(aiDisclosure, {
@@ -247,9 +260,15 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       });
     } else if (effectiveType === "faq") {
       const parsedFaq = parseFaqBody(p.concept.body);
-      topics?.collect(p.concept, effectiveType, outRel, parsedFaq.items.map(i => ({
-        anchorId: i.anchorId, label: i.question,
-      })));
+      topics?.collect(
+        p.concept,
+        effectiveType,
+        outRel,
+        parsedFaq.items.map((i) => ({
+          anchorId: i.anchorId,
+          label: i.question,
+        })),
+      );
       faqJsonLdItems = parsedFaq;
       const answerSections = await Promise.all(
         parsedFaq.items.map((item) =>
@@ -277,7 +296,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
         parsedFaq.items,
         faqAnswerHtmls,
         introSection?.html,
-        anchor => topics?.links(anchor ? outRel + "#" + anchor : outRel) ?? "",
+        (anchor) => topics?.links(anchor ? outRel + "#" + anchor : outRel) ?? "",
       );
     } else if (effectiveType === "glossary") {
       const resolved = resolveGlossaryTerms(p.concept.body, p.concept.frontmatter);
@@ -285,10 +304,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       const definitionSections = await Promise.all(
         resolved.items.map((term) =>
           term.definitionMarkdown.length > 0
-            ? renderBodySectionForConfig(
-                term.definitionMarkdown,
-                ctx.bodySectionOpts(rootPrefix),
-              )
+            ? renderBodySectionForConfig(term.definitionMarkdown, ctx.bodySectionOpts(rootPrefix))
             : Promise.resolve({ html: "", diagrams: emptyDiagramMeta() }),
         ),
       );
@@ -321,12 +337,13 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       pageDiagrams = section.diagrams;
       termDefinitionHtml = section.html;
       bodyHtml = renderGlossaryTermPageBody(p.concept, section.html, glossaryTermMeta, {
-        rootPrefix, lang: pageLang, badgeHtml,
+        rootPrefix,
+        lang: pageLang,
+        badgeHtml,
         topicLinksHtml: topics?.links(outRel),
         references: [...(glossary.references.get(outRel)?.values() ?? [])],
       });
-      const rawDesc =
-        p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
+      const rawDesc = p.concept.description ?? extractDescription(p.concept.body) ?? undefined;
       ctx.glossaryTermEntries.push({
         title: p.concept.title,
         href: outRel,
@@ -336,8 +353,10 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       });
     } else if (effectiveType === "reference") {
       const markdown = stripDuplicateTitleHeading(p.concept.body, p.concept.title);
-      const sections = topics && p.concept.frontmatter.section_tags !== undefined
-        ? splitMarkdownOnH2(markdown).sections : [];
+      const sections =
+        topics && p.concept.frontmatter.section_tags !== undefined
+          ? splitMarkdownOnH2(markdown).sections
+          : [];
       topics?.collect(p.concept, effectiveType, outRel, sections);
       const parts = [topics?.links(outRel) ?? ""];
       const renderPart = async (partSource: string) => {
@@ -357,7 +376,9 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
             await renderPart(lines.slice(line - 1, end).join("\n"));
             continue;
           }
-          parts.push(`<section class="reference-entry" id="${escapeHtml(anchorId)}"><h2>${escapeHtml(label)}</h2>`);
+          parts.push(
+            `<section class="reference-entry" id="${escapeHtml(anchorId)}"><h2>${escapeHtml(label)}</h2>`,
+          );
           await renderPart(lines.slice(line, end).join("\n"));
           parts.push(topics.links(outRel + "#" + anchorId), "</section>");
         }
@@ -377,10 +398,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           webmcp,
           aiAnswer,
           okfcHref: buildOutputs.okfc ? "okf/site.okfc" : undefined,
-        }) +
-        (searchIntro
-          ? `<div class="search-intro">${searchIntro.html}</div>`
-          : "");
+        }) + (searchIntro ? `<div class="search-intro">${searchIntro.html}</div>` : "");
     } else if (isGovXmlViewer) {
       const introSection = p.concept.body.trim()
         ? await renderBodySectionForConfig(
@@ -411,7 +429,8 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           // Optional standalone viewer detection is non-fatal.
         }
       }
-      const useStrictEmbed = isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
+      const useStrictEmbed =
+        isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
       if (useStrictEmbed) {
         ctx.hasSameOriginStrictEmbed = true;
       }
@@ -423,26 +442,29 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
         typeof p.concept.frontmatter.help_url === "string"
           ? p.concept.frontmatter.help_url
           : govXmlViewerConfig.help_url;
-      const mountHtml = useStrictEmbed && emittedStrictViewer
-        ? buildStrictEmbedViewerMount(rootPrefix, {
-            strictViewerMountPath: emittedStrictViewer.mountPath,
-            lang: pageLang,
-            siteManifestIntegrity: emittedStrictViewer.siteManifestSha384,
-            ...(emittedStrictViewer.wasmSha384 ? { wasmIntegrity: emittedStrictViewer.wasmSha384 } : {}),
-            ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
-            ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
-          })
-        : buildGovXmlViewerMount(rootPrefix, {
-            lang: pageLang,
-            hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
-            docsUrl: pageDocsUrl,
-            ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
-            ...(govXmlViewerEmitted?.integrity.manifestSha384
-              ? { manifestIntegrity: govXmlViewerEmitted.integrity.manifestSha384 }
-              : {}),
-            ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
-            ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
-          });
+      const mountHtml =
+        useStrictEmbed && emittedStrictViewer
+          ? buildStrictEmbedViewerMount(rootPrefix, {
+              strictViewerMountPath: emittedStrictViewer.mountPath,
+              lang: pageLang,
+              siteManifestIntegrity: emittedStrictViewer.siteManifestSha384,
+              ...(emittedStrictViewer.wasmSha384
+                ? { wasmIntegrity: emittedStrictViewer.wasmSha384 }
+                : {}),
+              ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
+              ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
+            })
+          : buildGovXmlViewerMount(rootPrefix, {
+              lang: pageLang,
+              hasBundledViews: govXmlViewerEmitted?.hasBundledViews === true,
+              docsUrl: pageDocsUrl,
+              ...(standaloneViewerUrl ? { standaloneViewerUrl } : {}),
+              ...(govXmlViewerEmitted?.integrity.manifestSha384
+                ? { manifestIntegrity: govXmlViewerEmitted.integrity.manifestSha384 }
+                : {}),
+              ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
+              ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
+            });
       bodyHtml =
         `<article class="article">` +
         `<header class="article-header"><h1>${escapeHtml(p.concept.title)}</h1>` +
@@ -465,7 +487,9 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       const mountHtml = buildSendReceiptVerifierMount(rootPrefix, {
         lang: pageLang,
         siteTitle: config.site.title,
-        ...(siteSend.descriptor ? { sendDid: siteSend.descriptor.did, sendKeyHash: siteSend.descriptor.key_hash } : {}),
+        ...(siteSend.descriptor
+          ? { sendDid: siteSend.descriptor.did, sendKeyHash: siteSend.descriptor.key_hash }
+          : {}),
       });
       bodyHtml =
         `<article class="article">` +
@@ -478,28 +502,18 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
         (introSection ? `<div class="srv-guide">${introSection.html}</div>` : "") +
         `</article>`;
     } else if (isDocsPage) {
-      const doc = await renderDocsArticleFromConceptWithMetaForConfig(
-        p.concept,
-        nav,
-        pageLang,
-        {
-          badgeHtml,
-          relatedHtml: ctx.relatedHtmlForPage(p.concept, outRel, pageLang, true),
-          ...ctx.bodySectionOpts(rootPrefix),
-        },
-      );
+      const doc = await renderDocsArticleFromConceptWithMetaForConfig(p.concept, nav, pageLang, {
+        badgeHtml,
+        relatedHtml: ctx.relatedHtmlForPage(p.concept, outRel, pageLang, true),
+        ...ctx.bodySectionOpts(rootPrefix),
+      });
       bodyHtml = doc.bodyHtml;
       pageDiagrams = doc.diagrams;
     } else {
       const article = await renderArticleBodyWithMetaForConfig(p.concept, nav, {
         badgeHtml,
         topicLinksHtml: topics?.links(outRel),
-        relatedHtml: ctx.relatedHtmlForPage(
-          p.concept,
-          outRel,
-          pageLang,
-          false,
-        ),
+        relatedHtml: ctx.relatedHtmlForPage(p.concept, outRel, pageLang, false),
         lang: pageLang,
         ...ctx.bodySectionOpts(rootPrefix),
       });
@@ -514,11 +528,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       bodyHtml += renderContactForm(contact, rootPrefix, { verifierHref });
       ctx.contactRendered = true;
     }
-    const diagramHead = diagramHeadForPage(
-      pageDiagrams,
-      rootPrefix,
-      diagramConfig,
-    );
+    const diagramHead = diagramHeadForPage(pageDiagrams, rootPrefix, diagramConfig);
 
     const updated = frontmatterString(p.concept.frontmatter, "updated");
     if (faqData && faqJsonLdItems && faqAnswerHtmls) {
@@ -566,9 +576,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           updated: updated ?? p.concept.timestamp ?? "",
           ...(keywords.length > 0 ? { keywords } : {}),
           ...(category ? { category } : {}),
-          ...(relatedProcedureIds.length > 0
-            ? { related_procedure_ids: relatedProcedureIds }
-            : {}),
+          ...(relatedProcedureIds.length > 0 ? { related_procedure_ids: relatedProcedureIds } : {}),
           ...(faqSources.length > 0 ? { sources: faqSources } : {}),
         });
       }
@@ -654,10 +662,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
                   });
 
     const breadcrumbJsonLd =
-      siteFindability.breadcrumbs &&
-      !isSearch &&
-      effectiveType !== "index" &&
-      canonicalUrl
+      siteFindability.breadcrumbs && !isSearch && effectiveType !== "index" && canonicalUrl
         ? buildBreadcrumbJsonLd({
             items: breadcrumbItemsForPage({
               baseUrl,
@@ -674,10 +679,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       isSearch,
     });
     const extraHead = isSearch
-      ? [
-          ...buildSearchHead(rootPrefix, searchHeadOptions),
-          ...(diagramHead ? [diagramHead] : []),
-        ]
+      ? [...buildSearchHead(rootPrefix, searchHeadOptions), ...(diagramHead ? [diagramHead] : [])]
       : [
           ...(jsonLd ? [jsonLd] : []),
           ...(breadcrumbJsonLd ? [breadcrumbJsonLd] : []),
@@ -685,7 +687,8 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
           ...(diagramHead ? [diagramHead] : []),
         ];
     if (isGovXmlViewer) {
-      const useStrictEmbed = isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
+      const useStrictEmbed =
+        isStrictEmbedViewerMode(p.concept.frontmatter) && Boolean(emittedStrictViewer);
       extraHead.push(
         ...buildGovXmlViewerHead(rootPrefix, {
           ...(govXmlViewerEmitted?.integrity.cssSha384
@@ -698,7 +701,9 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
             ? {
                 strictEmbed: true,
                 ...(govXmlViewerEmitted?.integrity.strictEmbedHostSha384
-                  ? { strictEmbedHostIntegrity: govXmlViewerEmitted.integrity.strictEmbedHostSha384 }
+                  ? {
+                      strictEmbedHostIntegrity: govXmlViewerEmitted.integrity.strictEmbedHostSha384,
+                    }
                   : {}),
               }
             : {}),
@@ -762,8 +767,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       lang: pageLang,
       localeId: pageLocale.localeId,
       hreflangAlternates: pageHreflang.length > 0 ? pageHreflang : undefined,
-      ogLocaleAlternates:
-        pageOgLocaleAlternates.length > 0 ? pageOgLocaleAlternates : undefined,
+      ogLocaleAlternates: pageOgLocaleAlternates.length > 0 ? pageOgLocaleAlternates : undefined,
       extraHead: extraHead.length > 0 ? extraHead : undefined,
       showArchiveNav: showArchiveInHeader,
       searchPath: searchNavPath,
@@ -798,26 +802,28 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     if (exportTerms) {
       const entries = glossary.terms.map(({ source, slug }) => ({
         slug,
-        concept: { ...source.concept, body: glossary.bundleBodies.get(source) ?? source.concept.body },
+        concept: {
+          ...source.concept,
+          body: glossary.bundleBodies.get(source) ?? source.concept.body,
+        },
       }));
       if (new Set(entries.map((entry) => entry.slug)).size !== entries.length) {
         throw new Error("glossary_bundle requires unique glossary-term filenames");
       }
       mkdirSync(join(outDir, "okf"), { recursive: true });
-      writeFileSync(join(outDir, bundlePath), await buildOkfBundle(entries, {
-        title: config.site.title + (config.site.lang.startsWith("ja") ? " 用語集" : " Glossary"),
-      }));
+      writeFileSync(
+        join(outDir, bundlePath),
+        await buildOkfBundle(entries, {
+          title: config.site.title + (config.site.lang.startsWith("ja") ? " 用語集" : " Glossary"),
+        }),
+      );
     }
-    const termsIndexHtml = renderGlossaryTermIndexBody(
-      config.site.title,
-      ctx.glossaryTermEntries,
-      {
-        fromRel: termsIndexRel,
-        lang: config.site.lang,
-        topicsHtml: topics?.glossaryLinks(termsIndexRel, config.site.lang),
-        bundleHref: exportTerms ? relLinkFrom(termsIndexRel, bundlePath) : undefined,
-      },
-    );
+    const termsIndexHtml = renderGlossaryTermIndexBody(config.site.title, ctx.glossaryTermEntries, {
+      fromRel: termsIndexRel,
+      lang: config.site.lang,
+      topicsHtml: topics?.glossaryLinks(termsIndexRel, config.site.lang),
+      bundleHref: exportTerms ? relLinkFrom(termsIndexRel, bundlePath) : undefined,
+    });
     const termsIndexConcept = syntheticConcept(
       `${config.site.title} — ${config.site.lang.startsWith("ja") ? "用語一覧" : "Glossary terms"}`,
     );
@@ -836,7 +842,9 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       hasDefinedTerm: ctx.glossaryTermEntries.map(({ href, title, termId }) => {
         const url = baseUrl ? `${baseUrl}/${href}` : relLinkFrom(termsIndexRel, href);
         return {
-          "@type": "DefinedTerm", name: title, url,
+          "@type": "DefinedTerm",
+          name: title,
+          url,
           ...(termId ? { "@id": `${url}#${termId}`, termCode: termId } : {}),
         };
       }),
@@ -859,7 +867,12 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     });
     ctx.builtPages += 1;
     ctx.siteEntries.push({ url: termsIndexRel, lastmod: undefined, isIndex: false });
-    ctx.recordGeneratedList(termsIndexRel, termsIndexConcept.title, config.site.lang, termsIndexHtml);
+    ctx.recordGeneratedList(
+      termsIndexRel,
+      termsIndexConcept.title,
+      config.site.lang,
+      termsIndexHtml,
+    );
   }
 
   const directoryIndexes = discoverDirectoryIndexes(parsed, config, i18n, {
@@ -878,12 +891,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     );
     const indexRoot = rootPrefixFromRel(outRel);
     const indexChrome = ctx.headerSearchFor(indexRoot, { isSearch: false });
-    const indexFontCss = await ctx.fontCssFor(
-      indexConcept,
-      indexRoot,
-      indexLang,
-      bodyHtml,
-    );
+    const indexFontCss = await ctx.fontCssFor(indexConcept, indexRoot, indexLang, bodyHtml);
     emitPage({
       ...pageEmitBase,
       cwd,

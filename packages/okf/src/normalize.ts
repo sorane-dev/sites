@@ -117,9 +117,7 @@ export function normalizeConcept(
   }
 
   const description =
-    typeof raw.description === "string" && raw.description.length > 0
-      ? raw.description
-      : undefined;
+    typeof raw.description === "string" && raw.description.length > 0 ? raw.description : undefined;
   // OKF v0.3 §11.2 #1 & #2: empty list/string/null → absent; scalar tags → 1-item list (no comma split).
   let tags: readonly string[] | undefined;
   if (Array.isArray(raw.tags)) {
@@ -129,13 +127,9 @@ export function normalizeConcept(
     tags = [raw.tags];
   }
   const resource =
-    typeof raw.resource === "string" && raw.resource.length > 0
-      ? raw.resource
-      : undefined;
+    typeof raw.resource === "string" && raw.resource.length > 0 ? raw.resource : undefined;
   const profile =
-    typeof raw.profile === "string" && raw.profile.length > 0
-      ? raw.profile
-      : undefined;
+    typeof raw.profile === "string" && raw.profile.length > 0 ? raw.profile : undefined;
 
   return {
     type,

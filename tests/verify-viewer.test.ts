@@ -80,12 +80,15 @@ test("signViewerManifest & verifyViewerManifestSignature: Ed25519 pass, fail-clo
       alg: "ML-DSA-87",
       keyId: "release-mldsa87",
       publicKey: syntheticPqcPub,
-      sign: (payload) => new Uint8Array(createHmac("sha384", syntheticPqcSecret).update(payload).digest()),
+      sign: (payload) =>
+        new Uint8Array(createHmac("sha384", syntheticPqcSecret).update(payload).digest()),
     },
   ]);
   const customVerify = (alg: string, payload: Uint8Array, sig: Uint8Array) => {
     if (alg !== "ML-DSA-87") return false;
-    const expected = new Uint8Array(createHmac("sha384", syntheticPqcSecret).update(payload).digest());
+    const expected = new Uint8Array(
+      createHmac("sha384", syntheticPqcSecret).update(payload).digest(),
+    );
     return expected.length === sig.length && expected.every((b, idx) => b === sig[idx]);
   };
   const hybridOk = await verifyViewerManifestSignature(
@@ -112,7 +115,9 @@ test("signViewerManifest & verifyViewerManifestSignature: Ed25519 pass, fail-clo
 });
 
 test("verifyViewerDeployment verifies live HTTP Strict-CSP viewer, signature, pins, and fails closed on CSP or asset tamper", async () => {
-  const indexBytes = new TextEncoder().encode("<!doctype html><html data-wasm-integrity=\"sha384-test\"></html>\n");
+  const indexBytes = new TextEncoder().encode(
+    '<!doctype html><html data-wasm-integrity="sha384-test"></html>\n',
+  );
   const workerBytes = new TextEncoder().encode("// strict worker\n");
   const wasmBytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x2a]);
   const sumsText = `${computeSha256Hex(wasmBytes)}  sorane_xml_bg.wasm\n`;
@@ -197,13 +202,18 @@ test("verifyViewerDeployment verifies live HTTP Strict-CSP viewer, signature, pi
   assert.equal(okReport.filesChecked, 4);
   assert.equal(okReport.filesFailed, 0);
   assert.equal(okReport.cspAudits.length, 2);
-  assert.equal(okReport.cspAudits.every((c) => c.ok), true);
+  assert.equal(
+    okReport.cspAudits.every((c) => c.ok),
+    true,
+  );
 
   // 2. Weakened HTML CSP ('unsafe-inline' or 'wasm-unsafe-eval' on HTML) fails closed
   const badCsp = await verifyViewerDeployment({
     target: "https://sorane.example",
     trustedKeys: [{ alg: "Ed25519", publicKey: keys.publicKeyPem }],
-    fetchImpl: makeMockFetch({ htmlCsp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'" }),
+    fetchImpl: makeMockFetch({
+      htmlCsp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'",
+    }),
   });
   assert.equal(badCsp.ok, false);
   assert.ok(badCsp.errors.some((e) => /wasm-unsafe-eval/.test(e)));
@@ -251,7 +261,16 @@ test("CLI `sorane verify-viewer` signs and verifies a local dist bundle and exit
     // Sign manifest via CLI
     execFileSync(
       process.execPath,
-      [cliBin, "verify-viewer", "--sign", manifestPath, "--sign-key", privPath, "--key-id", "ci-key-1"],
+      [
+        cliBin,
+        "verify-viewer",
+        "--sign",
+        manifestPath,
+        "--sign-key",
+        privPath,
+        "--key-id",
+        "ci-key-1",
+      ],
       { encoding: "utf8" },
     );
 
@@ -270,7 +289,11 @@ test("CLI `sorane verify-viewer` signs and verifies a local dist bundle and exit
       ],
       { encoding: "utf8" },
     );
-    const report = JSON.parse(stdout) as { ok: boolean; signatureVerified: boolean; filesChecked: number };
+    const report = JSON.parse(stdout) as {
+      ok: boolean;
+      signatureVerified: boolean;
+      filesChecked: number;
+    };
     assert.equal(report.ok, true);
     assert.equal(report.signatureVerified, true);
     assert.equal(report.filesChecked, 2);
@@ -323,12 +346,18 @@ test("verifyViewerDeployment audits local dist/_headers Strict-CSP split (HTML v
     const okReport = await verifyViewerDeployment({ target: dir });
     assert.equal(okReport.ok, true);
     assert.equal(okReport.cspAudits.length, 2);
-    assert.equal(okReport.cspAudits.every((c) => c.ok), true);
+    assert.equal(
+      okReport.cspAudits.every((c) => c.ok),
+      true,
+    );
 
     // 2. Weakened _headers granting 'wasm-unsafe-eval' on HTML fails closed
     writeFileSync(
       join(dir, "_headers"),
-      validHeaders.replace("script-src 'self'; worker-src 'self'", "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'"),
+      validHeaders.replace(
+        "script-src 'self'; worker-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'",
+      ),
       "utf8",
     );
     const badHtmlReport = await verifyViewerDeployment({ target: dir });
@@ -353,12 +382,16 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
   const { verifyViewerManifestSignatureSync } = await import("@sorane/core");
   const { runVerifyViewerCmd } = await import("../packages/cli/src/verify-viewer-cmd.ts");
   const keys = makeEd25519Pair();
-  const payloadBytes = new TextEncoder().encode('{"schema":"sorane-viewer-manifest/1","files":{}}\n');
+  const payloadBytes = new TextEncoder().encode(
+    '{"schema":"sorane-viewer-manifest/1","files":{}}\n',
+  );
 
   // 1. Envelope & sync verifier edge cases
   const noKeys = verifyViewerManifestSignatureSync(payloadBytes, {}, []);
   assert.equal(noKeys.ok, false);
-  const nonObj = verifyViewerManifestSignatureSync(payloadBytes, null, [{ alg: "Ed25519", publicKey: keys.publicKeyPem }]);
+  const nonObj = verifyViewerManifestSignatureSync(payloadBytes, null, [
+    { alg: "Ed25519", publicKey: keys.publicKeyPem },
+  ]);
   assert.equal(nonObj.ok, false);
   const badSchema = verifyViewerManifestSignatureSync(
     payloadBytes,
@@ -373,7 +406,9 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
   ]);
   const badSigBytes = {
     ...signed,
-    signatures: [{ ...signed.signatures[0]!, signature_b64: Buffer.alloc(64, 0).toString("base64") }],
+    signatures: [
+      { ...signed.signatures[0]!, signature_b64: Buffer.alloc(64, 0).toString("base64") },
+    ],
   };
   const syncBadSig = verifyViewerManifestSignatureSync(payloadBytes, badSigBytes, [
     { alg: "Ed25519", publicKey: keys.publicKeyPem },
@@ -388,7 +423,11 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
     { requireAllAlgorithms: ["Ed25519", "ML-DSA-87"] },
   );
   assert.equal(missingHybrid.ok, false);
-  assert.ok(missingHybrid.errors.some((e) => /Required signature algorithm not satisfied: ML-DSA-87/.test(e)));
+  assert.ok(
+    missingHybrid.errors.some((e) =>
+      /Required signature algorithm not satisfied: ML-DSA-87/.test(e),
+    ),
+  );
 
   // 2. verifyViewerDeployment input pin format & malformed manifest fail-closed paths
   const badPins = await verifyViewerDeployment({
@@ -400,7 +439,9 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
   assert.equal(badPins.ok, false);
   assert.equal(badPins.errors.length, 3);
 
-  const missingDir = await verifyViewerDeployment({ target: join(tmpdir(), "sorane-does-not-exist-xyz") });
+  const missingDir = await verifyViewerDeployment({
+    target: join(tmpdir(), "sorane-does-not-exist-xyz"),
+  });
   assert.equal(missingDir.ok, false);
 
   const dir = mkdtempSync(join(tmpdir(), "sorane-verify-edge-"));
@@ -423,7 +464,9 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
         wasm_file: "a.wasm",
         wasm_sha384: `sha384-${"A".repeat(64)}`,
         provenance: { approved_sums_sha256: "b".repeat(64) },
-        files: { "../escape.txt": { bytes: 1, sha384: `sha384-${"A".repeat(64)}`, sha256: "a".repeat(64) } },
+        files: {
+          "../escape.txt": { bytes: 1, sha384: `sha384-${"A".repeat(64)}`, sha256: "a".repeat(64) },
+        },
       }),
       "utf8",
     );
@@ -463,7 +506,10 @@ test("viewer-signature and verify-viewer fail closed on malformed envelopes, pin
       assert.ok(capturedErr.includes("usage:"));
 
       await assert.rejects(() => runVerifyViewerCmd(["--unknown-flag"]), /Unknown option/);
-      await assert.rejects(() => runVerifyViewerCmd(["--key-alg", "RSA"]), /Unsupported signature algorithm/);
+      await assert.rejects(
+        () => runVerifyViewerCmd(["--key-alg", "RSA"]),
+        /Unsupported signature algorithm/,
+      );
 
       capturedOut = "";
       capturedErr = "";

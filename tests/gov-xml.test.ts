@@ -28,7 +28,13 @@ const SAMPLE_ALLOWANCE_VIEW = {
   entries: [
     { kind: "field", path: ["Header", "IssuedOn"], label: "発行日", format: "jp-era-date" },
     { kind: "field", path: ["Header", "Recipient"], label: "支給対象者", metadata: true },
-    { kind: "field", path: ["Summary", "TotalAmount"], label: "支給合計額", format: "jpy", metadata: true },
+    {
+      kind: "field",
+      path: ["Summary", "TotalAmount"],
+      label: "支給合計額",
+      format: "jpy",
+      metadata: true,
+    },
     {
       kind: "table",
       path: ["Items", "Item"],
@@ -292,11 +298,7 @@ test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths",
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-confine-"));
   try {
     assert.throws(
-      () =>
-        resolveGovXmlViews(
-          { enabled: true, views_dir: "../escape", views: [] },
-          cwd,
-        ),
+      () => resolveGovXmlViews({ enabled: true, views_dir: "../escape", views: [] }, cwd),
       /inside the project/i,
     );
   } finally {
@@ -305,7 +307,8 @@ test("gov-xml fence helpers parse attributes, stylesheet PI, and confine paths",
 });
 
 test("static build renders gov-xml fences (table, svg, source, source=full, custom views_dir) and coexists with soraneMark", {
-  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
+  skip:
+    process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, async () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-build-"));
   const originalXmlBin = process.env.SORANE_XML_BIN;
@@ -402,7 +405,8 @@ test("static build renders gov-xml fences (table, svg, source, source=full, cust
 });
 
 test("gov-xml layout=form respects strict_html / allow_embeds security boundary", {
-  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
+  skip:
+    process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, async () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-form-"));
   const originalXmlBin = process.env.SORANE_XML_BIN;
@@ -464,7 +468,8 @@ test("gov-xml layout=form respects strict_html / allow_embeds security boundary"
 });
 
 test("validateSiteContent validates gov_xml views_dir via sorane-xml validate-view and enforces binary policy", {
-  skip: process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
+  skip:
+    process.platform === "win32" && !process.env.SORANE_XML_BIN && !process.env.SORANE_GOV_XML_BIN,
 }, () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-gov-xml-validate-"));
   const originalXmlBin = process.env.SORANE_XML_BIN;

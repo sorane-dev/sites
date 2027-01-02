@@ -42,9 +42,7 @@ describe("runBuild (mermaid.mode: build)", () => {
       expect(html).toContain(`assets/diagrams/mermaid/${hash}.svg`);
       expect(html).toContain('class="diagram diagram--mermaid"');
       expect(html.includes("sorane-mermaid-loader.mjs")).toBe(false);
-      expect(existsSync(join(outDir, "assets", "diagrams", "mermaid", `${hash}.svg`))).toBe(
-        true,
-      );
+      expect(existsSync(join(outDir, "assets", "diagrams", "mermaid", `${hash}.svg`))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -86,7 +86,10 @@ export function buildBundleRootIndex(
 
   const bodyLines: string[] = [];
   for (const type of [...byType.keys()].sort()) {
-    const group = byType.get(type)!.slice().sort((a, b) => a.slug.localeCompare(b.slug));
+    const group = byType
+      .get(type)!
+      .slice()
+      .sort((a, b) => a.slug.localeCompare(b.slug));
     bodyLines.push(`# ${type}`);
     bodyLines.push("");
     for (const item of group) {

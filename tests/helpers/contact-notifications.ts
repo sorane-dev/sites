@@ -1,12 +1,16 @@
-import { build } from 'esbuild';
-import { Response as MFResponse, type Request as MFRequest } from 'miniflare';
+import { build } from "esbuild";
+import { Response as MFResponse, type Request as MFRequest } from "miniflare";
 
 // Run the actual Worker/processor in workerd, replacing only the external
 // delivery boundary. No email or outbound network is used by these fixtures.
 export async function notificationWorkerFixture() {
-  const messages: {from:unknown;to:unknown;subject:string;text:string;html:string}[]=[];
-  let failure: string|null=null, onSend: (()=>Promise<void>)|undefined;
-  const script=await build({stdin:{contents:`
+  const messages: { from: unknown; to: unknown; subject: string; text: string; html: string }[] =
+    [];
+  let failure: string | null = null,
+    onSend: (() => Promise<void>) | undefined;
+  const script = await build({
+    stdin: {
+      contents: `
     import pages from './pages-contact.ts';
     import {drainContactNotifications} from './contact-notifications.ts';
     const bound = env => ({...env,NOTIFY:{async send(message) {
@@ -22,13 +26,36 @@ export async function notificationWorkerFixture() {
         return pages.fetch(request,bound(env),ctx);
       },
       async scheduled(event,env,ctx) {return pages.scheduled(event,bound(env),ctx);}
-    };`,resolveDir:new URL('../../packages/public-worker/src/',import.meta.url).pathname,sourcefile:'notification-fixture.ts'},
-    bundle:true,write:false,format:'esm',platform:'node',target:'es2023'});
-  return {script:script.outputFiles[0].text,messages,
-    capture:async(request:MFRequest) => {
-      const value=await request.json() as typeof messages[number];
+    };`,
+      resolveDir: new URL("../../packages/public-worker/src/", import.meta.url).pathname,
+      sourcefile: "notification-fixture.ts",
+    },
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    target: "es2023",
+  });
+  return {
+    script: script.outputFiles[0].text,
+    messages,
+    capture: async (request: MFRequest) => {
+      const value = (await request.json()) as (typeof messages)[number];
       messages.push(value);
-      if(onSend) {const action=onSend;onSend=undefined;await action();}
-      return failure ? MFResponse.json({code:failure},{status:503}) : MFResponse.json({messageId:`fixture-${messages.length}`});
-    },fail:(code:string|null)=>{failure=code;},onSend:(fn:()=>Promise<void>)=>{onSend=fn;}};
+      if (onSend) {
+        const action = onSend;
+        onSend = undefined;
+        await action();
+      }
+      return failure
+        ? MFResponse.json({ code: failure }, { status: 503 })
+        : MFResponse.json({ messageId: `fixture-${messages.length}` });
+    },
+    fail: (code: string | null) => {
+      failure = code;
+    },
+    onSend: (fn: () => Promise<void>) => {
+      onSend = fn;
+    },
+  };
 }

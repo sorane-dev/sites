@@ -54,10 +54,9 @@ describe("collectExternalImageUrls", () => {
 
 describe("rewriteExternalImagesInText", () => {
   test("replaces all occurrences", () => {
-    const out = rewriteExternalImagesInText(
-      "![a](https://x.test/a.jpg) and https://x.test/a.jpg",
-      { "https://x.test/a.jpg": "/images/imported/abc.jpg" },
-    );
+    const out = rewriteExternalImagesInText("![a](https://x.test/a.jpg) and https://x.test/a.jpg", {
+      "https://x.test/a.jpg": "/images/imported/abc.jpg",
+    });
     expect(out).toBe("![a](/images/imported/abc.jpg) and /images/imported/abc.jpg");
   });
 });
@@ -106,8 +105,7 @@ describe("fetchImportImages", () => {
         format: "wordpress",
         out: "content/article",
       });
-      const fetchFn = async () =>
-        new Response(Buffer.from([0xff, 0xd8, 0xff]), { status: 200 });
+      const fetchFn = async () => new Response(Buffer.from([0xff, 0xd8, 0xff]), { status: 200 });
 
       const fetchResult = await fetchImportImages({
         cwd: dir,

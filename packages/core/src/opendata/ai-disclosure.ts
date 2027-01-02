@@ -41,9 +41,7 @@ export interface ResolvedAiDisclosureFlags {
   readonly policyUrl?: string;
 }
 
-export function parseAiDisclosure(
-  frontmatter: Record<string, unknown>,
-): AiDisclosure | null {
+export function parseAiDisclosure(frontmatter: Record<string, unknown>): AiDisclosure | null {
   const raw = frontmatter.digitalSourceType;
   if (typeof raw !== "string" || raw.trim().length === 0) return null;
 
@@ -59,9 +57,7 @@ export function parseAiDisclosure(
   const systems = parseAiSystems(frontmatter.aiSystems);
 
   const showBadge = showsEuBadge(resolved.code, euOverride);
-  const euLabel = showBadge
-    ? (euOverride ?? inferEuLabel(resolved.code))
-    : euOverride;
+  const euLabel = showBadge ? (euOverride ?? inferEuLabel(resolved.code)) : euOverride;
 
   return {
     digitalSourceType: resolved.uri,
@@ -79,10 +75,8 @@ export function resolveAiDisclosureFlags(
 ): ResolvedAiDisclosureFlags {
   const enabled = config?.enabled !== false;
   const badges = config?.badges ?? enabled;
-  const jsonLd =
-    config?.json_ld ?? (hasDisclosureOnPage ? true : false);
-  const machineReadable =
-    config?.machine_readable ?? (hasDisclosureOnPage ? true : false);
+  const jsonLd = config?.json_ld ?? (hasDisclosureOnPage ? true : false);
+  const machineReadable = config?.machine_readable ?? (hasDisclosureOnPage ? true : false);
   const atom = config?.atom ?? machineReadable;
   const showOnLists = config?.show_on_lists ?? false;
 
@@ -161,9 +155,7 @@ export function buildCompactAiBadgeHtml(
   );
 }
 
-export function aiDisclosureJsonLdFields(
-  d: AiDisclosure,
-): Record<string, unknown> {
+export function aiDisclosureJsonLdFields(d: AiDisclosure): Record<string, unknown> {
   const fields: Record<string, unknown> = {
     digitalSourceType: d.digitalSourceType,
   };
@@ -175,9 +167,7 @@ export function aiDisclosureJsonLdFields(
       "@type": "SoftwareApplication",
       name: s.name,
       ...(s.version ? { softwareVersion: s.version } : {}),
-      ...(s.provider
-        ? { author: { "@type": "Organization", name: s.provider } }
-        : {}),
+      ...(s.provider ? { author: { "@type": "Organization", name: s.provider } } : {}),
     }));
   }
   return fields;

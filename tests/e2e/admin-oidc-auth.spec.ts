@@ -11,7 +11,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { build } from "esbuild";
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
-import { convertV4MiniflareOptions, Miniflare, Response as MFResponse, type Request as MFRequest } from "miniflare";
+import {
+  convertV4MiniflareOptions,
+  Miniflare,
+  Response as MFResponse,
+  type Request as MFRequest,
+} from "miniflare";
 import { expect, test } from "@playwright/test";
 
 const ADMIN_ROOT = new URL("../../packages/admin-worker/", import.meta.url);
@@ -51,7 +56,9 @@ async function listenLoopback(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant isolation, and backchannel logout", async ({ page }) => {
+test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant isolation, and backchannel logout", async ({
+  page,
+}) => {
   const opKeys = await generateKeyPair("ES256", { extractable: true });
   const rpKeys = await generateKeyPair("ES256", { extractable: true });
   const opJwk = { ...(await exportJWK(opKeys.publicKey)), kid: "op-e2e", alg: "ES256", use: "sig" };
@@ -109,7 +116,9 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
         ? ((await request.json()) as Record<string, string>)
         : Object.fromEntries(new URLSearchParams(await request.text()));
     expect(data.client_id).toBe(CLIENT_ID);
-    expect(data.client_assertion_type).toBe("urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
+    expect(data.client_assertion_type).toBe(
+      "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+    );
     const { payload, protectedHeader } = await jwtVerify(data.client_assertion, rpKeys.publicKey, {
       issuer: CLIENT_ID,
       audience: request.url,
@@ -167,7 +176,8 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
     // Bind RP HTTP bridge on localhost so Chromium treats it as a secure context for Secure/HttpOnly cookies.
     rpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       try {
-        const body = req.method === "GET" || req.method === "HEAD" ? undefined : await readBody(req);
+        const body =
+          req.method === "GET" || req.method === "HEAD" ? undefined : await readBody(req);
         const headers = new Headers();
         for (const [k, v] of Object.entries(req.headers)) {
           if (v === undefined) continue;
@@ -250,11 +260,15 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
       .run();
     await db.batch([
       db
-        .prepare("INSERT INTO site(id,title,artifact_namespace,artifact_repository,created_at) VALUES(?,?,?,?,?)")
+        .prepare(
+          "INSERT INTO site(id,title,artifact_namespace,artifact_repository,created_at) VALUES(?,?,?,?,?)",
+        )
         .bind("alpha", "Site alpha", "test-ns", "alpha", nowSec()),
       db.prepare("INSERT INTO site_member VALUES(?,?,?)").bind("alpha", activeSub, "owner"),
       db
-        .prepare("INSERT INTO site(id,title,artifact_namespace,artifact_repository,created_at) VALUES(?,?,?,?,?)")
+        .prepare(
+          "INSERT INTO site(id,title,artifact_namespace,artifact_repository,created_at) VALUES(?,?,?,?,?)",
+        )
         .bind("other", "Site other", "test-ns", "other", nowSec()),
       db.prepare("INSERT INTO site_member VALUES(?,?,?)").bind("other", "someone-else", "owner"),
     ]);
@@ -281,7 +295,12 @@ test("admin-worker real-browser OIDC PKCE + private_key_jwt login, CSRF/tenant i
         await fetch("/api/sites/alpha/members", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": "invalid-token" },
-          body: JSON.stringify({ operationId: crypto.randomUUID(), revision: 1, sub: "attacker", role: "owner" }),
+          body: JSON.stringify({
+            operationId: crypto.randomUUID(),
+            revision: 1,
+            sub: "attacker",
+            role: "owner",
+          }),
         })
       ).status;
       return { crossTenant, badCsrf };

@@ -20,23 +20,14 @@ import {
   type BodySectionOptions,
 } from "../diagrams/render-body-section.ts";
 import type { DiagramRenderMeta } from "../diagrams/diagram-meta.ts";
-import {
-  searchFacetOptionsHtml,
-  searchSourceFacetOptionsHtml,
-} from "./search-facets.ts";
+import { searchFacetOptionsHtml, searchSourceFacetOptionsHtml } from "./search-facets.ts";
 import { decodeHtmlEntities } from "../security/html-escape.ts";
 import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
 import { isSafeUrl } from "../security/safe-url.ts";
 import { ogLocaleFromLang } from "./og-meta.ts";
 import { siteLabels, type SiteLabels } from "../config/site-labels.ts";
-import {
-  parseRevisionHistory,
-  revisionHistoryHtml,
-} from "./revision-history.ts";
-import {
-  siteLicenseFooterMeta,
-  type ResolvedSiteLicense,
-} from "../config/site-license.ts";
+import { parseRevisionHistory, revisionHistoryHtml } from "./revision-history.ts";
+import { siteLicenseFooterMeta, type ResolvedSiteLicense } from "../config/site-license.ts";
 import {
   parsePublicationMeta,
   renderPublicationHeroHtml,
@@ -106,10 +97,7 @@ export function sanitizeListDescription(text: string, maxLen = 200): string {
   return t.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
 }
 
-export function renderFeaturedExcerpt(
-  concept: OkfConcept,
-  excerptLength: number,
-): string {
+export function renderFeaturedExcerpt(concept: OkfConcept, excerptLength: number): string {
   const text =
     concept.description ??
     extractDescription(concept.body, excerptLength) ??
@@ -222,16 +210,14 @@ export function buildPage(opts: PageShellOptions): string {
     `<link rel="stylesheet" href="${safeRootPrefix}assets/main.css">`,
     ...(opts.faviconUrl && isSafeUrl(opts.faviconUrl)
       ? [
-          `<link rel="icon" href="${escapeHtml(opts.faviconUrl)}"${
-            (() => {
-              const lower = opts.faviconUrl.split("?")[0]?.toLowerCase() ?? "";
-              return lower.endsWith(".svg")
-                ? ' type="image/svg+xml"'
-                : lower.endsWith(".png")
-                  ? ' type="image/png"'
-                  : "";
-            })()
-          }>`,
+          `<link rel="icon" href="${escapeHtml(opts.faviconUrl)}"${(() => {
+            const lower = opts.faviconUrl.split("?")[0]?.toLowerCase() ?? "";
+            return lower.endsWith(".svg")
+              ? ' type="image/svg+xml"'
+              : lower.endsWith(".png")
+                ? ' type="image/png"'
+                : "";
+          })()}>`,
         ]
       : []),
     `<link rel="alternate" type="application/ld+json" href="${safeRootPrefix}catalog.jsonld">`,
@@ -248,25 +234,17 @@ export function buildPage(opts: PageShellOptions): string {
     );
   }
   if (opts.usagePolicyMeta) {
-    if (
-      opts.usagePolicyMeta.tdmReservation === 0 ||
-      opts.usagePolicyMeta.tdmReservation === 1
-    ) {
-      head.push(
-        `<meta name="tdm-reservation" content="${opts.usagePolicyMeta.tdmReservation}">`,
-      );
+    if (opts.usagePolicyMeta.tdmReservation === 0 || opts.usagePolicyMeta.tdmReservation === 1) {
+      head.push(`<meta name="tdm-reservation" content="${opts.usagePolicyMeta.tdmReservation}">`);
     }
     if (opts.usagePolicyMeta.tdmPolicy) {
-      head.push(
-        `<meta name="tdm-policy" content="${escapeHtml(opts.usagePolicyMeta.tdmPolicy)}">`,
-      );
+      head.push(`<meta name="tdm-policy" content="${escapeHtml(opts.usagePolicyMeta.tdmPolicy)}">`);
     }
     if (opts.usagePolicyMeta.odrlHref) {
       const rawHref = opts.usagePolicyMeta.odrlHref.trim();
-      const odrlHref =
-        /^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(rawHref)
-          ? rawHref
-          : `${opts.rootPrefix}${rawHref}`;
+      const odrlHref = /^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(rawHref)
+        ? rawHref
+        : `${opts.rootPrefix}${rawHref}`;
       if (isSafeUrl(odrlHref)) {
         head.push(
           `<link rel="describedby" type="application/ld+json" href="${escapeHtml(odrlHref)}">`,
@@ -283,9 +261,7 @@ export function buildPage(opts: PageShellOptions): string {
   head.push(`<meta property="og:locale" content="${escapeHtml(ogLocaleFromLang(lang))}">`);
   if (opts.ogLocaleAlternates) {
     for (const alt of opts.ogLocaleAlternates) {
-      head.push(
-        `<meta property="og:locale:alternate" content="${escapeHtml(alt)}">`,
-      );
+      head.push(`<meta property="og:locale:alternate" content="${escapeHtml(alt)}">`);
     }
   }
   if (opts.hreflangAlternates) {
@@ -309,9 +285,7 @@ export function buildPage(opts: PageShellOptions): string {
   }
   if (opts.machineSources) {
     for (const s of opts.machineSources) {
-      head.push(
-        `<link rel="alternate" type="${escapeHtml(s.type)}" href="${escapeHtml(s.href)}">`,
-      );
+      head.push(`<link rel="alternate" type="${escapeHtml(s.type)}" href="${escapeHtml(s.href)}">`);
     }
   }
   if (opts.feedPath) {
@@ -341,8 +315,7 @@ export function buildPage(opts: PageShellOptions): string {
     opts.headerSearchHtml || nav
       ? `<div class="site-header-end">\n${opts.headerSearchHtml ?? ""}${nav}\n</div>\n`
       : "";
-  const skipLink =
-    `<a href="#main" class="skip-link">${escapeHtml(labels.skipToContent)}</a>\n`;
+  const skipLink = `<a href="#main" class="skip-link">${escapeHtml(labels.skipToContent)}</a>\n`;
   const bodyClass = opts.bookLayout
     ? ' class="book-site"'
     : opts.docsLayout
@@ -362,15 +335,11 @@ export function buildPage(opts: PageShellOptions): string {
       `<main id="main" class="docs-main">\n${opts.bodyHtml}\n</main>\n` +
       `</div>\n`;
   }
-  const emergencyBlock = opts.emergencyBannerHtml
-    ? `${opts.emergencyBannerHtml}\n`
-    : "";
+  const emergencyBlock = opts.emergencyBannerHtml ? `${opts.emergencyBannerHtml}\n` : "";
   const licenseFooter = opts.siteLicense
     ? `${siteLicenseFooterMeta(opts.siteLicense, opts.rootPrefix)}\n`
     : "";
-  const policyFooter = opts.usagePolicyFooterHtml
-    ? `${opts.usagePolicyFooterHtml}\n`
-    : "";
+  const policyFooter = opts.usagePolicyFooterHtml ? `${opts.usagePolicyFooterHtml}\n` : "";
   return (
     "<!doctype html>\n" +
     `<html lang="${escapeHtml(lang)}">\n` +
@@ -515,11 +484,7 @@ function articleNavHtml(nav?: ArticleNav): string {
   return `<nav class="article-nav" aria-label="記事">${parts.join(" · ")}</nav>`;
 }
 
-export type PageCreativeWorkType =
-  | "BlogPosting"
-  | "TechArticle"
-  | "FAQPage"
-  | "DefinedTermSet";
+export type PageCreativeWorkType = "BlogPosting" | "TechArticle" | "FAQPage" | "DefinedTermSet";
 
 export function buildCreativeWorkJsonLd(opts: {
   workType: PageCreativeWorkType;
@@ -610,9 +575,12 @@ export function articleSourcesBlock(concept: OkfConcept, lang: string): string {
       const meta: string[] = [];
       if (s.author) meta.push(`<span class="article-source-author">${escapeHtml(s.author)}</span>`);
       if (s.last_modified) {
-        meta.push(`<time datetime="${escapeHtml(s.last_modified)}">${escapeHtml(s.last_modified)}</time>`);
+        meta.push(
+          `<time datetime="${escapeHtml(s.last_modified)}">${escapeHtml(s.last_modified)}</time>`,
+        );
       }
-      const suffix = meta.length > 0 ? ` <span class="article-source-meta">(${meta.join(" · ")})</span>` : "";
+      const suffix =
+        meta.length > 0 ? ` <span class="article-source-meta">(${meta.join(" · ")})</span>` : "";
       return `<li${idAttr}>${main}${suffix}</li>`;
     })
     .join("");
@@ -669,9 +637,8 @@ function assembleArticleBody(
   const sourcesBlock = articleSourcesBlock(concept, lang);
   const revisionBlock = articleRevisionBlock(concept, lang);
   const pubClass = pub ? " pub-landing-page" : "";
-  const contentBlock = section.html.trim().length > 0
-    ? `<div class="article-body">\n${section.html}\n</div>\n`
-    : "";
+  const contentBlock =
+    section.html.trim().length > 0 ? `<div class="article-body">\n${section.html}\n</div>\n` : "";
   const bodyHtml =
     `<article class="article-page${pubClass}${articleFontClass(concept)}">\n` +
     `${header}\n` +
@@ -727,15 +694,11 @@ export function renderBlogIndexBody(opts: BlogIndexOptions): string {
     .filter(Boolean)
     .join(" ");
   const profile = links ? links : "";
-  const intro = opts.introHtml
-    ? `<div class="blog-intro">${opts.introHtml}</div>`
-    : "";
+  const intro = opts.introHtml ? `<div class="blog-intro">${opts.introHtml}</div>` : "";
 
   const listPrefix = opts.listRootPrefix ?? "./";
   const compactBadge = (d?: AiDisclosure) =>
-    opts.showOnLists && d?.showBadge
-      ? buildCompactAiBadgeHtml(d, { rootPrefix: listPrefix })
-      : "";
+    opts.showOnLists && d?.showBadge ? buildCompactAiBadgeHtml(d, { rootPrefix: listPrefix }) : "";
 
   let featured = "";
   if (opts.latestArticle) {
@@ -774,7 +737,8 @@ export function renderBlogIndexBody(opts: BlogIndexOptions): string {
         meta.push(`<span class="blog-list-desc">${escapeHtml(a.description)}</span>`);
       }
       const badge = compactBadge(a.aiDisclosure);
-      const metaHtml = meta.length > 0 ? `<div class="blog-list-meta">${meta.join(" · ")}</div>` : "";
+      const metaHtml =
+        meta.length > 0 ? `<div class="blog-list-meta">${meta.join(" · ")}</div>` : "";
       return (
         `<li class="blog-list-item">\n` +
         `<a href="${escapeHtml(a.href)}" class="blog-list-title">${escapeHtml(a.title)}</a>\n` +
@@ -835,7 +799,9 @@ function webMcpAttributes(rootPrefix: string, raw: SearchConfig["webmcp"]): stri
     (webmcp.read_page || webmcp.mark_chunks_dir) && "find_passages",
     webmcp.datasets && "get_dataset",
     webmcp.knowledge_packs && "get_knowledge_pack",
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
   const content = tools
     ? ` data-webmcp-content="${escapeHtml(rootPrefix + "assets/webmcp-content.json")}" data-webmcp-tools="${tools}"`
     : "";
@@ -876,7 +842,9 @@ export function buildSearchMount(
   const sourceFacetOpts = searchSourceFacetOptionsHtml(lang);
   const indexUrl = `${rootPrefix}assets/search-index.json`;
   const aiEnabled = variant === "page" && resolveAiAnswerConfig(opts.aiAnswer).enabled;
-  const searchAttrs = ' data-mode="fts"' + webMcpAttributes(rootPrefix, opts.webmcp) +
+  const searchAttrs =
+    ' data-mode="fts"' +
+    webMcpAttributes(rootPrefix, opts.webmcp) +
     (variant === "page" ? aiAnswerAttributes(opts.aiAnswer) : "");
   const searchClass = variant === "header" ? "search search--header" : "search";
   const form =
@@ -908,7 +876,11 @@ export function buildSearchMount(
       ? "オフライン: 索引を一度読み込むと、この端末でオフライン全文検索ができます（Service Worker）。"
       : "Offline: after the index loads once, full-text search works offline on this device (Service Worker).";
     const parts: string[] = [
-      ...(opts.offlineServiceWorker === false ? [] : [`<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`]),
+      ...(opts.offlineServiceWorker === false
+        ? []
+        : [
+            `<p class="search-offline-hint" data-search-offline-hint>${escapeHtml(offlineHint)}</p>`,
+          ]),
     ];
     if (opts.okfcHref) {
       const href = opts.okfcHref.startsWith("http")
@@ -927,8 +899,7 @@ export function buildSearchMount(
           `</p>`,
       );
     }
-    tools =
-      `<aside class="search-tools" data-search-tools>` + parts.join("") + `</aside>`;
+    tools = `<aside class="search-tools" data-search-tools>` + parts.join("") + `</aside>`;
   }
 
   const aiPanel = aiEnabled
@@ -936,7 +907,7 @@ export function buildSearchMount(
     : "";
 
   return (
-`<div class="${searchClass}" data-search data-index="${escapeHtml(indexUrl)}"${searchAttrs}${langAttr} role="search">` +
+    `<div class="${searchClass}" data-search data-index="${escapeHtml(indexUrl)}"${searchAttrs}${langAttr} role="search">` +
     `${form}` +
     `${status}` +
     `${aiPanel}` +
@@ -948,7 +919,11 @@ export function buildSearchMount(
 
 export function buildSearchHead(
   rootPrefix: string,
-  opts: { readonly offlineServiceWorker?: boolean; readonly webmcp?: SearchConfig["webmcp"]; readonly lang?: string } = {},
+  opts: {
+    readonly offlineServiceWorker?: boolean;
+    readonly webmcp?: SearchConfig["webmcp"];
+    readonly lang?: string;
+  } = {},
 ): string[] {
   const offline = opts.offlineServiceWorker !== false;
   const safeJson = (s: string) =>

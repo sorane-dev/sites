@@ -14,9 +14,7 @@ describe("extractExternalMarkdownImages", () => {
   });
 
   test("重複 URL は一度だけ", () => {
-    const refs = extractExternalMarkdownImages(
-      `![](https://ex/a.png)\n![](https://ex/a.png)`,
-    );
+    const refs = extractExternalMarkdownImages(`![](https://ex/a.png)\n![](https://ex/a.png)`);
     expect(refs.length).toBe(1);
   });
 });

@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: リリースと配布
 profile: sorane-okf/0.1
@@ -7,14 +8,14 @@ excludeFromList: true
 
 ## 公開済み v1.0.0
 
-| 手段 | 状態 | 用途 |
-|------|------|------|
-| `npx @sorane/cli` | **利用可能**（安定版 `1.0.0`） | サイトビルド・検証（検索は `@sorane/search` を追加） |
-| git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v1.0.0** | バージョン固定・SLSA 成果物 |
-| Homebrew | **利用可能** | `sorane-dev/sites` formula |
-| Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
-| Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
+| 手段                 | 状態                           | 用途                                                                                |
+| -------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
+| `npx @sorane/cli`    | **利用可能**（安定版 `1.0.0`） | サイトビルド・検証（検索は `@sorane/search` を追加）                                |
+| git clone + `npm ci` | **利用可能**                   | 空音本体の開発                                                                      |
+| GitHub Release タグ  | **v1.0.0**                     | バージョン固定・SLSA 成果物                                                         |
+| Homebrew             | **利用可能**                   | `sorane-dev/sites` formula                                                          |
+| Docker / GHCR        | **利用可能**                   | `ghcr.io/sorane-dev/sites`（amd64 / arm64）                                         |
+| Bunsen フォント資産  | **利用可能**                   | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
 npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
 

@@ -10,7 +10,10 @@ import {
 import { COMMIT, fixture, now } from "./helpers/admin-fixture.ts";
 
 test("validateWebhookEndpointUrl enforces HTTPS and blocks SSRF targets", () => {
-  assert.equal(validateWebhookEndpointUrl("https://hooks.example.org/sorane"), "https://hooks.example.org/sorane");
+  assert.equal(
+    validateWebhookEndpointUrl("https://hooks.example.org/sorane"),
+    "https://hooks.example.org/sorane",
+  );
   for (const bad of [
     "http://hooks.example.org/sorane",
     "https://user:pass@hooks.example.org/sorane",
@@ -53,22 +56,32 @@ test("publication approval enqueues webhook/websub deliveries, verifies HMAC, re
   const candidate = "b".repeat(64);
   await f.db.batch([
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',1,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',1,?)",
+      )
       .bind(proposalId, now()),
     f.db
-      .prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'Direct approval','owner',?,'immutable-repository-id','approved')")
+      .prepare(
+        "INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'Direct approval','owner',?,'immutable-repository-id','approved')",
+      )
       .bind(proposalId, COMMIT, now()),
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',2,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',2,?)",
+      )
       .bind(approvalId, now()),
     f.db
-      .prepare("INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest,tree_hash,engine_id) VALUES(?,?,'alpha',?,'publisher',?,?,?,?)")
+      .prepare(
+        "INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest,tree_hash,engine_id) VALUES(?,?,'alpha',?,'publisher',?,?,?,?)",
+      )
       .bind(approvalId, proposalId, COMMIT, now(), candidate, "c".repeat(40), "e".repeat(64)),
   ]);
 
   const queued = (
     await f.db
-      .prepare("SELECT id,policy_id,state,candidate_digest FROM publish_webhook_delivery WHERE approval_id=? ORDER BY id")
+      .prepare(
+        "SELECT id,policy_id,state,candidate_digest FROM publish_webhook_delivery WHERE approval_id=? ORDER BY id",
+      )
       .bind(approvalId)
       .all<{ id: string; policy_id: string; state: string; candidate_digest: string }>()
   ).results;
@@ -81,7 +94,8 @@ test("publication approval enqueues webhook/websub deliveries, verifies HMAC, re
     {
       siteId: "alpha",
       fetchImpl: async (input, init) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const hdrs = Object.fromEntries(new Headers(init?.headers).entries());
         const body = String(init?.body ?? "");
         received.push({ url, headers: hdrs, body });
@@ -100,7 +114,10 @@ test("publication approval enqueues webhook/websub deliveries, verifies HMAC, re
   assert.equal(whJson.dcat_turtle_url, "https://public.sorane.example/alpha/catalog-dcat.ttl");
   assert.equal(whJson.faq_data_url, "https://public.sorane.example/alpha/data/faq.json");
   assert.equal(whJson.okfc_url, "https://public.sorane.example/alpha/okf/site.okfc");
-  assert.equal(whJson.portal_pointer_url, "https://public.sorane.example/alpha/.well-known/sorane-portal.json");
+  assert.equal(
+    whJson.portal_pointer_url,
+    "https://public.sorane.example/alpha/.well-known/sorane-portal.json",
+  );
 
   const ws = received.find((r) => r.url === "https://hub.example/websub")!;
   assert.equal(ws.headers["content-type"], "application/x-www-form-urlencoded");
@@ -132,7 +149,9 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   const editor = await f.login("editor");
 
   const policyId = randomUUID();
-  const rev0 = await f.db.prepare("SELECT revision FROM site WHERE id='alpha'").first<number>("revision");
+  const rev0 = await f.db
+    .prepare("SELECT revision FROM site WHERE id='alpha'")
+    .first<number>("revision");
 
   // Non-owner cannot register webhook
   const denied = await editor.post("/api/sites/alpha/webhooks", {
@@ -176,7 +195,9 @@ test("owner-only webhook management API & settings UI redact secrets and validat
 
   const auditText = await (await owner.get("/api/sites/alpha/audit")).text();
   assert.equal(auditText.includes(secretValue), false);
-  const auditJson = JSON.parse(auditText) as { operations: Array<{ action: string; payload: string }> };
+  const auditJson = JSON.parse(auditText) as {
+    operations: Array<{ action: string; payload: string }>;
+  };
   assert.equal(JSON.parse(auditJson.operations[0]!.payload).has_secret, true);
 
   const settingsHtml = await (await owner.get("/sites/alpha?view=settings")).text();
@@ -186,11 +207,17 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   assert.match(settingsHtml, /設定済み/);
   assert.match(settingsHtml, /テスト送信/);
 
-  const pingOkHtml = await (await owner.get("/sites/alpha?view=settings&webhook_notice=ping_ok")).text();
+  const pingOkHtml = await (
+    await owner.get("/sites/alpha?view=settings&webhook_notice=ping_ok")
+  ).text();
   assert.match(pingOkHtml, /テスト通知を送信しました/);
-  const pingFailedHtml = await (await owner.get("/sites/alpha?view=settings&webhook_notice=ping_failed")).text();
+  const pingFailedHtml = await (
+    await owner.get("/sites/alpha?view=settings&webhook_notice=ping_failed")
+  ).text();
   assert.match(pingFailedHtml, /テスト通知の送信に失敗しました/);
-  const badNoticeHtml = await (await owner.get("/sites/alpha?view=settings&webhook_notice=%3Cscript%3Ealert(1)%3C%2Fscript%3E")).text();
+  const badNoticeHtml = await (
+    await owner.get("/sites/alpha?view=settings&webhook_notice=%3Cscript%3Ealert(1)%3C%2Fscript%3E")
+  ).text();
   assert.equal(badNoticeHtml.includes("<script>alert(1)</script>"), false);
   assert.equal(badNoticeHtml.includes('role="status"'), false);
 
@@ -199,16 +226,27 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   assert.equal(editorPing.status, 403);
   const badPing = await owner.post("/api/sites/alpha/webhooks/ping", { policyId: "not-uuid" });
   assert.equal(badPing.status, 400);
-  const missingPing = await owner.post("/api/sites/alpha/webhooks/ping", { policyId: randomUUID() });
+  const missingPing = await owner.post("/api/sites/alpha/webhooks/ping", {
+    policyId: randomUUID(),
+  });
   assert.equal(missingPing.status, 404);
-  const editorRetry = await editor.post("/api/sites/alpha/webhooks/retry", { deliveryId: "missing" });
+  const editorRetry = await editor.post("/api/sites/alpha/webhooks/retry", {
+    deliveryId: "missing",
+  });
   assert.equal(editorRetry.status, 403);
-  const missingRetry = await owner.post("/api/sites/alpha/webhooks/retry", { deliveryId: "missing" });
+  const missingRetry = await owner.post("/api/sites/alpha/webhooks/retry", {
+    deliveryId: "missing",
+  });
   assert.equal(missingRetry.status, 200);
   assert.equal(((await missingRetry.json()) as { retried: boolean }).retried, false);
 
   // Direct sendTestWebhookPing & retryWebhookDelivery with injected fetch + seeded failed delivery
-  const pingDeliveries: Array<{ url: string; headers: Record<string, string>; body: string; redirect?: string }> = [];
+  const pingDeliveries: Array<{
+    url: string;
+    headers: Record<string, string>;
+    body: string;
+    redirect?: string;
+  }> = [];
   const pingRes = await sendTestWebhookPing(
     { DB: f.db, PUBLIC_ORIGIN: "https://public.sorane.example" },
     "alpha",
@@ -236,13 +274,34 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   const failedProp = randomUUID();
   const failedApproval = randomUUID();
   await f.db.batch([
-    f.db.prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',2,?)").bind(failedProp, now()),
-    f.db.prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,state) VALUES(?,'alpha',?,'msg','owner',?,'approved')").bind(failedProp, COMMIT, now()),
-    f.db.prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.approve','{}',3,?)").bind(failedApproval, now()),
-    f.db.prepare("INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest) VALUES(?,?,'alpha',?,'owner',?,?)").bind(failedApproval, failedProp, COMMIT, now(), "c".repeat(64)),
+    f.db
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',2,?)",
+      )
+      .bind(failedProp, now()),
+    f.db
+      .prepare(
+        "INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,state) VALUES(?,'alpha',?,'msg','owner',?,'approved')",
+      )
+      .bind(failedProp, COMMIT, now()),
+    f.db
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.approve','{}',3,?)",
+      )
+      .bind(failedApproval, now()),
+    f.db
+      .prepare(
+        "INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest) VALUES(?,?,'alpha',?,'owner',?,?)",
+      )
+      .bind(failedApproval, failedProp, COMMIT, now(), "c".repeat(64)),
   ]);
   const deliveryId = `${failedApproval}:${policyId}`;
-  await f.db.prepare("UPDATE publish_webhook_delivery SET state='failed',attempts=8,error_code='http_410' WHERE id=?").bind(deliveryId).run();
+  await f.db
+    .prepare(
+      "UPDATE publish_webhook_delivery SET state='failed',attempts=8,error_code='http_410' WHERE id=?",
+    )
+    .bind(deliveryId)
+    .run();
 
   const failedSettingsHtml = await (await owner.get("/sites/alpha?view=settings")).text();
   assert.match(failedSettingsHtml, /webhooks\/retry/);
@@ -256,13 +315,18 @@ test("owner-only webhook management API & settings UI redact secrets and validat
   );
   assert.equal(redeliveryRes.retried, true);
   assert.equal(redeliveryRes.drain?.sent, 1);
-  const redeliveredRow = await f.db.prepare("SELECT state,attempts,error_code FROM publish_webhook_delivery WHERE id=?").bind(deliveryId).first<{ state: string; attempts: number; error_code: string | null }>();
+  const redeliveredRow = await f.db
+    .prepare("SELECT state,attempts,error_code FROM publish_webhook_delivery WHERE id=?")
+    .bind(deliveryId)
+    .first<{ state: string; attempts: number; error_code: string | null }>();
   assert.equal(redeliveredRow?.state, "sent");
   assert.equal(redeliveredRow?.attempts, 1);
   assert.equal(redeliveredRow?.error_code, null);
 
   // Owner removes webhook
-  const rev1 = await f.db.prepare("SELECT revision FROM site WHERE id='alpha'").first<number>("revision");
+  const rev1 = await f.db
+    .prepare("SELECT revision FROM site WHERE id='alpha'")
+    .first<number>("revision");
   const removed = await owner.post("/api/sites/alpha/webhooks/remove", {
     operationId: randomUUID(),
     revision: rev1,
@@ -283,7 +347,9 @@ test("WEBHOOK_ALLOWED_ORIGINS enforces operator allowlist across registration, p
   await f.seedSite("alpha", { owner: "owner", publisher: "publisher" });
   const owner = await f.login("owner");
 
-  const rev0 = await f.db.prepare("SELECT revision FROM site WHERE id='alpha'").first<number>("revision");
+  const rev0 = await f.db
+    .prepare("SELECT revision FROM site WHERE id='alpha'")
+    .first<number>("revision");
   const disallowedPolicyId = randomUUID();
   const blockedReg = await owner.post("/api/sites/alpha/webhooks", {
     operationId: randomUUID(),
@@ -334,23 +400,35 @@ test("WEBHOOK_ALLOWED_ORIGINS enforces operator allowlist across registration, p
       },
     },
   );
-  assert.deepEqual(pingDenied, { ok: false, status: 400, error_code: "webhook_origin_not_allowed" });
+  assert.deepEqual(pingDenied, {
+    ok: false,
+    status: 400,
+    error_code: "webhook_origin_not_allowed",
+  });
 
   // Drain enforces WEBHOOK_ALLOWED_ORIGINS even for pre-existing policies in D1.
   const propId = randomUUID();
   const approvalId = randomUUID();
   await f.db.batch([
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',2,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',2,?)",
+      )
       .bind(propId, now()),
     f.db
-      .prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,state) VALUES(?,'alpha',?,'msg','owner',?,'approved')")
+      .prepare(
+        "INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,state) VALUES(?,'alpha',?,'msg','owner',?,'approved')",
+      )
       .bind(propId, COMMIT, now()),
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',3,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',3,?)",
+      )
       .bind(approvalId, now()),
     f.db
-      .prepare("INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest) VALUES(?,?,'alpha',?,'publisher',?,?)")
+      .prepare(
+        "INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest) VALUES(?,?,'alpha',?,'publisher',?,?)",
+      )
       .bind(approvalId, propId, COMMIT, now(), "d".repeat(64)),
   ]);
 
@@ -369,9 +447,10 @@ test("WEBHOOK_ALLOWED_ORIGINS enforces operator allowlist across registration, p
   );
   assert.deepEqual(drainDenied, { sent: 0, retried: 0, failed: 1, cancelled: 0 });
   const delivery = await f.db
-    .prepare("SELECT state,error_code FROM publish_webhook_delivery WHERE approval_id=? AND policy_id=?")
+    .prepare(
+      "SELECT state,error_code FROM publish_webhook_delivery WHERE approval_id=? AND policy_id=?",
+    )
     .bind(approvalId, allowedPolicyId)
     .first<{ state: string; error_code: string | null }>();
   assert.deepEqual(delivery, { state: "failed", error_code: "webhook_origin_not_allowed" });
 });
-

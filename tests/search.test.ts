@@ -221,7 +221,6 @@ Sorane provides OKF-native static site generation for blogs and articles.
 
 Full-text search uses SQLite FTS5 trigram tokenization for Japanese partial matching.
 `,
-
       );
 
       const built = await buildSearchIndex({

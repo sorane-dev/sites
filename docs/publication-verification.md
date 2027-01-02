@@ -25,11 +25,11 @@ the 11 required PDF/EPUB pairs and any additional declared book pairs. The
 legacy textbook paths redirect to `books/security`. Slide decks are outside
 the book profiles.
 
-* veraPDF 1.30.4 must report a completed, compliant job for every file under
+- veraPDF 1.30.4 must report a completed, compliant job for every file under
   each of the PDF/A-3b and PDF/UA-1 profiles.
-* EPUBCheck 5.4.0 errors and warnings block publication. Check the reported
+- EPUBCheck 5.4.0 errors and warnings block publication. Check the reported
   XHTML location in the source or the renderer and rebuild the book.
-* A missing edition, missing report or inconsistent digest stops the build
+- A missing edition, missing report or inconsistent digest stops the build
   before provenance is generated.
 
 These checks do not assess reading order, alt-text quality or visual layout.

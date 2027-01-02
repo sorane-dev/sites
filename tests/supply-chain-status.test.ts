@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { test, describe } from "node:test";
-import {
-  buildSupplyChainStatus,
-  renderStatusMarkdown,
-} from "../scripts/supply-chain-status.ts";
+import { buildSupplyChainStatus, renderStatusMarkdown } from "../scripts/supply-chain-status.ts";
 
 describe("supply-chain-status", () => {
   test("buildSupplyChainStatus は v 付きリリース URL を出す", () => {

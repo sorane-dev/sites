@@ -120,8 +120,17 @@ const AKP_COSE_ALGS: Readonly<Record<string, number>> = {
 const ALLOWED_AKP_ALGS = new Set(Object.keys(AKP_COSE_ALGS));
 
 type ParsedSigningJwk =
-  | { readonly kind: "ec-p256"; readonly jwk: { crv: "P-256"; kty: "EC"; x: string; y: string }; readonly keyHash: string }
-  | { readonly kind: "akp"; readonly alg: string; readonly jwk: { alg: string; kty: "AKP"; pub: string }; readonly keyHash: string };
+  | {
+      readonly kind: "ec-p256";
+      readonly jwk: { crv: "P-256"; kty: "EC"; x: string; y: string };
+      readonly keyHash: string;
+    }
+  | {
+      readonly kind: "akp";
+      readonly alg: string;
+      readonly jwk: { alg: string; kty: "AKP"; pub: string };
+      readonly keyHash: string;
+    };
 
 export function resolveSiteSendConfig(
   siteSend: SiteSendConfig | undefined,
@@ -135,13 +144,15 @@ export function resolveSiteSendConfig(
       emitWebFinger: true,
     };
   }
-  const hasExplicitDescriptor = typeof siteSend.descriptor === "string" && siteSend.descriptor.trim().length > 0;
+  const hasExplicitDescriptor =
+    typeof siteSend.descriptor === "string" && siteSend.descriptor.trim().length > 0;
   const portalPointerPath =
     typeof siteSend.portal_pointer === "string" && siteSend.portal_pointer.trim().length > 0
       ? siteSend.portal_pointer.trim()
       : undefined;
-  const enabled = siteSend.enabled !== false
-    && (siteSend.enabled === true || hasExplicitDescriptor || portalPointerPath !== undefined);
+  const enabled =
+    siteSend.enabled !== false &&
+    (siteSend.enabled === true || hasExplicitDescriptor || portalPointerPath !== undefined);
   const descriptorPath = hasExplicitDescriptor
     ? siteSend.descriptor!.trim()
     : `${staticDirName}/${SORANE_SEND_WELL_KNOWN_PATH}`;
@@ -150,7 +161,9 @@ export function resolveSiteSendConfig(
     descriptorPath,
     hasExplicitDescriptor,
     ...(portalPointerPath ? { portalPointerPath } : {}),
-    ...(typeof siteSend.portal_min_seq === "number" ? { portalMinSeq: siteSend.portal_min_seq } : {}),
+    ...(typeof siteSend.portal_min_seq === "number"
+      ? { portalMinSeq: siteSend.portal_min_seq }
+      : {}),
     emitWebFinger: siteSend.webfinger !== false,
     ...(typeof siteSend.acct === "string" && siteSend.acct.trim().length > 0
       ? { acct: siteSend.acct.trim() }
@@ -172,23 +185,30 @@ function parseDidJwk(did: string): ParsedSigningJwk {
   const encoded = did.slice("did:jwk:".length).split("#")[0] ?? "";
   const rawJson = new TextDecoder().decode(decodeBase64Url(encoded));
   const jwk = JSON.parse(rawJson) as Record<string, unknown>;
-  if (jwk.kty === "EC" && jwk.crv === "P-256" && typeof jwk.x === "string" && typeof jwk.y === "string") {
+  if (
+    jwk.kty === "EC" &&
+    jwk.crv === "P-256" &&
+    typeof jwk.x === "string" &&
+    typeof jwk.y === "string"
+  ) {
     const canonical = { crv: "P-256" as const, kty: "EC" as const, x: jwk.x, y: jwk.y };
     const keyHash = createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
     return { kind: "ec-p256", jwk: canonical, keyHash };
   }
   if (
-    jwk.kty === "AKP"
-    && typeof jwk.alg === "string"
-    && ALLOWED_AKP_ALGS.has(jwk.alg)
-    && typeof jwk.pub === "string"
-    && jwk.pub.length > 0
+    jwk.kty === "AKP" &&
+    typeof jwk.alg === "string" &&
+    ALLOWED_AKP_ALGS.has(jwk.alg) &&
+    typeof jwk.pub === "string" &&
+    jwk.pub.length > 0
   ) {
     const canonical = { alg: jwk.alg, kty: "AKP" as const, pub: jwk.pub };
     const keyHash = createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
     return { kind: "akp", alg: jwk.alg, jwk: canonical, keyHash };
   }
-  throw new Error(`unsupported signing JWK in did:jwk (kty=${String(jwk.kty)}, alg=${String(jwk.alg ?? jwk.crv ?? "")})`);
+  throw new Error(
+    `unsupported signing JWK in did:jwk (kty=${String(jwk.kty)}, alg=${String(jwk.alg ?? jwk.crv ?? "")})`,
+  );
 }
 
 /**
@@ -218,7 +238,10 @@ function isSafeHttpsEndpointUrl(rawUrl: string, allowLocal = false): boolean {
 }
 
 // Minimal RFC 8949 / RFC 9052 CBOR reader to extract [protected, payload, signature] from COSE_Sign1.
-function readCborArg(bytes: Uint8Array, offset: number): { major: number; value: number; next: number } {
+function readCborArg(
+  bytes: Uint8Array,
+  offset: number,
+): { major: number; value: number; next: number } {
   if (offset >= bytes.length) throw new Error("unexpected end of CBOR");
   const ib = bytes[offset]!;
   const major = ib >> 5;
@@ -235,10 +258,10 @@ function readCborArg(bytes: Uint8Array, offset: number): { major: number; value:
   if (ai === 26) {
     if (offset + 5 > bytes.length) throw new Error("truncated CBOR uint32");
     const v =
-      ((bytes[offset + 1]! << 24) >>> 0)
-      + (bytes[offset + 2]! << 16)
-      + (bytes[offset + 3]! << 8)
-      + bytes[offset + 4]!;
+      ((bytes[offset + 1]! << 24) >>> 0) +
+      (bytes[offset + 2]! << 16) +
+      (bytes[offset + 3]! << 8) +
+      bytes[offset + 4]!;
     return { major, value: v, next: offset + 5 };
   }
   throw new Error(`unsupported CBOR additional info: ${ai}`);
@@ -360,7 +383,9 @@ function verifyCoseSign1Proof(
       throw new Error(`unsupported AKP PQC algorithm: ${signingKey.alg}`);
     }
     if (alg !== expectedAlg) {
-      throw new Error(`COSE_Sign1 alg mismatch for ${signingKey.alg} key (expected ${expectedAlg}, got ${alg})`);
+      throw new Error(
+        `COSE_Sign1 alg mismatch for ${signingKey.alg} key (expected ${expectedAlg}, got ${alg})`,
+      );
     }
     let pubKey: ReturnType<typeof createPublicKey>;
     try {
@@ -372,12 +397,18 @@ function verifyCoseSign1Proof(
     }
     const valid = cryptoVerify(null, sigStructure, pubKey, cose.signature);
     if (!valid) {
-      throw new Error(`descriptor COSE_Sign1 ${signingKey.alg} cryptographic signature verification failed`);
+      throw new Error(
+        `descriptor COSE_Sign1 ${signingKey.alg} cryptographic signature verification failed`,
+      );
     }
   }
 }
 
-function extractCoseSign1Payload(proofB64u: string): { protectedBytes: Uint8Array; payload: Uint8Array; signature: Uint8Array } {
+function extractCoseSign1Payload(proofB64u: string): {
+  protectedBytes: Uint8Array;
+  payload: Uint8Array;
+  signature: Uint8Array;
+} {
   const bytes = decodeBase64Url(proofB64u);
   let pos = 0;
   const first = readCborArg(bytes, pos);
@@ -401,7 +432,11 @@ function extractCoseSign1Payload(proofB64u: string): { protectedBytes: Uint8Arra
   return { protectedBytes: prot.data, payload: payload.data, signature: sig.data };
 }
 
-function assertAllowedKeys(obj: unknown, allowed: readonly string[], label: string): Record<string, unknown> {
+function assertAllowedKeys(
+  obj: unknown,
+  allowed: readonly string[],
+  label: string,
+): Record<string, unknown> {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
     throw new Error(`${label} must be a JSON object`);
   }
@@ -414,21 +449,25 @@ function assertAllowedKeys(obj: unknown, allowed: readonly string[], label: stri
   return rec;
 }
 
-function validateRelays(value: unknown, allowLocal: boolean, label: string): SoraneSendRelayEndpoint[] {
+function validateRelays(
+  value: unknown,
+  allowLocal: boolean,
+  label: string,
+): SoraneSendRelayEndpoint[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
   return value.map((item, i) => {
     const rec = assertAllowedKeys(item, ["priority", "url", "provider"], `${label}[${i}]`);
     const { priority, url, provider } = rec;
     if (
-      typeof priority !== "number"
-      || !Number.isInteger(priority)
-      || priority < 0
-      || priority > 0xffffffff
-      || typeof url !== "string"
-      || !isSafeHttpsEndpointUrl(url, allowLocal)
-      || typeof provider !== "string"
-      || provider.trim().length === 0
+      typeof priority !== "number" ||
+      !Number.isInteger(priority) ||
+      priority < 0 ||
+      priority > 0xffffffff ||
+      typeof url !== "string" ||
+      !isSafeHttpsEndpointUrl(url, allowLocal) ||
+      typeof provider !== "string" ||
+      provider.trim().length === 0
     ) {
       throw new Error(`invalid relay entry at ${label}[${i}]`);
     }
@@ -452,9 +491,15 @@ export function validateSoraneSendDescriptor(
     "sorane-send descriptor",
   );
   if (rec.schema !== SORANE_SEND_WELL_KNOWN_SCHEMA) {
-    throw new Error(`expected schema "${SORANE_SEND_WELL_KNOWN_SCHEMA}", got "${String(rec.schema)}"`);
+    throw new Error(
+      `expected schema "${SORANE_SEND_WELL_KNOWN_SCHEMA}", got "${String(rec.schema)}"`,
+    );
   }
-  if (typeof rec.did !== "string" || typeof rec.key_hash !== "string" || !KEY_HASH_RE.test(rec.key_hash)) {
+  if (
+    typeof rec.did !== "string" ||
+    typeof rec.key_hash !== "string" ||
+    !KEY_HASH_RE.test(rec.key_hash)
+  ) {
     throw new Error("descriptor requires valid did:jwk and 64-hex key_hash");
   }
   const parsedKey = parseDidJwk(rec.did);
@@ -480,12 +525,12 @@ export function validateSoraneSendDescriptor(
     );
     const { department, display_name, key_hash, did } = dRec;
     if (
-      typeof department !== "string"
-      || !DEPARTMENT_RE.test(department)
-      || seenDepts.has(department)
-      || typeof key_hash !== "string"
-      || !KEY_HASH_RE.test(key_hash)
-      || (display_name !== undefined && typeof display_name !== "string")
+      typeof department !== "string" ||
+      !DEPARTMENT_RE.test(department) ||
+      seenDepts.has(department) ||
+      typeof key_hash !== "string" ||
+      !KEY_HASH_RE.test(key_hash) ||
+      (display_name !== undefined && typeof display_name !== "string")
     ) {
       throw new Error(`invalid department entry at departments[${i}]`);
     }
@@ -516,7 +561,9 @@ export function validateSoraneSendDescriptor(
   const cose = extractCoseSign1Payload(rec.proof);
   const payloadText = new TextDecoder().decode(cose.payload);
   if (payloadText !== expectedUnsigned) {
-    throw new Error("descriptor COSE_Sign1 proof payload does not match descriptor contents (re-sign after edits)");
+    throw new Error(
+      "descriptor COSE_Sign1 proof payload does not match descriptor contents (re-sign after edits)",
+    );
   }
   verifyCoseSign1Proof(parsedKey, cose);
 
@@ -539,10 +586,14 @@ export function buildSoraneSendWebFinger(params: {
   try {
     parsed = new URL(params.baseUrl);
   } catch {
-    throw new Error("site.base_url must be a valid https:// URL when site.send.webfinger is enabled");
+    throw new Error(
+      "site.base_url must be a valid https:// URL when site.send.webfinger is enabled",
+    );
   }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || !parsed.hostname) {
-    throw new Error("site.base_url must be an https:// origin without credentials when site.send.webfinger is enabled");
+    throw new Error(
+      "site.base_url must be an https:// origin without credentials when site.send.webfinger is enabled",
+    );
   }
   const host = parsed.hostname.replace(/\.+$/, "").toLowerCase();
   const origin = parsed.origin;
@@ -600,11 +651,22 @@ export function validateSoranePortalPointer(
   const allowLocal = opts.allowLocalUrls === true;
   const rec = assertAllowedKeys(
     raw,
-    ["schema", "organizer_did", "seq", "portal_id", "okfc_url", "okfc_sha256", "updated_at", "proof"],
+    [
+      "schema",
+      "organizer_did",
+      "seq",
+      "portal_id",
+      "okfc_url",
+      "okfc_sha256",
+      "updated_at",
+      "proof",
+    ],
     "sorane-portal pointer",
   );
   if (rec.schema !== SORANE_PORTAL_POINTER_SCHEMA) {
-    throw new Error(`expected schema "${SORANE_PORTAL_POINTER_SCHEMA}", got "${String(rec.schema)}"`);
+    throw new Error(
+      `expected schema "${SORANE_PORTAL_POINTER_SCHEMA}", got "${String(rec.schema)}"`,
+    );
   }
   if (typeof rec.organizer_did !== "string" || rec.organizer_did.length === 0) {
     throw new Error("portal pointer requires valid organizer_did");
@@ -673,7 +735,9 @@ export function validateSoranePortalPointer(
     throw new Error("portal pointer COSE_Sign1 proof payload is not valid JSON");
   }
   if (JSON.stringify(sortJsonValue(signedPayload)) !== JSON.stringify(sortJsonValue(body))) {
-    throw new Error("portal pointer COSE_Sign1 proof payload does not match pointer contents (re-sign after edits)");
+    throw new Error(
+      "portal pointer COSE_Sign1 proof payload does not match pointer contents (re-sign after edits)",
+    );
   }
   verifyCoseSign1Proof(parsedKey, cose);
 
@@ -686,7 +750,8 @@ export function loadAndValidateSiteSend(cwd: string, config: SoraneConfig): Load
     return { enabled: false, findings: [] };
   }
   const findings: SiteSendValidationFinding[] = [];
-  const shouldLoadDescriptor = resolved.hasExplicitDescriptor || resolved.portalPointerPath === undefined;
+  const shouldLoadDescriptor =
+    resolved.hasExplicitDescriptor || resolved.portalPointerPath === undefined;
 
   let descriptor: SoraneSendWellKnownDescriptor | undefined;
   let descriptorJson: string | undefined;
@@ -759,7 +824,11 @@ export function loadAndValidateSiteSend(cwd: string, config: SoraneConfig): Load
   if (resolved.portalPointerPath) {
     let absPointerPath: string | undefined;
     try {
-      absPointerPath = resolveSafeUnderDir(cwd, resolved.portalPointerPath, "site.send.portal_pointer");
+      absPointerPath = resolveSafeUnderDir(
+        cwd,
+        resolved.portalPointerPath,
+        "site.send.portal_pointer",
+      );
     } catch (err) {
       findings.push({
         severity: "error",

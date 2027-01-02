@@ -27,9 +27,7 @@ describe("isImageMetadataPath", () => {
 
 describe("hasImageMetadataFields", () => {
   test("開示フィールドがあれば true", () => {
-    expect(hasImageMetadataFields({ digitalSourceType: "trainedAlgorithmicMedia" })).toBe(
-      true,
-    );
+    expect(hasImageMetadataFields({ digitalSourceType: "trainedAlgorithmicMedia" })).toBe(true);
     expect(hasImageMetadataFields(undefined)).toBe(false);
   });
 });
@@ -52,9 +50,9 @@ describe("buildIptcXmpExiftoolArgs", () => {
   });
 
   test("usagePolicy から XMP-plus:DataMining を組み立てる", () => {
-    expect(
-      resolveIptcDataMiningUri({ ai_training: "deny", tdm: "deny", search: "allow" }),
-    ).toBe("http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING");
+    expect(resolveIptcDataMiningUri({ ai_training: "deny", tdm: "deny", search: "allow" })).toBe(
+      "http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING",
+    );
     expect(resolveIptcDataMiningUri({ ai_training: "deny", tdm: "deny" })).toBe(
       "http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED",
     );
@@ -68,9 +66,7 @@ describe("buildIptcXmpExiftoolArgs", () => {
     const policy = { ai_training: "deny", tdm: "deny", search: "allow" } as const;
     expect(hasImageMetadataFields(undefined, policy)).toBe(true);
     const args = buildIptcXmpExiftoolArgs(undefined, policy);
-    expect(args).toContain(
-      "-XMP-plus:DataMining#=DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING",
-    );
+    expect(args).toContain("-XMP-plus:DataMining#=DMI-PROHIBITED-EXCEPTSEARCHENGINEINDEXING");
   });
 });
 

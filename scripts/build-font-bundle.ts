@@ -14,7 +14,16 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,7 +73,9 @@ function readTag(view: DataView, offset: number): string {
 }
 
 function readUint24(view: DataView, offset: number): number {
-  return (view.getUint8(offset) << 16) | (view.getUint8(offset + 1) << 8) | view.getUint8(offset + 2);
+  return (
+    (view.getUint8(offset) << 16) | (view.getUint8(offset + 1) << 8) | view.getUint8(offset + 2)
+  );
 }
 
 /**
@@ -133,7 +144,8 @@ export function parseOpenTypeCmap(fontBytes: Uint8Array, faceIndex = 0): ParsedO
     const format = view.getUint16(subOffset, false);
 
     // Unicode / Windows Unicode subtables
-    const isUnicode = platformId === 0 || (platformId === 3 && (encodingId === 1 || encodingId === 10));
+    const isUnicode =
+      platformId === 0 || (platformId === 3 && (encodingId === 1 || encodingId === 10));
     if (!isUnicode) continue;
 
     if (format === 4 && subOffset + 14 <= cmapEnd) {
@@ -217,7 +229,10 @@ export function parseOpenTypeCmap(fontBytes: Uint8Array, faceIndex = 0): ParsedO
   const sortedCodepoints = Array.from(codepoints).sort((a, b) => a - b);
   const ivsByBase = new Map<number, readonly number[]>();
   for (const [base, set] of ivsMap.entries()) {
-    ivsByBase.set(base, Array.from(set).sort((a, b) => a - b));
+    ivsByBase.set(
+      base,
+      Array.from(set).sort((a, b) => a - b),
+    );
   }
   return { codepoints: sortedCodepoints, ivsByBase };
 }
@@ -257,13 +272,19 @@ function isBaseBucketCodepoint(cp: number): boolean {
 export type FontChunkStrategy = "jis-tiered" | "sequential";
 export type FontSubsetterBackend = "wasm" | "hb-subset" | "pyftsubset";
 
-let cachedJisKanjiSets: { readonly level1: ReadonlySet<number>; readonly level2: ReadonlySet<number> } | null = null;
+let cachedJisKanjiSets: {
+  readonly level1: ReadonlySet<number>;
+  readonly level2: ReadonlySet<number>;
+} | null = null;
 
 /**
  * Derive exact JIS X 0208 Level 1 (2,965 kanji, ku 16–47) and Level 2 (3,390 kanji, ku 48–84)
  * Unicode codepoint sets using Node's built-in WHATWG `euc-jp` decoder (zero external deps).
  */
-export function getJisX0208KanjiSets(): { readonly level1: ReadonlySet<number>; readonly level2: ReadonlySet<number> } {
+export function getJisX0208KanjiSets(): {
+  readonly level1: ReadonlySet<number>;
+  readonly level2: ReadonlySet<number>;
+} {
   if (cachedJisKanjiSets) return cachedJisKanjiSets;
   const decoder = new TextDecoder("euc-jp", { fatal: true });
   const decodeRange = (kuStart: number, kuEnd: number): Set<number> => {
@@ -308,12 +329,19 @@ export function planFontChunks(
     chunkSize = 512,
     prefix = "bunsen",
     strategy = "jis-tiered",
-  }: { readonly chunkSize?: number; readonly prefix?: string; readonly strategy?: FontChunkStrategy } = {},
+  }: {
+    readonly chunkSize?: number;
+    readonly prefix?: string;
+    readonly strategy?: FontChunkStrategy;
+  } = {},
 ): readonly PlannedFontChunk[] {
   if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) {
     throw new Error(`Invalid font chunk prefix: ${prefix}`);
   }
-  const safeChunkSize = Math.max(16, Math.min(4096, Math.floor(Number.isFinite(chunkSize) ? chunkSize : 512)));
+  const safeChunkSize = Math.max(
+    16,
+    Math.min(4096, Math.floor(Number.isFinite(chunkSize) ? chunkSize : 512)),
+  );
   const printable = cmap.codepoints.filter((cp) => cp >= 0x20 && !(cp >= 0x7f && cp <= 0x9f));
   const baseBucket: number[] = [];
   const kanjiBucket: number[] = [];
@@ -371,7 +399,11 @@ export function planFontChunks(
         const idx = Math.floor(i / safeChunkSize) + 1;
         const suffix = String(idx).padStart(width, "0");
         chunks.push(
-          buildPlanned(`${tierName}-${suffix}`, `${prefix}-${tierName}-${suffix}.woff2`, cps.slice(i, i + safeChunkSize)),
+          buildPlanned(
+            `${tierName}-${suffix}`,
+            `${prefix}-${tierName}-${suffix}.woff2`,
+            cps.slice(i, i + safeChunkSize),
+          ),
         );
       }
     };
@@ -384,12 +416,21 @@ export function planFontChunks(
   for (let i = 0; i < kanjiBucket.length; i += safeChunkSize) {
     const idx = Math.floor(i / safeChunkSize) + 1;
     const suffix = String(idx).padStart(padWidth, "0");
-    chunks.push(buildPlanned(`kanji-${suffix}`, `${prefix}-${suffix}.woff2`, kanjiBucket.slice(i, i + safeChunkSize)));
+    chunks.push(
+      buildPlanned(
+        `kanji-${suffix}`,
+        `${prefix}-${suffix}.woff2`,
+        kanjiBucket.slice(i, i + safeChunkSize),
+      ),
+    );
   }
   return chunks;
 }
 
-function formatUnicodesArg(plan: PlannedFontChunk, ivsByBase: ReadonlyMap<number, readonly number[]>): string {
+function formatUnicodesArg(
+  plan: PlannedFontChunk,
+  ivsByBase: ReadonlyMap<number, readonly number[]>,
+): string {
   const tokens: string[] = [];
   const selectors = new Set<number>();
   for (const cp of plan.codepoints) {
@@ -511,7 +552,11 @@ export async function splitFontToBundle(opts: {
     version: opts.version?.trim() || "1.0",
     chunks,
   };
-  writeFileSync(join(absOut, "bunsen-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  writeFileSync(
+    join(absOut, "bunsen-manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    "utf8",
+  );
   return manifest;
 }
 
@@ -537,12 +582,18 @@ export function buildFontBundleManifest(opts: {
       chunks?: unknown;
     };
     if (typeof prev.family === "string" && prev.family.trim()) fallbackFamily = prev.family.trim();
-    if (typeof prev.version === "string" && prev.version.trim()) fallbackVersion = prev.version.trim();
+    if (typeof prev.version === "string" && prev.version.trim())
+      fallbackVersion = prev.version.trim();
     if (Array.isArray(prev.chunks)) {
       for (const c of prev.chunks) {
         if (!c || typeof c !== "object") continue;
         const rec = c as Record<string, unknown>;
-        const fname = typeof rec.file === "string" ? rec.file : typeof rec.url === "string" ? basename(rec.url) : "";
+        const fname =
+          typeof rec.file === "string"
+            ? rec.file
+            : typeof rec.url === "string"
+              ? basename(rec.url)
+              : "";
         if (fname) existingByFile.set(fname, rec);
       }
     }
@@ -560,7 +611,10 @@ export function buildFontBundleManifest(opts: {
     let meta: Record<string, unknown> = existingByFile.get(name) ?? {};
     const sidecar = `${stem}.meta.json`;
     if (nameSet.has(sidecar)) {
-      meta = { ...meta, ...(JSON.parse(readFileSync(join(absDir, sidecar), "utf8")) as Record<string, unknown>) };
+      meta = {
+        ...meta,
+        ...(JSON.parse(readFileSync(join(absDir, sidecar), "utf8")) as Record<string, unknown>),
+      };
     }
     const bases = Array.isArray(meta.bases)
       ? meta.bases
@@ -655,12 +709,16 @@ async function main() {
       ...(family ? { family } : {}),
       ...(version ? { version } : {}),
     });
-    console.log(`Split ${fromFont} into ${manifest.chunks.length} WOFF2 chunk(s) → ${join(outDir, "bunsen-manifest.json")}`);
+    console.log(
+      `Split ${fromFont} into ${manifest.chunks.length} WOFF2 chunk(s) → ${join(outDir, "bunsen-manifest.json")}`,
+    );
     return;
   }
 
   if (!dir) {
-    throw new Error("Usage: node scripts/build-font-bundle.ts <dir> | --from-font <font> --out-dir <dir>");
+    throw new Error(
+      "Usage: node scripts/build-font-bundle.ts <dir> | --from-font <font> --out-dir <dir>",
+    );
   }
   const manifest = buildFontBundleManifest({
     dir,

@@ -40,9 +40,7 @@ describe("redirects", () => {
 
   test("formatRedirectsFile は Cloudflare Pages 形式", () => {
     expect(
-      formatRedirectsFile([
-        { from: "/old.html", to: "https://sorane.dev/new.html", status: 301 },
-      ]),
+      formatRedirectsFile([{ from: "/old.html", to: "https://sorane.dev/new.html", status: 301 }]),
     ).toBe("/old.html https://sorane.dev/new.html 301\n");
   });
 
@@ -205,11 +203,21 @@ build:
 `,
         "utf8",
       );
-      writeFileSync(join(dir, "content", "index.md"), "---\ntype: index\ntitle: Home\n---\n", "utf8");
+      writeFileSync(
+        join(dir, "content", "index.md"),
+        "---\ntype: index\ntitle: Home\n---\n",
+        "utf8",
+      );
       const config = mergeConfig({});
       const report = validateSiteContent(dir, {
         ...config,
-        site: { ...config.site, title: "T", description: "D", base_url: "https://ex.dev", lang: "ja" },
+        site: {
+          ...config.site,
+          title: "T",
+          description: "D",
+          base_url: "https://ex.dev",
+          lang: "ja",
+        },
         build: {
           ...config.build,
           redirects: [

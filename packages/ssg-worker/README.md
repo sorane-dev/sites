@@ -44,14 +44,14 @@ Content/static directories and explicit slugs must be confined relative paths.
 Raw embeds and unsafe link schemes are rejected. The public Worker applies its
 own CSP and does not serve generated `_headers`/`_redirects` as files.
 
-| Bound | Limit |
-| --- | --- |
-| Source | 128 files, 256 KiB/file, 4 MiB total |
-| Git tree | 256 total entries, 16 directory levels |
-| Output | 256 files, 1 MiB/file, 8 MiB total |
-| Build claim | 120-second lease; duplicate messages cannot replace a ready receipt |
-| Validation report | 128 KiB; larger reports are summarized with `truncated: true` |
-| Preview | 60 seconds or the remaining session lease, whichever is shorter |
+| Bound             | Limit                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Source            | 128 files, 256 KiB/file, 4 MiB total                                |
+| Git tree          | 256 total entries, 16 directory levels                              |
+| Output            | 256 files, 1 MiB/file, 8 MiB total                                  |
+| Build claim       | 120-second lease; duplicate messages cannot replace a ready receipt |
+| Validation report | 128 KiB; larger reports are summarized with `truncated: true`       |
+| Preview           | 60 seconds or the remaining session lease, whichever is shorter     |
 
 Symlinks, submodules, `.git` paths, traversal and hash mismatches fail closed.
 Transient Artifacts/R2 errors retry; deterministic input failures stop. A failed

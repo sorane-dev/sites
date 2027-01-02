@@ -66,14 +66,23 @@ test("detectUpstreamDrift returns shouldBuild=false when repos and schemas match
             {
               type: "file",
               name: "gov-document.schema.json",
-              download_url: "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json",
+              download_url:
+                "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json",
             },
-            { type: "file", name: "README.md", download_url: "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/README.md" },
+            {
+              type: "file",
+              name: "README.md",
+              download_url:
+                "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/README.md",
+            },
           ]),
           { status: 200 },
         );
       }
-      if (url === "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json") {
+      if (
+        url ===
+        "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json"
+      ) {
         return new Response(schemaText, { status: 200 });
       }
       throw new Error(`Unexpected URL: ${url}`);
@@ -108,18 +117,21 @@ test("detectUpstreamDrift detects repo commit drift and schema modification/addi
             {
               type: "file",
               name: "gov-document.schema.json",
-              download_url: "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json",
+              download_url:
+                "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/gov-document.schema.json",
             },
             {
               type: "file",
               name: "new.schema.json",
-              download_url: "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/new.schema.json",
+              download_url:
+                "https://raw.githubusercontent.com/sorane-dev/xml/main/schemas/new.schema.json",
             },
           ]),
           { status: 200 },
         );
       }
-      if (url.endsWith("/gov-document.schema.json")) return new Response(newSchema, { status: 200 });
+      if (url.endsWith("/gov-document.schema.json"))
+        return new Response(newSchema, { status: 200 });
       if (url.endsWith("/new.schema.json")) return new Response("{}", { status: 200 });
       throw new Error(`Unexpected URL: ${url}`);
     },
@@ -142,9 +154,16 @@ test("detectUpstreamDrift rejects non-raw.githubusercontent.com download_url (SS
       schemaSources: [{ repo: "sorane-dev/xml", dir: "schemas", match: () => true }],
       lsRemoteImpl: async (repo) => (repo === "sorane-dev/sorane.dev" ? shaA : shaB),
       fetchImpl: async (url) => {
-        if (url.endsWith("/site-manifest.json")) return new Response(JSON.stringify(manifest), { status: 200 });
+        if (url.endsWith("/site-manifest.json"))
+          return new Response(JSON.stringify(manifest), { status: 200 });
         return new Response(
-          JSON.stringify([{ type: "file", name: "a.schema.json", download_url: "https://evil.example/a.schema.json" }]),
+          JSON.stringify([
+            {
+              type: "file",
+              name: "a.schema.json",
+              download_url: "https://evil.example/a.schema.json",
+            },
+          ]),
           { status: 200 },
         );
       },
@@ -161,7 +180,8 @@ test("a renderer update alone or a missing build source requires a new site", as
       const result = await detectUpstreamDrift({
         checkSchemas: false,
         fetchImpl: async () => Response.json(manifest),
-        lsRemoteImpl: async (repo) => repo === tool && !missing ? shaC : repo === "sorane-dev/sorane.dev" ? shaA : shaB,
+        lsRemoteImpl: async (repo) =>
+          repo === tool && !missing ? shaC : repo === "sorane-dev/sorane.dev" ? shaA : shaB,
       });
       assert.equal(result.shouldBuild, true);
       assert.equal(result.repos[tool].drifted, true);

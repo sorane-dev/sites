@@ -22,7 +22,13 @@ describe("normalizeConcept", () => {
 
   test("legacy frontmatter aliases are ignored, not converted or emitted", () => {
     const c = normalizeConcept(
-      { layout: "article", kind: "article", date: "2025-01-01", publishedAt: "2025-01-01", title: "T" },
+      {
+        layout: "article",
+        kind: "article",
+        date: "2025-01-01",
+        publishedAt: "2025-01-01",
+        title: "T",
+      },
       "body",
       "fb",
     );
@@ -35,10 +41,7 @@ describe("normalizeConcept", () => {
 
 describe("validateSource", () => {
   test("article は type + title 必須", () => {
-    const ok = validateSource(
-      "a.md",
-      "---\ntype: article\ntitle: Hello\n---\n\nbody\n",
-    );
+    const ok = validateSource("a.md", "---\ntype: article\ntitle: Hello\n---\n\nbody\n");
     expect(ok.ok).toBe(true);
     const bad = validateSource("a.md", "---\ntype: playbook\n---\n\nbody\n");
     expect(bad.ok).toBe(false);

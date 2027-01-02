@@ -5,10 +5,7 @@ import { isSafeUrl } from "../security/safe-url.ts";
 import { sanitizeHeaderValue } from "../security/security-headers.ts";
 
 export type PolicyDecision = "allow" | "deny";
-export type FrontmatterPolicyOverrideMode =
-  | "restrict-only"
-  | "allow-override"
-  | "disabled";
+export type FrontmatterPolicyOverrideMode = "restrict-only" | "allow-override" | "disabled";
 
 export interface UsagePolicyDirectives {
   readonly tdm?: PolicyDecision;
@@ -116,10 +113,7 @@ function pickDirectives(raw: unknown): UsagePolicyDirectives {
   return out;
 }
 
-export function directivesEqual(
-  a: UsagePolicyDirectives,
-  b: UsagePolicyDirectives,
-): boolean {
+export function directivesEqual(a: UsagePolicyDirectives, b: UsagePolicyDirectives): boolean {
   for (const key of DECISION_KEYS) {
     if (a[key] !== b[key]) return false;
   }
@@ -149,9 +143,7 @@ function hasAnyDirective(d: UsagePolicyDirectives): boolean {
 }
 
 /** Resolve site-level usage policy defaults from `sorane.yaml`. */
-export function resolveSiteUsagePolicy(
-  site: SoraneConfig["site"],
-): ResolvedUsagePolicy {
+export function resolveSiteUsagePolicy(site: SoraneConfig["site"]): ResolvedUsagePolicy {
   const raw = site.usage_policy;
   if (!raw) {
     return {
@@ -197,9 +189,7 @@ export function resolveSiteUsagePolicy(
 }
 
 /** Parse and validate `frontmatter.usage_policy` strictly (ignoring unknown keys). */
-export function parseFrontmatterUsagePolicy(
-  raw: unknown,
-): UsagePolicyDirectives | undefined {
+export function parseFrontmatterUsagePolicy(raw: unknown): UsagePolicyDirectives | undefined {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return undefined;
   }
@@ -314,9 +304,13 @@ export function resolveEffectivePagePolicy(
         const fmTs = Date.parse(fmPolicy.valid_from);
         const baseTs = base.valid_from ? Date.parse(base.valid_from) : Number.NaN;
         if (!Number.isFinite(fmTs)) {
-          warnings.push("policy: frontmatter valid_from is not a valid date; ignored under restrict-only");
+          warnings.push(
+            "policy: frontmatter valid_from is not a valid date; ignored under restrict-only",
+          );
         } else if (Number.isFinite(baseTs) && fmTs < baseTs) {
-          warnings.push("policy: frontmatter cannot loosen valid_from earlier than site policy under restrict-only");
+          warnings.push(
+            "policy: frontmatter cannot loosen valid_from earlier than site policy under restrict-only",
+          );
         } else {
           next.valid_from = fmPolicy.valid_from;
         }
@@ -325,16 +319,22 @@ export function resolveEffectivePagePolicy(
         const fmTs = Date.parse(fmPolicy.valid_until);
         const baseTs = base.valid_until ? Date.parse(base.valid_until) : Number.NaN;
         if (!Number.isFinite(fmTs)) {
-          warnings.push("policy: frontmatter valid_until is not a valid date; ignored under restrict-only");
+          warnings.push(
+            "policy: frontmatter valid_until is not a valid date; ignored under restrict-only",
+          );
         } else if (Number.isFinite(baseTs) && fmTs > baseTs) {
-          warnings.push("policy: frontmatter cannot loosen valid_until later than site policy under restrict-only");
+          warnings.push(
+            "policy: frontmatter cannot loosen valid_until later than site policy under restrict-only",
+          );
         } else {
           next.valid_until = fmPolicy.valid_until;
         }
       }
       if (fmPolicy.spatial !== undefined) {
         if (base.spatial && base.spatial !== fmPolicy.spatial) {
-          warnings.push("policy: frontmatter cannot override spatial restriction under restrict-only");
+          warnings.push(
+            "policy: frontmatter cannot override spatial restriction under restrict-only",
+          );
         } else {
           next.spatial = fmPolicy.spatial;
         }
@@ -415,7 +415,11 @@ export function validateUsagePolicyConfig(
     for (const key of ["valid_from", "valid_until"] as const) {
       const val = rec[key];
       if (val !== undefined) {
-        if (typeof val !== "string" || !ISO_DATE_RE.test(val.trim()) || !Number.isFinite(Date.parse(val.trim()))) {
+        if (
+          typeof val !== "string" ||
+          !ISO_DATE_RE.test(val.trim()) ||
+          !Number.isFinite(Date.parse(val.trim()))
+        ) {
           findings.push({
             severity: "error",
             message: `policy: ${label}.${key} must be an ISO date (YYYY-MM-DD) or RFC 3339 date-time`,
@@ -436,7 +440,11 @@ export function validateUsagePolicyConfig(
       });
     }
     if (rec.spatial !== undefined) {
-      if (typeof rec.spatial !== "string" || rec.spatial.trim().length === 0 || /[\r\n\x00-\x1f\x7f]/.test(rec.spatial)) {
+      if (
+        typeof rec.spatial !== "string" ||
+        rec.spatial.trim().length === 0 ||
+        /[\r\n\x00-\x1f\x7f]/.test(rec.spatial)
+      ) {
         findings.push({
           severity: "error",
           message: `policy: ${label}.spatial must be a valid non-empty string`,
@@ -488,10 +496,7 @@ function joinBaseUrl(baseUrl: string, relPath: string): string {
   return `${baseUrl.replace(/\/$/, "")}/${cleanRel}`;
 }
 
-export function resolveExplicitPolicyUrl(
-  baseUrl: string,
-  policyUrl?: string,
-): string | undefined {
+export function resolveExplicitPolicyUrl(baseUrl: string, policyUrl?: string): string | undefined {
   if (!policyUrl) return undefined;
   const trimmed = sanitizeHeaderValue(policyUrl);
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
@@ -499,10 +504,7 @@ export function resolveExplicitPolicyUrl(
 }
 
 /** Canonical ODRL Offer URI for the site policy. */
-export function policyUriForSite(
-  baseUrl: string,
-  sitePolicy: ResolvedUsagePolicy,
-): string {
+export function policyUriForSite(baseUrl: string, sitePolicy: ResolvedUsagePolicy): string {
   const explicit = resolveExplicitPolicyUrl(baseUrl, sitePolicy.policyUrl);
   if (explicit && !sitePolicy.emitOdrl) return explicit;
   return `${joinBaseUrl(baseUrl, ODRL_POLICY_FILENAME)}#site-policy`;
@@ -521,9 +523,7 @@ export function policyUriForPage(
 }
 
 /** Resolve W3C TDM Reservation (`1` = reserved, `0` = not reserved). */
-export function resolveTdmReservation(
-  directives: UsagePolicyDirectives,
-): 0 | 1 | undefined {
+export function resolveTdmReservation(directives: UsagePolicyDirectives): 0 | 1 | undefined {
   if (directives.tdm === "deny") return 1;
   if (directives.tdm === undefined && directives.ai_training === "deny") return 1;
   if (directives.tdm === "allow") return 0;
@@ -551,9 +551,7 @@ export function resolveTdmPolicyUrl(
 }
 
 /** Format Content-Signal header/directive value (e.g. `ai-train=no, search=yes`). */
-export function formatContentSignal(
-  directives: UsagePolicyDirectives,
-): string | undefined {
+export function formatContentSignal(directives: UsagePolicyDirectives): string | undefined {
   const parts: string[] = [];
   if (directives.ai_training !== undefined) {
     parts.push(`ai-train=${directives.ai_training === "allow" ? "yes" : "no"}`);
@@ -605,9 +603,7 @@ function xsdDateLiteral(raw: string): Record<string, unknown> {
   };
 }
 
-function buildSharedConstraints(
-  directives: UsagePolicyDirectives,
-): Record<string, unknown>[] {
+function buildSharedConstraints(directives: UsagePolicyDirectives): Record<string, unknown>[] {
   const list: Record<string, unknown>[] = [];
   if (directives.valid_from) {
     list.push({
@@ -673,18 +669,10 @@ function buildOdrlOfferNode(opts: {
     pushRule(opts.directives.tdm, "tdm:mine");
   }
   if (opts.directives.ai_training !== undefined) {
-    pushRule(
-      opts.directives.ai_training,
-      "odrl:use",
-      buildPurposeConstraint("dpv-ai:Training"),
-    );
+    pushRule(opts.directives.ai_training, "odrl:use", buildPurposeConstraint("dpv-ai:Training"));
   }
   if (opts.directives.ai_input !== undefined) {
-    pushRule(
-      opts.directives.ai_input,
-      "odrl:use",
-      buildPurposeConstraint("dpv-ai:Inference"),
-    );
+    pushRule(opts.directives.ai_input, "odrl:use", buildPurposeConstraint("dpv-ai:Inference"));
   }
   if (opts.directives.research_exception !== undefined) {
     pushRule(
@@ -740,10 +728,7 @@ export function buildOdrlPolicyJsonLd(opts: {
 }): string {
   const siteUid = policyUriForSite(opts.baseUrl, opts.sitePolicy);
   const siteTarget = opts.baseUrl.length > 0 ? opts.baseUrl : "/";
-  const explicitUrl = resolveExplicitPolicyUrl(
-    opts.baseUrl,
-    opts.sitePolicy.policyUrl,
-  );
+  const explicitUrl = resolveExplicitPolicyUrl(opts.baseUrl, opts.sitePolicy.policyUrl);
 
   const graph: Record<string, unknown>[] = [
     buildOdrlOfferNode({
@@ -777,12 +762,7 @@ export function buildOdrlPolicyJsonLd(opts: {
       if (!p.effective.overridden) continue;
       graph.push(
         buildOdrlOfferNode({
-          uid: policyUriForPage(
-            opts.baseUrl,
-            p.slug,
-            p.effective,
-            opts.sitePolicy,
-          ),
+          uid: policyUriForPage(opts.baseUrl, p.slug, p.effective, opts.sitePolicy),
           targetUrl: p.pageUrl,
           directives: p.effective.directives,
           assigner: opts.sitePolicy.assigner,
@@ -814,11 +794,7 @@ export function buildTdmRepJson(opts: {
   const entries: TdmRepEntry[] = [];
   const seen = new Set<string>();
 
-  const pushEntry = (
-    location: string,
-    effective: EffectivePagePolicy,
-    slug?: string,
-  ): void => {
+  const pushEntry = (location: string, effective: EffectivePagePolicy, slug?: string): void => {
     if (seen.has(location)) return;
     const reservation = resolveTdmReservation(effective.directives);
     if (reservation === undefined) return;
@@ -911,13 +887,23 @@ export function usagePolicyFooterHtml(opts: {
     parts.push(ja ? `TDM: ${d.tdm === "allow" ? "許可" : "留保"}` : `TDM: ${d.tdm}`);
   }
   if (d.ai_training !== undefined) {
-    parts.push(ja ? `AI学習: ${d.ai_training === "allow" ? "許可" : "禁止"}` : `AI training: ${d.ai_training}`);
+    parts.push(
+      ja
+        ? `AI学習: ${d.ai_training === "allow" ? "許可" : "禁止"}`
+        : `AI training: ${d.ai_training}`,
+    );
   }
   if (d.ai_input !== undefined) {
-    parts.push(ja ? `AI参照: ${d.ai_input === "allow" ? "許可" : "禁止"}` : `AI input: ${d.ai_input}`);
+    parts.push(
+      ja ? `AI参照: ${d.ai_input === "allow" ? "許可" : "禁止"}` : `AI input: ${d.ai_input}`,
+    );
   }
   if (d.research_exception !== undefined) {
-    parts.push(ja ? `学術研究: ${d.research_exception === "allow" ? "許可" : "禁止"}` : `Research: ${d.research_exception}`);
+    parts.push(
+      ja
+        ? `学術研究: ${d.research_exception === "allow" ? "許可" : "禁止"}`
+        : `Research: ${d.research_exception}`,
+    );
   }
   if (d.attribution) {
     parts.push(ja ? "帰属表示必須" : "Attribution required");
@@ -931,9 +917,7 @@ export function usagePolicyFooterHtml(opts: {
         : `${opts.rootPrefix}${opts.odrlHref}`
       : undefined;
   const href = rawHref && isSafeUrl(rawHref) ? rawHref : undefined;
-  const link = href
-    ? ` (<a href="${escapeHtml(href)}" rel="describedby">ODRL</a>)`
-    : "";
+  const link = href ? ` (<a href="${escapeHtml(href)}" rel="describedby">ODRL</a>)` : "";
   const summary = parts.length > 0 ? `: ${escapeHtml(parts.join(" · "))}` : "";
   return `<p class="site-footer-policy">${escapeHtml(label)}${summary}${link}</p>`;
 }

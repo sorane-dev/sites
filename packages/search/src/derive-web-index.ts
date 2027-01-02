@@ -1,11 +1,7 @@
 import { indexPublicNavigation } from "./navigation-index.ts";
 import { writeFileSync } from "node:fs";
 import { buildSourceDisclosureMap } from "./disclosure-map.ts";
-import {
-  buildFtsWebIndex,
-  defaultSourceUrl,
-  type WebExportChunk,
-} from "./web-export.ts";
+import { buildFtsWebIndex, defaultSourceUrl, type WebExportChunk } from "./web-export.ts";
 
 export interface DeriveResult {
   readonly chunks: number;
@@ -28,10 +24,13 @@ export function deriveWebIndexFromChunks(
   const disclosureMap =
     opts?.machineReadable === false
       ? undefined
-      : opts?.disclosureMap ??
+      : (opts?.disclosureMap ??
         (opts?.contentDir
-          ? buildSourceDisclosureMap(opts.contentDir, rows.map((r) => r.source))
-          : undefined);
+          ? buildSourceDisclosureMap(
+              opts.contentDir,
+              rows.map((r) => r.source),
+            )
+          : undefined));
   const index = buildFtsWebIndex(rows, sourceToUrl, {
     disclosureMap,
     machineReadable: opts?.machineReadable,

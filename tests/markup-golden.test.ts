@@ -49,9 +49,7 @@ describe("markup golden fixtures", () => {
   for (const base of ACTIVE_GOLDEN_BASES) {
     test(`mdast → pandoc → html matches golden HTML (${base})`, () => {
       const md = readFileSync(join(GOLDEN_DIR, `${base}.md`), "utf8");
-      const expected = normalizeGoldenHtml(
-        readFileSync(join(GOLDEN_DIR, `${base}.html`), "utf8"),
-      );
+      const expected = normalizeGoldenHtml(readFileSync(join(GOLDEN_DIR, `${base}.html`), "utf8"));
       expect(renderPandocPipeline(md, base)).toBe(expected);
     });
   }

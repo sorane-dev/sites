@@ -2,11 +2,7 @@
  * sorane okfc pack — build an OKF Container Format package.
  */
 
-import {
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import {
   buildOkfcRegistry,
@@ -77,7 +73,7 @@ export async function runOkfcCmd(argv: string[]): Promise<void> {
   }
   process.stderr.write(
     "usage: sorane okfc pack [options]\n" +
-    "  pack   --cwd <dir> [--unit <id>] [--out <path>] [--drafts]\n" +
+      "  pack   --cwd <dir> [--unit <id>] [--out <path>] [--drafts]\n" +
       "Use `sorane search <query> --okfc <file.okfc>` to query a pack.\n",
   );
   process.exit(sub === undefined ? 0 : 1);
@@ -91,10 +87,7 @@ async function runOkfcPack(argv: string[]): Promise<void> {
   const includeDrafts = argv.includes("--drafts");
   const buildOutputs = resolveBuildOutputs(config.build.outputs);
   // Allow pack even when outputs.okfc is off (explicit CLI intent).
-  const okfcCfg = resolveOkfcBuildConfig(
-    config.build.okfc,
-    buildOutputs.okfc || true,
-  );
+  const okfcCfg = resolveOkfcBuildConfig(config.build.okfc, buildOutputs.okfc || true);
   const outDir = resolve(cwd, config.build.out_dir);
   const baseUrl = config.site.base_url ?? "";
   const parsed = loadParsed(cwd, config);
@@ -134,9 +127,7 @@ async function runOkfcPack(argv: string[]): Promise<void> {
   for (const plan of plans) {
     const dbPath = resolveSafeUnderDir(outDir, plan.outRel, "okfc output");
     mkdirSync(dirname(dbPath), { recursive: true });
-    const planIds = new Set(
-      plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)),
-    );
+    const planIds = new Set(plan.concepts.map((c) => conceptIdFor(c.concept.type, c.slug)));
     const ir = plan.id === "site" ? siteIr : sliceKnowledgeIr(siteIr, planIds);
     const result = await packOkfcFromIr({
       dbPath,
@@ -163,11 +154,7 @@ async function runOkfcPack(argv: string[]): Promise<void> {
   if (okfcCfg.registry && registryBundles.length > 0 && !unitFilter) {
     const registryPath = join(outDir, "okf/registry.json");
     mkdirSync(dirname(registryPath), { recursive: true });
-    writeFileSync(
-      registryPath,
-      okfcRegistryToJson(buildOkfcRegistry(registryBundles)),
-      "utf8",
-    );
+    writeFileSync(registryPath, okfcRegistryToJson(buildOkfcRegistry(registryBundles)), "utf8");
     process.stdout.write(`[sorane] OKFC registry → okf/registry.json\n`);
   }
 }

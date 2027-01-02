@@ -2,24 +2,24 @@
 
 > Archived implementation plan. This document records the 2026-06 implementation decisions and proposed changes; it is not a current API or architecture reference. Use `website/content/ai-disclosure.md` and the source tree for current behavior.
 
-| Field | Value |
-|-------|-------|
-| **Author** | _(TBD)_ |
-| **Date** | 2026-06-20 |
-| **Status** | **Implemented** (Phase 1–3.1 complete) |
+| Field              | Value                                            |
+| ------------------ | ------------------------------------------------ |
+| **Author**         | _(TBD)_                                          |
+| **Date**           | 2026-06-20                                       |
+| **Status**         | **Implemented** (Phase 1–3.1 complete)           |
 | **Profile target** | `sorane-okf/0.2` (additive; `0.1` remains valid) |
 
 > Search notes in the original implementation plan predate removal of hybrid search. Current browser and CLI search use FTS only; there is no hybrid web-index schema or ONNX model path.
 
 ### Implementation status (2026-06-21)
 
-| Phase | Scope | Status |
-|-------|-------|--------|
-| **1** | Article frontmatter → badges, JSON-LD, catalog, search, Atom, OKF bundle | ✅ Shipped |
-| **2** | `static/` IPTC XMP via ExifTool + `asset-provenance.yaml` | ✅ Shipped |
-| **2.5** | Markdown inline image path → provenance map + `content/` raster copy | ✅ Shipped |
-| **3 MVP** | `static/` JPEG/PNG C2PA embed (`build.c2pa`, `--skip-c2pa`) | ✅ Shipped |
-| **3.1** | JSON-LD `associatedMedia` for provenance-tagged inline images | ✅ Shipped |
+| Phase     | Scope                                                                    | Status     |
+| --------- | ------------------------------------------------------------------------ | ---------- |
+| **1**     | Article frontmatter → badges, JSON-LD, catalog, search, Atom, OKF bundle | ✅ Shipped |
+| **2**     | `static/` IPTC XMP via ExifTool + `asset-provenance.yaml`                | ✅ Shipped |
+| **2.5**   | Markdown inline image path → provenance map + `content/` raster copy     | ✅ Shipped |
+| **3 MVP** | `static/` JPEG/PNG C2PA embed (`build.c2pa`, `--skip-c2pa`)              | ✅ Shipped |
+| **3.1**   | JSON-LD `associatedMedia` for provenance-tagged inline images            | ✅ Shipped |
 
 ---
 
@@ -42,16 +42,16 @@ Phase 1 ships author-controlled frontmatter → HTML badges + JSON-LD + catalog/
 
 ### Current state (verified in repo, 2026-06-21)
 
-| Area | Location | Behavior today |
-|------|----------|----------------|
-| OKF profile | `packages/okf/profile/sorane-okf-0.2.schema.json` | Disclosure fields + profile-aware AJV |
-| Article HTML | `renderArticleBody()` / `renderDocsArticleBody()` | EU badges when `build.ai_disclosure` + frontmatter |
-| JSON-LD | `buildCreativeWorkJsonLd()` + `aiDisclosureJsonLdFields()` | `digitalSourceType`, `contributor`, `disambiguatingDescription` |
-| Catalog / search / Atom | `catalog.ts`, `web-export.ts`, `blog-pages.ts` | `digital_source_type` propagation |
-| Static assets | `processStaticAssets()` in `static-assets.ts` | Copy → optional IPTC XMP (`iptc-xmp-pass.ts`) → optional C2PA (`c2pa-pass.ts`) |
-| Asset manifest | `content/asset-provenance.yaml` | Per-file `digitalSourceType`, `aiSystems`, `aiDisclosureNote` |
-| Agent guide | `buildLlmsTxt()` | Labeled article count when disclosures present |
-| E2E | `tests/e2e/*.spec.ts` | a11y, 404, OG meta, search `aria-live`, diagram smoke |
+| Area                    | Location                                                   | Behavior today                                                                 |
+| ----------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| OKF profile             | `packages/okf/profile/sorane-okf-0.2.schema.json`          | Disclosure fields + profile-aware AJV                                          |
+| Article HTML            | `renderArticleBody()` / `renderDocsArticleBody()`          | EU badges when `build.ai_disclosure` + frontmatter                             |
+| JSON-LD                 | `buildCreativeWorkJsonLd()` + `aiDisclosureJsonLdFields()` | `digitalSourceType`, `contributor`, `disambiguatingDescription`                |
+| Catalog / search / Atom | `catalog.ts`, `web-export.ts`, `blog-pages.ts`             | `digital_source_type` propagation                                              |
+| Static assets           | `processStaticAssets()` in `static-assets.ts`              | Copy → optional IPTC XMP (`iptc-xmp-pass.ts`) → optional C2PA (`c2pa-pass.ts`) |
+| Asset manifest          | `content/asset-provenance.yaml`                            | Per-file `digitalSourceType`, `aiSystems`, `aiDisclosureNote`                  |
+| Agent guide             | `buildLlmsTxt()`                                           | Labeled article count when disclosures present                                 |
+| E2E                     | `tests/e2e/*.spec.ts`                                      | a11y, 404, OG meta, search `aria-live`, diagram smoke                          |
 
 ### Remaining gaps
 
@@ -71,25 +71,25 @@ Phase 1 ships author-controlled frontmatter → HTML badges + JSON-LD + catalog/
 
 ### Goals
 
-| ID | Goal |
-|----|------|
-| G1 | Authors set disclosure in YAML frontmatter; `sorane validate` enforces `sorane-okf/0.2` |
-| G2 | Article and docs pages show accessible EU-aligned badges (icon + text) when disclosure is present |
-| G3 | `BlogPosting` JSON-LD includes `digitalSourceType` IPTC URI (+ optional `contributor`, `disambiguatingDescription`) |
-| G4 | Provenance propagates to `.md` alternates, `okf/bundle.tar.gz`, `catalog.jsonld`, `search-index.json`, `feed.xml` |
-| G5 | Site-level config toggles surfaces independently (`badges`, `json_ld`, `machine_readable`, `atom`, `show_on_lists` on featured + all list renderers) |
-| G6 | Document C2PA + IPTC image pipeline extension points in `runBuild()` static pass |
+| ID  | Goal                                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1  | Authors set disclosure in YAML frontmatter; `sorane validate` enforces `sorane-okf/0.2`                                                              |
+| G2  | Article and docs pages show accessible EU-aligned badges (icon + text) when disclosure is present                                                    |
+| G3  | `BlogPosting` JSON-LD includes `digitalSourceType` IPTC URI (+ optional `contributor`, `disambiguatingDescription`)                                  |
+| G4  | Provenance propagates to `.md` alternates, `okf/bundle.tar.gz`, `catalog.jsonld`, `search-index.json`, `feed.xml`                                    |
+| G5  | Site-level config toggles surfaces independently (`badges`, `json_ld`, `machine_readable`, `atom`, `show_on_lists` on featured + all list renderers) |
+| G6  | Document C2PA + IPTC image pipeline extension points in `runBuild()` static pass                                                                     |
 
 ### Non-Goals (phase 1)
 
-| ID | Non-goal |
-|----|----------|
-| NG1 | Automatic AI detection / classification |
-| NG2 | _(was phase 1)_ C2PA signing — **shipped** as opt-in phase 3 MVP |
+| ID  | Non-goal                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------- |
+| NG1 | Automatic AI detection / classification                                                         |
+| NG2 | _(was phase 1)_ C2PA signing — **shipped** as opt-in phase 3 MVP                                |
 | NG3 | _(was phase 2.5)_ Per-image inline markdown path map — **shipped** via `markdown-image-refs.ts` |
-| NG4 | Video/audio C2PA |
-| NG5 | Custom proprietary metadata namespaces |
-| NG6 | Requiring disclosure on every page (opt-in per article) |
+| NG4 | Video/audio C2PA                                                                                |
+| NG5 | Custom proprietary metadata namespaces                                                          |
+| NG6 | Requiring disclosure on every page (opt-in per article)                                         |
 
 ---
 
@@ -115,28 +115,28 @@ flowchart LR
 
 Authors may use **short code** or **full URI**. `resolveDigitalSourceType()` normalizes input (see below) and resolves to a canonical `http://cv.iptc.org/...` URI.
 
-| Short code | IPTC URI | EU badge | Typical use |
-|------------|----------|----------|-------------|
-| `trainedAlgorithmicMedia` | `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` | `fully-generated` | Fully AI-generated text/media |
-| `compositeWithTrainedAlgorithmicMedia` | `http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia` | `partially-modified` | Human work substantially edited with GenAI |
-| `compositeSynthetic` | `http://cv.iptc.org/newscodes/digitalsourcetype/compositeSynthetic` | `partially-modified` | Mix of synthetic + captured |
-| `algorithmicMedia` | `http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia` | **none** (unless `euAiLabel` override) | Pure algorithmic media—not generative AI; machine-readable only |
-| `humanEdits` | `http://cv.iptc.org/newscodes/digitalsourcetype/humanEdits` | **none** | Human-created/edited (explicit negative disclosure) |
-| `digitalCreation` | `http://cv.iptc.org/newscodes/digitalsourcetype/digitalCreation` | **none** | Human using non-generative digital tools |
+| Short code                             | IPTC URI                                                                              | EU badge                               | Typical use                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------- |
+| `trainedAlgorithmicMedia`              | `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`              | `fully-generated`                      | Fully AI-generated text/media                                   |
+| `compositeWithTrainedAlgorithmicMedia` | `http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia` | `partially-modified`                   | Human work substantially edited with GenAI                      |
+| `compositeSynthetic`                   | `http://cv.iptc.org/newscodes/digitalsourcetype/compositeSynthetic`                   | `partially-modified`                   | Mix of synthetic + captured                                     |
+| `algorithmicMedia`                     | `http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia`                     | **none** (unless `euAiLabel` override) | Pure algorithmic media—not generative AI; machine-readable only |
+| `humanEdits`                           | `http://cv.iptc.org/newscodes/digitalsourcetype/humanEdits`                           | **none**                               | Human-created/edited (explicit negative disclosure)             |
+| `digitalCreation`                      | `http://cv.iptc.org/newscodes/digitalsourcetype/digitalCreation`                      | **none**                               | Human using non-generative digital tools                        |
 
 **Retired aliases** (accepted with build warning, mapped to replacement):
 
-| Retired code | Replacement | Notes |
-|--------------|-------------|-------|
+| Retired code | Replacement       | Notes                                  |
+| ------------ | ----------------- | -------------------------------------- |
 | `digitalArt` | `digitalCreation` | Retired 2024-09-17 per IPTC vocabulary |
 
 **Excluded from phase 1 allowlist** (reject under `0.2`; document rationale):
 
-| Code | Reason |
-|------|--------|
-| `algorithmicallyEnhanced` | Capture/enhancement pipeline; not GenAI disclosure—defer until editorial guidance |
-| `composite` | Ambiguous without `compositeSynthetic` / `compositeWithTrainedAlgorithmicMedia` granularity |
-| `digitalCapture` | Camera/original capture; no AI involvement implied |
+| Code                      | Reason                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `algorithmicallyEnhanced` | Capture/enhancement pipeline; not GenAI disclosure—defer until editorial guidance           |
+| `composite`               | Ambiguous without `compositeSynthetic` / `compositeWithTrainedAlgorithmicMedia` granularity |
+| `digitalCapture`          | Camera/original capture; no AI involvement implied                                          |
 
 Unknown codes → validation error under `0.2`.
 
@@ -154,13 +154,13 @@ Unknown codes → validation error under `0.2`.
 1. If `euAiLabel` is set in frontmatter → use it (**requires** `digitalSourceType`; validation error if label-only).
 2. Else map from IPTC code:
 
-| IPTC code | Inferred `euAiLabel` | `showBadge` |
-|-----------|----------------------|-------------|
-| `trainedAlgorithmicMedia` | `fully-generated` | `true` |
-| `compositeWithTrainedAlgorithmicMedia` | `partially-modified` | `true` |
-| `compositeSynthetic` | `partially-modified` | `true` |
-| `algorithmicMedia` | — | `false` (JSON-LD only unless `euAiLabel: basic` override) |
-| `humanEdits`, `digitalCreation` | — | `false` |
+| IPTC code                              | Inferred `euAiLabel` | `showBadge`                                               |
+| -------------------------------------- | -------------------- | --------------------------------------------------------- |
+| `trainedAlgorithmicMedia`              | `fully-generated`    | `true`                                                    |
+| `compositeWithTrainedAlgorithmicMedia` | `partially-modified` | `true`                                                    |
+| `compositeSynthetic`                   | `partially-modified` | `true`                                                    |
+| `algorithmicMedia`                     | —                    | `false` (JSON-LD only unless `euAiLabel: basic` override) |
+| `humanEdits`, `digitalCreation`        | —                    | `false`                                                   |
 
 3. `euAiLabel: basic` is **only** valid as an explicit author override when `digitalSourceType` is set—never inferred from `algorithmicMedia` automatically (avoids over-disclosure for non-GenAI algorithmic content).
 
@@ -170,13 +170,13 @@ Unknown codes → validation error under `0.2`.
 
 **Default for human-written content: omit `digitalSourceType` entirely.** Absence means “no special AI disclosure”—not “unknown.” This matches sorane’s opt-in model and avoids labeling every post.
 
-| Situation | Recommended `digitalSourceType` | Notes |
-|-----------|------------------------------|-------|
-| 人が普通に書いた（IME・スペルチェック・誤字修正のみ） | **（フィールドなし）** | かな漢字変換・辞書補完は「人間が非生成ツールで書く」日常行為。`humanEdits` も `digitalCreation` も**付けない** |
-| 人が書き、生成 AI に推敲・要約・翻訳などを**部分的に**依頼した | `compositeWithTrainedAlgorithmicMedia` | `aiDisclosureNote` で何をしたか書く。人が最終責任を持つ典型パターン |
-| 生成 AI が本文の大部分を書き、人は軽い確認のみ | `trainedAlgorithmicMedia` | EU「完全生成」バッジ。編集責任がある場合は note で補足 |
-| 人が書いたことを**明示的に**機械可読で宣言したい（ネガティブ開示） | `humanEdits`（**任意**） | バッジは出ない。JSON-LD / catalog / search にのみ載る。全記事への一括推奨は**しない** |
-| 非生成のデジタルツールで「創作」したことを強調したい | `digitalCreation`（**任意**） | 画像向け語彙の延長。テキスト記事では通常不要 |
+| Situation                                                          | Recommended `digitalSourceType`        | Notes                                                                                                          |
+| ------------------------------------------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 人が普通に書いた（IME・スペルチェック・誤字修正のみ）              | **（フィールドなし）**                 | かな漢字変換・辞書補完は「人間が非生成ツールで書く」日常行為。`humanEdits` も `digitalCreation` も**付けない** |
+| 人が書き、生成 AI に推敲・要約・翻訳などを**部分的に**依頼した     | `compositeWithTrainedAlgorithmicMedia` | `aiDisclosureNote` で何をしたか書く。人が最終責任を持つ典型パターン                                            |
+| 生成 AI が本文の大部分を書き、人は軽い確認のみ                     | `trainedAlgorithmicMedia`              | EU「完全生成」バッジ。編集責任がある場合は note で補足                                                         |
+| 人が書いたことを**明示的に**機械可読で宣言したい（ネガティブ開示） | `humanEdits`（**任意**）               | バッジは出ない。JSON-LD / catalog / search にのみ載る。全記事への一括推奨は**しない**                          |
+| 非生成のデジタルツールで「創作」したことを強調したい               | `digitalCreation`（**任意**）          | 画像向け語彙の延長。テキスト記事では通常不要                                                                   |
 
 **`humanEdits` vs `digitalCreation`（テキスト）**
 
@@ -192,12 +192,12 @@ IME の変換候補選択は「人間による編集」だが、開示対象の 
 
 **補助ツールの目安**
 
-| ツール | 推奨 |
-|--------|------|
-| IME・ローマ字入力 | フィールドなし |
-| スペルチェッカー・文法チェック（非生成） | フィールドなし |
-| GitHub Copilot / Claude で段落推敲 | `compositeWithTrainedAlgorithmicMedia` + `aiSystems` |
-| 全文を ChatGPT に書かせてそのまま掲載 | `trainedAlgorithmicMedia` |
+| ツール                                   | 推奨                                                 |
+| ---------------------------------------- | ---------------------------------------------------- |
+| IME・ローマ字入力                        | フィールドなし                                       |
+| スペルチェッカー・文法チェック（非生成） | フィールドなし                                       |
+| GitHub Copilot / Claude で段落推敲       | `compositeWithTrainedAlgorithmicMedia` + `aiSystems` |
+| 全文を ChatGPT に書かせてそのまま掲載    | `trainedAlgorithmicMedia`                            |
 
 ---
 
@@ -211,7 +211,7 @@ type: article
 title: Example post
 profile: sorane-okf/0.2
 digitalSourceType: compositeWithTrainedAlgorithmicMedia
-euAiLabel: partially-modified          # optional; overrides inference
+euAiLabel: partially-modified # optional; overrides inference
 aiDisclosureNote: Draft assisted by Claude; facts verified by author.
 aiSystems:
   - name: Claude
@@ -256,12 +256,12 @@ aiSystems:
 
 **Cross-field validation rules (code, not schema):**
 
-| Rule | Condition |
-|------|-----------|
-| R1 | If `aiSystems` is non-empty → `digitalSourceType` must be set |
-| R2 | If `euAiLabel` is set → `digitalSourceType` must be set |
-| R3 | If any disclosure key (`digitalSourceType`, `euAiLabel`, `aiDisclosureNote`, `aiSystems`) is present → run `resolveDigitalSourceType` / shape checks **regardless of profile** (see mixed-profile behavior below) |
-| R4 | If `aiDisclosureNote` is non-empty → `digitalSourceType` must be set (same severity as R1/R2; prevents orphan note silent no-op) |
+| Rule | Condition                                                                                                                                                                                                         |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1   | If `aiSystems` is non-empty → `digitalSourceType` must be set                                                                                                                                                     |
+| R2   | If `euAiLabel` is set → `digitalSourceType` must be set                                                                                                                                                           |
+| R3   | If any disclosure key (`digitalSourceType`, `euAiLabel`, `aiDisclosureNote`, `aiSystems`) is present → run `resolveDigitalSourceType` / shape checks **regardless of profile** (see mixed-profile behavior below) |
+| R4   | If `aiDisclosureNote` is non-empty → `digitalSourceType` must be set (same severity as R1/R2; prevents orphan note silent no-op)                                                                                  |
 
 #### Validation architecture
 
@@ -277,8 +277,7 @@ function validateProfileFormat(profile: string | undefined): ValidationIssue | n
   if (!SUPPORTED_PROFILE_RE.test(profile)) {
     return {
       path: "frontmatter.profile",
-      message:
-        `Unsupported profile "${profile}"; supported: sorane-okf/0.1, sorane-okf/0.2`,
+      message: `Unsupported profile "${profile}"; supported: sorane-okf/0.1, sorane-okf/0.2`,
     };
   }
   return null;
@@ -329,8 +328,7 @@ function getValidatorForProfile(profile: string): ReturnType<Ajv["compile"]> {
 New pure module (unit-tested) with shared types usable from `@sorane/okf` re-export if needed.
 
 ```typescript
-export const IPTC_BASE =
-  "http://cv.iptc.org/newscodes/digitalsourcetype" as const;
+export const IPTC_BASE = "http://cv.iptc.org/newscodes/digitalsourcetype" as const;
 
 export type EuAiLabel = "basic" | "fully-generated" | "partially-modified";
 
@@ -341,26 +339,19 @@ export interface AiSystemRef {
 }
 
 export interface AiDisclosure {
-  readonly digitalSourceType: string;       // canonical URI
-  readonly digitalSourceCode: string;       // short code
-  readonly euLabel?: EuAiLabel;             // set when showBadge or explicit euAiLabel override
+  readonly digitalSourceType: string; // canonical URI
+  readonly digitalSourceCode: string; // short code
+  readonly euLabel?: EuAiLabel; // set when showBadge or explicit euAiLabel override
   readonly note?: string;
   readonly systems?: readonly AiSystemRef[];
-  readonly showBadge: boolean;              // false for humanEdits / algorithmicMedia / digitalCreation
+  readonly showBadge: boolean; // false for humanEdits / algorithmicMedia / digitalCreation
 }
 
-export function parseAiDisclosure(
-  frontmatter: Record<string, unknown>,
-): AiDisclosure | null;
+export function parseAiDisclosure(frontmatter: Record<string, unknown>): AiDisclosure | null;
 
-export function resolveDigitalSourceType(
-  raw: string,
-): { uri: string; code: string } | null;
+export function resolveDigitalSourceType(raw: string): { uri: string; code: string } | null;
 
-export function inferEuLabel(
-  code: string,
-  override?: EuAiLabel,
-): EuAiLabel | undefined;  // undefined when showBadge would be false and no override
+export function inferEuLabel(code: string, override?: EuAiLabel): EuAiLabel | undefined; // undefined when showBadge would be false and no override
 
 export function buildAiBadgeHtml(
   d: AiDisclosure,
@@ -372,14 +363,9 @@ export function buildAiBadgeHtml(
 ): string;
 
 /** Icon-only compact badge for list surfaces (featured, archive, tag/year/month). */
-export function buildCompactAiBadgeHtml(
-  d: AiDisclosure,
-  opts: { rootPrefix: string },
-): string;
+export function buildCompactAiBadgeHtml(d: AiDisclosure, opts: { rootPrefix: string }): string;
 
-export function aiDisclosureJsonLdFields(
-  d: AiDisclosure,
-): Record<string, unknown>;
+export function aiDisclosureJsonLdFields(d: AiDisclosure): Record<string, unknown>;
 ```
 
 #### `parseAiDisclosure` behavior
@@ -465,14 +451,14 @@ sequenceDiagram
 
 #### `packages/core/src/ssg.ts`
 
-| Function | Change |
-|----------|--------|
-| `buildCreativeWorkJsonLd()` | Accept optional disclosure fields and merge `aiDisclosureJsonLdFields()` |
-| `renderArticleBody()` | Call `buildAiBadgeHtml()` when disclosure present and `ai_disclosure.badges` enabled |
-| `renderDocsArticleBody()` (`docs.ts`) | Same badge hook after `<h1>` (docs-mode pages use `renderDocsArticleFromConcept()`, not `renderArticleBody()`) |
-| `ArticleListEntry` | Add optional `aiDisclosure?: AiDisclosure` |
-| `renderBlogIndexBody()` | Compact badge via `buildCompactAiBadgeHtml()` when `show_on_lists`: **featured** block (`latestArticle`) **and** archive list meta |
-| `renderArchiveListBody()` (`blog-pages.ts`) | Same compact badge in list meta for archive pagination, year/month, and tag list pages |
+| Function                                    | Change                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `buildCreativeWorkJsonLd()`                 | Accept optional disclosure fields and merge `aiDisclosureJsonLdFields()`                                                           |
+| `renderArticleBody()`                       | Call `buildAiBadgeHtml()` when disclosure present and `ai_disclosure.badges` enabled                                               |
+| `renderDocsArticleBody()` (`docs.ts`)       | Same badge hook after `<h1>` (docs-mode pages use `renderDocsArticleFromConcept()`, not `renderArticleBody()`)                     |
+| `ArticleListEntry`                          | Add optional `aiDisclosure?: AiDisclosure`                                                                                         |
+| `renderBlogIndexBody()`                     | Compact badge via `buildCompactAiBadgeHtml()` when `show_on_lists`: **featured** block (`latestArticle`) **and** archive list meta |
+| `renderArchiveListBody()` (`blog-pages.ts`) | Same compact badge in list meta for archive pagination, year/month, and tag list pages                                             |
 
 #### `packages/core/src/build.ts`
 
@@ -506,8 +492,17 @@ Phase 1 changes to `packages/okf/src/serialize.ts`:
 
 ```typescript
 const KEY_ORDER = [
-  "type", "title", "timestamp", "description", "resource", "tags", "profile",
-  "digitalSourceType", "euAiLabel", "aiDisclosureNote", "aiSystems",
+  "type",
+  "title",
+  "timestamp",
+  "description",
+  "resource",
+  "tags",
+  "profile",
+  "digitalSourceType",
+  "euAiLabel",
+  "aiDisclosureNote",
+  "aiSystems",
 ] as const;
 ```
 
@@ -549,7 +544,9 @@ function appendAiSystemsEntry(
 `buildCatalogJsonLd()` in `packages/core/src/catalog.ts`:
 
 ```typescript
-const dataset: Record<string, unknown> = { /* existing */ };
+const dataset: Record<string, unknown> = {
+  /* existing */
+};
 const disclosure = parseAiDisclosure(e.concept.frontmatter);
 if (disclosure) {
   dataset.digitalSourceType = disclosure.digitalSourceType;
@@ -600,9 +597,9 @@ sequenceDiagram
 
 #### Web export schema bump (FTS)
 
-| Constant | Old | New |
-|----------|-----|-----|
-| `FTS_WEB_INDEX_SCHEMA_VERSION` | 3 | **4** |
+| Constant                       | Old | New   |
+| ------------------------------ | --- | ----- |
+| `FTS_WEB_INDEX_SCHEMA_VERSION` | 3   | **4** |
 
 Add to `WebChunk` / `FtsWebChunk`:
 
@@ -718,30 +715,30 @@ Add `DEFAULT_CONFIG.build.ai_disclosure = {}` (all sub-flags undefined → resol
 
 #### Flag resolution algorithm (`resolveAiDisclosureFlags(config, hasAnyDisclosure)`)
 
-| Input | Resolved value |
-|-------|----------------|
-| `enabled` undefined | `true` |
-| `enabled` explicit `false` | human badge surfaces off (`badges`; `show_on_lists` follows `badges` unless explicitly set); `json_ld`, `machine_readable`, `atom` unchanged |
-| `badges` undefined | `enabled` (default `true`) |
-| `json_ld` undefined | `true` when disclosure present on page |
-| `machine_readable` undefined | `true` when disclosure present on page |
-| `atom` undefined | `machine_readable` |
-| `show_on_lists` undefined | `false` |
+| Input                        | Resolved value                                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled` undefined          | `true`                                                                                                                                       |
+| `enabled` explicit `false`   | human badge surfaces off (`badges`; `show_on_lists` follows `badges` unless explicitly set); `json_ld`, `machine_readable`, `atom` unchanged |
+| `badges` undefined           | `enabled` (default `true`)                                                                                                                   |
+| `json_ld` undefined          | `true` when disclosure present on page                                                                                                       |
+| `machine_readable` undefined | `true` when disclosure present on page                                                                                                       |
+| `atom` undefined             | `machine_readable`                                                                                                                           |
+| `show_on_lists` undefined    | `false`                                                                                                                                      |
 
 `enabled: false` is the master switch for **human-visible badge surfaces only** (`badges`, and `show_on_lists` unless explicitly overridden); `json_ld`, `machine_readable`, and `atom` remain independently controlled (default per-page when disclosure present). Sites that want zero provenance output set all flags `false`. Validation runs whenever disclosure keys are present regardless of flags.
 
 #### Surface × flag matrix
 
-| Surface | Controlling flag |
-|---------|------------------|
-| EU badge HTML (article + docs) | `badges` |
+| Surface                                | Controlling flag                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| EU badge HTML (article + docs)         | `badges`                                                                  |
 | Compact badge on featured + list pages | `show_on_lists` (also follows `enabled` / `badges` unless explicitly set) |
-| `BlogPosting` JSON-LD | `json_ld` |
-| `catalog.jsonld` | `machine_readable` |
-| `search-index.json` | `machine_readable` |
-| Atom `category` | `atom` (falls back to `machine_readable`) |
-| `llms.txt` disclosure section | `machine_readable` |
-| `.md` alternates / OKF bundle | always (author frontmatter; not gated) |
+| `BlogPosting` JSON-LD                  | `json_ld`                                                                 |
+| `catalog.jsonld`                       | `machine_readable`                                                        |
+| `search-index.json`                    | `machine_readable`                                                        |
+| Atom `category`                        | `atom` (falls back to `machine_readable`)                                 |
+| `llms.txt` disclosure section          | `machine_readable`                                                        |
+| `.md` alternates / OKF bundle          | always (author frontmatter; not gated)                                    |
 
 Example `sorane.yaml`:
 
@@ -755,6 +752,7 @@ build:
 ```
 
 `tests/config.test.ts`: deep-merge and flag-resolution cases, including:
+
 - `enabled: false` + page with disclosure + `json_ld` undefined → JSON-LD still emitted
 - `enabled: false` + `show_on_lists: true` → compact list badges still render (explicit override)
 
@@ -775,9 +773,18 @@ build:
   border-radius: 4px;
   font-size: 0.9rem;
 }
-.ai-disclosure-icon { flex-shrink: 0; }
-.ai-disclosure-title { font-weight: var(--weight-emphasis); margin: 0; }
-.ai-disclosure-detail, .ai-disclosure-meta { color: var(--muted); margin: 0.25rem 0 0; }
+.ai-disclosure-icon {
+  flex-shrink: 0;
+}
+.ai-disclosure-title {
+  font-weight: var(--weight-emphasis);
+  margin: 0;
+}
+.ai-disclosure-detail,
+.ai-disclosure-meta {
+  color: var(--muted);
+  margin: 0.25rem 0 0;
+}
 ```
 
 New directory: `templates/default/assets/ai-labels/{basic,fully-generated,partially-modified}.svg`
@@ -836,20 +843,20 @@ export async function processStaticAssets(opts: StaticAssetPassOptions): Promise
 ```typescript
 export interface C2paPassConfig {
   readonly enabled: boolean;
-  readonly certificatePath?: string;  // env: SORANE_C2PA_CERT / SORANE_C2PA_KEY
-  readonly embed?: boolean;           // default true; false = sidecar .c2pa (dev only)
+  readonly certificatePath?: string; // env: SORANE_C2PA_CERT / SORANE_C2PA_KEY
+  readonly embed?: boolean; // default true; false = sidecar .c2pa (dev only)
 }
 ```
 
 **Phase 3 MVP** (PR11): opt-in signing of `static/**/*.{jpg,jpeg,png}` only.
 
-| Topic | Decision |
-|-------|----------|
-| Embed vs sidecar | **Embed** in output JPEG/PNG for production; sidecar breaks CDN cache keys—dev-only flag |
-| Reproducible builds | Signing is inherently non-reproducible; document `--skip-c2pa` for deterministic CI snapshots |
-| Cert provisioning | Manual setup doc: local dev key + GitHub Actions / Cloudflare Pages secrets; no hosted CA |
-| Cloudflare Pages | Note Pages 25 MiB asset limit—`c2patool` binary may require pre-install in build image, not bundled in dist |
-| JSON-LD linkage | **Phase 3.1 shipped** — `associated-media.ts` emits `associatedMedia` `ImageObject` entries for inline images with provenance when `json_ld` enabled |
+| Topic               | Decision                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embed vs sidecar    | **Embed** in output JPEG/PNG for production; sidecar breaks CDN cache keys—dev-only flag                                                             |
+| Reproducible builds | Signing is inherently non-reproducible; document `--skip-c2pa` for deterministic CI snapshots                                                        |
+| Cert provisioning   | Manual setup doc: local dev key + GitHub Actions / Cloudflare Pages secrets; no hosted CA                                                            |
+| Cloudflare Pages    | Note Pages 25 MiB asset limit—`c2patool` binary may require pre-install in build image, not bundled in dist                                          |
+| JSON-LD linkage     | **Phase 3.1 shipped** — `associated-media.ts` emits `associatedMedia` `ImageObject` entries for inline images with provenance when `json_ld` enabled |
 
 ```mermaid
 flowchart TB
@@ -859,12 +866,12 @@ flowchart TB
   C2PA --> OUT[dist/static/ signed blobs]
 ```
 
-| Content type | Phase 1 | Phase 2 | Phase 3 |
-|--------------|---------|---------|---------|
-| Markdown/HTML articles | JSON-LD + EU badge | — | — |
-| Raster in `static/` | Copied verbatim | XMP metadata | C2PA embed |
-| Markdown inline images | — | XMP + copy (`content/`) | C2PA when raster + creds |
-| External hotlinks | — | — | Out of scope |
+| Content type           | Phase 1            | Phase 2                 | Phase 3                  |
+| ---------------------- | ------------------ | ----------------------- | ------------------------ |
+| Markdown/HTML articles | JSON-LD + EU badge | —                       | —                        |
+| Raster in `static/`    | Copied verbatim    | XMP metadata            | C2PA embed               |
+| Markdown inline images | —                  | XMP + copy (`content/`) | C2PA when raster + creds |
+| External hotlinks      | —                  | —                       | Out of scope             |
 
 **Credential storage:** CI secret / local dev key—not committed. `sorane build` warns if `c2pa.enabled` without cert path or env.
 
@@ -931,13 +938,13 @@ export interface ArticleListEntry {
 
 ## Data Model Changes
 
-| Layer | Change | Migration |
-|-------|--------|-----------|
-| Frontmatter | Optional `digitalSourceType`, `euAiLabel`, `aiDisclosureNote`, `aiSystems` | None required |
-| Profile | New `sorane-okf/0.2.schema.json` | Opt-in per site |
-| `OkfConcept` | Fields remain in `frontmatter`; optional typed accessor via `parseAiDisclosure()` | N/A |
+| Layer               | Change                                                                                                                            | Migration                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Frontmatter         | Optional `digitalSourceType`, `euAiLabel`, `aiDisclosureNote`, `aiSystems`                                                        | None required                  |
+| Profile             | New `sorane-okf/0.2.schema.json`                                                                                                  | Opt-in per site                |
+| `OkfConcept`        | Fields remain in `frontmatter`; optional typed accessor via `parseAiDisclosure()`                                                 | N/A                            |
 | SQLite search index | New column on chunk rows **or** denormalized at export only (phase 1: export-only from frontmatter re-read to avoid DB migration) | Re-run `sorane index` optional |
-| dist layout | `assets/ai-labels/*.svg` | Auto on build |
+| dist layout         | `assets/ai-labels/*.svg`                                                                                                          | Auto on build                  |
 
 **Phase 1 search strategy:** avoid `IndexStore` schema migration; inject `digital_source_type` in **both** `buildFtsWebIndex()` and `buildWebIndex()` via `buildSourceDisclosureMap(contentDir, sources)` at export time. Requires `contentDir` threaded from `build.ts` → `emitSearchAssets` → `deriveWebIndex`.
 
@@ -947,34 +954,34 @@ export interface ArticleListEntry {
 
 ### 1. Custom `sorane:aiGenerated` meta tag
 
-| Pros | Cons |
-|------|------|
+| Pros           | Cons                                     |
+| -------------- | ---------------------------------------- |
 | Simple boolean | Proprietary; poor agent interoperability |
-| Easy to parse | Conflicts with user requirement |
+| Easy to parse  | Conflicts with user requirement          |
 
 **Rejected.** Use schema.org + IPTC only.
 
 ### 2. C2PA for all content including HTML
 
-| Pros | Cons |
-|------|------|
-| Tamper-evident | Impractical for generated HTML text in SSG |
-| Industry momentum | Requires signing infra per deploy |
+| Pros              | Cons                                       |
+| ----------------- | ------------------------------------------ |
+| Tamper-evident    | Impractical for generated HTML text in SSG |
+| Industry momentum | Requires signing infra per deploy          |
 
 **Deferred** to media phase; plan hooks only.
 
 ### 3. Microdata in body instead of JSON-LD
 
-| Pros | Cons |
-|------|------|
+| Pros              | Cons                                                        |
+| ----------------- | ----------------------------------------------------------- |
 | Visible in markup | Duplicates JSON-LD; harder for existing `extraHead` pattern |
 
 **Rejected.** JSON-LD is emitted through the `buildCreativeWorkJsonLd()` path and `emitPage` `extraHead`.
 
 ### 4. Single boolean `aiGenerated: true`
 
-| Pros | Cons |
-|------|------|
+| Pros            | Cons                                                     |
+| --------------- | -------------------------------------------------------- |
 | Author-friendly | Cannot express partial modification; not EU/IPTc aligned |
 
 **Rejected.** Use IPTC vocabulary for granularity.
@@ -983,14 +990,14 @@ export interface ArticleListEntry {
 
 ## Security & Privacy Considerations
 
-| Threat | Severity | Mitigation |
-|--------|----------|------------|
-| Authors falsely label human content as AI | Low | Disclosure is declarative; org policy / editorial review |
-| Authors omit AI use | Medium | Docs + EU legal obligation outside sorane scope; optional CI lint for `digitalSourceType` on paths matching `content/article/*` |
-| `aiSystems` leaks internal tooling | Medium | Max 10 systems; no automatic collection; docs warn against secrets in `aiDisclosureNote` |
-| XSS via `aiDisclosureNote` | High | `escapeHtml()` on all badge text (same as `article-meta`) |
-| C2PA private key exposure (future) | High | Keys via env/CI secrets only; never in repo |
-| EU icon misuse | Medium | Map only from declared IPTC codes; document permitted use per EU guidance |
+| Threat                                    | Severity | Mitigation                                                                                                                      |
+| ----------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Authors falsely label human content as AI | Low      | Disclosure is declarative; org policy / editorial review                                                                        |
+| Authors omit AI use                       | Medium   | Docs + EU legal obligation outside sorane scope; optional CI lint for `digitalSourceType` on paths matching `content/article/*` |
+| `aiSystems` leaks internal tooling        | Medium   | Max 10 systems; no automatic collection; docs warn against secrets in `aiDisclosureNote`                                        |
+| XSS via `aiDisclosureNote`                | High     | `escapeHtml()` on all badge text (same as `article-meta`)                                                                       |
+| C2PA private key exposure (future)        | High     | Keys via env/CI secrets only; never in repo                                                                                     |
+| EU icon misuse                            | Medium   | Map only from declared IPTC codes; document permitted use per EU guidance                                                       |
 
 **Privacy:** `aiSystems` may name vendor products; authors should not put PII or prompts with personal data in `aiDisclosureNote` (document in website guide).
 
@@ -998,12 +1005,12 @@ export interface ArticleListEntry {
 
 ## Observability
 
-| Signal | Implementation |
-|--------|----------------|
-| Build log | `[sorane] ai-disclosure: N articles labeled / M total` at end of `runBuild()` |
-| Validation | `sorane validate` reports unknown `digitalSourceType` codes under profile `0.2` |
-| Warning | `aiSystems` without `digitalSourceType` → validation error |
-| Metrics (future) | Optional `--json` build summary field `ai_labeled_pages` |
+| Signal           | Implementation                                                                  |
+| ---------------- | ------------------------------------------------------------------------------- |
+| Build log        | `[sorane] ai-disclosure: N articles labeled / M total` at end of `runBuild()`   |
+| Validation       | `sorane validate` reports unknown `digitalSourceType` codes under profile `0.2` |
+| Warning          | `aiSystems` without `digitalSourceType` → validation error                      |
+| Metrics (future) | Optional `--json` build summary field `ai_labeled_pages`                        |
 
 No PII in logs.
 
@@ -1023,14 +1030,14 @@ No PII in logs.
 
 ## Open Questions
 
-| # | Question | Owner |
-|---|----------|-------|
-| OQ1 | Promote `digitalSourceType` to first-class `OkfConcept` field vs keep in `frontmatter` only? | **Resolved:** keep in `frontmatter`; explicit `toOkfFrontmatterLines()` emission |
-| OQ2 | Per-image disclosure syntax: YAML sidecar vs markdown attribute extension? | Phase 2: `content/asset-provenance.yaml`; phase 2.5: markdown path map |
-| OQ3 | Should `humanEdits` be encouraged on all legacy posts (negative disclosure)? | **Resolved:** supported but **optional**; default human posts omit `digitalSourceType` (IME included). `humanEdits` only when author wants explicit negative disclosure |
-| OQ4 | Atom feed: add `category term` for AI disclosure? | **Resolved:** yes, phase 1 via `buildAtomFeed` |
-| OQ5 | C2PA: embed vs sidecar manifest for JPEG in `static/`? | **Resolved:** embed for production; sidecar dev-only |
-| OQ6 | Re-export IPTC resolver from `@sorane/okf` to keep search free of `@sorane/core` cycle? | **Yes** — `packages/okf/src/digital-source-type.ts` |
+| #   | Question                                                                                     | Owner                                                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OQ1 | Promote `digitalSourceType` to first-class `OkfConcept` field vs keep in `frontmatter` only? | **Resolved:** keep in `frontmatter`; explicit `toOkfFrontmatterLines()` emission                                                                                        |
+| OQ2 | Per-image disclosure syntax: YAML sidecar vs markdown attribute extension?                   | Phase 2: `content/asset-provenance.yaml`; phase 2.5: markdown path map                                                                                                  |
+| OQ3 | Should `humanEdits` be encouraged on all legacy posts (negative disclosure)?                 | **Resolved:** supported but **optional**; default human posts omit `digitalSourceType` (IME included). `humanEdits` only when author wants explicit negative disclosure |
+| OQ4 | Atom feed: add `category term` for AI disclosure?                                            | **Resolved:** yes, phase 1 via `buildAtomFeed`                                                                                                                          |
+| OQ5 | C2PA: embed vs sidecar manifest for JPEG in `static/`?                                       | **Resolved:** embed for production; sidecar dev-only                                                                                                                    |
+| OQ6 | Re-export IPTC resolver from `@sorane/okf` to keep search free of `@sorane/core` cycle?      | **Yes** — `packages/okf/src/digital-source-type.ts`                                                                                                                     |
 
 ---
 
@@ -1064,22 +1071,22 @@ No PII in logs.
 
 ## PR Plan (ordered, incremental PRs with title, files, dependencies, acceptance criteria)
 
-| # | Title | Files (primary) | Deps | Description / acceptance |
-|---|-------|-----------------|------|--------------------------|
-| **PR1** | `feat(okf): digital-source-type resolver, 0.2 schema, profile-aware validation` | `packages/okf/src/digital-source-type.ts`, … | — | IPTC allowlist; profile-dispatched AJV. | ✅ |
-| **PR2** | `feat(okf): cross-field disclosure validation` | `packages/okf/src/validate.ts`, … | PR1 | R1–R4 cross-field rules; mixed-profile warn/error. | ✅ |
-| **PR3** | `feat(core): parse AiDisclosure and extend JSON-LD` | `packages/core/src/ai-disclosure.ts`, … | PR1 | `parseAiDisclosure`, `aiDisclosureJsonLdFields`. | ✅ |
-| **PR4** | `feat(templates): EU badges, CSS, theme asset copy` | `templates/default/assets/ai-labels/*.svg`, … | PR3 | Badge HTML + theme asset copy. | ✅ |
-| **PR5** | `feat(core): wire badges, docs mode, config flags, Atom feed` | `packages/core/src/ssg.ts`, … | PR4 | Badges, flags, Atom category, list compact badges. | ✅ |
-| **PR6** | `feat(okf): serialize disclosure fields + catalog propagation` | `packages/okf/src/serialize.ts`, … | PR3 | Round-trip + catalog `digitalSourceType`. | ✅ |
-| **PR7** | `feat(search): digital_source_type in FTS export` | `packages/search/src/web-export.ts`, … | PR1, PR5 | FTS v4 export field. | ✅ |
-| **PR8** | `docs: AI disclosure guide, migrate flag, template example` | `website/content/ai-disclosure.md`, … | PR5–7 | Author guide + `--bump-profile 0.2`. | ✅ |
-| **PR9** | `feat(core): static asset pipeline hook (stub)` | `packages/core/src/static-assets.ts`, `packages/core/src/build.ts`, `packages/core/src/config.ts` | PR5 | Refactor `cpSync` into `processStaticAssets`; no-op default. **Accept:** default build identical to today. | ✅ |
-| **PR10** | `feat(core): IPTC XMP for static/ images` | `packages/core/src/iptc-xmp-pass.ts`, `static-assets.ts`, `asset-provenance.yaml` | PR9 | Opt-in XMP via ExifTool; manifest schema; inline-image gap documented (2.5). **Accept:** YAML entry → XMP on `static/` image. | ✅ |
-| **PR11** | `feat(core): C2PA signing MVP for static/ raster` | `packages/core/src/c2pa-pass.ts`, `static-assets.ts`, CI | PR10 | Opt-in embed signing; PEM env vars. **Accept:** signed raster in dist when enabled + cert present. | ✅ |
-| **PR12** | `feat(core): markdown image provenance map (2.5)` | `markdown-image-refs.ts`, `asset-provenance.ts`, `static-assets.ts`, `build.ts` | PR10 | Inline `![](path)` → manifest aliases; `content/` raster copy. **Accept:** YAML key `../static/x.png` tags referenced asset. | ✅ |
-| **PR13** | `feat(core): associatedMedia JSON-LD (3.1)` | `associated-media.ts`, `ssg.ts`, `build.ts` | PR12 | `BlogPosting.associatedMedia` for provenance-tagged inline images. **Accept:** JSON-LD includes `ImageObject` with `digitalSourceType`. | ✅ |
+| #        | Title                                                                           | Files (primary)                                                                                   | Deps     | Description / acceptance                                                                                                                |
+| -------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **PR1**  | `feat(okf): digital-source-type resolver, 0.2 schema, profile-aware validation` | `packages/okf/src/digital-source-type.ts`, …                                                      | —        | IPTC allowlist; profile-dispatched AJV.                                                                                                 | ✅  |
+| **PR2**  | `feat(okf): cross-field disclosure validation`                                  | `packages/okf/src/validate.ts`, …                                                                 | PR1      | R1–R4 cross-field rules; mixed-profile warn/error.                                                                                      | ✅  |
+| **PR3**  | `feat(core): parse AiDisclosure and extend JSON-LD`                             | `packages/core/src/ai-disclosure.ts`, …                                                           | PR1      | `parseAiDisclosure`, `aiDisclosureJsonLdFields`.                                                                                        | ✅  |
+| **PR4**  | `feat(templates): EU badges, CSS, theme asset copy`                             | `templates/default/assets/ai-labels/*.svg`, …                                                     | PR3      | Badge HTML + theme asset copy.                                                                                                          | ✅  |
+| **PR5**  | `feat(core): wire badges, docs mode, config flags, Atom feed`                   | `packages/core/src/ssg.ts`, …                                                                     | PR4      | Badges, flags, Atom category, list compact badges.                                                                                      | ✅  |
+| **PR6**  | `feat(okf): serialize disclosure fields + catalog propagation`                  | `packages/okf/src/serialize.ts`, …                                                                | PR3      | Round-trip + catalog `digitalSourceType`.                                                                                               | ✅  |
+| **PR7**  | `feat(search): digital_source_type in FTS export`                               | `packages/search/src/web-export.ts`, …                                                            | PR1, PR5 | FTS v4 export field.                                                                                                                    | ✅  |
+| **PR8**  | `docs: AI disclosure guide, migrate flag, template example`                     | `website/content/ai-disclosure.md`, …                                                             | PR5–7    | Author guide + `--bump-profile 0.2`.                                                                                                    | ✅  |
+| **PR9**  | `feat(core): static asset pipeline hook (stub)`                                 | `packages/core/src/static-assets.ts`, `packages/core/src/build.ts`, `packages/core/src/config.ts` | PR5      | Refactor `cpSync` into `processStaticAssets`; no-op default. **Accept:** default build identical to today.                              | ✅  |
+| **PR10** | `feat(core): IPTC XMP for static/ images`                                       | `packages/core/src/iptc-xmp-pass.ts`, `static-assets.ts`, `asset-provenance.yaml`                 | PR9      | Opt-in XMP via ExifTool; manifest schema; inline-image gap documented (2.5). **Accept:** YAML entry → XMP on `static/` image.           | ✅  |
+| **PR11** | `feat(core): C2PA signing MVP for static/ raster`                               | `packages/core/src/c2pa-pass.ts`, `static-assets.ts`, CI                                          | PR10     | Opt-in embed signing; PEM env vars. **Accept:** signed raster in dist when enabled + cert present.                                      | ✅  |
+| **PR12** | `feat(core): markdown image provenance map (2.5)`                               | `markdown-image-refs.ts`, `asset-provenance.ts`, `static-assets.ts`, `build.ts`                   | PR10     | Inline `![](path)` → manifest aliases; `content/` raster copy. **Accept:** YAML key `../static/x.png` tags referenced asset.            | ✅  |
+| **PR13** | `feat(core): associatedMedia JSON-LD (3.1)`                                     | `associated-media.ts`, `ssg.ts`, `build.ts`                                                       | PR12     | `BlogPosting.associatedMedia` for provenance-tagged inline images. **Accept:** JSON-LD includes `ImageObject` with `digitalSourceType`. | ✅  |
 
 ---
 
-*End of design document.*
+_End of design document._

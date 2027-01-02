@@ -15,10 +15,7 @@ import {
   type OkfcMetaInput,
   type OkfcPackConcept,
 } from "./okfc.ts";
-import {
-  buildKnowledgeIr,
-  type KnowledgeIr,
-} from "./knowledge-ir.ts";
+import { buildKnowledgeIr, type KnowledgeIr } from "./knowledge-ir.ts";
 
 export interface PackOkfcOptions {
   readonly dbPath: string;
@@ -76,9 +73,7 @@ function writeIrToDb(
   meta: OkfcMetaInput,
   packedAt: string,
 ): { conceptCount: number; chunkCount: number; contentSha256: string } {
-  const concepts = [...ir.concepts].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  const concepts = [...ir.concepts].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const contentSha256 = computeOkfcContentSha256(
     concepts.map((c) => ({
       id: c.id,
@@ -86,9 +81,7 @@ function writeIrToDb(
       source_hash: c.source_hash,
     })),
   );
-  const setMeta = db.prepare(
-    "INSERT OR REPLACE INTO okfc_meta(key, value) VALUES(?, ?)",
-  );
+  const setMeta = db.prepare("INSERT OR REPLACE INTO okfc_meta(key, value) VALUES(?, ?)");
   const metaRows: [string, string][] = [
     ["schema_version", String(OKFC_SCHEMA_VERSION)],
     ["okf_version", meta.okf_version ?? OKFC_OKF_VERSION],
@@ -184,9 +177,7 @@ function writeIrToDb(
 }
 
 /** Pack a Knowledge IR into an OKFC file (canonical U1/U3 path). */
-export async function packOkfcFromIr(
-  opts: PackOkfcFromIrOptions,
-): Promise<PackOkfcResult> {
+export async function packOkfcFromIr(opts: PackOkfcFromIrOptions): Promise<PackOkfcResult> {
   const Database = await loadBetterSqlite3("OKFC pack");
   const fresh = opts.fresh !== false;
   const db = openFreshDb(Database, opts.dbPath, fresh);

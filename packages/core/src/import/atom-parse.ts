@@ -11,15 +11,18 @@ export function splitAtomEntryFragments(xml: string): string[] {
 }
 
 function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function extractElementText(fragment: string, localNames: readonly string[]): string | undefined {
+export function extractElementText(
+  fragment: string,
+  localNames: readonly string[],
+): string | undefined {
   for (const name of localNames) {
     const safeName = escapeRegExp(name);
     const re = new RegExp(
       `<(?:[\\w.-]+:)?${safeName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${safeName}>`,
-      'i',
+      "i",
     );
     const m = re.exec(fragment);
     if (m) return decodeXmlContent(m[1]!.trim());
@@ -30,7 +33,7 @@ export function extractElementText(fragment: string, localNames: readonly string
 export function extractHatenaFormattedContent(fragment: string): string | undefined {
   const open = fragment.search(/<(?:hatena:)?formatted-content\b/i);
   if (open < 0) return undefined;
-  const start = fragment.indexOf('>', open);
+  const start = fragment.indexOf(">", open);
   if (start < 0) return undefined;
   const tail = fragment.slice(start + 1);
   const close = tail.search(/<\/(?:hatena:)?formatted-content>/i);
@@ -55,7 +58,7 @@ export function extractDraftFlag(fragment: string): boolean {
 
 export function parseAtomTimestamp(fragment: string): string | undefined {
   const raw =
-    extractElementText(fragment, ['published', 'issued', 'updated', 'modified']) ??
+    extractElementText(fragment, ["published", "issued", "updated", "modified"]) ??
     extractDcDate(fragment);
   if (raw === undefined) return undefined;
   const d = new Date(raw);
@@ -69,28 +72,23 @@ function extractDcDate(fragment: string): string | undefined {
 }
 
 const XML_NAMED_ENTITIES: Record<string, string> = {
-  lt: '<',
-  gt: '>',
+  lt: "<",
+  gt: ">",
   quot: '"',
   apos: "'",
-  amp: '&',
+  amp: "&",
 };
 
 export function decodeXmlContent(raw: string): string {
   const cdata = raw.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
   if (cdata) return cdata[1]!;
   return raw.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-fA-F]+);/g, (m, entity: string) => {
-    if (entity.startsWith('#x') || entity.startsWith('#')) {
-      const cp = entity.startsWith('#x')
+    if (entity.startsWith("#x") || entity.startsWith("#")) {
+      const cp = entity.startsWith("#x")
         ? Number.parseInt(entity.slice(2), 16)
         : Number.parseInt(entity.slice(1), 10);
-      if (
-        !Number.isFinite(cp) ||
-        cp <= 0 ||
-        cp > 0x10ffff ||
-        (cp >= 0xd800 && cp <= 0xdfff)
-      ) {
-        return '';
+      if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+        return "";
       }
       return String.fromCodePoint(cp);
     }

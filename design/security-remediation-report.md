@@ -1,9 +1,9 @@
 # sorane セキュリティ改善レポート
 
-| Field | Value |
-|-------|-------|
-| **Date** | 2026-06-21 |
-| **Status** | Implemented |
+| Field       | Value                              |
+| ----------- | ---------------------------------- |
+| **Date**    | 2026-06-21                         |
+| **Status**  | Implemented                        |
 | **Related** | 初回設計レビュー（ペンテスト視点） |
 
 > Historical report: hybrid search and its ONNX model path were removed in the later architecture simplification. S-15 and CSP references below describe the implementation at the time; current search is FTS-only and does not load ONNX models.
@@ -18,23 +18,23 @@
 
 ## 実装サマリー
 
-| ID | 重大度 | 指摘 | 対応 | 主な変更 |
-|----|--------|------|------|----------|
-| S-01 | 高 | プロトコル相対 URL の通過 | 修正 | `packages/core/src/safe-url.ts` |
-| S-02 | 高 | iframe/embed による埋め込み | 修正 | `sanitize-schema.ts`, `rehype-filter-embeds.ts`, gov プリセット |
-| S-03 | 中 | 設定由来 URL の未検証 | 修正 | `emergency-banner.ts`, `redirects.ts` |
-| S-04 | 中 | CSP 未デプロイ | 修正 | `security-headers.ts`, ビルド時 `_headers` 出力 |
-| S-05 | 中 | Mermaid `innerHTML` | 修正 | SVG サニタイズ、`gov` で `mermaid.mode: build` |
-| S-06 | 中 | import SSRF | 修正 | `fetch-url-guard.ts`, `fetch-images.ts` |
-| S-07 | 中 | 検索インデックス全文公開 | 修正 | `search_snippet_only`（gov 既定 on） |
-| S-08 | 中 | 任意バイナリパス | 修正 | `validate-config-security.ts`, gov で拒否 |
-| S-09 | 中 | 未ピン依存 | 修正 | Vivliostyle 固定版、CI d2 直ダウンロード |
-| S-10 | 低 | preview の LAN 露出 | 修正 | `127.0.0.1` バインド |
-| S-11 | 低 | `span[style]` 許可 | 修正 | sanitize schema から削除 |
-| S-12 | 低 | C2PA 検証スキップ | 修正 | `--no_signing_verify` 削除 + probe |
-| S-13 | 低 | YAML DoS | 修正 | `sorane.yaml` 512KB 上限 |
-| S-14 | 情報 | 自動 npm install | 修正 | `@sorane/*` 以外は拒否 |
-| S-15 | 情報 | モデル改ざん | 当時修正・現在対象外 | `search.mjs` で ONNX SHA-256 検証 |
+| ID   | 重大度 | 指摘                        | 対応                 | 主な変更                                                        |
+| ---- | ------ | --------------------------- | -------------------- | --------------------------------------------------------------- |
+| S-01 | 高     | プロトコル相対 URL の通過   | 修正                 | `packages/core/src/safe-url.ts`                                 |
+| S-02 | 高     | iframe/embed による埋め込み | 修正                 | `sanitize-schema.ts`, `rehype-filter-embeds.ts`, gov プリセット |
+| S-03 | 中     | 設定由来 URL の未検証       | 修正                 | `emergency-banner.ts`, `redirects.ts`                           |
+| S-04 | 中     | CSP 未デプロイ              | 修正                 | `security-headers.ts`, ビルド時 `_headers` 出力                 |
+| S-05 | 中     | Mermaid `innerHTML`         | 修正                 | SVG サニタイズ、`gov` で `mermaid.mode: build`                  |
+| S-06 | 中     | import SSRF                 | 修正                 | `fetch-url-guard.ts`, `fetch-images.ts`                         |
+| S-07 | 中     | 検索インデックス全文公開    | 修正                 | `search_snippet_only`（gov 既定 on）                            |
+| S-08 | 中     | 任意バイナリパス            | 修正                 | `validate-config-security.ts`, gov で拒否                       |
+| S-09 | 中     | 未ピン依存                  | 修正                 | Vivliostyle 固定版、CI d2 直ダウンロード                        |
+| S-10 | 低     | preview の LAN 露出         | 修正                 | `127.0.0.1` バインド                                            |
+| S-11 | 低     | `span[style]` 許可          | 修正                 | sanitize schema から削除                                        |
+| S-12 | 低     | C2PA 検証スキップ           | 修正                 | `--no_signing_verify` 削除 + probe                              |
+| S-13 | 低     | YAML DoS                    | 修正                 | `sorane.yaml` 512KB 上限                                        |
+| S-14 | 情報   | 自動 npm install            | 修正                 | `@sorane/*` 以外は拒否                                          |
+| S-15 | 情報   | モデル改ざん                | 当時修正・現在対象外 | `search.mjs` で ONNX SHA-256 検証                               |
 
 ---
 
@@ -100,14 +100,14 @@
 ```yaml
 build:
   security:
-    strict_html: true          # iframe/embed/object 禁止（既定）
-    allow_embeds: false        # はてな移行等で true + strict_html: false
+    strict_html: true # iframe/embed/object 禁止（既定）
+    allow_embeds: false # はてな移行等で true + strict_html: false
     search_snippet_only: false # gov では true
     redirect_same_origin: false
     allow_custom_binaries: true
     emit_security_headers: true
-    csp_profile: standard      # gov では strict
-    link_scheme_check: warn    # gov では error
+    csp_profile: standard # gov では strict
+    link_scheme_check: warn # gov では error
 ```
 
 `preset: gov` は上記のうち厳格側を既定適用する。
@@ -137,15 +137,15 @@ npm run build -- --cwd examples/minimal --clean
 
 ## 変更ファイル一覧（主要）
 
-| パス | 内容 |
-|------|------|
-| `packages/core/src/safe-url.ts` | URL 検証の単一ソース |
-| `packages/core/src/fetch-url-guard.ts` | SSRF ガード |
-| `packages/core/src/security-headers.ts` | CSP / ヘッダ生成 |
-| `packages/core/src/validate-unsafe-links.ts` | validate リンク検査 |
-| `packages/core/src/validate-config-security.ts` | sorane.yaml セキュリティ検査 |
-| `packages/core/src/config.ts` | `build.security` 設定 |
-| `packages/core/src/presets.ts` | gov プリセット強化 |
-| `packages/core/src/build.ts` | `_headers` 出力、sanitize 伝播 |
-| `packages/search/src/web-export.ts` | snippet-only インデックス |
-| `tests/security.test.ts` | 回帰テスト |
+| パス                                            | 内容                           |
+| ----------------------------------------------- | ------------------------------ |
+| `packages/core/src/safe-url.ts`                 | URL 検証の単一ソース           |
+| `packages/core/src/fetch-url-guard.ts`          | SSRF ガード                    |
+| `packages/core/src/security-headers.ts`         | CSP / ヘッダ生成               |
+| `packages/core/src/validate-unsafe-links.ts`    | validate リンク検査            |
+| `packages/core/src/validate-config-security.ts` | sorane.yaml セキュリティ検査   |
+| `packages/core/src/config.ts`                   | `build.security` 設定          |
+| `packages/core/src/presets.ts`                  | gov プリセット強化             |
+| `packages/core/src/build.ts`                    | `_headers` 出力、sanitize 伝播 |
+| `packages/search/src/web-export.ts`             | snippet-only インデックス      |
+| `tests/security.test.ts`                        | 回帰テスト                     |

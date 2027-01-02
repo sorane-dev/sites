@@ -17,7 +17,7 @@ function inside(root: string, file: string) {
 }
 
 function strings(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(entry => typeof entry === "string");
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
 
 /** Import Mark output for emitted pages only. Source paths mirror the content directory. */
@@ -43,9 +43,14 @@ export function loadMarkPassages(project: string, directory: string, sources: It
     const seen = new Set<string>();
     const passages: MarkPassage[] = [];
     for (const chunk of data.chunks) {
-      if (typeof chunk?.id !== "string" || !chunk.id || seen.has(chunk.id) ||
-          (chunk.heading_id !== null && typeof chunk.heading_id !== "string") ||
-          !strings(chunk.heading_path) || typeof chunk.text !== "string") {
+      if (
+        typeof chunk?.id !== "string" ||
+        !chunk.id ||
+        seen.has(chunk.id) ||
+        (chunk.heading_id !== null && typeof chunk.heading_id !== "string") ||
+        !strings(chunk.heading_path) ||
+        typeof chunk.text !== "string"
+      ) {
         throw new Error(`Invalid Mark passage for ${source}`);
       }
       seen.add(chunk.id);

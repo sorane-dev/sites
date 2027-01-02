@@ -31,11 +31,14 @@ export function renderSiteFooterInfo(
   if (!footer) return "";
   const japanese = lang.startsWith("ja");
   const org = footer.show_organization === true ? site.organization : undefined;
-  const orgUrl = org?.url && /^https?:\/\//i.test(org.url) && isSafeUrl(org.url) ? org.url : undefined;
+  const orgUrl =
+    org?.url && /^https?:\/\//i.test(org.url) && isSafeUrl(org.url) ? org.url : undefined;
   const about = pageHref(footer.about_page, rootPrefix);
-  const contact = footer.show_contact === true
-    ? pageHref(configuredContactPage(site.contact), rootPrefix) ?? externalContactUrl(site.contact)
-    : undefined;
+  const contact =
+    footer.show_contact === true
+      ? (pageHref(configuredContactPage(site.contact), rootPrefix) ??
+        externalContactUrl(site.contact))
+      : undefined;
   const operator = org?.name?.trim()
     ? `<p class="site-operator">${japanese ? "運営" : "Operated by"} ${orgUrl ? link(orgUrl, org.name) : escapeHtml(org.name)}</p>`
     : "";

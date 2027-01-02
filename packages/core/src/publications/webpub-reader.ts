@@ -85,7 +85,11 @@ export function sanitizePublicationMountPath(raw: string): string {
   while (start < end && normalized.charCodeAt(start) === 47) start++;
   while (end > start && normalized.charCodeAt(end - 1) === 47) end--;
   const cleaned = normalized.slice(start, end);
-  if (!cleaned || !SAFE_MOUNT_RE.test(cleaned) || cleaned.split("/").some((s) => !s || s === "." || s === "..")) {
+  if (
+    !cleaned ||
+    !SAFE_MOUNT_RE.test(cleaned) ||
+    cleaned.split("/").some((s) => !s || s === "." || s === "..")
+  ) {
     throw new Error(`unsafe publication mount_path: ${raw}`);
   }
   return cleaned;
@@ -195,9 +199,10 @@ export function extractJsonLdScripts(html: string): string[] {
 }
 
 export function extractDocumentInnerHtml(html: string): string {
-  const mainMatch = /<main\b[^>]*\bclass=["'][^"']*\bsorane-document\b[^"']*["'][^>]*>([\s\S]*?)<\/main>/i.exec(
-    html,
-  );
+  const mainMatch =
+    /<main\b[^>]*\bclass=["'][^"']*\bsorane-document\b[^"']*["'][^>]*>([\s\S]*?)<\/main>/i.exec(
+      html,
+    );
   let inner = mainMatch?.[1];
   if (inner === undefined) {
     const bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(html);
@@ -206,10 +211,16 @@ export function extractDocumentInnerHtml(html: string): string {
   // Remove standalone skip-link and inline script tags (Strict-CSP safe),
   // and wrap tables in a horizontal scroll container so multi-column tables stay readable.
   return inner
-    .replace(/<a\b[^>]*\bclass=["'][^"']*\bsorane-skip-link\b[^"']*["'][^>]*>[\s\S]*?<\/a>\s*/gi, "")
+    .replace(
+      /<a\b[^>]*\bclass=["'][^"']*\bsorane-skip-link\b[^"']*["'][^>]*>[\s\S]*?<\/a>\s*/gi,
+      "",
+    )
     .replace(/<div\b[^>]*\bid=["']sorane-main-content["'][^>]*>\s*<\/div>\s*/gi, "")
     .replace(/<script\b(?![^>]*type=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<table\b[\s\S]*?<\/table>/gi, (table) => `<div class="book-table-scroll">${table}</div>`)
+    .replace(
+      /<table\b[\s\S]*?<\/table>/gi,
+      (table) => `<div class="book-table-scroll">${table}</div>`,
+    )
     .trim();
 }
 
@@ -219,7 +230,9 @@ export function extractChapterHeadings(innerHtml: string): WebPubHeading[] {
   for (const m of innerHtml.matchAll(re)) {
     const depth = Number(m[1]) as 2 | 3;
     const id = decodeHtmlEntities(m[2]!).trim();
-    const text = plainTextFromHtml(m[3]!).replace(/\s*#\s*$/, "").trim();
+    const text = plainTextFromHtml(m[3]!)
+      .replace(/\s*#\s*$/, "")
+      .trim();
     if (id && text) {
       headings.push({ depth, id, text });
     }
@@ -264,7 +277,9 @@ export function extractSearchChunksFromChapter(opts: {
       const start = (m.index ?? 0) + m[0].length;
       const end = i + 1 < matches.length ? matches[i + 1]!.index : opts.innerHtml.length;
       const slug = decodeHtmlEntities(m[1]!).trim();
-      const heading = plainTextFromHtml(m[2]!).replace(/\s*#\s*$/, "").trim();
+      const heading = plainTextFromHtml(m[2]!)
+        .replace(/\s*#\s*$/, "")
+        .trim();
       const body = plainTextFromHtml(opts.innerHtml.slice(start, end));
       const combined = heading ? `${heading}\n${body}`.trim() : body;
       if (combined.length > 0) {
@@ -350,7 +365,9 @@ function discoverReadingOrder(
       const tocHtml = readFileSync(tocPath, "utf8");
       items.push({
         relUrl: "toc.html",
-        title: extractHtmlTitle(tocHtml) ?? (lang.toLowerCase().startsWith("ja") ? "目次" : "Table of Contents"),
+        title:
+          extractHtmlTitle(tocHtml) ??
+          (lang.toLowerCase().startsWith("ja") ? "目次" : "Table of Contents"),
         partId: "_contents",
         partTitle: lang.toLowerCase().startsWith("ja") ? "目次・案内" : "Contents",
         isContents: true,
@@ -449,11 +466,7 @@ function readerLabels(lang: string) {
   };
 }
 
-function resolvePublicationHref(
-  fromOutRel: string,
-  mountPath: string,
-  href: string,
-): string {
+function resolvePublicationHref(fromOutRel: string, mountPath: string, href: string): string {
   if (/^https?:\/\//i.test(href) || href.startsWith("/")) return href;
   const clean = href.replace(/^\.\//, "");
   if (clean.endsWith("/")) {
@@ -467,7 +480,8 @@ function statusBadgeClass(status: string): string {
   const s = status.toLowerCase();
   if (s.includes("draft") || s.includes("review")) return "pub-badge--draft";
   if (s.includes("deprecated") || s.includes("retired")) return "pub-badge--deprecated";
-  if (s.includes("stable") || s.includes("living") || s.includes("normative")) return "pub-badge--stable";
+  if (s.includes("stable") || s.includes("living") || s.includes("normative"))
+    return "pub-badge--stable";
   return "pub-badge--info";
 }
 
@@ -506,14 +520,19 @@ export function renderWebPubReaderBody(opts: {
     badges.push(`<span class="pub-badge pub-badge--code">${escapeHtml(opts.code)}</span>`);
   }
   if (opts.status || opts.version) {
-    const label = [opts.status?.toUpperCase(), opts.version ? `v${opts.version.replace(/^v/i, "")}` : undefined]
+    const label = [
+      opts.status?.toUpperCase(),
+      opts.version ? `v${opts.version.replace(/^v/i, "")}` : undefined,
+    ]
       .filter(Boolean)
       .join(" ");
     const cls = opts.status ? statusBadgeClass(opts.status) : "pub-badge--info";
     badges.push(`<span class="pub-badge ${cls}">${escapeHtml(label)}</span>`);
   }
   if (opts.tlp) {
-    const tlpText = /^tlp:/i.test(opts.tlp) ? opts.tlp.toUpperCase() : `TLP:${opts.tlp.toUpperCase()}`;
+    const tlpText = /^tlp:/i.test(opts.tlp)
+      ? opts.tlp.toUpperCase()
+      : `TLP:${opts.tlp.toUpperCase()}`;
     badges.push(`<span class="pub-badge pub-badge--tlp">${escapeHtml(tlpText)}</span>`);
   }
 
@@ -526,7 +545,9 @@ export function renderWebPubReaderBody(opts: {
     .map((ed) => {
       const resolved = resolvePublicationHref(fromOutRel, opts.mountPath, ed.href);
       if (!isSafeUrl(resolved)) return "";
-      const fmt = ed.format ? ` <span class="book-edition-fmt">${escapeHtml(ed.format)}</span>` : "";
+      const fmt = ed.format
+        ? ` <span class="book-edition-fmt">${escapeHtml(ed.format)}</span>`
+        : "";
       return `<a class="book-edition-pill" href="${escapeHtml(resolved)}">${escapeHtml(ed.label)}${fmt}</a>`;
     })
     .filter(Boolean);
@@ -648,10 +669,7 @@ export function renderWebPubReaderBody(opts: {
   );
 }
 
-function resolvePublicationSourceDir(
-  cwd: string,
-  pub: WebPubPublicationConfig,
-): string | null {
+function resolvePublicationSourceDir(cwd: string, pub: WebPubPublicationConfig): string | null {
   let safeSubdir: string | undefined;
   if (pub.source_subdir !== undefined) {
     const cleaned = sanitizeBundleRelPath(pub.source_subdir);

@@ -98,7 +98,11 @@ async function mountStrictEmbedHost(section) {
       throw new Error("Strict-CSP viewer manifest URL must be same-origin");
     }
     const manifestUrl = resolvedManifest.href;
-    const manifest = await fetchVerifiedJson(manifestUrl, manifestIntegrity, "site-viewer-manifest.json");
+    const manifest = await fetchVerifiedJson(
+      manifestUrl,
+      manifestIntegrity,
+      "site-viewer-manifest.json",
+    );
     if (!manifest || manifest.schema !== "sorane-viewer-manifest/1" || !manifest.files) {
       throw new Error("Invalid site-viewer-manifest.json schema");
     }
@@ -189,10 +193,7 @@ async function mountStrictEmbedHost(section) {
             channel.port1.close?.();
             return;
           }
-          if (
-            manifest?.wasm_sha384 &&
-            payload?.wasm_sha384 !== manifest.wasm_sha384
-          ) {
+          if (manifest?.wasm_sha384 && payload?.wasm_sha384 !== manifest.wasm_sha384) {
             channel.port1.onmessage = null;
             channel.port1.close?.();
             setBadge(
@@ -243,7 +244,8 @@ async function mountStrictEmbedHost(section) {
       if (msg.type === "sorane:error") {
         entry.reject(new Error(msg.error || "Embedded viewer error"));
       } else {
-        const payload = msg.payload && typeof msg.payload === "object" ? msg.payload : { value: msg.payload };
+        const payload =
+          msg.payload && typeof msg.payload === "object" ? msg.payload : { value: msg.payload };
         const att = payload.viewer_attestation;
         if (!entry.isConnect && activeProtocol === 2) {
           if (!att || typeof att !== "object") {
@@ -263,7 +265,11 @@ async function mountStrictEmbedHost(section) {
             return;
           }
         } else if (att && typeof att === "object") {
-          if (verifiedManifest?.wasm_sha384 && att.wasm_sha384 && att.wasm_sha384 !== verifiedManifest.wasm_sha384) {
+          if (
+            verifiedManifest?.wasm_sha384 &&
+            att.wasm_sha384 &&
+            att.wasm_sha384 !== verifiedManifest.wasm_sha384
+          ) {
             entry.reject(new Error("Viewer attestation WASM SHA-384 mismatch"));
             return;
           }
@@ -286,7 +292,11 @@ async function mountStrictEmbedHost(section) {
   }
 
   window.addEventListener("message", (event) => {
-    if (!iframe || event.origin !== window.location.origin || event.source !== iframe.contentWindow) {
+    if (
+      !iframe ||
+      event.origin !== window.location.origin ||
+      event.source !== iframe.contentWindow
+    ) {
       return;
     }
     dispatchViewerMessage(event.data);
@@ -300,7 +310,9 @@ async function mountStrictEmbedHost(section) {
     async waitUntilVerified() {
       const info = await manifestReady;
       if (!info) {
-        throw new Error("Strict-CSP viewer authenticity verification failed; Blob handoff is blocked.");
+        throw new Error(
+          "Strict-CSP viewer authenticity verification failed; Blob handoff is blocked.",
+        );
       }
       return info;
     },

@@ -32,9 +32,9 @@ describe("lookupAssetProvenance", () => {
 
 describe("resolveC2paCreateIntent", () => {
   test("digitalSourceType から create intent を解決", () => {
-    expect(
-      resolveC2paCreateIntent({ digitalSourceType: "trainedAlgorithmicMedia" }),
-    ).toBe("trainedAlgorithmicMedia");
+    expect(resolveC2paCreateIntent({ digitalSourceType: "trainedAlgorithmicMedia" })).toBe(
+      "trainedAlgorithmicMedia",
+    );
   });
 
   test("未指定は digitalCapture", () => {

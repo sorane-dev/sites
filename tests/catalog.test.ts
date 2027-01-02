@@ -39,9 +39,7 @@ describe("buildCatalogJsonLd", () => {
         license: "CC-BY-4.0",
         profile: "sorane-okf/0.3",
         publisher: { name: "Example Org", url: "https://ex.dev" },
-        distributions: [
-          { title: "CSV", format: "csv", accessURL: "/static/transit.csv" },
-        ],
+        distributions: [{ title: "CSV", format: "csv", accessURL: "/static/transit.csv" }],
       },
       "body",
       "transit",

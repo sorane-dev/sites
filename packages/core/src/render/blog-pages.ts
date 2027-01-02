@@ -34,9 +34,7 @@ export function groupByYear(
   return byYear;
 }
 
-export function groupByTag(
-  articles: readonly ArticleListEntry[],
-): Map<string, ArticleListEntry[]> {
+export function groupByTag(articles: readonly ArticleListEntry[]): Map<string, ArticleListEntry[]> {
   const byTag = new Map<string, ArticleListEntry[]>();
   for (const a of articles) {
     for (const tag of a.tags ?? []) {
@@ -87,7 +85,8 @@ export function renderArchiveListBody(
   const lang = opts?.lang ?? "ja";
   const labels = siteLabels(lang);
   const fromRel = opts?.fromRel ?? "index.html";
-  const listPrefix = opts?.listRootPrefix ?? relLinkFrom(fromRel, "index.html").replace(/index\.html$/, "");
+  const listPrefix =
+    opts?.listRootPrefix ?? relLinkFrom(fromRel, "index.html").replace(/index\.html$/, "");
   const items = articles
     .map((a) => {
       const date = a.timestamp?.slice(0, 10) ?? "";

@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: OKF プロファイル
 profile: sorane-okf/0.1
@@ -9,24 +10,24 @@ excludeFromList: true
 
 ### 名前の注意: `sorane-okf/0.x` ≠ OKF v0.x
 
-| 名前 | 意味 |
-|------|------|
-| **OKF v0.3** | 上流仕様（trust / provenance / lifecycle / attestation / bundle メタデータ） |
-| **`sorane-okf/0.2`** | 空音のプロファイル版（記事型 + [AI 開示](ai-disclosure.html) の厳密検証） |
-| **`sorane-okf/0.3`** | 空音のプロファイル版（拡張型・オープンデータ + AI 開示の厳密検証） |
+| 名前                 | 意味                                                                         |
+| -------------------- | ---------------------------------------------------------------------------- |
+| **OKF v0.3**         | 上流仕様（trust / provenance / lifecycle / attestation / bundle メタデータ） |
+| **`sorane-okf/0.2`** | 空音のプロファイル版（記事型 + [AI 開示](ai-disclosure.html) の厳密検証）    |
+| **`sorane-okf/0.3`** | 空音のプロファイル版（拡張型・オープンデータ + AI 開示の厳密検証）           |
 
 OKF v0.3 の trust / lifecycle 系フィールド（`generated`, `verified`, `sources`, `status`, `superseded_by`, `stale_after`）は **すべての** `sorane-okf/0.x` で任意に使えます。`timestamp` が無い場合は `generated.at` を内容日時として使います（OKF Appendix B.1）。
 
 ## サポートする concept 型
 
-| type | 用途 | `catalog.jsonld` |
-|------|------|------------------|
-| `article` | ブログ記事・ドキュメント | `hasPart`（`BlogPosting` / `TechArticle`） |
-| `index` | サイトトップ | （カタログに含めない） |
-| `dataset` | オープンデータのランディング | `dataset`（`Dataset` + `distribution`） |
-| `reference` | コード一覧・仕様参照 | `hasPart`（`TechArticle`） |
-| `glossary` | 分野別用語集（1 ファイル複数語） | `hasPart`（`DefinedTermSet`） |
-| `faq` | Q&A ページ | `hasPart`（`FAQPage`） |
+| type        | 用途                             | `catalog.jsonld`                           |
+| ----------- | -------------------------------- | ------------------------------------------ |
+| `article`   | ブログ記事・ドキュメント         | `hasPart`（`BlogPosting` / `TechArticle`） |
+| `index`     | サイトトップ                     | （カタログに含めない）                     |
+| `dataset`   | オープンデータのランディング     | `dataset`（`Dataset` + `distribution`）    |
+| `reference` | コード一覧・仕様参照             | `hasPart`（`TechArticle`）                 |
+| `glossary`  | 分野別用語集（1 ファイル複数語） | `hasPart`（`DefinedTermSet`）              |
+| `faq`       | Q&A ページ                       | `hasPart`（`FAQPage`）                     |
 
 すべての型で `type` と `title` が必須です。
 
@@ -40,11 +41,11 @@ OKF v0.3 の trust / lifecycle 系フィールド（`generated`, `verified`, `so
 
 frontmatter の `profile` で、検証の厳しさと使える `type` を選びます。
 
-| `profile` | 使える `type` | 未知の `type` | AI 開示フィールド |
-|-----------|---------------|---------------|-------------------|
-| `sorane-okf/0.1` | `article`, `index` | **error** | 任意（形状は緩い） |
-| `sorane-okf/0.2` | `article`, `index` | **error** | 厳密検証（[AI 開示](ai-disclosure.html)） |
-| `sorane-okf/0.3` | 上表の 7 型 | **warning**（ビルドは `article` 扱い） | 厳密検証 |
+| `profile`        | 使える `type`      | 未知の `type`                          | AI 開示フィールド                         |
+| ---------------- | ------------------ | -------------------------------------- | ----------------------------------------- |
+| `sorane-okf/0.1` | `article`, `index` | **error**                              | 任意（形状は緩い）                        |
+| `sorane-okf/0.2` | `article`, `index` | **error**                              | 厳密検証（[AI 開示](ai-disclosure.html)） |
+| `sorane-okf/0.3` | 上表の 7 型        | **warning**（ビルドは `article` 扱い） | 厳密検証                                  |
 
 新規サイトは用途に応じて `sorane-okf/0.3`（拡張型・オープンデータ）または `sorane-okf/0.2`（記事のみ + AI 開示）を選び、各ページの `profile:` に明示します。
 
@@ -52,15 +53,15 @@ frontmatter の `profile` で、検証の厳しさと使える `type` を選び�
 
 ## OKF v0.3 trust / lifecycle フィールド（任意）
 
-| フィールド | 用途 |
-|------------|------|
-| `generated: { by, at }` | 誰が・いつ書いたか（`at` は RFC 3339 の日時または `YYYY-MM-DD`。`timestamp` の代替可） |
+| フィールド                          | 用途                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `generated: { by, at }`             | 誰が・いつ書いたか（`at` は RFC 3339 の日時または `YYYY-MM-DD`。`timestamp` の代替可）                                                                                                                                                                       |
 | `verified: { by, at }` またはリスト | 確認イベント（各イベントに `by`, `at` 必須）。`at >= generated.at`（または `generated` 省略時）の現行イベントのみが trust tier に反映され、`human:` 接頭辞 → **human-reviewed**、それ以外（`team:`, `process:`, `producer/version`） → **machine-confirmed** |
-| `sources[]` | 由来（単一マッピングもリストとして受理。各要素に `resource` 必須。任意で `id`, `title`, `author`, `usage_count`, `last_modified`。日時は RFC 3339 日時または `YYYY-MM-DD`） |
-| `usage_window: { from, to }` | `usage_count` の集計期間（日時は RFC 3339 日時または `YYYY-MM-DD`） |
-| `status` | `draft` \| `stable` \| `deprecated`（省略 = `stable`。未知の値は warning を出してそのまま保持し、非 `stable` 扱い） |
-| `superseded_by` | 後継コンセプトへのパスまたは URI（`status: deprecated` と併用） |
-| `stale_after` | 鮮度期限（RFC 3339 日時または `YYYY-MM-DD`＝その日の UTC 00:00:00Z。経過後は `validate` が warning） |
+| `sources[]`                         | 由来（単一マッピングもリストとして受理。各要素に `resource` 必須。任意で `id`, `title`, `author`, `usage_count`, `last_modified`。日時は RFC 3339 日時または `YYYY-MM-DD`）                                                                                  |
+| `usage_window: { from, to }`        | `usage_count` の集計期間（日時は RFC 3339 日時または `YYYY-MM-DD`）                                                                                                                                                                                          |
+| `status`                            | `draft` \| `stable` \| `deprecated`（省略 = `stable`。未知の値は warning を出してそのまま保持し、非 `stable` 扱い）                                                                                                                                          |
+| `superseded_by`                     | 後継コンセプトへのパスまたは URI（`status: deprecated` と併用）                                                                                                                                                                                              |
+| `stale_after`                       | 鮮度期限（RFC 3339 日時または `YYYY-MM-DD`＝その日の UTC 00:00:00Z。経過後は `validate` が warning）                                                                                                                                                         |
 
 Actor 表記: `producer/version`（エージェント）、`human:<id>`、`team:<id>`、`process:<id>`。
 
@@ -76,7 +77,6 @@ timestamp: 2025-01-01T00:00:00Z
 tags: [sorane]
 profile: sorane-okf/0.3
 ---
-
 本文（Markdown）
 ```
 
@@ -96,7 +96,6 @@ sources:
     resource: https://wiki.example/schemas/sales
     title: Sales warehouse schema
 ---
-
 本文（Markdown）
 ```
 
@@ -118,7 +117,6 @@ distributions:
     format: csv
     accessURL: static/stops.csv
 ---
-
 本文（データの説明・更新履歴など）
 ```
 
@@ -148,7 +146,6 @@ term_id: distribution
 inDefinedTermSet: glossary.html
 profile: sorane-okf/0.3
 ---
-
 A downloadable representation of a dataset.
 ```
 
@@ -180,28 +177,28 @@ profile: sorane-okf/0.3
 
 ## ビルド出力
 
-| パス | 内容 |
-|------|------|
-| `*.html` | 人間向けページ |
-| `*.md` | OKF ネイティブ代替ソース |
-| `*.ai.md` | AI 向け最適化 Markdown（`build.outputs.ai_markdown: true`） |
-| `catalog.jsonld` | schema.org カタログ（`dataset[]` と `hasPart[]` を分離） |
-| `catalog-dcat.jsonld` / `catalog-dcat.ttl` | DCAT-AP 3.0.1 JSON-LD / W3C Turtle 1.1（`type: dataset`、opt-in） |
-| `datapackage.json` / `csvw/*-metadata.json` | Frictionless Data Package v2 / W3C CSVW（opt-in） |
-| `policy.odrl.jsonld` / `.well-known/tdmrep.json` | W3C ODRL 2.2 / TDMRep 利用ポリシー（`site.usage_policy`） |
-| （運用） | [Open Data Portal 連携](open-data-harvesting.html) — CKAN / data.europa.eu |
-| `llms.txt` | LLM 向けサイトガイド |
-| `okf/bundle.tar.gz` | `{type}/{slug}.md` のバンドル |
-| `okf/glossary.tar.gz` | 単一用語ページのバンドル（`build.outputs.glossary_bundle: true`） |
-| `okf/site.okfc` | OKFC サイト全体（SQLite + FTS5） |
-| `okf/units/*.okfc` | コンテンツまとまり単位の OKFC（`build.okfc.auto_directories` / `units`） |
-| `okf/registry.json` | 複数 OKFC の索引（OKFC §7 風）。`search: "fts"` |
-| `data/faq.json` / `data/faq.csv` | 公開 FAQ データセット（`build.outputs.faq_data: true`） |
+| パス                                             | 内容                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| `*.html`                                         | 人間向けページ                                                             |
+| `*.md`                                           | OKF ネイティブ代替ソース                                                   |
+| `*.ai.md`                                        | AI 向け最適化 Markdown（`build.outputs.ai_markdown: true`）                |
+| `catalog.jsonld`                                 | schema.org カタログ（`dataset[]` と `hasPart[]` を分離）                   |
+| `catalog-dcat.jsonld` / `catalog-dcat.ttl`       | DCAT-AP 3.0.1 JSON-LD / W3C Turtle 1.1（`type: dataset`、opt-in）          |
+| `datapackage.json` / `csvw/*-metadata.json`      | Frictionless Data Package v2 / W3C CSVW（opt-in）                          |
+| `policy.odrl.jsonld` / `.well-known/tdmrep.json` | W3C ODRL 2.2 / TDMRep 利用ポリシー（`site.usage_policy`）                  |
+| （運用）                                         | [Open Data Portal 連携](open-data-harvesting.html) — CKAN / data.europa.eu |
+| `llms.txt`                                       | LLM 向けサイトガイド                                                       |
+| `okf/bundle.tar.gz`                              | `{type}/{slug}.md` のバンドル                                              |
+| `okf/glossary.tar.gz`                            | 単一用語ページのバンドル（`build.outputs.glossary_bundle: true`）          |
+| `okf/site.okfc`                                  | OKFC サイト全体（SQLite + FTS5）                                           |
+| `okf/units/*.okfc`                               | コンテンツまとまり単位の OKFC（`build.okfc.auto_directories` / `units`）   |
+| `okf/registry.json`                              | 複数 OKFC の索引（OKFC §7 風）。`search: "fts"`                            |
+| `data/faq.json` / `data/faq.csv`                 | 公開 FAQ データセット（`build.outputs.faq_data: true`）                    |
 
 ## JSON Schema
 
-| プロファイル | スキーマ |
-|-------------|----------|
+| プロファイル     | スキーマ                                                         |
+| ---------------- | ---------------------------------------------------------------- |
 | `sorane-okf/0.1` | [sorane-okf-0.1.schema.json](profile/sorane-okf-0.1.schema.json) |
 | `sorane-okf/0.2` | [sorane-okf-0.2.schema.json](profile/sorane-okf-0.2.schema.json) |
 | `sorane-okf/0.3` | [sorane-okf-0.3.schema.json](profile/sorane-okf-0.3.schema.json) |

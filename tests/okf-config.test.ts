@@ -56,11 +56,7 @@ describe("okf.unknown_type", () => {
         okf: { default_profile: "sorane-okf/0.3", unknown_type: "error" },
       } as Partial<SoraneConfig>),
     );
-    const r = validateSource(
-      "playbook.md",
-      "---\ntype: playbook\ntitle: Ops\n---\n\nBody\n",
-      opts,
-    );
+    const r = validateSource("playbook.md", "---\ntype: playbook\ntitle: Ops\n---\n\nBody\n", opts);
     expect(r.ok).toBe(false);
     expect(r.issues.some((i) => i.where === "type")).toBe(true);
   });

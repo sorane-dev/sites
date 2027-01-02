@@ -56,9 +56,14 @@ export function collectGlossaryReferences(pages: Page[], index: GlossaryLinkInde
         if (offset < 0) return;
         const suffix = node.url.match(/[?#].*$/)?.[0] ?? "";
         edits.push({
-          start: start + offset, end: start + offset + node.url.length,
+          start: start + offset,
+          end: start + offset + node.url.length,
           html: encodePath(relLinkFrom(outRel, target.outRel)) + suffix,
-          bundle: (type === "glossary-term" ? "" : "../glossary-term/") + encodePath(target.slug) + ".md" + suffix,
+          bundle:
+            (type === "glossary-term" ? "" : "../glossary-term/") +
+            encodePath(target.slug) +
+            ".md" +
+            suffix,
         });
       }
       if (!target || target.outRel === outRel) return;

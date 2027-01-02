@@ -62,9 +62,7 @@ export interface OrganizationSpec {
   readonly sameAs?: readonly string[];
 }
 
-export function organizationFromSite(
-  site: SoraneConfig["site"],
-): OrganizationSpec | undefined {
+export function organizationFromSite(site: SoraneConfig["site"]): OrganizationSpec | undefined {
   const org = site.organization;
   if (!org?.name) return undefined;
   return {
@@ -75,9 +73,11 @@ export function organizationFromSite(
   };
 }
 
-export function findabilityFlags(
-  site: SoraneConfig["site"],
-): { breadcrumbs: boolean; searchAction: boolean; disallow: readonly string[] } {
+export function findabilityFlags(site: SoraneConfig["site"]): {
+  breadcrumbs: boolean;
+  searchAction: boolean;
+  disallow: readonly string[];
+} {
   const f = site.findability;
   return {
     breadcrumbs: f?.breadcrumbs !== false,
@@ -97,10 +97,7 @@ export function buildOrganizationNode(org: OrganizationSpec): Record<string, unk
 }
 
 /** ISO 日付（YYYY-MM-DD）に正規化し、updated と timestamp の新しい方を返す。 */
-export function resolveSitemapLastmod(
-  timestamp?: string,
-  updated?: string,
-): string | undefined {
+export function resolveSitemapLastmod(timestamp?: string, updated?: string): string | undefined {
   const norm = (s: string | undefined): string | undefined => {
     if (!s || s.length < 10) return undefined;
     return s.slice(0, 10);

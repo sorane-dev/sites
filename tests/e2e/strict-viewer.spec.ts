@@ -1,5 +1,14 @@
 import { createServer, type Server } from "node:http";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -21,12 +30,19 @@ const MIME: Record<string, string> = {
 
 interface HeaderRule {
   readonly pattern: string;
-  readonly entries: readonly { readonly remove: boolean; readonly name: string; readonly value: string }[];
+  readonly entries: readonly {
+    readonly remove: boolean;
+    readonly name: string;
+    readonly value: string;
+  }[];
 }
 
 function parseCloudflareHeadersFile(raw: string): HeaderRule[] {
   const rules: HeaderRule[] = [];
-  let current: { pattern: string; entries: { remove: boolean; name: string; value: string }[] } | null = null;
+  let current: {
+    pattern: string;
+    entries: { remove: boolean; name: string; value: string }[];
+  } | null = null;
   for (const rawLine of raw.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
@@ -62,7 +78,10 @@ function matchesHeaderPattern(pathname: string, pattern: string): boolean {
   return pathname === pattern;
 }
 
-function resolveHeadersForPath(pathname: string, rules: readonly HeaderRule[]): Record<string, string> {
+function resolveHeadersForPath(
+  pathname: string,
+  rules: readonly HeaderRule[],
+): Record<string, string> {
   const out = new Map<string, { name: string; value: string }>();
   for (const rule of rules) {
     if (!matchesHeaderPattern(pathname, rule.pattern)) continue;
@@ -200,7 +219,10 @@ boot().catch((err) => {
   writeFileSync(join(dir, "viewer.mjs"), mjs, "utf8");
   writeFileSync(join(dir, "worker.js"), "// worker placeholder\n", "utf8");
   writeFileSync(join(dir, "sorane_xml.js"), "// glue placeholder\n", "utf8");
-  writeFileSync(join(dir, "sorane_xml_bg.wasm"), Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+  writeFileSync(
+    join(dir, "sorane_xml_bg.wasm"),
+    Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+  );
 }
 
 let workDir = "";
@@ -211,7 +233,9 @@ test.beforeAll(async () => {
   workDir = mkdtempSync(join(tmpdir(), "sorane-e2e-strict-viewer-"));
   mkdirSync(join(workDir, "content"), { recursive: true });
   createStrictViewerAppFixture(join(workDir, "vendor/viewer-strict"));
-  cpSync(join(process.cwd(), "examples/xml-catalog"), join(workDir, "catalog-src"), { recursive: true });
+  cpSync(join(process.cwd(), "examples/xml-catalog"), join(workDir, "catalog-src"), {
+    recursive: true,
+  });
 
   await splitFontToBundle({
     fontPath: join(process.cwd(), "tests/fixtures/fonts/NotoSansMono-Regular.ttf"),
@@ -235,7 +259,11 @@ test.beforeAll(async () => {
       content_dir: "content",
       out_dir: "dist",
       permalink: "{{slug}}.html",
-      security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+      security: {
+        ...DEFAULT_CONFIG.build.security,
+        emit_security_headers: true,
+        csp_profile: "strict",
+      },
       viewer: {
         gov_xml: {
           enabled: true,
@@ -288,7 +316,12 @@ Strict-CSP 埋め込みテストページ。
     if (pathname.endsWith("/")) pathname += "index.html";
     const filePath = resolve(distDir, pathname.replace(/^\/+/, ""));
     const rel = relative(distDir, filePath);
-    if (rel.startsWith("..") || isAbsolute(rel) || !existsSync(filePath) || !statSync(filePath).isFile()) {
+    if (
+      rel.startsWith("..") ||
+      isAbsolute(rel) ||
+      !existsSync(filePath) ||
+      !statSync(filePath).isFile()
+    ) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("not found");
       return;
@@ -305,11 +338,15 @@ Strict-CSP 埋め込みテストページ。
 });
 
 test.afterAll(async () => {
-  await new Promise<void>((resolveClose) => (server ? server.close(() => resolveClose()) : resolveClose()));
+  await new Promise<void>((resolveClose) =>
+    server ? server.close(() => resolveClose()) : resolveClose(),
+  );
   if (workDir) rmSync(workDir, { recursive: true, force: true });
 });
 
-test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL catalog + WOFF2 font bundle SRI in Chromium", async ({ page }) => {
+test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL catalog + WOFF2 font bundle SRI in Chromium", async ({
+  page,
+}) => {
   const { verifyViewerDeployment } = await import("@sorane/core");
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -318,7 +355,9 @@ test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL c
   });
   page.on("pageerror", (err) => pageErrors.push(String(err)));
 
-  const response = await page.goto(`${baseUrl}/viewer-strict/index.html`, { waitUntil: "networkidle" });
+  const response = await page.goto(`${baseUrl}/viewer-strict/index.html`, {
+    waitUntil: "networkidle",
+  });
   expect(response?.status()).toBe(200);
   const csp = response?.headers()["content-security-policy"] ?? "";
   expect(csp).toContain("default-src 'none'");
@@ -345,7 +384,11 @@ test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL c
   expect(verifyReport.cspAudits.every((c) => c.ok)).toBe(true);
 
   await expect(page.locator("#status")).toHaveText(/^READY:2:\d+$/);
-  const result = await page.evaluate(() => (window as unknown as { __STRICT_VIEWER_RESULT__: Record<string, unknown> }).__STRICT_VIEWER_RESULT__);
+  const result = await page.evaluate(
+    () =>
+      (window as unknown as { __STRICT_VIEWER_RESULT__: Record<string, unknown> })
+        .__STRICT_VIEWER_RESULT__,
+  );
   expect(result.ok).toBe(true);
   expect(result.loadedFaceStatus).toBe("loaded");
   expect(result.violations).toEqual([]);
@@ -353,7 +396,9 @@ test("viewer-strict enforces Strict-CSP headers from _headers and verifies XSL c
   expect(pageErrors).toEqual([]);
 });
 
-test("embed_mode: strict-embed hosts viewer-strict inside same-origin iframe under generated _headers", async ({ page }) => {
+test("embed_mode: strict-embed hosts viewer-strict inside same-origin iframe under generated _headers", async ({
+  page,
+}) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {

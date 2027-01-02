@@ -10,14 +10,11 @@ import {
 import { decodeHtmlEntities } from "../security/html-escape.ts";
 import { escapeHtml } from "../render/render.ts";
 
-const MAIN_CSS_LINK_RE =
-  /(<link rel="stylesheet" href="([^"]*)assets\/main\.css"[^>]*>)/;
+const MAIN_CSS_LINK_RE = /(<link rel="stylesheet" href="([^"]*)assets\/main\.css"[^>]*>)/;
 
-const ANY_SCRIPT_RE =
-  /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*|<script\b[^>]*\/>\s*/gi;
+const ANY_SCRIPT_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>\s*|<script\b[^>]*\/>\s*/gi;
 
-const PRINT_CSP_META =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline';">`;
+const PRINT_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline';">`;
 
 const DIAGRAM_PRE_RE =
   /<pre\b(?=[^>]*\bdata-sorane-alt="([^"]*)")[^>]*>\s*<code\b(?=[^>]*\blanguage-mermaid\b)[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi;
@@ -55,11 +52,7 @@ function injectPrintStylesheet(html: string): string {
   return withCsp.replace(m[1]!, () => replacement);
 }
 
-function diagramFallbackFigure(
-  variant: string,
-  alt: string,
-  source: string,
-): string {
+function diagramFallbackFigure(variant: string, alt: string, source: string): string {
   const escAlt = escapeHtml(alt);
   const escSource = escapeHtml(source);
   return (

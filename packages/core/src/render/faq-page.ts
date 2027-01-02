@@ -71,9 +71,7 @@ export function validateFaqWarnings(body: string): readonly string[] {
   }
 
   if (preambleMarkdown.length > 0 && preambleLine !== undefined) {
-    warnings.push(
-      `faq: content before first question (line ${preambleLine}); start body with ##`,
-    );
+    warnings.push(`faq: content before first question (line ${preambleLine}); start body with ##`);
   }
 
   for (const item of items) {
@@ -92,9 +90,7 @@ export function validateFaqWarnings(body: string): readonly string[] {
       return;
     }
     if (!seenQuestion) {
-      warnings.push(
-        `faq: use ## for questions; first heading is h${level} (line ${lineNo})`,
-      );
+      warnings.push(`faq: use ## for questions; first heading is h${level} (line ${lineNo})`);
     } else if (level === 1) {
       warnings.push(`faq: h1 in body (line ${lineNo}); use ## for questions`);
     }
@@ -128,12 +124,12 @@ export function renderFaqPageBody(
       : "";
 
   const sections = items
-    .map((item, i) => faqSectionHtml(item, answerHtmls[i] ?? "", item.anchorId ? topicLinks?.(item.anchorId) : ""))
+    .map((item, i) =>
+      faqSectionHtml(item, answerHtmls[i] ?? "", item.anchorId ? topicLinks?.(item.anchorId) : ""),
+    )
     .join("\n");
 
-  const intro = introHtml?.trim()
-    ? `<div class="faq-intro">${introHtml}</div>`
-    : "";
+  const intro = introHtml?.trim() ? `<div class="faq-intro">${introHtml}</div>` : "";
 
   return (
     `<article class="faq-page">` +

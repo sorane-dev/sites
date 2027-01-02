@@ -40,10 +40,7 @@ describe("discoverDirectoryIndexes", () => {
         "datasets/index.md",
         "---\ntype: index\ntitle: Datasets\nprofile: sorane-okf/0.3\n---\n",
       ),
-      parse(
-        "datasets/a.md",
-        "---\ntype: dataset\ntitle: A\nprofile: sorane-okf/0.3\n---\n",
-      ),
+      parse("datasets/a.md", "---\ntype: dataset\ntitle: A\nprofile: sorane-okf/0.3\n---\n"),
     ];
     const specs = discoverDirectoryIndexes(parsed, CFG, resolveI18nContext(CFG.site));
     expect(specs.length).toBe(0);
@@ -51,10 +48,7 @@ describe("discoverDirectoryIndexes", () => {
 
   test("glossary/terms は glossary-term 一覧に任せる", () => {
     const fm = "---\ntype: glossary-term\ntitle: Term\nprofile: sorane-okf/0.3\n---\n";
-    const parsed = [
-      parse("glossary/terms/a.md", fm),
-      parse("glossary/terms/b.md", fm),
-    ];
+    const parsed = [parse("glossary/terms/a.md", fm), parse("glossary/terms/b.md", fm)];
     const specs = discoverDirectoryIndexes(parsed, CFG, resolveI18nContext(CFG.site));
     expect(specs.length).toBe(0);
   });
@@ -66,9 +60,7 @@ describe("directoryIndexOkfMarkdown", () => {
       dirRel: "datasets",
       localeId: "default",
       pathPrefix: "",
-      entries: [
-        { title: "Budget", href: "budget.html", type: "dataset", slug: "budget" },
-      ],
+      entries: [{ title: "Budget", href: "budget.html", type: "dataset", slug: "budget" }],
     });
     expect(md.startsWith("# Datasets\n")).toBe(true);
     expect(md).toContain("[Budget](/dataset/budget.md)");

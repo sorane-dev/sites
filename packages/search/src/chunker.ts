@@ -74,9 +74,8 @@ export function chunkDocument(
   if (!concept.type) return [];
 
   const id = conceptIdFor(concept.type, slug);
-  const ir = buildKnowledgeIr(
-    [{ concept, slug }],
-    { sourcePathByConceptId: new Map([[id, relPath]]) },
-  );
+  const ir = buildKnowledgeIr([{ concept, slug }], {
+    sourcePathByConceptId: new Map([[id, relPath]]),
+  });
   return searchChunksFromKnowledgeIr(ir);
 }

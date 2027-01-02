@@ -50,11 +50,7 @@ export function collectPathPolicyHeaders({
   const seenLocations = new Set<string>();
   const addPolicy = (item: PathPolicyHeaders) => {
     if (seenLocations.has(item.location)) return;
-    if (
-      item.tdmReservation === undefined &&
-      !item.tdmPolicy &&
-      !item.contentSignal
-    ) {
+    if (item.tdmReservation === undefined && !item.tdmPolicy && !item.contentSignal) {
       return;
     }
     seenLocations.add(item.location);
@@ -156,9 +152,9 @@ export function discoverStrictViewerPaths({
         strictSeen.add(webPath);
         const embedParentOrigin =
           emittedStrictViewer?.indexWebPath === webPath
-            ? emittedStrictViewer.embedParentOrigin ??
+            ? (emittedStrictViewer.embedParentOrigin ??
               extractStrictViewerEmbedOrigin(head) ??
-              (hasSameOriginStrictEmbed ? "'self'" : undefined)
+              (hasSameOriginStrictEmbed ? "'self'" : undefined))
             : extractStrictViewerEmbedOrigin(head);
         strictViewerPaths.push({
           path: webPath,

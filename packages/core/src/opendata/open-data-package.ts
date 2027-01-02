@@ -15,13 +15,7 @@ import {
 import { isPathInside } from "../security/safe-path.ts";
 
 export type TableFieldType =
-  | "string"
-  | "integer"
-  | "number"
-  | "boolean"
-  | "date"
-  | "datetime"
-  | "any";
+  "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "any";
 
 export interface TableSchemaField {
   readonly name: string;
@@ -39,10 +33,7 @@ export interface CsvwOutputFile {
 }
 
 /** Resolve local file path in static directory for a relative distribution accessURL. */
-export function resolveStaticDistributionPath(
-  accessURL: string,
-  staticDir: string,
-): string | null {
+export function resolveStaticDistributionPath(accessURL: string, staticDir: string): string | null {
   const trimmed = accessURL.trim();
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith("//")) {
     return null;
@@ -81,12 +72,7 @@ export function normalizeTableFieldType(raw: unknown): TableFieldType {
   const key = raw.trim().toLowerCase();
   if (key === "string" || key === "str" || key === "text") return "string";
   if (key === "int" || key === "integer") return "integer";
-  if (
-    key === "number" ||
-    key === "float" ||
-    key === "decimal" ||
-    key === "double"
-  ) {
+  if (key === "number" || key === "float" || key === "decimal" || key === "double") {
     return "number";
   }
   if (key === "bool" || key === "boolean") return "boolean";
@@ -110,13 +96,11 @@ function parseRequiredCell(raw: unknown): boolean | undefined {
   return undefined;
 }
 
-export function parseFrontmatterTableSchema(
-  raw: unknown,
-): readonly TableSchemaField[] {
+export function parseFrontmatterTableSchema(raw: unknown): readonly TableSchemaField[] {
   const list = Array.isArray(raw)
     ? raw
     : raw !== null && typeof raw === "object" && Array.isArray((raw as { fields?: unknown }).fields)
-      ? ((raw as { fields: unknown[] }).fields)
+      ? (raw as { fields: unknown[] }).fields
       : [];
   const fields: TableSchemaField[] = [];
   for (const item of list) {
@@ -149,7 +133,12 @@ function splitMarkdownTableRow(line: string): string[] {
   let trimmed = line.trim();
   if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
   if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
-  return trimmed.split("|").map((c) => c.trim().replace(/^`([^`]+)`$/, "$1").trim());
+  return trimmed.split("|").map((c) =>
+    c
+      .trim()
+      .replace(/^`([^`]+)`$/, "$1")
+      .trim(),
+  );
 }
 
 /** Extract field definitions from the first GFM table under `# Schema` / `## スキーマ`. */
@@ -164,7 +153,10 @@ export function parseMarkdownSchemaTable(body: string): readonly TableSchemaFiel
     const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
     if (heading) {
       const depth = heading[1]!.length;
-      const title = heading[2]!.replace(/\s*\{#[^}]+\}\s*$/, "").trim().toLowerCase();
+      const title = heading[2]!
+        .replace(/\s*\{#[^}]+\}\s*$/, "")
+        .trim()
+        .toLowerCase();
       if (title === "schema" || title === "スキーマ") {
         inSchema = true;
         schemaDepth = depth;
@@ -189,13 +181,9 @@ export function parseMarkdownSchemaTable(body: string): readonly TableSchemaFiel
     ["column", "name", "field", "列名", "項目名", "カラム"].includes(h),
   );
   if (nameCol < 0) return [];
-  const typeCol = headers.findIndex((h) =>
-    ["type", "datatype", "型", "データ型"].includes(h),
-  );
+  const typeCol = headers.findIndex((h) => ["type", "datatype", "型", "データ型"].includes(h));
   const reqCol = headers.findIndex((h) => ["required", "必須"].includes(h));
-  const descCol = headers.findIndex((h) =>
-    ["description", "desc", "説明", "備考"].includes(h),
-  );
+  const descCol = headers.findIndex((h) => ["description", "desc", "説明", "備考"].includes(h));
 
   const fields: TableSchemaField[] = [];
   for (let i = headerIdx + 2; i < lines.length; i++) {
@@ -205,12 +193,9 @@ export function parseMarkdownSchemaTable(body: string): readonly TableSchemaFiel
     const name = (cells[nameCol] ?? "").trim();
     if (!name) continue;
     const type =
-      typeCol >= 0 && cells[typeCol]
-        ? normalizeTableFieldType(cells[typeCol])
-        : undefined;
+      typeCol >= 0 && cells[typeCol] ? normalizeTableFieldType(cells[typeCol]) : undefined;
     const required = reqCol >= 0 ? parseRequiredCell(cells[reqCol]) : undefined;
-    const description =
-      descCol >= 0 && cells[descCol]?.trim() ? cells[descCol]!.trim() : undefined;
+    const description = descCol >= 0 && cells[descCol]?.trim() ? cells[descCol]!.trim() : undefined;
     fields.push({
       name,
       ...(type ? { type } : {}),
@@ -221,19 +206,14 @@ export function parseMarkdownSchemaTable(body: string): readonly TableSchemaFiel
   return fields;
 }
 
-export function resolveDatasetTableSchema(
-  concept: OkfConcept,
-): readonly TableSchemaField[] {
+export function resolveDatasetTableSchema(concept: OkfConcept): readonly TableSchemaField[] {
   const fmSchema = parseFrontmatterTableSchema(concept.frontmatter.schema);
   if (fmSchema.length > 0) return fmSchema;
   return parseMarkdownSchemaTable(concept.body);
 }
 
 /** Parse RFC 4180 CSV/TSV header row (strips UTF-8 BOM). */
-export function parseCsvHeaderColumns(
-  csvText: string,
-  delimiter = ",",
-): readonly string[] {
+export function parseCsvHeaderColumns(csvText: string, delimiter = ","): readonly string[] {
   const clean = csvText.replace(/^\uFEFF/, "");
   const cols: string[] = [];
   let cur = "";
@@ -506,7 +486,7 @@ export function buildCsvwFiles(
         "@context": ["http://www.w3.org/ns/csvw", { "@language": lang }],
         url: csvUrl,
         "dc:title": dist.title || concept.title,
-        ...(dist.description ?? concept.description
+        ...((dist.description ?? concept.description)
           ? { "dc:description": dist.description ?? concept.description }
           : {}),
         ...(lic ? { "dc:license": { "@id": resolveLicenseUrl(lic) } } : {}),
@@ -526,9 +506,7 @@ export function buildCsvwFiles(
           columns: fields.map((f) => ({
             name: f.name,
             titles: f.name,
-            ...(f.type && f.type !== "any"
-              ? { datatype: { base: csvwDatatype(f.type) } }
-              : {}),
+            ...(f.type && f.type !== "any" ? { datatype: { base: csvwDatatype(f.type) } } : {}),
             ...(f.required !== undefined ? { required: f.required } : {}),
             ...(f.description ? { "dc:description": f.description } : {}),
           })),

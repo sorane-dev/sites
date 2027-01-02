@@ -87,9 +87,7 @@ export function isSafeViewerUrl(raw: unknown, allowExternal = true): boolean {
   try {
     const parsed = new URL(cleaned);
     return (
-      parsed.protocol === "https:" ||
-      parsed.protocol === "http:" ||
-      parsed.protocol === "mailto:"
+      parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:"
     );
   } catch {
     return false;

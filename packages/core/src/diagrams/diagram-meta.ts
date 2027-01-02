@@ -11,10 +11,7 @@ export function emptyDiagramMeta(): DiagramRenderMeta {
   return { mermaid: 0 };
 }
 
-export function mergeDiagramMeta(
-  a: DiagramRenderMeta,
-  b: DiagramRenderMeta,
-): DiagramRenderMeta {
+export function mergeDiagramMeta(a: DiagramRenderMeta, b: DiagramRenderMeta): DiagramRenderMeta {
   return { mermaid: a.mermaid + b.mermaid };
 }
 

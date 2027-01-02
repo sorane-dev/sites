@@ -21,11 +21,7 @@ function parseValidateArgs(argv: string[]): {
   const profile = parseMarkLintProfile(argv);
   const flagEnabled = argv.includes("--mark-lint");
   const markLint: boolean | MarkLintConfig | undefined =
-    profile !== undefined
-      ? { enabled: true, profile }
-      : flagEnabled
-        ? true
-        : undefined;
+    profile !== undefined ? { enabled: true, profile } : flagEnabled ? true : undefined;
   return {
     cwd: parseCwdFlag(argv),
     json: argv.includes("--json"),
@@ -51,7 +47,11 @@ function writeHumanReport(report: ReturnType<typeof validateSiteContent>): void 
 export async function runValidateCmd(argv: string[]): Promise<void> {
   const { cwd, json, markLint } = parseValidateArgs(argv);
   const config = loadSoraneConfig(cwd);
-  const report = validateSiteContent(cwd, config, markLint !== undefined ? { markLint } : undefined);
+  const report = validateSiteContent(
+    cwd,
+    config,
+    markLint !== undefined ? { markLint } : undefined,
+  );
 
   if (json) {
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");

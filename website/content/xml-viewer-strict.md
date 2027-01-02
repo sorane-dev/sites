@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: 公文書 XML ビューア（Strict-CSP 分割版）
 description: "'unsafe-inline' ゼロ・SHA-384 SRI 検証済みの Strict-CSP 分割版 viewer-strict を同一オリジン iframe 経由で実行します。"

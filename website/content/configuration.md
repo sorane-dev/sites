@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: 設定（YAML）
 profile: sorane-okf/0.1
@@ -13,7 +14,7 @@ site:
   description: Site description
   base_url: https://example.pages.dev
   lang: ja
-  og_image: /assets/og-default.png   # 任意。要 base_url
+  og_image: /assets/og-default.png # 任意。要 base_url
 
 build:
   content_dir: content
@@ -71,8 +72,8 @@ site:
 ```yaml
 site:
   send:
-    descriptor: static/.well-known/sorane-send.json   # 署名済み sorane.delivery.wellknown.v1 JSON
-    webfinger: true                                    # RFC 7033 /.well-known/webfinger を出力（既定 true）
+    descriptor: static/.well-known/sorane-send.json # 署名済み sorane.delivery.wellknown.v1 JSON
+    webfinger: true # RFC 7033 /.well-known/webfinger を出力（既定 true）
     # acct: acct:send@example.go.jp                    # 任意
     # portal_pointer: static/.well-known/sorane-portal.json  # 署名済みポータルポインタ（単体指定も可）
     # portal_min_seq: 1                                      # ビルド時のロールバック防止下限（seq >= portal_min_seq）
@@ -80,7 +81,7 @@ site:
     page: contact.html
     form:
       enabled: true
-      transport: sorane-send                           # PQC E2EE リレー送信
+      transport: sorane-send # PQC E2EE リレー送信
       # department: privacy                            # 任意の部署 ID
       # allow_attachments: true                        # 任意のファイル添付
       privacy_notice: 入力内容はブラウザ内で暗号化して送信します。
@@ -97,18 +98,18 @@ site:
 サイトの規模に合わせた既定値をまとめて適用します。`sorane.yaml` の先頭に書きます。
 
 ```yaml
-preset: blog        # 軽量 SSG（preset 省略時と同じ系統）
-preset: okf-site    # 機械可読出力・図表・アーカイブ（sorane.dev / open-data 向け）
-preset: gov         # okf-site + 厳格な validate 品質ゲート & セキュリティ/CSP 既定
+preset: blog # 軽量 SSG（preset 省略時と同じ系統）
+preset: okf-site # 機械可読出力・図表・アーカイブ（sorane.dev / open-data 向け）
+preset: gov # okf-site + 厳格な validate 品質ゲート & セキュリティ/CSP 既定
 ```
 
-| 項目 | 省略 / `blog` | `okf-site` | `gov` |
-|------|---------------|------------|-------|
-| `build.blog.archives` / `tags` | `false` | `true` | `true` |
-| `build.diagrams.enabled` | `false` | `true` | `true`（`mermaid.mode: build`） |
-| `catalog.jsonld` / `llms.txt` / `okf/bundle` / `okf/site.okfc` / 各ページ `.md` | off | on | on |
-| `feed.xml` / `sitemap.xml` / `robots.txt` | on | on | on |
-| `build.quality` / `build.security` | 既定 | 既定 | 品質ゲート強化（`heading: error`）・`csp_profile: strict` |
+| 項目                                                                            | 省略 / `blog` | `okf-site` | `gov`                                                     |
+| ------------------------------------------------------------------------------- | ------------- | ---------- | --------------------------------------------------------- |
+| `build.blog.archives` / `tags`                                                  | `false`       | `true`     | `true`                                                    |
+| `build.diagrams.enabled`                                                        | `false`       | `true`     | `true`（`mermaid.mode: build`）                           |
+| `catalog.jsonld` / `llms.txt` / `okf/bundle` / `okf/site.okfc` / 各ページ `.md` | off           | on         | on                                                        |
+| `feed.xml` / `sitemap.xml` / `robots.txt`                                       | on            | on         | on                                                        |
+| `build.quality` / `build.security`                                              | 既定          | 既定       | 品質ゲート強化（`heading: error`）・`csp_profile: strict` |
 
 既存の本番サイトで v0.4 以降に出力が減った場合は `preset: okf-site` を追加するか、下記 `build.outputs` で個別に有効化してください。
 
@@ -119,9 +120,9 @@ preset: gov         # okf-site + 厳格な validate 品質ゲート & セキュ�
 ```yaml
 build:
   redirects:
-    - from: /old-slug.html      # または old-slug.html
+    - from: /old-slug.html # または old-slug.html
       to: https://new.example/new-slug.html
-      status: 301               # 省略時 301
+      status: 301 # 省略時 301
 ```
 
 記事 frontmatter の `redirect` / `redirect_status` でも同様のルールを追加できます。同一 `from` が重なる場合は **後勝ち**（frontmatter が config より後）。`sorane validate` は重複を error にします。
@@ -131,17 +132,17 @@ build:
 ```yaml
 build:
   outputs:
-    md_alternate: true      # 各 HTML と並ぶ .md 代替
-    ai_markdown: false      # sorane-render --ai-markdown による *.ai.md（明示的に有効化）
-    okf_bundle: true        # okf/bundle.tar.gz
-    okfc: true              # okf/site.okfc（OKFC: SQLite + FTS）
-    catalog: true           # catalog.jsonld
+    md_alternate: true # 各 HTML と並ぶ .md 代替
+    ai_markdown: false # sorane-render --ai-markdown による *.ai.md（明示的に有効化）
+    okf_bundle: true # okf/bundle.tar.gz
+    okfc: true # okf/site.okfc（OKFC: SQLite + FTS）
+    catalog: true # catalog.jsonld
     llms_txt: true
     feed: true
     sitemap: true
     robots: true
-    faq_data: false         # data/faq.json と data/faq.csv（明示的に有効化）
-    glossary_bundle: false  # okf/glossary.tar.gz（単一用語ページのバンドル、明示的に有効化）
+    faq_data: false # data/faq.json と data/faq.csv（明示的に有効化）
+    glossary_bundle: false # okf/glossary.tar.gz（単一用語ページのバンドル、明示的に有効化）
 ```
 
 未指定のキーは lite 既定（`feed` / `sitemap` / `robots` のみ on）です。`preset: okf-site` は `ai_markdown`・`faq_data`・`glossary_bundle` を除く上表の出力をまとめて有効にします。
@@ -189,26 +190,26 @@ build:
   outputs:
     okfc: true
   okfc:
-    site: true                 # okf/site.okfc（既定 true）
-    auto_directories: true     # content 配下のサブdir（≥ min_entries）ごとに unit（既定 true）
+    site: true # okf/site.okfc（既定 true）
+    auto_directories: true # content 配下のサブdir（≥ min_entries）ごとに unit（既定 true）
     min_entries: 2
-    units_dir: okf/units       # ユニット出力先（out_dir 相対）
-    registry: true             # okf/registry.json（既定 true）
-    units:                     # 明示ユニット（任意）
+    units_dir: okf/units # ユニット出力先（out_dir 相対）
+    registry: true # okf/registry.json（既定 true）
+    units: # 明示ユニット（任意）
       - id: open-data
         title: オープンデータ
         bundle_type: schema-bundle
         match:
-          dirs: [datasets]     # content 相対ディレクトリ接頭辞
+          dirs: [datasets] # content 相対ディレクトリ接頭辞
           types: [dataset, reference]
         # out: okf/units/open-data.okfc  # 省略時 units_dir/id.okfc
 ```
 
-| 出力 | 内容 |
-|------|------|
-| `okf/site.okfc` | 全公開 concept（FTS） |
-| `okf/units/{id}.okfc` | まとまり単位 |
-| `okf/registry.json` | エージェント向けバンドル一覧（`search: "fts"`） |
+| 出力                  | 内容                                            |
+| --------------------- | ----------------------------------------------- |
+| `okf/site.okfc`       | 全公開 concept（FTS）                           |
+| `okf/units/{id}.okfc` | まとまり単位                                    |
+| `okf/registry.json`   | エージェント向けバンドル一覧（`search: "fts"`） |
 
 CLI:
 
@@ -222,11 +223,11 @@ npx @sorane/cli search "検索語" --cwd . --okfc dist/okf/site.okfc --k 10
 
 `@sorane/cli` 単体で `build` / `validate` / `watch` / `export` / `import` は動きます。次は **使う機能のときだけ** 追加インストールします。
 
-| パッケージ | 用途 |
-|------------|------|
+| パッケージ       | 用途                                                                  |
+| ---------------- | --------------------------------------------------------------------- |
 | `@sorane/search` | `sorane index` / `sorane search`、検索ページ用 `search-index.json` 等 |
-| `@sorane/font` | `fonts.enabled: true` の WOFF2 サブセット |
-| `mermaid` | `build.diagrams.enabled: true` かつ Mermaid client モード |
+| `@sorane/font`   | `fonts.enabled: true` の WOFF2 サブセット                             |
+| `mermaid`        | `build.diagrams.enabled: true` かつ Mermaid client モード             |
 
 未インストール時は `npm install <pkg>`（lockfile に応じて yarn / pnpm）を表示し、TTY ではインストール確認を出します。`sorane index --yes` / `sorane search --yes` で非対話インストールできます。
 
@@ -279,10 +280,10 @@ kototoi:
 
 ```yaml
 site:
-  license: MIT                    # SPDX id または HTTPS URI
-  license_page: license.html      # 任意。説明ページ（dist 相対）
-  copyright_since: 2023           # 任意。初出年（ビルド年と異なれば 2023–2026 と表示）
-  copyright_holder: Example Corp  # 任意。著作権者名
+  license: MIT # SPDX id または HTTPS URI
+  license_page: license.html # 任意。説明ページ（dist 相対）
+  copyright_since: 2023 # 任意。初出年（ビルド年と異なれば 2023–2026 と表示）
+  copyright_holder: Example Corp # 任意。著作権者名
   # copyright: "2023–2026 Example Corp"  # 上記の代わりに全文を固定でも可
 ```
 
@@ -330,17 +331,17 @@ draft: true
 ```yaml
 site:
   open_data:
-    dcat_catalog: true          # dist/catalog-dcat.jsonld（+ 既定で catalog-dcat.ttl）を生成
-    dcat_turtle: true           # false にすると Turtle 出力のみ抑止
-    default_license: CC-BY-4.0  # 任意。dataset に license が無いときのフォールバック
+    dcat_catalog: true # dist/catalog-dcat.jsonld（+ 既定で catalog-dcat.ttl）を生成
+    dcat_turtle: true # false にすると Turtle 出力のみ抑止
+    default_license: CC-BY-4.0 # 任意。dataset に license が無いときのフォールバック
     auto_distribution_meta: true # static/ 実ファイルから byteSize / sha256 を自動補完（既定: true）
-    datapackage: true           # dist/datapackage.json（Frictionless Data Package v2）を生成
-    csvw: true                  # dist/csvw/*-metadata.json（W3C CSVW）を生成
-    catalog_records: true       # dcat:CatalogRecord を出力
-    series:                     # dcat:DatasetSeries（各 dataset は frontmatter の inSeries で参照）
+    datapackage: true # dist/datapackage.json（Frictionless Data Package v2）を生成
+    csvw: true # dist/csvw/*-metadata.json（W3C CSVW）を生成
+    catalog_records: true # dcat:CatalogRecord を出力
+    series: # dcat:DatasetSeries（各 dataset は frontmatter の inSeries で参照）
       - id: annual-budget
         title: 年度別予算シリーズ
-    data_services:              # dcat:DataService（distributions[].accessService で参照）
+    data_services: # dcat:DataService（distributions[].accessService で参照）
       - id: budget-api
         title: 予算 API
         endpointURL: https://api.example.gov/budget
@@ -359,8 +360,8 @@ site:
 ```yaml
 site:
   mcp:
-    enabled: true               # public-worker で /<site>/_mcp（読み取り専用 JSON-RPC 2.0）を有効化
-  websub_hub: https://hub.example.org/   # 任意（https://）。feed.xml と HTTP Link に rel="hub" を出力
+    enabled: true # public-worker で /<site>/_mcp（読み取り専用 JSON-RPC 2.0）を有効化
+  websub_hub: https://hub.example.org/ # 任意（https://）。feed.xml と HTTP Link に rel="hub" を出力
 ```
 
 - **Content Negotiation（`public-worker`）**: ブラウザの通常 `Accept: text/html,...` には HTML を返し、`Accept: text/markdown` / `text/turtle` / `application/ld+json` を優先指定したクライアントには対応する代替表現（`.md` / `catalog-dcat.ttl` / `catalog-dcat.jsonld` / `llms.txt`）と `Vary: Accept`・RFC 8288 `Link` ヘッダ（`site.mcp.enabled: true` 時は `rel="service-desc"`、`feed.xml` で `websub_hub` 指定時は `rel="hub"`）を返します
@@ -374,20 +375,20 @@ site:
 ```yaml
 site:
   usage_policy:
-    tdm: deny                    # allow | deny（W3C TDMRep / ODRL tdm:mine）
-    ai_training: deny            # allow | deny（ODRL dpv-ai:Training / Content-Signal ai-train）
-    ai_input: allow              # allow | deny（ODRL dpv-ai:Inference / Content-Signal ai-input）
-    search: allow                # allow | deny（ODRL odrl:index / Content-Signal search）
-    commercial: allow            # allow | deny（ODRL odrl:commercialize）
-    research_exception: allow    # allow | deny（ODRL dpv:AcademicResearch）
-    attribution: true            # ODRL odrl:attribute
-    share_alike: false           # ODRL odrl:shareAlike
-    valid_from: 2026-01-01       # ODRL odrl:dateTime >=
-    valid_until: 2027-12-31      # ODRL odrl:dateTime <=
-    spatial: JP                  # ODRL odrl:spatial（国コードまたは URI）
-    show_badge: true             # 全ページフッターに人間向け利用条件リンクを表示
-    policy_url: https://example.gov/tdm-policy.html  # 任意（https:// または / 相対）
-    frontmatter_override: restrict-only              # restrict-only（既定）| allow-override | disabled
+    tdm: deny # allow | deny（W3C TDMRep / ODRL tdm:mine）
+    ai_training: deny # allow | deny（ODRL dpv-ai:Training / Content-Signal ai-train）
+    ai_input: allow # allow | deny（ODRL dpv-ai:Inference / Content-Signal ai-input）
+    search: allow # allow | deny（ODRL odrl:index / Content-Signal search）
+    commercial: allow # allow | deny（ODRL odrl:commercialize）
+    research_exception: allow # allow | deny（ODRL dpv:AcademicResearch）
+    attribution: true # ODRL odrl:attribute
+    share_alike: false # ODRL odrl:shareAlike
+    valid_from: 2026-01-01 # ODRL odrl:dateTime >=
+    valid_until: 2027-12-31 # ODRL odrl:dateTime <=
+    spatial: JP # ODRL odrl:spatial（国コードまたは URI）
+    show_badge: true # 全ページフッターに人間向け利用条件リンクを表示
+    policy_url: https://example.gov/tdm-policy.html # 任意（https:// または / 相対）
+    frontmatter_override: restrict-only # restrict-only（既定）| allow-override | disabled
     rules:
       - location: /datasets/*
         tdm: allow
@@ -405,7 +406,7 @@ site:
 ```yaml
 okf:
   default_profile: sorane-okf/0.3
-  unknown_type: warn   # warn | error（0.3 の未知 type のみ）
+  unknown_type: warn # warn | error（0.3 の未知 type のみ）
 ```
 
 - `default_profile` — frontmatter の `profile` 省略時に適用（未設定時は `sorane-okf/0.1`）
@@ -416,15 +417,15 @@ okf:
 
 `validate --json` は OKF に加え、公的サイト向けの **warning** を出します（ビルドは継続）。
 
-| category | 内容 |
-|----------|------|
-| `image` | 本文 `![](path)` の alt 欠落 |
-| `link` | 「こちら」「here」など非説明的リンクテキスト |
-| `table` | GFM 表のヘッダー区切り行・空ヘッダセル |
-| `date` | `timestamp` / `updated` の形式、`updated` \< `timestamp` |
-| `diagram` | 図表フェンスの alt 欠落 |
+| category  | 内容                                                           |
+| --------- | -------------------------------------------------------------- |
+| `image`   | 本文 `![](path)` の alt 欠落                                   |
+| `link`    | 「こちら」「here」など非説明的リンクテキスト                   |
+| `table`   | GFM 表のヘッダー区切り行・空ヘッダセル                         |
+| `date`    | `timestamp` / `updated` の形式、`updated` \< `timestamp`       |
+| `diagram` | 図表フェンスの alt 欠落                                        |
 | `heading` | 見出し階層の飛び・本文 h1（`heading: error` で validate 失敗） |
-| `lang` | 本文の日英混在・`lang` 属性の形式 |
+| `lang`    | 本文の日英混在・`lang` 属性の形式                              |
 
 ```yaml
 build:
@@ -433,7 +434,7 @@ build:
     link_text: true
     table_headers: true
     dates: true
-    heading: warn      # warn（既定）| error | false
+    heading: warn # warn（既定）| error | false
     lang_mixing: true
     # mark_lint:       # sorane-render --lint-json 連携（オプトイン）
     #   enabled: true
@@ -451,14 +452,14 @@ HTML サニタイズ、`_headers` の CSP プロファイル、リダイレク�
 ```yaml
 build:
   security:
-    strict_html: true             # iframe/embed/object を除外（既定 true）
-    allow_embeds: false           # strict_html: false 時のみ有効
-    search_snippet_only: false    # true で search-index.json から本文全文を除外
-    redirect_same_origin: false   # リダイレクト先を site.base_url と同一オリジンに限定
-    allow_custom_binaries: true   # sorane.yaml での外部バイナリパス上書き許可（gov は false）
-    emit_security_headers: true   # dist/_headers に CSP 等を出力（既定 true）
-    csp_profile: standard         # standard | strict（gov は strict）
-    link_scheme_check: warn       # warn | error | false（gov は error）
+    strict_html: true # iframe/embed/object を除外（既定 true）
+    allow_embeds: false # strict_html: false 時のみ有効
+    search_snippet_only: false # true で search-index.json から本文全文を除外
+    redirect_same_origin: false # リダイレクト先を site.base_url と同一オリジンに限定
+    allow_custom_binaries: true # sorane.yaml での外部バイナリパス上書き許可（gov は false）
+    emit_security_headers: true # dist/_headers に CSP 等を出力（既定 true）
+    csp_profile: standard # standard | strict（gov は strict）
+    link_scheme_check: warn # warn | error | false（gov は error）
 ```
 
 ## 多言語（i18n）
@@ -494,7 +495,7 @@ site:
 site:
   emergency:
     message: ただいまメンテナンス中です。
-    severity: warning   # info | warning | emergency
+    severity: warning # info | warning | emergency
     href: https://status.example.go.jp/
     link_text: 状況ページ
     locales:
@@ -539,11 +540,11 @@ site:
           - /assets/search/lib/
 ```
 
-| 項目 | 用途 |
-|------|------|
-| `web_analytics: true` | **Pages Web Analytics**（Workers & Pages → Metrics → Enable）の運用メモ。無料で PV 等が取れるが、デプロイ時に Cloudflare がビーコンを注入する（空音は Markdown/HTML に書かない） |
-| （参考）ゾーン HTTP Traffic | エッジの Requests / Unique visitors は無料。Page views・Visits の詳細は **Pro 以上**（ダッシュボードの Upgrade 表示はこちら） |
-| `logpush` | 監査向け生ログを R2 に保存（任意・解析だけなら不要） |
+| 項目                        | 用途                                                                                                                                                                             |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web_analytics: true`       | **Pages Web Analytics**（Workers & Pages → Metrics → Enable）の運用メモ。無料で PV 等が取れるが、デプロイ時に Cloudflare がビーコンを注入する（空音は Markdown/HTML に書かない） |
+| （参考）ゾーン HTTP Traffic | エッジの Requests / Unique visitors は無料。Page views・Visits の詳細は **Pro 以上**（ダッシュボードの Upgrade 表示はこちら）                                                    |
+| `logpush`                   | 監査向け生ログを R2 に保存（任意・解析だけなら不要）                                                                                                                             |
 
 `sorane build` で `dist/ops/cloudflare.json` と `llms.txt` の Access logs 節が出力されます。`logpush.exclude_paths` は `site.findability.disallow` とマージされます。
 
@@ -567,9 +568,9 @@ build:
   blog:
     page_size: 50
     index_archive_limit: 15
-    featured_mode: excerpt   # excerpt | full | off
+    featured_mode: excerpt # excerpt | full | off
     excerpt_length: 400
-    archives: false          # 既定（preset: okf-site で true）
+    archives: false # 既定（preset: okf-site で true）
     tags: false
 ```
 
@@ -601,17 +602,17 @@ frontmatter で `noFontEmbedding: true` を指定したページはシステム�
 ```yaml
 search:
   index: .sorane/index.db
-  webmcp: false        # true またはオブジェクトで実験的な WebMCP ツールを公開
-  ai_answer: false     # true または { max_sources: 5, query_expansion: true } でブラウザ内蔵 Web Prompt API 要約を有効化
+  webmcp: false # true またはオブジェクトで実験的な WebMCP ツールを公開
+  ai_answer: false # true または { max_sources: 5, query_expansion: true } でブラウザ内蔵 Web Prompt API 要約を有効化
 ```
 
 ### 検索 UI（ヘッダー vs 専用ページ）
 
-| | ヘッダー検索 | `content/search.md`（`view: search`） |
-|--|-------------|----------------------------------------|
-| いつ | `sorane index` 後、全ページ（専用ページ除く） | コンテンツがある限り常に `search.html` |
-| UI | コンパクト（種別 facet なし） | フル UI（記事 / dataset / FAQ… の facet） |
-| 用途 | どのページからでもさっと検索 | 絞り込み・説明文・`SearchAction` の安定 URL |
+|      | ヘッダー検索                                  | `content/search.md`（`view: search`）       |
+| ---- | --------------------------------------------- | ------------------------------------------- |
+| いつ | `sorane index` 後、全ページ（専用ページ除く） | コンテンツがある限り常に `search.html`      |
+| UI   | コンパクト（種別 facet なし）                 | フル UI（記事 / dataset / FAQ… の facet）   |
+| 用途 | どのページからでもさっと検索                  | 絞り込み・説明文・`SearchAction` の安定 URL |
 
 `view: search` の記事があるか、ローカル検索インデックスが存在するとき、検索アセット（`search-index.json` 等）を dist に出力します。`sorane index` を実行したサイトはヘッダー検索を有効にし、ビルド時に現在のコンテンツから検索データを作ります。小さなブログは `search.md` を省略してヘッダー検索のみでも構いません。open-data / 行政向けでは専用ページを残すのが一般的です。
 
@@ -621,15 +622,15 @@ search:
 
 ツールは既存の公開検索インデックスを使い、人間の検索と同じ結果を画面に表示します。バックエンドや AI モデルの追加は不要です。WebMCP が使えないブラウザでも通常の検索を利用できます。
 
-| 入力 | 用途 |
-|------|------|
-| `query` | 必須。空白だけの文字列を除く、1〜512 文字の検索キーワード |
-| `type` | 任意。`article` / `dataset` / `reference` / `glossary` / `glossary-term` / `faq` |
-| `source` | 任意。`ai-generated` / `human` / `disclosed` |
-| `limit` | 任意。1〜20 の整数。既定 10。見出し単位の検索結果数 |
-| `tags` | 任意。タグの配列（最大 10 個、各 64 文字）。すべてのタグを持つページに絞る |
-| `lang` | 任意。`ja` / `en` などの言語コードと完全一致 |
-| `updated_after` / `updated_before` | 任意。`YYYY-MM-DD` の更新日範囲（両端を含む）。日付のないページは除外 |
+| 入力                               | 用途                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| `query`                            | 必須。空白だけの文字列を除く、1〜512 文字の検索キーワード                        |
+| `type`                             | 任意。`article` / `dataset` / `reference` / `glossary` / `glossary-term` / `faq` |
+| `source`                           | 任意。`ai-generated` / `human` / `disclosed`                                     |
+| `limit`                            | 任意。1〜20 の整数。既定 10。見出し単位の検索結果数                              |
+| `tags`                             | 任意。タグの配列（最大 10 個、各 64 文字）。すべてのタグを持つページに絞る       |
+| `lang`                             | 任意。`ja` / `en` などの言語コードと完全一致                                     |
+| `updated_after` / `updated_before` | 任意。`YYYY-MM-DD` の更新日範囲（両端を含む）。日付のないページは除外            |
 
 `type` / `source` は省略または空文字列で絞り込みを解除します。ツールを呼ぶたびに適用し、専用ページでは選択欄、ヘッダーでは検索結果の状態表示に反映します。
 
@@ -652,12 +653,12 @@ search:
     contact: true
 ```
 
-| ツール | 入力と応答 |
-|--------|------------|
-| `read_page` | 必須 `url`、任意 `section`（見出しアンカー）。本文または指定節、`toc`、公開日 `timestamp`、更新日 `updated`、出典 `sources`、検証履歴 `verified`、生成情報 `generated`、利用可能な AI 開示を返す。URL のフラグメントでも節を指定可能 |
-| `get_dataset` | 必須 `url`。データセットの配布 URL、形式、MIME 型、サイズ、チェックサム、ライセンス、発行者を返す。ファイル自体は取得しない |
-| `get_knowledge_pack` | 任意 `url`。生成済み OKFC のダウンロード URL、収録ページ・種別・タグ・言語を返す。ページを指定すると、そのページを収録するパックだけを小さい順に提示 |
-| `prepare_contact` | 必須 `fields`（フィールド名と文字列のオブジェクト）、任意 `overwrite`。表示中の問い合わせフォームに下書きを入力する。既存の値の上書きは既定で拒否し、送信は利用者が行う |
+| ツール               | 入力と応答                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `read_page`          | 必須 `url`、任意 `section`（見出しアンカー）。本文または指定節、`toc`、公開日 `timestamp`、更新日 `updated`、出典 `sources`、検証履歴 `verified`、生成情報 `generated`、利用可能な AI 開示を返す。URL のフラグメントでも節を指定可能 |
+| `get_dataset`        | 必須 `url`。データセットの配布 URL、形式、MIME 型、サイズ、チェックサム、ライセンス、発行者を返す。ファイル自体は取得しない                                                                                                          |
+| `get_knowledge_pack` | 任意 `url`。生成済み OKFC のダウンロード URL、収録ページ・種別・タグ・言語を返す。ページを指定すると、そのページを収録するパックだけを小さい順に提示                                                                                 |
+| `prepare_contact`    | 必須 `fields`（フィールド名と文字列のオブジェクト）、任意 `overwrite`。表示中の問い合わせフォームに下書きを入力する。既存の値の上書きは既定で拒否し、送信は利用者が行う                                                              |
 
 読み取り系の URL は検索結果から渡せます。サイト内の公開ページだけを対象とし、未公開ページや別オリジンは拒否します。取得結果はページ内にも表示します。`get_knowledge_pack` の利用には `build.outputs.okfc: true` が必要です。パックが未生成の場合は空配列を返します。
 
@@ -686,8 +687,8 @@ build:
     #   enabled: true
     #   views_dir: views       # 任意の xml_view v2 JSON 定義ディレクトリ（sorane validate で検証）
     mermaid:
-      mode: client    # client | build | off
-      mmdc: mmdc      # mermaid.mode: build 時の CLI（既定は @mermaid-js/mermaid-cli）
+      mode: client # client | build | off
+      mmdc: mmdc # mermaid.mode: build 時の CLI（既定は @mermaid-js/mermaid-cli）
 ```
 
 - ` ```mermaid ` … `mode: client`（既定）ではクライアント描画（`sorane-mermaid-loader.mjs` を条件付き読み込み）
@@ -717,7 +718,7 @@ view: gov-xml-viewer
 build:
   viewer:
     gov_xml:
-      views_dir: views                  # 任意の xml_view v2 JSON ディレクトリを事前同梱
+      views_dir: views # 任意の xml_view v2 JSON ディレクトリを事前同梱
       # help_url: xml-viewer-help.html  # 使い方・サンプル案内ページへのリンク（相対パスまたは https://）
       # authenticity_help_url: viewer-authenticity.html  # 真正性検証の解説ページへのリンク
       # docs_url: https://docs.sorane.dev/  # Office 形式ドロップ時の案内先（false で無効）
@@ -750,7 +751,7 @@ build:
   image_metadata:
     enabled: false
     exiftool: exiftool
-    manifest: asset-provenance.yaml   # content/ からの相対（既定）
+    manifest: asset-provenance.yaml # content/ からの相対（既定）
 ```
 
 `content/asset-provenance.yaml` と組み合わせて `static/` 内の JPEG/PNG/WebP に IPTC Extension XMP を埋め込みます。詳細は [AI 開示](ai-disclosure.html) を参照してください。

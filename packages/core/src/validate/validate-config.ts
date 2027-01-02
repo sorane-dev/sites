@@ -80,7 +80,10 @@ export function validateSoraneYamlConfig(cwd: string): ConfigValidationFinding[]
     }
   }
 
-  if (doc.design_system !== undefined && (typeof doc.design_system !== "string" || doc.design_system.trim().length === 0)) {
+  if (
+    doc.design_system !== undefined &&
+    (typeof doc.design_system !== "string" || doc.design_system.trim().length === 0)
+  ) {
     findings.push({
       severity: "error",
       category: "config",
@@ -90,7 +93,10 @@ export function validateSoraneYamlConfig(cwd: string): ConfigValidationFinding[]
 
   for (const section of OBJECT_SECTIONS) {
     const value = doc[section];
-    if (value !== undefined && (value === null || typeof value !== "object" || Array.isArray(value))) {
+    if (
+      value !== undefined &&
+      (value === null || typeof value !== "object" || Array.isArray(value))
+    ) {
       findings.push({
         severity: "error",
         category: "config",

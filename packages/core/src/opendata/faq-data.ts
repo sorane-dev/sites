@@ -32,8 +32,17 @@ export function emitFaqData(outDir: string, entries: readonly FaqDataEntry[]): v
   const dataDir = join(outDir, "data");
   mkdirSync(dataDir, { recursive: true });
   const version = createHash("sha256").update(JSON.stringify(entries)).digest("hex").slice(0, 12);
-  writeFileSync(join(dataDir, "faq.json"), JSON.stringify({ version, entries }, null, 2) + "\n", "utf8");
+  writeFileSync(
+    join(dataDir, "faq.json"),
+    JSON.stringify({ version, entries }, null, 2) + "\n",
+    "utf8",
+  );
   const rows = entries.map(({ page, question, answer, url, lang, updated }) =>
-    [page, question, answer, url, lang, updated].map(csvCell).join(","));
-  writeFileSync(join(dataDir, "faq.csv"), ["page,question,answer,url,lang,updated", ...rows].join("\r\n") + "\r\n", "utf8");
+    [page, question, answer, url, lang, updated].map(csvCell).join(","),
+  );
+  writeFileSync(
+    join(dataDir, "faq.csv"),
+    ["page,question,answer,url,lang,updated", ...rows].join("\r\n") + "\r\n",
+    "utf8",
+  );
 }

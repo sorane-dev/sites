@@ -83,9 +83,7 @@ describe("build outputs.okfc", () => {
         db.close();
       }
 
-      const llms = (
-        await import("node:fs")
-      ).readFileSync(join(root, "dist", "llms.txt"), "utf8");
+      const llms = (await import("node:fs")).readFileSync(join(root, "dist", "llms.txt"), "utf8");
       expect(llms).toContain("okf/site.okfc");
       expect(llms).toContain("okf/registry.json");
       expect(existsSync(join(root, "dist", "okf", "registry.json"))).toBe(true);

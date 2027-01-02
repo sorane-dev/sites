@@ -11,9 +11,7 @@ function classNames(value: unknown): string[] {
 
 function isDiagramCode(node: Element): boolean {
   const cls = classNames(node.properties?.className);
-  return (
-    cls.includes("language-mermaid")
-  );
+  return cls.includes("language-mermaid");
 }
 
 /** Move Mermaid alt text from the code node onto its wrapping pre element. */

@@ -14,5 +14,10 @@
     "types": ["node"]
   },
   "include": ["packages/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "supply-chain/**/*.ts"],
-  "exclude": ["packages/admin-worker", "packages/ssg-worker/src", "packages/ssg-worker/worker-configuration.d.ts", "packages/public-worker"]
+  "exclude": [
+    "packages/admin-worker",
+    "packages/ssg-worker/src",
+    "packages/ssg-worker/worker-configuration.d.ts",
+    "packages/public-worker"
+  ]
 }

@@ -32,7 +32,9 @@ function deepEqual(a: unknown, b: unknown): boolean {
     const aKeys = Object.keys(aObj);
     const bKeys = Object.keys(bObj);
     if (aKeys.length !== bKeys.length) return false;
-    return aKeys.every((k) => Object.prototype.hasOwnProperty.call(bObj, k) && deepEqual(aObj[k], bObj[k]));
+    return aKeys.every(
+      (k) => Object.prototype.hasOwnProperty.call(bObj, k) && deepEqual(aObj[k], bObj[k]),
+    );
   }
   return false;
 }
@@ -282,8 +284,7 @@ export function patchFrontmatterBlock(
       : lastLine.endsWith("\n")
         ? "\n"
         : "";
-    const replacement =
-      newValue === undefined ? "" : `${renderedBlock}${trailingNewline}`;
+    const replacement = newValue === undefined ? "" : `${renderedBlock}${trailingNewline}`;
     const updated = `${rawFrontmatter.slice(0, start)}${replacement}${rawFrontmatter.slice(blockEnd)}`;
     const reparsed = parseMapping(updated);
     return reparsed && deepEqual(reparsed, expected) ? updated : null;

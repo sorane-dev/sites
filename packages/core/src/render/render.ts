@@ -28,17 +28,14 @@ export type { DiagramRenderMeta };
 
 /** 相対 .md リンクを .html に書き換える。 */
 export function rewriteLinks(markdown: string): string {
-  return markdown.replace(
-    /\]\(([^)]+)\)/g,
-    (full, target: string) => {
-      const trimmed = target.trim();
-      if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return full;
-      if (trimmed.startsWith("#")) return full;
-      const m = trimmed.match(/^([^#]*?)\.md(#.*)?$/i);
-      if (!m) return full;
-      return `](${m[1]}.html${m[2] ?? ""})`;
-    },
-  );
+  return markdown.replace(/\]\(([^)]+)\)/g, (full, target: string) => {
+    const trimmed = target.trim();
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return full;
+    if (trimmed.startsWith("#")) return full;
+    const m = trimmed.match(/^([^#]*?)\.md(#.*)?$/i);
+    if (!m) return full;
+    return `](${m[1]}.html${m[2] ?? ""})`;
+  });
 }
 
 /** ヘッダ h1 と重複する先頭 `# title` 行を除く。 */
@@ -55,10 +52,7 @@ export function stripDuplicateTitleHeading(markdown: string, title: string): str
 }
 
 /** Markdown 本文をサニタイズ済み HTML と見出し outline に変換する。 */
-export function renderMarkdownDocument(
-  markdown: string,
-  opts?: RenderOptions,
-): RenderedMarkdown {
+export function renderMarkdownDocument(markdown: string, opts?: RenderOptions): RenderedMarkdown {
   const diagramConfig = opts?.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const outline: TocEntry[] = [];
   const diagrams: DiagramRenderMeta = emptyDiagramMeta();

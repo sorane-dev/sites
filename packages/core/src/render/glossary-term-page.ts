@@ -63,14 +63,10 @@ export function validateGlossaryTermWarnings(
     warnings.push("glossary-term: empty body; add the term definition");
   }
   if (!meta.termId) {
-    warnings.push(
-      "glossary-term: missing term_id (recommended for stable links and transclusion)",
-    );
+    warnings.push("glossary-term: missing term_id (recommended for stable links and transclusion)");
   }
   if (!meta.inDefinedTermSet) {
-    warnings.push(
-      "glossary-term: missing inDefinedTermSet or glossary parent href (recommended)",
-    );
+    warnings.push("glossary-term: missing inDefinedTermSet or glossary parent href (recommended)");
   }
 
   return warnings;
@@ -80,7 +76,8 @@ function seeAlsoHtml(links: readonly string[], rootPrefix: string): string {
   const anchors = links
     .map((href) => {
       if (!isSafeUrl(href)) return escapeHtml(href);
-      const resolved = href.startsWith("/") || /^https?:\/\//i.test(href) ? href : rootPrefix + href;
+      const resolved =
+        href.startsWith("/") || /^https?:\/\//i.test(href) ? href : rootPrefix + href;
       return isSafeUrl(resolved)
         ? `<a href="${escapeHtml(resolved)}">${escapeHtml(href)}</a>`
         : escapeHtml(href);
@@ -96,8 +93,10 @@ function parentGlossaryHtml(href: string, rootPrefix: string, ja: boolean): stri
 }
 
 function referencesHtml(links: readonly GlossaryReference[], ja: boolean): string {
-  const items = links.filter(({ href }) => isSafeUrl(href))
-    .map(({ href, title }) => `<li><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></li>`).join("");
+  const items = links
+    .filter(({ href }) => isSafeUrl(href))
+    .map(({ href, title }) => `<li><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></li>`)
+    .join("");
   if (!items) return "";
   return `<section class="glossary-references"><h2>${ja ? "この用語を参照しているページ" : "Pages linking here"}</h2><ul>${items}</ul></section>`;
 }
@@ -123,8 +122,7 @@ export function renderGlossaryTermPageBody(
       ? `<p class="glossary-term-description">${escapeHtml(concept.description)}</p>`
       : "";
   const language =
-    typeof concept.frontmatter.language === "string" &&
-    concept.frontmatter.language.length > 0
+    typeof concept.frontmatter.language === "string" && concept.frontmatter.language.length > 0
       ? `<p class="glossary-term-meta"><strong>Language:</strong> <code>${escapeHtml(concept.frontmatter.language)}</code></p>`
       : "";
   const parent =
@@ -132,9 +130,7 @@ export function renderGlossaryTermPageBody(
       ? parentGlossaryHtml(meta.inDefinedTermSet, rootPrefix, ja)
       : "";
   const seeAlso =
-    meta.seeAlso && meta.seeAlso.length > 0
-      ? seeAlsoHtml(meta.seeAlso, rootPrefix)
-      : "";
+    meta.seeAlso && meta.seeAlso.length > 0 ? seeAlsoHtml(meta.seeAlso, rootPrefix) : "";
   const idAttr = meta.termId ? ` id="${escapeHtml(meta.termId)}"` : "";
 
   return (
@@ -217,7 +213,12 @@ export interface GlossaryTermIndexEntry {
 export function renderGlossaryTermIndexBody(
   siteTitle: string,
   entries: readonly GlossaryTermIndexEntry[],
-  opts?: { readonly fromRel?: string; readonly lang?: string; readonly bundleHref?: string; readonly topicsHtml?: string },
+  opts?: {
+    readonly fromRel?: string;
+    readonly lang?: string;
+    readonly bundleHref?: string;
+    readonly topicsHtml?: string;
+  },
 ): string {
   const fromRel = opts?.fromRel ?? "glossary/terms/index.html";
   const parents = new Set(entries.map((entry) => entry.parentHref));
@@ -244,9 +245,10 @@ export function renderGlossaryTermIndexBody(
     .join("\n");
 
   const indexTitle = opts?.lang?.startsWith("ja") ? "用語一覧" : "Glossary terms";
-  const download = opts?.bundleHref && isSafeUrl(opts.bundleHref)
-    ? `<a class="glossary-download" href="${escapeHtml(opts.bundleHref)}" download>${opts.lang?.startsWith("ja") ? "用語集をダウンロード（OKF・tar.gz）" : "Download glossary (OKF, tar.gz)"}</a>`
-    : "";
+  const download =
+    opts?.bundleHref && isSafeUrl(opts.bundleHref)
+      ? `<a class="glossary-download" href="${escapeHtml(opts.bundleHref)}" download>${opts.lang?.startsWith("ja") ? "用語集をダウンロード（OKF・tar.gz）" : "Download glossary (OKF, tar.gz)"}</a>`
+      : "";
   return (
     `<div class="blog-index glossary-term-index">` +
     `<header class="blog-header"><h1>${escapeHtml(siteTitle)} — ${escapeHtml(indexTitle)}</h1>${download}${opts?.topicsHtml ?? ""}</header>` +
@@ -254,4 +256,3 @@ export function renderGlossaryTermIndexBody(
     `</div>`
   );
 }
-

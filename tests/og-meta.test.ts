@@ -3,9 +3,7 @@ import { ogLocaleFromLang, resolveOgImageUrl } from "../packages/core/src/render
 
 describe("resolveOgImageUrl", () => {
   test("絶対 URL はそのまま", () => {
-    expect(resolveOgImageUrl("", "https://cdn.example/og.png")).toBe(
-      "https://cdn.example/og.png",
-    );
+    expect(resolveOgImageUrl("", "https://cdn.example/og.png")).toBe("https://cdn.example/og.png");
   });
 
   test("ルート相対パスを base_url と結合", () => {

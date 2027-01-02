@@ -8,7 +8,10 @@ import {
   scoreUtf8,
 } from "../packages/core/src/import/encoding-detect.ts";
 import { readImportFile } from "../packages/core/src/import/decode.ts";
-import { parseXmlEncodingDeclaration, normalizeEncodingLabel } from "../packages/core/src/import/xml-encoding.ts";
+import {
+  parseXmlEncodingDeclaration,
+  normalizeEncodingLabel,
+} from "../packages/core/src/import/xml-encoding.ts";
 
 describe("detectEncoding", () => {
   test("empty input → unknown", () => {

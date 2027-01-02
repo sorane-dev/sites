@@ -62,11 +62,12 @@ export interface SearchConfig {
 
 export function resolveAiAnswerConfig(raw: SearchConfig["ai_answer"]) {
   const obj = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const enabled = raw === true || (raw !== null && typeof raw === "object" && !Array.isArray(raw) && obj.enabled !== false);
+  const enabled =
+    raw === true ||
+    (raw !== null && typeof raw === "object" && !Array.isArray(raw) && obj.enabled !== false);
   const rawMax = obj.max_sources;
-  const max_sources = typeof rawMax === "number" && Number.isInteger(rawMax)
-    ? Math.max(1, Math.min(10, rawMax))
-    : 5;
+  const max_sources =
+    typeof rawMax === "number" && Number.isInteger(rawMax) ? Math.max(1, Math.min(10, rawMax)) : 5;
   const query_expansion = obj.query_expansion !== false;
   return { enabled, max_sources, query_expansion };
 }
@@ -77,7 +78,9 @@ export function resolveWebMcpConfig(raw: SearchConfig["webmcp"]) {
   return {
     enabled,
     read_page: features.read_page === true,
-    ...(features.mark_chunks_dir !== undefined ? { mark_chunks_dir: features.mark_chunks_dir } : {}),
+    ...(features.mark_chunks_dir !== undefined
+      ? { mark_chunks_dir: features.mark_chunks_dir }
+      : {}),
     datasets: features.datasets === true,
     knowledge_packs: features.knowledge_packs === true,
     contact: features.contact === true,
@@ -86,9 +89,7 @@ export function resolveWebMcpConfig(raw: SearchConfig["webmcp"]) {
 }
 
 export type DocsNavSpec =
-  | string
-  | { readonly href: string; readonly title?: string }
-  | { readonly section: string };
+  string | { readonly href: string; readonly title?: string } | { readonly section: string };
 
 export type DocsIndexLayout = "landing" | "hub";
 
@@ -372,9 +373,9 @@ export const DEFAULT_SECURITY_CONFIG: ResolvedSecurityConfig = {
   link_scheme_check: "warn",
 };
 
-export function resolveSecurityConfig(
-  config: { readonly build: { readonly security?: SecurityConfig } },
-): ResolvedSecurityConfig {
+export function resolveSecurityConfig(config: {
+  readonly build: { readonly security?: SecurityConfig };
+}): ResolvedSecurityConfig {
   const raw = config.build.security ?? {};
   const strictHtml = raw.strict_html ?? DEFAULT_SECURITY_CONFIG.strict_html;
   const allowEmbeds = raw.allow_embeds ?? DEFAULT_SECURITY_CONFIG.allow_embeds;
@@ -382,8 +383,7 @@ export function resolveSecurityConfig(
     strict_html: strictHtml,
     allow_embeds: allowEmbeds && !strictHtml,
     search_snippet_only: raw.search_snippet_only ?? DEFAULT_SECURITY_CONFIG.search_snippet_only,
-    redirect_same_origin:
-      raw.redirect_same_origin ?? DEFAULT_SECURITY_CONFIG.redirect_same_origin,
+    redirect_same_origin: raw.redirect_same_origin ?? DEFAULT_SECURITY_CONFIG.redirect_same_origin,
     allow_custom_binaries:
       raw.allow_custom_binaries ?? DEFAULT_SECURITY_CONFIG.allow_custom_binaries,
     emit_security_headers:
@@ -717,11 +717,7 @@ export const DEFAULT_CONFIG: SoraneConfig = {
   },
 };
 
-import {
-  mergeOutputsConfig,
-  presetPartial,
-  type SoranePreset,
-} from "./presets.ts";
+import { mergeOutputsConfig, presetPartial, type SoranePreset } from "./presets.ts";
 
 export type MergeConfigInput = Omit<Partial<SoraneConfig>, "search"> & {
   readonly search?: SearchConfig;
@@ -792,19 +788,11 @@ export function mergeConfig(partial: MergeConfigInput = {}): SoraneConfig {
   };
 }
 
-
-
 /** permalink テンプレートから出力 HTML ファイル名を決める。 */
-export function resolvePermalink(
-  template: string,
-  slug: string,
-  timestamp?: string,
-): string {
+export function resolvePermalink(template: string, slug: string, timestamp?: string): string {
   const dateMatch = typeof timestamp === "string" ? /^(\d{4}-\d{2}-\d{2})/.exec(timestamp) : null;
   const date = dateMatch ? dateMatch[1]! : "";
-  const resolved = template
-    .replace(/\{\{slug\}\}/g, slug)
-    .replace(/\{\{date\}\}/g, date);
+  const resolved = template.replace(/\{\{slug\}\}/g, slug).replace(/\{\{date\}\}/g, date);
   if (
     /[\x00-\x1f\x7f]/.test(resolved) ||
     resolved.startsWith("/") ||

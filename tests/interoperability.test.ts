@@ -3,7 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runBuild } from "../packages/core/src/build/build.ts";
-import { EU_HVD_CATEGORY_URIS, EU_HVD_LEGISLATION_URI } from "../packages/core/src/opendata/open-data.ts";
+import {
+  EU_HVD_CATEGORY_URIS,
+  EU_HVD_LEGISLATION_URI,
+} from "../packages/core/src/opendata/open-data.ts";
 
 interface TurtleStatement {
   readonly subject: string;
@@ -240,7 +243,9 @@ function parseAndValidateTurtle(ttl: string): ParsedTurtle {
 
         const sep = tokens[idx];
         if (!sep || sep.kind !== "punct") {
-          throw new Error(`Expected ',', ';', or '.' after object ${objRaw}, got ${JSON.stringify(sep)}`);
+          throw new Error(
+            `Expected ',', ';', or '.' after object ${objRaw}, got ${JSON.stringify(sep)}`,
+          );
         }
         if (sep.ch === ",") {
           idx++;
@@ -282,7 +287,8 @@ describe("protocol interoperability and specification conformance (Step 2 / A)",
     try {
       mkdirSync(join(work, "content/en"), { recursive: true });
       mkdirSync(join(work, "static/data"), { recursive: true });
-      const csvContent = "stop_id,name,lat,lon\nS1,Central,35.6812,139.7671\nS2,North,35.6900,139.7700\n";
+      const csvContent =
+        "stop_id,name,lat,lon\nS1,Central,35.6812,139.7671\nS2,North,35.6900,139.7700\n";
       const csvBytes = Buffer.byteLength(csvContent, "utf8");
       writeFileSync(join(work, "static/data/stops.csv"), csvContent, "utf8");
 
@@ -486,21 +492,31 @@ English landing page.
       }
 
       const ttlCatalog = parsedTtl.statements.find((s) =>
-        s.predicateObjects.some((po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:Catalog"),
+        s.predicateObjects.some(
+          (po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:Catalog",
+        ),
       );
       expect(ttlCatalog).not.toBe(undefined);
 
       const ttlDatasets = parsedTtl.statements.filter((s) =>
-        s.predicateObjects.some((po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:Dataset"),
+        s.predicateObjects.some(
+          (po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:Dataset",
+        ),
       );
       const ttlSeries = parsedTtl.statements.filter((s) =>
-        s.predicateObjects.some((po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:DatasetSeries"),
+        s.predicateObjects.some(
+          (po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:DatasetSeries",
+        ),
       );
       const ttlServices = parsedTtl.statements.filter((s) =>
-        s.predicateObjects.some((po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:DataService"),
+        s.predicateObjects.some(
+          (po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:DataService",
+        ),
       );
       const ttlRecords = parsedTtl.statements.filter((s) =>
-        s.predicateObjects.some((po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:CatalogRecord"),
+        s.predicateObjects.some(
+          (po) => po.predicate === "rdf:type" && po.objectRaw === "dcat:CatalogRecord",
+        ),
       );
 
       expect(ttlDatasets.length).toBe(1);
@@ -556,20 +572,20 @@ English landing page.
       const siteOffer = odrl["@graph"][0]!;
       expect(siteOffer["@type"]).toBe("odrl:Offer");
       expect(typeof siteOffer["odrl:uid"]).toBe("string");
-      expect((siteOffer["odrl:target"] as { "@id": string })["@id"]).toBe("https://data.example.org");
+      expect((siteOffer["odrl:target"] as { "@id": string })["@id"]).toBe(
+        "https://data.example.org",
+      );
       const perms = siteOffer["odrl:permission"] as Array<Record<string, unknown>>;
       const prohibs = siteOffer["odrl:prohibition"] as Array<Record<string, unknown>>;
       expect(
-        perms.some((r) =>
-          JSON.stringify(r["odrl:constraint"]).includes("dpv:AcademicResearch"),
-        ),
+        perms.some((r) => JSON.stringify(r["odrl:constraint"]).includes("dpv:AcademicResearch")),
       ).toBe(true);
       expect(
         perms.some((r) => JSON.stringify(r["odrl:constraint"]).includes("odrl:dateTime")),
       ).toBe(true);
-      expect(
-        perms.some((r) => JSON.stringify(r["odrl:constraint"]).includes("odrl:spatial")),
-      ).toBe(true);
+      expect(perms.some((r) => JSON.stringify(r["odrl:constraint"]).includes("odrl:spatial"))).toBe(
+        true,
+      );
       expect(prohibs.some((r) => r["odrl:action"] === "tdm:mine")).toBe(true);
 
       // 4. W3C TDMRep conformance

@@ -13,18 +13,14 @@ export function validateHeadingWarnings(body: string): readonly string[] {
     const level = hm[1]!.length;
 
     if (level === 1) {
-      warnings.push(
-        `heading: h1 in body (line ${lineNo}); page title is already rendered as h1`,
-      );
+      warnings.push(`heading: h1 in body (line ${lineNo}); page title is already rendered as h1`);
     }
     if (prevLevel === 0 && level >= 3) {
       warnings.push(
         `heading: first heading in body is h${level} (line ${lineNo}); prefer starting with h2`,
       );
     } else if (prevLevel > 0 && level > prevLevel + 1) {
-      warnings.push(
-        `heading: skip from h${prevLevel} to h${level} (line ${lineNo})`,
-      );
+      warnings.push(`heading: skip from h${prevLevel} to h${level} (line ${lineNo})`);
     }
     prevLevel = level;
   });

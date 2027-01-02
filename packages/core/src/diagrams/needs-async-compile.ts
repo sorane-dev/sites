@@ -5,8 +5,6 @@ import { isNativeFenceCompileEnabled } from "./compile-native-fences.ts";
 
 export function needsAsyncDiagramCompile(config?: DiagramsConfig): boolean {
   return (
-    isNativeFenceCompileEnabled(config) ||
-    isGovXmlEnabled(config) ||
-    isMermaidBuildEnabled(config)
+    isNativeFenceCompileEnabled(config) || isGovXmlEnabled(config) || isMermaidBuildEnabled(config)
   );
 }

@@ -22,9 +22,7 @@ function parseFlag(argv: readonly string[], name: string): string | undefined {
 export function parseInitArgs(argv: readonly string[]): InitOptions {
   const rawPreset = parseFlag(argv, "--preset") ?? "okf-site";
   if (rawPreset !== "blog" && rawPreset !== "okf-site" && rawPreset !== "gov") {
-    throw new Error(
-      `unsupported --preset "${rawPreset}" (expected: blog | okf-site | gov)`,
-    );
+    throw new Error(`unsupported --preset "${rawPreset}" (expected: blog | okf-site | gov)`);
   }
   const force = argv.includes("--force");
   const cwdFlag = parseFlag(argv, "--cwd");
@@ -56,9 +54,7 @@ export function parseInitArgs(argv: readonly string[]): InitOptions {
 export function initSite(opts: InitOptions): readonly string[] {
   const configPath = join(opts.targetDir, "sorane.yaml");
   if (existsSync(configPath) && !opts.force) {
-    throw new Error(
-      `sorane.yaml already exists in ${opts.targetDir} (pass --force to overwrite)`,
-    );
+    throw new Error(`sorane.yaml already exists in ${opts.targetDir} (pass --force to overwrite)`);
   }
 
   const contentDir = join(opts.targetDir, "content");

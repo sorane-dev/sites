@@ -55,10 +55,6 @@ export function searchFts(
   }));
 }
 
-export function search(
-  store: IndexStore,
-  query: string,
-  opts: SearchOptions = {},
-): SearchResult[] {
+export function search(store: IndexStore, query: string, opts: SearchOptions = {}): SearchResult[] {
   return searchFts(store, query, opts);
 }

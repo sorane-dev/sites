@@ -30,7 +30,9 @@ interface ViewerWebMcpGlobals {
 export function registerViewerWebMcpTools(opts: {
   readonly root: HTMLElement;
   readonly state: ViewerState;
-  readonly disarmCurrentDocument: (profile?: string) => Promise<CdrDisarmResult & { bytes: Uint8Array }>;
+  readonly disarmCurrentDocument: (
+    profile?: string,
+  ) => Promise<CdrDisarmResult & { bytes: Uint8Array }>;
   readonly renderWorkspace: () => void;
 }): void {
   const globals = globalThis as unknown as ViewerWebMcpGlobals;
@@ -114,7 +116,8 @@ export function registerViewerWebMcpTools(opts: {
           },
           include_output_base64: {
             type: "boolean",
-            description: "Include Base64-encoded disarmed bytes in the tool response (default: false).",
+            description:
+              "Include Base64-encoded disarmed bytes in the tool response (default: false).",
           },
         },
         additionalProperties: false,

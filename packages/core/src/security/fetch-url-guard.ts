@@ -20,7 +20,8 @@ function fetchHostname(url: string, opts: AssertFetchUrlOptions): string {
   } catch {
     throw new Error(`invalid fetch URL: ${url}`);
   }
-  if (parsed.username || parsed.password) throw new Error("credentials are not allowed in fetch URLs");
+  if (parsed.username || parsed.password)
+    throw new Error("credentials are not allowed in fetch URLs");
   const allowHttp = opts.allowInsecureHttp === true;
   if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
     throw new Error(`unsupported fetch scheme: ${parsed.protocol}`);
@@ -48,17 +49,25 @@ async function publicAddresses(hostname: string) {
   return records;
 }
 
-export async function assertFetchUrlAllowed(url: string, opts: AssertFetchUrlOptions = {}): Promise<void> {
+export async function assertFetchUrlAllowed(
+  url: string,
+  opts: AssertFetchUrlOptions = {},
+): Promise<void> {
   await publicAddresses(fetchHostname(url, opts));
 }
 
 const lookupConnection: LookupFunction = (hostname, options, callback) => {
-  void publicAddresses(hostname).then((addresses) => {
-    const candidates = options.family ? addresses.filter(record => record.family === options.family) : addresses;
-    const first = candidates[0];
-    if (!first) callback(new Error("No public address for requested address family"), []);
-    else callback(null, options.all ? candidates : first.address, first.family);
-  }, (error: NodeJS.ErrnoException) => callback(error, []));
+  void publicAddresses(hostname).then(
+    (addresses) => {
+      const candidates = options.family
+        ? addresses.filter((record) => record.family === options.family)
+        : addresses;
+      const first = candidates[0];
+      if (!first) callback(new Error("No public address for requested address family"), []);
+      else callback(null, options.all ? candidates : first.address, first.family);
+    },
+    (error: NodeJS.ErrnoException) => callback(error, []),
+  );
 };
 
 let dispatcher: Promise<Agent> | undefined;
@@ -105,7 +114,9 @@ export async function guardedFetch(
   let currentHeaders: HeadersInit | undefined = init.headers;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
-    const hostname = fetchHostname(current, { allowInsecureHttp: opts.allowInsecureHttp && !startedHttps });
+    const hostname = fetchHostname(current, {
+      allowInsecureHttp: opts.allowInsecureHttp && !startedHttps,
+    });
     if (injected) await publicAddresses(hostname);
     const request = {
       ...init,

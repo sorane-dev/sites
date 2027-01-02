@@ -98,16 +98,11 @@ export function buildAtomFeed(
   const feedUrl =
     opts.baseUrl.length > 0
       ? `${opts.baseUrl}/${opts.feedPath ?? "feed.xml"}`
-      : opts.feedPath ?? "feed.xml";
-  const updated =
-    entries.length > 0
-      ? entries[0]!.updated
-      : new Date().toISOString();
+      : (opts.feedPath ?? "feed.xml");
+  const updated = entries.length > 0 ? entries[0]!.updated : new Date().toISOString();
   const items = entries
     .map((e) => {
-      const summary = e.summary
-        ? `<summary>${escapeXml(e.summary)}</summary>`
-        : "";
+      const summary = e.summary ? `<summary>${escapeXml(e.summary)}</summary>` : "";
       const category = e.digitalSourceCode
         ? `    <category term="ai-disclosure:${escapeXml(e.digitalSourceCode)}" scheme="http://cv.iptc.org/newscodes/digitalsourcetype" />\n`
         : "";
@@ -168,9 +163,7 @@ export function buildLlmsTxt(opts: LlmsTxtOptions): string {
     for (const b of opts.okfcBundles) {
       if (b.path === "okf/site.okfc" && opts.okfc) continue;
       const label = b.title ?? b.id ?? b.path;
-      lines.push(
-        `- [OKFC unit: ${label}](${abs(b.path)}): FTS5 unit pack`,
-      );
+      lines.push(`- [OKFC unit: ${label}](${abs(b.path)}): FTS5 unit pack`);
     }
   }
   if (opts.dcatCatalog) {

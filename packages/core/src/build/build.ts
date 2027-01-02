@@ -33,7 +33,10 @@ import {
   type SyntheticListPageInput,
 } from "./build-context.ts";
 import { emitDerivedBlogAndTopicPages, emitNotFoundPage } from "./build-derived-pages.ts";
-import { collectPathPolicyHeaders, emitSiteSecurityHeaders } from "../security/build-security-headers.ts";
+import {
+  collectPathPolicyHeaders,
+  emitSiteSecurityHeaders,
+} from "../security/build-security-headers.ts";
 import { emitSiteFeedsAndCatalogs, emitSiteSearchAssets } from "./build-site-artifacts.ts";
 import { emitIndexPages } from "./build-index-pages.ts";
 import { emitWebPubPublications } from "../publications/webpub-reader.ts";
@@ -65,7 +68,10 @@ import {
   resolveI18nContext,
   resolvePageLocaleInfo,
 } from "../config/i18n.ts";
-import { collectMarkdownImageRefs, dedupeMarkdownImageRefs } from "../render/markdown-image-refs.ts";
+import {
+  collectMarkdownImageRefs,
+  dedupeMarkdownImageRefs,
+} from "../render/markdown-image-refs.ts";
 import { buildGlossaryLinkIndex } from "../markup/glossary-link-index.ts";
 import { isNotFoundSource } from "../render/not-found.ts";
 import { okfValidateOptions } from "../config/okf-config.ts";
@@ -125,10 +131,7 @@ import {
   emitSendReceiptVerifierAssets,
   isSendReceiptVerifierView,
 } from "../viewer/send-receipt-verifier.ts";
-import {
-  emitConfiguredSlideDecks,
-  resetSlidesViewerEmitCache,
-} from "../viewer/slides-viewer.ts";
+import { emitConfiguredSlideDecks, resetSlidesViewerEmitCache } from "../viewer/slides-viewer.ts";
 import {
   emitFontBundle,
   emitStrictViewerBundle,
@@ -181,7 +184,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const generatedLists: GeneratedListEntry[] = [];
   function recordGeneratedList(outRel: string, title: string, lang: string, html: string) {
     if (webmcpFeatures.read_page) {
-      generatedLists.push({ outRel, title, lang, toolSections: [webMcpGeneratedList(html, title)] });
+      generatedLists.push({
+        outRel,
+        title,
+        lang,
+        toolSections: [webMcpGeneratedList(html, title)],
+      });
     }
   }
   const searchHeadOptions = {
@@ -189,10 +197,12 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     webmcp,
     lang: config.site.lang,
   };
-  const analytics = previewMode || includeDrafts
-    ? undefined
-    : buildGoogleAnalyticsTag(config.site.google_analytics_id);
-  const faqData: FaqDataEntry[] | undefined = buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
+  const analytics =
+    previewMode || includeDrafts
+      ? undefined
+      : buildGoogleAnalyticsTag(config.site.google_analytics_id);
+  const faqData: FaqDataEntry[] | undefined =
+    buildOutputs.faq_data && !previewMode && !includeDrafts ? [] : undefined;
   const okfOpts = okfValidateOptions(config);
   const contentDir = resolve(cwd, config.build.content_dir);
   const outDir = resolve(cwd, config.build.out_dir);
@@ -238,7 +248,11 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     const source = readFileSync(abs, "utf8");
     if (isOkfNonConceptReservedFile(rel, source)) {
       const { frontmatter } = extract(source);
-      if (!includeDrafts && frontmatter && isDraftFrontmatter(parseYaml(frontmatter) as Record<string, unknown> ?? {}))
+      if (
+        !includeDrafts &&
+        frontmatter &&
+        isDraftFrontmatter((parseYaml(frontmatter) as Record<string, unknown>) ?? {})
+      )
         continue;
       reservedFiles.push({ rel: rel.replace(/\\/g, "/"), source });
       continue;
@@ -271,8 +285,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const siteLicenseUrl = siteLicense?.url;
   const siteUsagePolicy = resolveSiteUsagePolicy(config.site);
   const dcatCatalogEnabled = config.site.open_data?.dcat_catalog === true;
-  const dcatTurtleEnabled =
-    dcatCatalogEnabled && config.site.open_data?.dcat_turtle !== false;
+  const dcatTurtleEnabled = dcatCatalogEnabled && config.site.open_data?.dcat_turtle !== false;
   const hasDcatDatasets =
     dcatCatalogEnabled &&
     buildOutputs.catalog &&
@@ -348,12 +361,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const siteFindability = findabilityFlags(config.site);
   const mermaidOutDir = join(outDir, "assets", "diagrams", "mermaid");
   if (isMermaidBuildEnabled(diagramConfig)) {
-    assertBinaryAllowed(
-      config,
-      "build.diagrams.mermaid.mmdc",
-      diagramConfig.mermaid?.mmdc,
-      ["mmdc"],
-    );
+    assertBinaryAllowed(config, "build.diagrams.mermaid.mmdc", diagramConfig.mermaid?.mmdc, [
+      "mmdc",
+    ]);
     mkdirSync(mermaidOutDir, { recursive: true });
   }
   if (govXmlEnabled) {
@@ -364,10 +374,13 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       ["sorane-xml", "sorane-gov-xml"],
     );
   }
-  const contentPages = parsed.filter(({ concept, relPath }) =>
-    isBuildableContentType(concept.type, concept.profile) &&
-    !isSystemPage(concept) && !isNotFoundSource(relPath) &&
-    !isRedirectPage(concept.frontmatter));
+  const contentPages = parsed.filter(
+    ({ concept, relPath }) =>
+      isBuildableContentType(concept.type, concept.profile) &&
+      !isSystemPage(concept) &&
+      !isNotFoundSource(relPath) &&
+      !isRedirectPage(concept.frontmatter),
+  );
   const govXmlViewerConfig = resolveGovXmlViewerConfig(config.build);
   const hasGovXmlViewerPages = contentPages.some(
     (p) =>
@@ -398,7 +411,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       })
     : undefined;
   const strictViewerCfg =
-    typeof rawGovXmlViewerCfg?.strict_viewer === "object" && rawGovXmlViewerCfg.strict_viewer !== null
+    typeof rawGovXmlViewerCfg?.strict_viewer === "object" &&
+    rawGovXmlViewerCfg.strict_viewer !== null
       ? rawGovXmlViewerCfg.strict_viewer
       : undefined;
   const emittedStrictViewer: EmittedStrictViewerResult | undefined =
@@ -423,16 +437,22 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     emitSendReceiptVerifierAssets(outDir);
   }
   const glossaryLinkIndex = buildGlossaryLinkIndex(contentPages, config, i18n);
-  const glossary = collectGlossaryReferences(contentPages.map((source) => ({
-    source, outRel: outHtmlRelForParsed(source, config, i18n), slug: slugFromRel(source.relPath),
-  })), glossaryLinkIndex);
+  const glossary = collectGlossaryReferences(
+    contentPages.map((source) => ({
+      source,
+      outRel: outHtmlRelForParsed(source, config, i18n),
+      slug: slugFromRel(source.relPath),
+    })),
+    glossaryLinkIndex,
+  );
   // Term hrefs in the global index are relative to the site root.
   const indexesByPrefix = new Map([["./", glossaryLinkIndex]]);
   function glossaryIndexFor(rootPrefix: string) {
     let index = indexesByPrefix.get(rootPrefix);
     if (!index) {
-      index = new Map([...glossaryLinkIndex].map(([id, term]) =>
-        [id, { ...term, href: rootPrefix + term.href }]));
+      index = new Map(
+        [...glossaryLinkIndex].map(([id, term]) => [id, { ...term, href: rootPrefix + term.href }]),
+      );
       indexesByPrefix.set(rootPrefix, index);
     }
     return index;
@@ -450,13 +470,8 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     onDiagramWarning: (message) => process.stderr.write(`[sorane] ${message}\n`),
   });
 
-  const hasAnyDisclosure = parsed.some(
-    (p) => parseAiDisclosure(p.concept.frontmatter) !== null,
-  );
-  const siteAiFlags = resolveAiDisclosureFlags(
-    config.build.ai_disclosure,
-    hasAnyDisclosure,
-  );
+  const hasAnyDisclosure = parsed.some((p) => parseAiDisclosure(p.concept.frontmatter) !== null);
+  const siteAiFlags = resolveAiDisclosureFlags(config.build.ai_disclosure, hasAnyDisclosure);
 
   const blogOpts = {
     page_size: config.build.blog?.page_size ?? 50,
@@ -569,29 +584,28 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
         "../config/optional-dep.ts"
       );
       if (!isOptionalModuleMissing(err)) throw err;
-      warnOptionalPackageMissing(
-        { packageName: "@sorane/search", feature: "header search" },
-        cwd,
-      );
+      warnOptionalPackageMissing({ packageName: "@sorane/search", feature: "header search" }, cwd);
     }
   }
   const headerSearchEnabled = headerSearchOptedIn && searchPackageAvailable;
   const searchNavPath = headerSearchEnabled ? undefined : searchPageRel;
-  const showArchiveInHeader =
-    Boolean(indexParsed) && blogOpts.archives && !headerSearchEnabled;
+  const showArchiveInHeader = Boolean(indexParsed) && blogOpts.archives && !headerSearchEnabled;
 
   function headerSearchFor(
     rootPrefix: string,
     page: { readonly docsLayout?: boolean; readonly isSearch?: boolean },
   ): { readonly headerSearchHtml?: string; readonly extraHead?: string[] } {
-    if (page.isSearch || (!headerSearchEnabled && !(webmcpEnabled && searchPackageAvailable))) return {};
+    if (page.isSearch || (!headerSearchEnabled && !(webmcpEnabled && searchPackageAvailable)))
+      return {};
     return {
-      headerSearchHtml: headerSearchEnabled ? buildSearchMount(rootPrefix, {
-        offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
-        variant: "header",
-        lang: config.site.lang,
-        webmcp,
-      }) : undefined,
+      headerSearchHtml: headerSearchEnabled
+        ? buildSearchMount(rootPrefix, {
+            offlineServiceWorker: searchHeadOptions.offlineServiceWorker || Boolean(pwa),
+            variant: "header",
+            lang: config.site.lang,
+            webmcp,
+          })
+        : undefined,
       extraHead: buildSearchHead(rootPrefix, searchHeadOptions),
     };
   }
@@ -603,11 +617,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     renderedHtml?: string,
   ): Promise<string | undefined> {
     if (!fontProcessor) return undefined;
-    const chrome = siteChromeText(
-      pageLang,
-      config.site.title,
-      Boolean(searchNavPath),
-    );
+    const chrome = siteChromeText(pageLang, config.site.title, Boolean(searchNavPath));
     const extraText =
       (renderedHtml ? plainTextFromHtml(renderedHtml) : "") +
       plainTextFromHtml(renderSiteFooterInfo(config.site, rootPrefix, pageLang)) +
@@ -626,11 +636,9 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     });
   }
 
-  const assetProvenance = loadAssetProvenance(
-    contentDir,
-    config.build.image_metadata?.manifest,
-  );
-  const topics = config.build.topics === undefined ? undefined : new TopicIndex(config.build.topics);
+  const assetProvenance = loadAssetProvenance(contentDir, config.build.image_metadata?.manifest);
+  const topics =
+    config.build.topics === undefined ? undefined : new TopicIndex(config.build.topics);
 
   const siteEntries: SiteEntry[] = [];
   const catalogInputs: CatalogInput[] = [];
@@ -767,9 +775,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   for (const deck of emittedSlideDecks) {
     ctx.builtPages += 1;
     ctx.siteEntries.push({ url: deck.outRel, lastmod: undefined, isIndex: false });
-    process.stdout.write(
-      `[sorane] slides: ${deck.slideCount} slide(s) → ${deck.outRel}\n`,
-    );
+    process.stdout.write(`[sorane] slides: ${deck.slideCount} slide(s) → ${deck.outRel}\n`);
   }
   // Phase B & B2: default and locale index pages
   await emitIndexPages(ctx);
@@ -862,9 +868,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const redirectOpts = redirectValidationOptions(config);
   const redirectFindings = [
     ...validateRedirectConfigRules(config.build.redirects, redirectOpts),
-    ...parsed.flatMap((p) =>
-      validateRedirectFrontmatter(p.concept.frontmatter, redirectOpts),
-    ),
+    ...parsed.flatMap((p) => validateRedirectFrontmatter(p.concept.frontmatter, redirectOpts)),
   ].filter((f) => f.severity === "error");
   if (redirectFindings.length > 0) {
     throw new Error(`unsafe redirect rule: ${redirectFindings[0]!.message}`);

@@ -136,10 +136,7 @@ export function checkCbomCompliance(rootDir = DEFAULT_ROOT): string[] {
     cbomComponents.set(ref, comp);
   }
 
-  const expectedRefs = new Map<
-    string,
-    { assetType: string; oid?: string }
-  >();
+  const expectedRefs = new Map<string, { assetType: string; oid?: string }>();
   for (const h of SUPPORTED_HASH_ALGORITHMS) {
     expectedRefs.set(h.bomRef, { assetType: "algorithm", oid: h.oid });
   }
@@ -174,10 +171,7 @@ export function checkCbomCompliance(rootDir = DEFAULT_ROOT): string[] {
 
   if (existsSync(websiteCbomPath)) {
     const siteDoc = JSON.parse(readFileSync(websiteCbomPath, "utf8")) as CbomDoc;
-    if (
-      JSON.stringify(siteDoc.components ?? []) !==
-      JSON.stringify(doc.components ?? [])
-    ) {
+    if (JSON.stringify(siteDoc.components ?? []) !== JSON.stringify(doc.components ?? [])) {
       errors.push(
         "website/static/cbom.json components drifted from cbom.json (run node scripts/supply-chain-status.ts)",
       );
@@ -243,8 +237,7 @@ function main(): void {
 }
 
 const isMain =
-  process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === resolve(import.meta.filename);
+  process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename);
 
 if (isMain) {
   main();

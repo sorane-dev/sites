@@ -276,7 +276,10 @@ export function renderPublicationHeroHtml(
     badges.push(`<span class="pub-badge pub-badge--code">${escapeHtml(pub.code)}</span>`);
   }
   if (pub.status || pub.version) {
-    const statusText = [pub.status?.toUpperCase(), pub.version ? `v${pub.version.replace(/^v/i, "")}` : undefined]
+    const statusText = [
+      pub.status?.toUpperCase(),
+      pub.version ? `v${pub.version.replace(/^v/i, "")}` : undefined,
+    ]
       .filter(Boolean)
       .join(" ");
     const mod = pub.status ? statusModifier(pub.status) : "info";
@@ -300,9 +303,7 @@ export function renderPublicationHeroHtml(
     : "";
 
   const summaryText = pub.summary ?? concept.description;
-  const summaryHtml = summaryText
-    ? `<p class="pub-summary">${escapeHtml(summaryText)}</p>\n`
-    : "";
+  const summaryHtml = summaryText ? `<p class="pub-summary">${escapeHtml(summaryText)}</p>\n` : "";
 
   const ctas: string[] = [];
   if (pub.primaryCta) {
@@ -314,9 +315,7 @@ export function renderPublicationHeroHtml(
     );
   }
   for (const cta of pub.secondaryCtas) {
-    const fmt = cta.format
-      ? ` <span class="pub-btn-format">${escapeHtml(cta.format)}</span>`
-      : "";
+    const fmt = cta.format ? ` <span class="pub-btn-format">${escapeHtml(cta.format)}</span>` : "";
     ctas.push(
       `<a class="pub-btn pub-btn--secondary" href="${escapeHtml(cta.href)}">${escapeHtml(cta.label)}${fmt}</a>`,
     );
@@ -348,10 +347,7 @@ export function renderPublicationHeroHtml(
  * Renders structured publication sections (Editions grid, Chapters list/cards,
  * Machine-Readable Artifacts grid) below the hero and above/alongside Markdown prose.
  */
-export function renderPublicationSectionsHtml(
-  pub: PublicationLandingMeta,
-  lang: string,
-): string {
+export function renderPublicationSectionsHtml(pub: PublicationLandingMeta, lang: string): string {
   const labels = publicationLabels(lang);
   const sections: string[] = [];
 

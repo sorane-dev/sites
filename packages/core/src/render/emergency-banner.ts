@@ -58,16 +58,12 @@ export function resolveEmergencyBanner(
     href: raw.href,
     link_text: raw.link_text,
   };
-  const localeSpec =
-    localeId !== "default" ? raw.locales?.[localeId] : undefined;
+  const localeSpec = localeId !== "default" ? raw.locales?.[localeId] : undefined;
   return specFromPartial(localeSpec, defaultSpec);
 }
 
 /** 全ページ共通の緊急告知 HTML（`role="alert"`）。 */
-export function emergencyBannerHtml(
-  banner: ResolvedEmergencyBanner,
-  lang: string,
-): string {
+export function emergencyBannerHtml(banner: ResolvedEmergencyBanner, lang: string): string {
   const labels = siteLabels(lang);
   const message = escapeHtml(banner.message);
   const safeHref =

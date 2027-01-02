@@ -9,17 +9,11 @@ import {
   renderMarkdownDocument,
 } from "./render.ts";
 import { needsAsyncDiagramCompile } from "../diagrams/needs-async-compile.ts";
-import {
-  renderMarkdownDocumentAsync,
-  type AsyncRenderOptions,
-} from "../diagrams/render-async.ts";
+import { renderMarkdownDocumentAsync, type AsyncRenderOptions } from "../diagrams/render-async.ts";
 import { siteLabels } from "../config/site-labels.ts";
 import { isSafeUrl } from "../security/safe-url.ts";
 import { articleFontClass, relLinkFrom, type ArticleListEntry } from "./ssg.ts";
-import {
-  parseRevisionHistory,
-  revisionHistoryHtml,
-} from "./revision-history.ts";
+import { parseRevisionHistory, revisionHistoryHtml } from "./revision-history.ts";
 import {
   parsePublicationMeta,
   renderPublicationHeroHtml,
@@ -85,19 +79,13 @@ export function docsSectionPeers(
   return [];
 }
 
-export function docsNavFor(
-  href: string,
-  items: readonly DocsNavEntry[],
-): ArticleNav | undefined {
+export function docsNavFor(href: string, items: readonly DocsNavEntry[]): ArticleNav | undefined {
   const links = docsNavLinks(items);
   const i = links.findIndex((item) => item.href === href);
   if (i < 0) return undefined;
-  const prev =
-    i > 0 ? { href: links[i - 1]!.href, title: links[i - 1]!.title } : undefined;
+  const prev = i > 0 ? { href: links[i - 1]!.href, title: links[i - 1]!.title } : undefined;
   const next =
-    i < links.length - 1
-      ? { href: links[i + 1]!.href, title: links[i + 1]!.title }
-      : undefined;
+    i < links.length - 1 ? { href: links[i + 1]!.href, title: links[i + 1]!.title } : undefined;
   if (!prev && !next) return undefined;
   return { prev, next };
 }
@@ -117,9 +105,7 @@ export function docsSidebarHtml(
         parts.push("</ul>\n");
         openList = false;
       }
-      parts.push(
-        `<p class="docs-nav-section">${escapeHtml(entry.section)}</p>\n`,
-      );
+      parts.push(`<p class="docs-nav-section">${escapeHtml(entry.section)}</p>\n`);
       continue;
     }
     if (!openList) {
@@ -149,9 +135,7 @@ function pageTocHtml(outline: RenderedMarkdown["outline"], lang: string): string
   const items = entries
     .map((e) => {
       const cls = e.depth > 2 ? ` class="page-toc-depth-${e.depth}"` : "";
-      return (
-        `<li${cls}><a href="#${escapeHtml(e.id)}">${escapeHtml(e.text)}</a></li>`
-      );
+      return `<li${cls}><a href="#${escapeHtml(e.id)}">${escapeHtml(e.text)}</a></li>`;
     })
     .join("\n");
   return (
@@ -202,14 +186,12 @@ export function renderDocsArticleBody(
     : `<header>\n<h1>${escapeHtml(concept.title)}</h1>\n${badge}</header>\n`;
   const pubSections = pub ? renderPublicationSectionsHtml(pub, lang) : "";
   const toc = pageTocHtml(rendered.outline, lang);
-  const revisionBlock = revisionHistoryHtml(
-    parseRevisionHistory(concept.frontmatter),
-    lang,
-  );
+  const revisionBlock = revisionHistoryHtml(parseRevisionHistory(concept.frontmatter), lang);
   const pubClass = pub ? " pub-landing-page" : "";
-  const contentBlock = rendered.html.trim().length > 0
-    ? `<div class="article-body docs-content">\n${rendered.html}</div>\n`
-    : "";
+  const contentBlock =
+    rendered.html.trim().length > 0
+      ? `<div class="article-body docs-content">\n${rendered.html}</div>\n`
+      : "";
   return (
     `<article class="article-page docs-page${pubClass}${articleFontClass(concept)}">\n` +
     `${header}` +
@@ -261,11 +243,8 @@ export function renderDocsIndexBody(opts: {
         opts.landingCtas
           .filter((cta) => isSafeUrl(cta.href))
           .map((cta, i) => {
-            const cls =
-              i === 0 ? "docs-landing-cta-primary" : "docs-landing-cta-secondary";
-            return (
-              `<a href="${escapeHtml(cta.href)}" class="${cls}">${escapeHtml(cta.title)}</a>`
-            );
+            const cls = i === 0 ? "docs-landing-cta-primary" : "docs-landing-cta-secondary";
+            return `<a href="${escapeHtml(cta.href)}" class="${cls}">${escapeHtml(cta.title)}</a>`;
           })
           .join("\n") +
         `\n</nav>\n`

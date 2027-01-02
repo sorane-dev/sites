@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.use({ launchOptions: { args: ["--disable-features=WebMCP"] }, serviceWorkers: "block" });
 
-test("renders no badge by default, but opens debug panel with ?webmcp-debug=1", async ({ page }) => {
+test("renders no badge by default, but opens debug panel with ?webmcp-debug=1", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -10,7 +12,11 @@ test("renders no badge by default, but opens debug panel with ?webmcp-debug=1", 
   await expect(page.locator("[data-sorane-webmcp-ui]")).toHaveCount(0);
 
   await page.goto("/?webmcp-debug=1");
-  expect(await page.evaluate(() => typeof (document as Document & { modelContext?: unknown }).modelContext)).toBe("undefined");
+  expect(
+    await page.evaluate(
+      () => typeof (document as Document & { modelContext?: unknown }).modelContext,
+    ),
+  ).toBe("undefined");
 
   const ui = page.locator("[data-sorane-webmcp-ui]");
   await expect(ui.locator(".wmcp-badge")).toBeVisible();

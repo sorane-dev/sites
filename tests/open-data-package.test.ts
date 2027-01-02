@@ -29,7 +29,13 @@ describe("open-data-package (Phase 3)", () => {
       const enriched = enrichDistributionsFromStaticDir(
         [
           { title: "Auto", format: "csv", accessURL: "/static/stops.csv" },
-          { title: "Explicit", format: "csv", accessURL: "stops.csv", byteSize: 99, checksum: "sha256:deadbeef" },
+          {
+            title: "Explicit",
+            format: "csv",
+            accessURL: "stops.csv",
+            byteSize: 99,
+            checksum: "sha256:deadbeef",
+          },
         ],
         staticDir,
       );
@@ -47,7 +53,11 @@ describe("open-data-package (Phase 3)", () => {
     try {
       const staticDir = join(dir, "static");
       mkdirSync(staticDir, { recursive: true });
-      writeFileSync(join(staticDir, "data.csv"), '\uFEFF"stop_id",name,extra_col\nS1,Main,1\n', "utf8");
+      writeFileSync(
+        join(staticDir, "data.csv"),
+        '\uFEFF"stop_id",name,extra_col\nS1,Main,1\n',
+        "utf8",
+      );
 
       expect(parseCsvHeaderColumns('\uFEFF"a,b",c\n1,2\n')).toEqual(["a,b", "c"]);
 
@@ -153,12 +163,13 @@ describe("open-data-package (Phase 3)", () => {
       ]);
       const stopsCsvw = JSON.parse(csvws[0]!.content) as Record<string, unknown>;
       expect(stopsCsvw.url).toBe("https://ex.dev/static/stops.csv");
-      expect((stopsCsvw.tableSchema as { columns: Record<string, unknown>[] }).columns[0]!.required).toBe(true);
+      expect(
+        (stopsCsvw.tableSchema as { columns: Record<string, unknown>[] }).columns[0]!.required,
+      ).toBe(true);
       const rawCsvw = JSON.parse(csvws[1]!.content) as Record<string, unknown>;
-      expect((rawCsvw.tableSchema as { columns: Record<string, unknown>[] }).columns.map((c) => c.name)).toEqual([
-        "col_a",
-        "col_b",
-      ]);
+      expect(
+        (rawCsvw.tableSchema as { columns: Record<string, unknown>[] }).columns.map((c) => c.name),
+      ).toEqual(["col_a", "col_b"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

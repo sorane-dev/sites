@@ -30,9 +30,7 @@ export interface ResolvedDigitalSourceType {
   readonly warnings: readonly string[];
 }
 
-export function resolveDigitalSourceType(
-  raw: string,
-): ResolvedDigitalSourceType | null {
+export function resolveDigitalSourceType(raw: string): ResolvedDigitalSourceType | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;
 
@@ -64,10 +62,7 @@ export function resolveDigitalSourceType(
   };
 }
 
-export function inferEuLabel(
-  code: string,
-  override?: EuAiLabel,
-): EuAiLabel | undefined {
+export function inferEuLabel(code: string, override?: EuAiLabel): EuAiLabel | undefined {
   if (override) return override;
   return Object.hasOwn(EU_INFER, code) ? EU_INFER[code] : undefined;
 }
@@ -143,8 +138,7 @@ export function validateDisclosureFields(
   const aiDisclosureNote = frontmatter.aiDisclosureNote;
   const aiSystems = frontmatter.aiSystems;
 
-  const hasDst =
-    typeof digitalSourceType === "string" && digitalSourceType.trim().length > 0;
+  const hasDst = typeof digitalSourceType === "string" && digitalSourceType.trim().length > 0;
 
   if (
     (euAiLabel !== undefined && euAiLabel !== null && euAiLabel !== "") ||

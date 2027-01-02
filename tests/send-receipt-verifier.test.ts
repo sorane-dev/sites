@@ -43,7 +43,10 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function makeSignedMlDsa65CoseSign1(payloadObj: Record<string, unknown>, privateKey: KeyObject): string {
+function makeSignedMlDsa65CoseSign1(
+  payloadObj: Record<string, unknown>,
+  privateKey: KeyObject,
+): string {
   const protectedBytes = new Uint8Array([0xa1, 0x01, 0x38, 0x30]);
   const unprotected = new Uint8Array([0xa0]);
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
@@ -83,7 +86,13 @@ function makeSampleDescriptor() {
     schema: SORANE_SEND_WELL_KNOWN_SCHEMA as typeof SORANE_SEND_WELL_KNOWN_SCHEMA,
     did: orgDid,
     key_hash: orgKeyHash,
-    relays: [{ priority: 1, url: "https://relay.org-c.example.jp/api/delivery/v1", provider: "cloudflare" }],
+    relays: [
+      {
+        priority: 1,
+        url: "https://relay.org-c.example.jp/api/delivery/v1",
+        provider: "cloudflare",
+      },
+    ],
   };
   return {
     orgDid,
@@ -144,7 +153,11 @@ describe("view: send-receipt-verifier", () => {
       );
 
       const { descriptor, orgDid, orgKeyHash } = makeSampleDescriptor();
-      writeFileSync(join(root, "send", "sorane-send.json"), JSON.stringify(descriptor, null, 2), "utf8");
+      writeFileSync(
+        join(root, "send", "sorane-send.json"),
+        JSON.stringify(descriptor, null, 2),
+        "utf8",
+      );
 
       const config = mergeConfig({
         preset: "gov",
@@ -171,8 +184,14 @@ describe("view: send-receipt-verifier", () => {
       assert.match(verifyHtml, /data-sorane-send-receipt-verifier="true"/);
       assert.ok(verifyHtml.includes(`data-send-did="${orgDid}"`));
       assert.ok(verifyHtml.includes(`data-send-key-hash="${orgKeyHash}"`));
-      assert.match(verifyHtml, /assets\/send-receipt-verifier\/send-receipt-verifier\.css" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/);
-      assert.match(verifyHtml, /<script type="module" src="\.\/assets\/send-receipt-verifier\/send-receipt-verifier\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"><\/script>/);
+      assert.match(
+        verifyHtml,
+        /assets\/send-receipt-verifier\/send-receipt-verifier\.css" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/,
+      );
+      assert.match(
+        verifyHtml,
+        /<script type="module" src="\.\/assets\/send-receipt-verifier\/send-receipt-verifier\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"><\/script>/,
+      );
       assert.match(verifyHtml, /受領証 JSON をドロップしてください/);
 
       // Assets emitted with viewer-manifest.json and contain attachSendReceiptVerifiers
@@ -180,7 +199,10 @@ describe("view: send-receipt-verifier", () => {
       assert.equal(existsSync(join(assetDir, "send-receipt-verifier.mjs")), true);
       assert.equal(existsSync(join(assetDir, "send-receipt-verifier.css")), true);
       assert.equal(existsSync(join(assetDir, "viewer-manifest.json")), true);
-      assert.match(readFileSync(join(assetDir, "send-receipt-verifier.mjs"), "utf8"), /attachSendReceiptVerifiers/);
+      assert.match(
+        readFileSync(join(assetDir, "send-receipt-verifier.mjs"), "utf8"),
+        /attachSendReceiptVerifiers/,
+      );
 
       // Contact page automatically cross-links to verify.html
       const contactHtml = readFileSync(join(root, "dist", "contact.html"), "utf8");

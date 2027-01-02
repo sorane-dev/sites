@@ -12,17 +12,22 @@ describe("resolveOkfcPackPlans", () => {
   test("site + auto_directories + explicit unit", () => {
     const eligible = [
       {
-        concept: normalizeConcept(
-          { type: "article", title: "A" },
-          "body",
-          "a",
-        ),
+        concept: normalizeConcept({ type: "article", title: "A" }, "body", "a"),
         slug: "a",
         relPath: "datasets/a.md",
       },
       {
         concept: normalizeConcept(
-          { type: "dataset", title: "B", description: "d", resource: "r", license: "MIT", publisher: { name: "O" }, distributions: [{ title: "t", format: "csv", accessURL: "/x" }], profile: "sorane-okf/0.3" },
+          {
+            type: "dataset",
+            title: "B",
+            description: "d",
+            resource: "r",
+            license: "MIT",
+            publisher: { name: "O" },
+            distributions: [{ title: "t", format: "csv", accessURL: "/x" }],
+            profile: "sorane-okf/0.3",
+          },
           "body",
           "b",
         ),
@@ -141,9 +146,7 @@ describe("build OKFC units + FTS query", () => {
       await runBuild({ cwd: root, config, clean: true });
 
       expect(existsSync(join(root, "dist", "okf", "site.okfc"))).toBe(true);
-      expect(existsSync(join(root, "dist", "okf", "units", "topics.okfc"))).toBe(
-        true,
-      );
+      expect(existsSync(join(root, "dist", "okf", "units", "topics.okfc"))).toBe(true);
       expect(existsSync(join(root, "dist", "okf", "registry.json"))).toBe(true);
 
       const registry = JSON.parse(

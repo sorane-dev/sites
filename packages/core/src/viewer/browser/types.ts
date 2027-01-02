@@ -180,19 +180,37 @@ export interface SoraneXmlRuntime {
   readonly inspectXmlMarkdown: (bytes: Uint8Array) => Promise<string>;
   readonly inspectXmlSvg: (bytes: Uint8Array) => Promise<string>;
   readonly inspectXmlPrintableHtml?: (bytes: Uint8Array) => Promise<string>;
-  readonly inspectXmlWithViewsJson: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
-  readonly inspectXmlWithViewsHtml: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
-  readonly inspectXmlWithViewsMarkdown: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
-  readonly inspectXmlWithViewsPrintableHtml?: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
+  readonly inspectXmlWithViewsJson: (
+    bytes: Uint8Array,
+    views: readonly CustomViewDef[],
+  ) => Promise<string>;
+  readonly inspectXmlWithViewsHtml: (
+    bytes: Uint8Array,
+    views: readonly CustomViewDef[],
+  ) => Promise<string>;
+  readonly inspectXmlWithViewsMarkdown: (
+    bytes: Uint8Array,
+    views: readonly CustomViewDef[],
+  ) => Promise<string>;
+  readonly inspectXmlWithViewsPrintableHtml?: (
+    bytes: Uint8Array,
+    views: readonly CustomViewDef[],
+  ) => Promise<string>;
   readonly matchViewsJson: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
   readonly verifyXmlSignaturesJson?: (bytes: Uint8Array) => Promise<string>;
   readonly renderPackageJson: (bytes: Uint8Array) => Promise<string>;
-  readonly renderPackageWithViewsJson: (bytes: Uint8Array, views: readonly CustomViewDef[]) => Promise<string>;
+  readonly renderPackageWithViewsJson: (
+    bytes: Uint8Array,
+    views: readonly CustomViewDef[],
+  ) => Promise<string>;
   readonly renderXmlWithXslJson: (bytes: Uint8Array, xslBytes: Uint8Array) => Promise<string>;
   readonly renderXmlWithXslWithViewsJson: (
     bytes: Uint8Array,
     xslBytes: Uint8Array,
     views: readonly CustomViewDef[],
   ) => Promise<string>;
-  readonly disarmDocumentJson?: (bytes: Uint8Array, opts: Record<string, unknown>) => Promise<string>;
+  readonly disarmDocumentJson?: (
+    bytes: Uint8Array,
+    opts: Record<string, unknown>,
+  ) => Promise<string>;
 }

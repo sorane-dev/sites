@@ -11,15 +11,12 @@ describe("renderDocsArticleFromConceptWithMeta", () => {
   test("docs ページで mermaid メタを返す", () => {
     const concept = normalizeConcept(
       { type: "article", title: "Docs diagram", excludeFromList: true },
-      "## Section\n\nText.\n\n## Another\n\n```mermaid alt=\"Docs\"\nsequenceDiagram\n  A->>B: hi\n```\n",
+      '## Section\n\nText.\n\n## Another\n\n```mermaid alt="Docs"\nsequenceDiagram\n  A->>B: hi\n```\n',
       "docs-diagram",
     );
-    const { bodyHtml, diagrams } = renderDocsArticleFromConceptWithMeta(
-      concept,
-      undefined,
-      "ja",
-      { diagrams: DIAGRAMS_ON },
-    );
+    const { bodyHtml, diagrams } = renderDocsArticleFromConceptWithMeta(concept, undefined, "ja", {
+      diagrams: DIAGRAMS_ON,
+    });
     expect(diagrams.mermaid).toBe(1);
     expect(bodyHtml).toContain("language-mermaid");
     expect(bodyHtml).toContain('class="page-toc"');

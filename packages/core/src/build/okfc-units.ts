@@ -30,13 +30,15 @@ function dirnameOf(rel: string): string {
 }
 
 function slugifyId(raw: string): string {
-  return raw
-    .replace(/\\/g, "/")
-    .replace(/\/+/g, "-")
-    .replace(/[^a-zA-Z0-9._\u3040-\u30ff\u3400-\u9fff-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase() || "unit";
+  return (
+    raw
+      .replace(/\\/g, "/")
+      .replace(/\/+/g, "-")
+      .replace(/[^a-zA-Z0-9._\u3040-\u30ff\u3400-\u9fff-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase() || "unit"
+  );
 }
 
 function dirMatches(dirRel: string, prefixes: readonly string[]): boolean {
@@ -55,10 +57,8 @@ function matchesUnit(e: OkfcEligibleConcept, unit: OkfcUnitConfig): boolean {
     // empty match = nothing (avoid accidental full-site clones)
     return false;
   }
-  const dirOk =
-    !m.dirs || m.dirs.length === 0 || dirMatches(dirnameOf(e.relPath), m.dirs);
-  const typeOk =
-    !m.types || m.types.length === 0 || m.types.includes(e.concept.type);
+  const dirOk = !m.dirs || m.dirs.length === 0 || dirMatches(dirnameOf(e.relPath), m.dirs);
+  const typeOk = !m.types || m.types.length === 0 || m.types.includes(e.concept.type);
   return dirOk && typeOk;
 }
 
@@ -142,9 +142,7 @@ export function resolveOkfcPackPlans(
       list.push(e);
       byDir.set(dir, list);
     }
-    for (const [dir, list] of [...byDir.entries()].sort((a, b) =>
-      a[0].localeCompare(b[0]),
-    )) {
+    for (const [dir, list] of [...byDir.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       if (list.length < okfc.min_entries) continue;
       const id = slugifyId(dir);
       if (usedIds.has(id)) continue;

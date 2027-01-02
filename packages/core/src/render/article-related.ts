@@ -1,9 +1,4 @@
-import {
-  docsNavLinks,
-  docsSectionPeers,
-  isDocsNavLink,
-  type DocsNavEntry,
-} from "./docs.ts";
+import { docsNavLinks, docsSectionPeers, isDocsNavLink, type DocsNavEntry } from "./docs.ts";
 import { escapeHtml } from "./render.ts";
 import { isSafeUrl } from "../security/safe-url.ts";
 import { relLinkFrom } from "./ssg.ts";
@@ -14,18 +9,13 @@ export interface RelatedLink {
   readonly title: string;
 }
 
-function parseRelatedFrontmatter(
-  frontmatter: Record<string, unknown>,
-): readonly string[] {
+function parseRelatedFrontmatter(frontmatter: Record<string, unknown>): readonly string[] {
   const raw = frontmatter.related;
   if (!Array.isArray(raw)) return [];
   return raw.filter((x): x is string => typeof x === "string" && x.trim().length > 0);
 }
 
-function resolveHrefTitle(
-  href: string,
-  titleByHref: ReadonlyMap<string, string>,
-): RelatedLink {
+function resolveHrefTitle(href: string, titleByHref: ReadonlyMap<string, string>): RelatedLink {
   const normalized = href.replace(/^\//, "");
   return {
     href: normalized,
@@ -69,9 +59,7 @@ export function resolveRelatedLinks(opts: {
 }
 
 /** docs ランディング向けの主要導線（先頭セクションの先頭 2 ページ）。 */
-export function docsLandingCtas(
-  nav: readonly DocsNavEntry[],
-): readonly RelatedLink[] {
+export function docsLandingCtas(nav: readonly DocsNavEntry[]): readonly RelatedLink[] {
   const links = docsNavLinks(nav);
   return links.slice(0, 2);
 }
@@ -104,4 +92,3 @@ export function renderArticleRelatedHtml(
     `</aside>\n`
   );
 }
-

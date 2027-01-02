@@ -18,11 +18,21 @@ const MANIFEST = "manifest.webmanifest";
 const REGISTER = "assets/pwa-register.mjs";
 const OFFLINE = "assets/pwa-offline.html";
 const SW_MARKER = "/* sorane PWA service worker — generated */";
-const SEARCH_FILES = ["assets/search.mjs", "assets/webmcp.mjs", "assets/webmcp.css", "assets/ai-answer.mjs", "assets/search-index.json", "assets/webmcp-content.json"];
+const SEARCH_FILES = [
+  "assets/search.mjs",
+  "assets/webmcp.mjs",
+  "assets/webmcp.css",
+  "assets/ai-answer.mjs",
+  "assets/search-index.json",
+  "assets/webmcp-content.json",
+];
 
 function filePath(path: unknown): string {
-  if (typeof path !== "string" || /[\\:#?%\u0000-\u0020]/u.test(path) ||
-    path.split("/").some((segment) => !segment || segment === "." || segment === "..")) {
+  if (
+    typeof path !== "string" ||
+    /[\\:#?%\u0000-\u0020]/u.test(path) ||
+    path.split("/").some((segment) => !segment || segment === "." || segment === "..")
+  ) {
     throw new Error("build.pwa paths must be files relative to the output directory");
   }
   return path;
@@ -31,8 +41,13 @@ function filePath(path: unknown): string {
 const fileUrl = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 function assertPngSize(data: Buffer, path: string, size: number): void {
-  if (data.length < 24 || data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
-    data.toString("ascii", 12, 16) !== "IHDR" || data.readUInt32BE(16) !== size || data.readUInt32BE(20) !== size) {
+  if (
+    data.length < 24 ||
+    data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+    data.toString("ascii", 12, 16) !== "IHDR" ||
+    data.readUInt32BE(16) !== size ||
+    data.readUInt32BE(20) !== size
+  ) {
     throw new Error("PWA icon must be a " + size + "×" + size + " PNG: " + path);
   }
 }
@@ -43,7 +58,9 @@ export function buildPwaHead(rootPrefix: string, pwa: PwaConfig): string[] {
   return [
     '<link rel="manifest" href="' + safePrefix + MANIFEST + '">',
     '<link rel="apple-touch-icon" href="' + safePrefix + icon + '">',
-    ...(pwa.theme_color ? ['<meta name="theme-color" content="' + escapeHtml(pwa.theme_color) + '">'] : []),
+    ...(pwa.theme_color
+      ? ['<meta name="theme-color" content="' + escapeHtml(pwa.theme_color) + '">']
+      : []),
     '<script type="module" src="' + safePrefix + REGISTER + '"></script>',
   ];
 }
@@ -52,8 +69,8 @@ const registerScript = [
   'if ("serviceWorker" in navigator && isSecureContext) {',
   '  const worker = new URL("../sw.js", import.meta.url);',
   '  navigator.serviceWorker.register(worker, { updateViaCache: "none" }).catch(() => {});',
-  '}',
-  '',
+  "}",
+  "",
 ].join("\n");
 
 function serviceWorker(version: string, files: readonly string[]): string {
@@ -66,9 +83,9 @@ function serviceWorker(version: string, files: readonly string[]): string {
     "const ASSETS = new Set(" + JSON.stringify(files) + ".map(path => new URL(path, SCOPE).href));",
     "",
     'self.addEventListener("install", (event) => {',
-    '  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(',
+    "  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(",
     '    [...ASSETS].map(url => new Request(url, { cache: "reload", credentials: "omit" })),',
-    '  )).then(() => self.skipWaiting()));',
+    "  )).then(() => self.skipWaiting()));",
     "});",
     'self.addEventListener("activate", (event) => {',
     "  event.waitUntil(caches.keys().then(keys => Promise.all(",
@@ -101,7 +118,11 @@ function serviceWorker(version: string, files: readonly string[]): string {
 }
 
 /** Finalize the manifest and offline cache from the public files on disk. */
-export function emitPwaAssets(outDir: string, config: SoraneConfig, additionalFiles: readonly string[] = []): void {
+export function emitPwaAssets(
+  outDir: string,
+  config: SoraneConfig,
+  additionalFiles: readonly string[] = [],
+): void {
   const pwa = config.build.pwa;
   if (!pwa) return;
   const icons = [pwa.icon_192, pwa.icon_512].map(filePath);
@@ -110,20 +131,40 @@ export function emitPwaAssets(outDir: string, config: SoraneConfig, additionalFi
     throw new Error("build.pwa.precache must be an array of output files");
   }
   const searchFiles = existsSync(join(outDir, "assets/search-index.json"))
-    ? SEARCH_FILES.filter(path => existsSync(join(outDir, path))) : [];
-  const required = [...new Set([
-    "index.html", "assets/main.css", ...icons, ...searchFiles, ...(pwa.precache ?? []), ...additionalFiles,
-  ].map(filePath))];
+    ? SEARCH_FILES.filter((path) => existsSync(join(outDir, path)))
+    : [];
+  const required = [
+    ...new Set(
+      [
+        "index.html",
+        "assets/main.css",
+        ...icons,
+        ...searchFiles,
+        ...(pwa.precache ?? []),
+        ...additionalFiles,
+      ].map(filePath),
+    ),
+  ];
   for (const path of required) {
     if (path === "sw.js" || path === MANIFEST || path === REGISTER || path === OFFLINE) {
       throw new Error("build.pwa.precache references a generated PWA file: " + path);
     }
   }
   const manifest = {
-    id: "./", start_url: "./", scope: "./", display: "standalone", lang: config.site.lang,
-    name: config.site.title, short_name: pwa.short_name ?? config.site.title,
-    theme_color: pwa.theme_color ?? "#ffffff", background_color: pwa.background_color ?? "#ffffff",
-    icons: icons.map((src, i) => ({ src: fileUrl(src), sizes: i === 0 ? "192x192" : "512x512", type: "image/png" })),
+    id: "./",
+    start_url: "./",
+    scope: "./",
+    display: "standalone",
+    lang: config.site.lang,
+    name: config.site.title,
+    short_name: pwa.short_name ?? config.site.title,
+    theme_color: pwa.theme_color ?? "#ffffff",
+    background_color: pwa.background_color ?? "#ffffff",
+    icons: icons.map((src, i) => ({
+      src: fileUrl(src),
+      sizes: i === 0 ? "192x192" : "512x512",
+      type: "image/png",
+    })),
   };
   const ja = config.site.lang.startsWith("ja");
   const title = ja ? "オフライン" : "Offline";
@@ -131,10 +172,20 @@ export function emitPwaAssets(outDir: string, config: SoraneConfig, additionalFi
     ? "このページはオフラインで利用できません。保存済みのページは引き続き開けます。"
     : "This page is unavailable offline. You can still open saved pages.";
   const home = ja ? "トップページに戻る" : "Back to home";
-  const offline = '<!doctype html><html lang="' + escapeHtml(config.site.lang) + '"><head><meta charset="utf-8">' +
+  const offline =
+    '<!doctype html><html lang="' +
+    escapeHtml(config.site.lang) +
+    '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
-    '<title>' + title + '</title></head><body><main><h1>' + title + '</h1><p>' + message +
-    '</p><p><a href="../index.html">' + home + '</a></p></main></body></html>\n';
+    "<title>" +
+    title +
+    "</title></head><body><main><h1>" +
+    title +
+    "</h1><p>" +
+    message +
+    '</p><p><a href="../index.html">' +
+    home +
+    "</a></p></main></body></html>\n";
   const content = [
     [MANIFEST, JSON.stringify(manifest, null, 2) + "\n"],
     [REGISTER, registerScript],
@@ -152,16 +203,26 @@ export function emitPwaAssets(outDir: string, config: SoraneConfig, additionalFi
     const data = readFileSync(output);
     if (path === icons[0]) assertPngSize(data, path, 192);
     if (path === icons[1]) assertPngSize(data, path, 512);
-    hash.update(path + "\0").update(data).update("\0");
+    hash
+      .update(path + "\0")
+      .update(data)
+      .update("\0");
   }
   for (const [path, body] of content) {
-    hash.update(path + "\0").update(body).update("\0");
+    hash
+      .update(path + "\0")
+      .update(body)
+      .update("\0");
     writeFileSync(join(outDir, path), body, "utf8");
   }
   // Include the runtime in the fingerprint as well as the bytes it caches.
   const urls = [...required, ...content.map(([path]) => path)].map(fileUrl);
   hash.update(serviceWorker("", urls));
-  writeFileSync(join(outDir, "sw.js"), serviceWorker(hash.digest("hex").slice(0, 16), urls), "utf8");
+  writeFileSync(
+    join(outDir, "sw.js"),
+    serviceWorker(hash.digest("hex").slice(0, 16), urls),
+    "utf8",
+  );
 }
 
 export function removePwaAssets(outDir: string): void {

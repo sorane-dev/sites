@@ -158,9 +158,7 @@ export function planContentNegotiation(
         ],
       },
     ];
-    const winning = groups
-      .filter((g) => g.q > 0 && g.q > htmlQ)
-      .sort((a, b) => b.q - a.q);
+    const winning = groups.filter((g) => g.q > 0 && g.q > htmlQ).sort((a, b) => b.q - a.q);
     return {
       candidates: winning.flatMap((g) => g.probes),
       varyAccept: true,
@@ -176,9 +174,7 @@ export function planContentNegotiation(
     const mdQ = exactQForType(candidates, "text/markdown");
     return {
       candidates:
-        mdQ > 0 && mdQ > htmlQ
-          ? [{ path: mdPath, mime: "text/markdown; charset=utf-8" }]
-          : [],
+        mdQ > 0 && mdQ > htmlQ ? [{ path: mdPath, mime: "text/markdown; charset=utf-8" }] : [],
       varyAccept: true,
     };
   }
@@ -275,7 +271,9 @@ async function readAssetText(
   if (!safeAssetPath(relPath)) return null;
   const mimeType = readableMimeForPath(relPath);
   if (!mimeType) return null;
-  const res = await assets.fetch(new Request(new URL(`/${relPath}`, origin).toString(), { method: "GET" }));
+  const res = await assets.fetch(
+    new Request(new URL(`/${relPath}`, origin).toString(), { method: "GET" }),
+  );
   if (res.status !== 200) {
     await res.body?.cancel();
     return null;
@@ -298,7 +296,9 @@ async function headAssetExists(
   relPath: string,
 ): Promise<boolean> {
   if (!safeAssetPath(relPath)) return false;
-  const res = await assets.fetch(new Request(new URL(`/${relPath}`, origin).toString(), { method: "HEAD" }));
+  const res = await assets.fetch(
+    new Request(new URL(`/${relPath}`, origin).toString(), { method: "HEAD" }),
+  );
   await res.body?.cancel();
   if (res.status !== 200) return false;
   if (!relPath.endsWith(".html") && isHtmlContentType(res)) return false;
@@ -486,7 +486,9 @@ export async function handlePagesRequest(
   const links: string[] = [];
   if (options.discoveryLinks !== false) {
     if (requestedPath.endsWith(".html") && mcpEnabled) {
-      links.push(`<${url.origin}${mcpPath}>; rel="service-desc"; type="application/json"; title="MCP"`);
+      links.push(
+        `<${url.origin}${mcpPath}>; rel="service-desc"; type="application/json"; title="MCP"`,
+      );
     }
     if (requestedPath === "feed.xml") {
       const hub = validHttpsLinkUrl(options.websubHub);

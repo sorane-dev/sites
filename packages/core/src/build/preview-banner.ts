@@ -9,9 +9,7 @@ export function previewSiteBannerHtml(lang: string): string {
     ? "ローカルプレビュー（未デプロイ）"
     : "Local preview (not deployed)";
   return (
-    `<div class="preview-site-banner" role="status">` +
-    `<p>${escapeHtml(message)}</p>` +
-    `</div>\n`
+    `<div class="preview-site-banner" role="status">` + `<p>${escapeHtml(message)}</p>` + `</div>\n`
   );
 }
 

@@ -11,10 +11,7 @@ import {
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GovXmlViewerConfig, SoraneConfig, ViewerConfig } from "../config/config.ts";
-import {
-  resolveConfinedProjectDir,
-  resolveGovXmlConfig,
-} from "../diagrams/compile-gov-xml.ts";
+import { resolveConfinedProjectDir, resolveGovXmlConfig } from "../diagrams/compile-gov-xml.ts";
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
 import { escapeHtml } from "../render/render.ts";
 import { assertFileConfined } from "../security/safe-path.ts";
@@ -40,9 +37,7 @@ export const DEFAULT_VIEWER_DOCS_URL = "https://docs.sorane.dev/";
 export const GOV_XML_VIEWER_ASSETS_SUBDIR = "assets/gov-xml-viewer";
 
 function bundledAssetsDir(): string {
-  return fileURLToPath(
-    new URL("../../assets/gov-xml-viewer", import.meta.url).href,
-  );
+  return fileURLToPath(new URL("../../assets/gov-xml-viewer", import.meta.url).href);
 }
 
 const MAX_VIEW_JSON_BYTES = 2 * 1024 * 1024;
@@ -191,9 +186,7 @@ export function buildGovXmlViewerMount(
       : "";
   const manifestIntegrity = manifestUrl ? opts.manifestIntegrity! : "";
   const docsUrl =
-    typeof opts.docsUrl === "string" && isValidViewerDocsUrl(opts.docsUrl)
-      ? opts.docsUrl
-      : "";
+    typeof opts.docsUrl === "string" && isValidViewerDocsUrl(opts.docsUrl) ? opts.docsUrl : "";
   const helpHref = resolveViewerHelpHref(rootPrefix, opts.authenticityHelpUrl);
   const usageHelpHref = resolveViewerHelpHref(rootPrefix, opts.helpUrl);
   const standaloneViewerUrl =
@@ -205,7 +198,9 @@ export function buildGovXmlViewerMount(
       ? opts.standaloneViewerUrl.trim()
       : "";
 
-  const privacyBadge = ja ? "完全ローカル処理（サーバー送信なし）" : "100% local in-browser processing";
+  const privacyBadge = ja
+    ? "完全ローカル処理（サーバー送信なし）"
+    : "100% local in-browser processing";
   const privacyNote = ja
     ? "読み込んだ公文書 XML / SVG / ZIP はブラウザ内の WebAssembly（@sorane/xml）だけで解析・静的監査・無害化（CDR）され、外部サーバーへ送信されません。"
     : "Files are parsed, audited, and disarmed (CDR) strictly inside your browser using @sorane/xml WebAssembly and are never uploaded to any server.";
@@ -309,9 +304,13 @@ export function buildStrictEmbedViewerMount(
       : "";
   const helpHref = resolveViewerHelpHref(rootPrefix, opts.authenticityHelpUrl);
   const usageHelpHref = resolveViewerHelpHref(rootPrefix, opts.helpUrl);
-  const heading = ja ? "Strict-CSP 公文書ビューア（完全ローカル処理）" : "Strict-CSP Official Document Viewer (100% local)";
+  const heading = ja
+    ? "Strict-CSP 公文書ビューア（完全ローカル処理）"
+    : "Strict-CSP Official Document Viewer (100% local)";
   const openTabLabel = ja ? "ビューアを単独タブで開く" : "Open viewer in standalone tab";
-  const frameTitle = ja ? "公文書 XML / ZIP / PDF ビューア (Strict-CSP)" : "Official XML / ZIP / PDF Viewer (Strict-CSP)";
+  const frameTitle = ja
+    ? "公文書 XML / ZIP / PDF ビューア (Strict-CSP)"
+    : "Official XML / ZIP / PDF Viewer (Strict-CSP)";
   const pendingBadge = ja ? "マニフェスト検証中…" : "Verifying manifest…";
   const helpLinkLabel = ja ? "真正性の仕組み" : "How authenticity works";
   const usageHelpLinkLabel = ja ? "使い方・サンプル案内" : "Help & sample guide";
@@ -387,10 +386,7 @@ export function buildGovXmlViewerHead(
   ];
 }
 
-function collectBundledViewObjects(
-  cwd: string,
-  config: ResolvedGovXmlViewerConfig,
-): unknown[] {
+function collectBundledViewObjects(cwd: string, config: ResolvedGovXmlViewerConfig): unknown[] {
   const filePaths: string[] = [];
   if (config.views_dir?.trim()) {
     const dirAbs = resolveConfinedProjectDir(
@@ -408,9 +404,7 @@ function collectBundledViewObjects(
     }
   }
   for (const viewPath of config.views) {
-    filePaths.push(
-      resolveConfinedProjectFile(cwd, viewPath, "build.viewer.gov_xml.views"),
-    );
+    filePaths.push(resolveConfinedProjectFile(cwd, viewPath, "build.viewer.gov_xml.views"));
   }
 
   const out: unknown[] = [];
@@ -455,7 +449,9 @@ export interface EmitGovXmlViewerAssetsResult {
 
 function resolveDefaultWasmDir(bundledDir: string): string {
   try {
-    const loaderPath = fileURLToPath(import.meta.resolve("@sorane/xml-viewer-assets/wasm/loader.mjs"));
+    const loaderPath = fileURLToPath(
+      import.meta.resolve("@sorane/xml-viewer-assets/wasm/loader.mjs"),
+    );
     const pkgWasmDir = resolve(loaderPath, "..");
     if (existsSync(pkgWasmDir)) return pkgWasmDir;
   } catch {
@@ -488,11 +484,7 @@ export function emitGovXmlViewerAssets(
 
   // Copy Wasm runtime (from optional `@sorane/xml-viewer-assets` by default, or project-confined `wasm_dir`).
   const wasmSrcRoot = opts.config.wasm_dir?.trim()
-    ? resolveConfinedProjectDir(
-        opts.cwd,
-        opts.config.wasm_dir,
-        "build.viewer.gov_xml.wasm_dir",
-      )
+    ? resolveConfinedProjectDir(opts.cwd, opts.config.wasm_dir, "build.viewer.gov_xml.wasm_dir")
     : resolveDefaultWasmDir(bundledDir);
 
   const resolveWasmRuntimeFiles = (
@@ -525,14 +517,22 @@ export function emitGovXmlViewerAssets(
   }
   const wasmConfineRoot = realpathSync(wasmSrcRoot);
   for (const [rel, dest] of resolvedWasm.files) {
-    const src = assertFileConfined(wasmConfineRoot, join(wasmSrcRoot, rel), "build.viewer.gov_xml.wasm_dir");
+    const src = assertFileConfined(
+      wasmConfineRoot,
+      join(wasmSrcRoot, rel),
+      "build.viewer.gov_xml.wasm_dir",
+    );
     const bytes = readFileSync(src);
     writeFileSync(dest, bytes);
     manifestFiles[`wasm/${rel}`] = entryFromBytes(bytes);
   }
   const wasmManifestCandidate = join(wasmSrcRoot, "manifest.json");
   if (existsSync(wasmManifestCandidate)) {
-    const src = assertFileConfined(wasmConfineRoot, wasmManifestCandidate, "build.viewer.gov_xml.wasm_dir");
+    const src = assertFileConfined(
+      wasmConfineRoot,
+      wasmManifestCandidate,
+      "build.viewer.gov_xml.wasm_dir",
+    );
     const bytes = readFileSync(src);
     writeFileSync(join(destWasm, "manifest.json"), bytes);
     manifestFiles["wasm/manifest.json"] = entryFromBytes(bytes);
@@ -604,7 +604,8 @@ export function validateGovXmlViewerConfig(opts: {
     findings.push({
       severity: "error",
       category: "gov_xml",
-      message: "build.viewer.gov_xml.authenticity_help_url must be a safe relative path or https:// URL",
+      message:
+        "build.viewer.gov_xml.authenticity_help_url must be a safe relative path or https:// URL",
     });
   }
 
@@ -672,7 +673,11 @@ export function validateGovXmlViewerConfig(opts: {
     const cfg = raw as GovXmlViewerConfig;
     if (cfg.xsl_catalog) {
       try {
-        resolveConfinedProjectDir(opts.cwd, cfg.xsl_catalog.source_dir, "build.viewer.gov_xml.xsl_catalog.source_dir");
+        resolveConfinedProjectDir(
+          opts.cwd,
+          cfg.xsl_catalog.source_dir,
+          "build.viewer.gov_xml.xsl_catalog.source_dir",
+        );
         sanitizeMountSubdir(cfg.xsl_catalog.out_dir, "api/xsl-catalog");
       } catch (err) {
         findings.push({
@@ -684,13 +689,21 @@ export function validateGovXmlViewerConfig(opts: {
     }
     if (cfg.font_bundle) {
       try {
-        const fontDir = resolveConfinedProjectDir(opts.cwd, cfg.font_bundle.source_dir, "build.viewer.gov_xml.font_bundle.source_dir");
+        const fontDir = resolveConfinedProjectDir(
+          opts.cwd,
+          cfg.font_bundle.source_dir,
+          "build.viewer.gov_xml.font_bundle.source_dir",
+        );
         sanitizeMountSubdir(cfg.font_bundle.out_dir, "fonts/bunsen");
-        if (!existsSync(join(fontDir, "bunsen-manifest.json")) && !existsSync(join(fontDir, "manifest.json"))) {
+        if (
+          !existsSync(join(fontDir, "bunsen-manifest.json")) &&
+          !existsSync(join(fontDir, "manifest.json"))
+        ) {
           findings.push({
             severity: "error",
             category: "gov_xml",
-            message: "build.viewer.gov_xml.font_bundle.source_dir must contain bunsen-manifest.json or manifest.json",
+            message:
+              "build.viewer.gov_xml.font_bundle.source_dir must contain bunsen-manifest.json or manifest.json",
           });
         }
       } catch (err) {
@@ -701,23 +714,43 @@ export function validateGovXmlViewerConfig(opts: {
         });
       }
     }
-    if (typeof cfg.strict_viewer === "object" && cfg.strict_viewer !== null && cfg.strict_viewer.enabled !== false) {
+    if (
+      typeof cfg.strict_viewer === "object" &&
+      cfg.strict_viewer !== null &&
+      cfg.strict_viewer.enabled !== false
+    ) {
       const sv = cfg.strict_viewer;
       try {
         if (!sv.source_dir) {
           throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is required");
         }
-        const svDir = resolveConfinedProjectDir(opts.cwd, sv.source_dir, "build.viewer.gov_xml.strict_viewer.source_dir");
+        const svDir = resolveConfinedProjectDir(
+          opts.cwd,
+          sv.source_dir,
+          "build.viewer.gov_xml.strict_viewer.source_dir",
+        );
         if (!existsSync(join(svDir, "index.html"))) {
           throw new Error("build.viewer.gov_xml.strict_viewer.source_dir is missing index.html");
         }
         sanitizeMountSubdir(sv.mount_path, "viewer-strict");
-        sanitizeSameOriginEndpoint(sv.revocation_proxy, "build.viewer.gov_xml.strict_viewer.revocation_proxy");
+        sanitizeSameOriginEndpoint(
+          sv.revocation_proxy,
+          "build.viewer.gov_xml.strict_viewer.revocation_proxy",
+        );
         sanitizeSameOriginEndpoint(sv.tsa_proxy, "build.viewer.gov_xml.strict_viewer.tsa_proxy");
-        sanitizeSameOriginEndpoint(sv.font_bundle, "build.viewer.gov_xml.strict_viewer.font_bundle");
+        sanitizeSameOriginEndpoint(
+          sv.font_bundle,
+          "build.viewer.gov_xml.strict_viewer.font_bundle",
+        );
         sanitizeSameOriginEndpoint(sv.font_proxy, "build.viewer.gov_xml.strict_viewer.font_proxy");
-        sanitizeSameOriginEndpoint(sv.xsl_catalog, "build.viewer.gov_xml.strict_viewer.xsl_catalog");
-        sanitizeSameOriginEndpoint(sv.audit_telemetry, "build.viewer.gov_xml.strict_viewer.audit_telemetry");
+        sanitizeSameOriginEndpoint(
+          sv.xsl_catalog,
+          "build.viewer.gov_xml.strict_viewer.xsl_catalog",
+        );
+        sanitizeSameOriginEndpoint(
+          sv.audit_telemetry,
+          "build.viewer.gov_xml.strict_viewer.audit_telemetry",
+        );
         sanitizeEmbedOrigin(sv.embed_parent_origin);
         verifyStrictViewerSourceBundle({
           srcDir: svDir,

@@ -4,21 +4,14 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import {
-  checkCbomCompliance,
-  scanCryptoUsageInFiles,
-} from "../scripts/cbom-check.ts";
+import { checkCbomCompliance, scanCryptoUsageInFiles } from "../scripts/cbom-check.ts";
 
 test("cbom-check passes against cbom.json", () => {
   const result = spawnSync("node", ["scripts/cbom-check.ts"], {
     cwd: new URL("..", import.meta.url).pathname,
     encoding: "utf8",
   });
-  assert.equal(
-    result.status,
-    0,
-    `cbom-check failed:\n${result.stdout}\n${result.stderr}`,
-  );
+  assert.equal(result.status, 0, `cbom-check failed:\n${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /cbom-check: ok/);
 });
 
@@ -26,9 +19,7 @@ test("cbom-check catches unexempted banned hash and drifted website cbom", () =>
   const findings = scanCryptoUsageInFiles([
     { relPath: "packages/core/src/example.ts", content: `createHash("md5")` },
   ]);
-  assert.deepEqual(findings.hashes, [
-    { algo: "md5", file: "packages/core/src/example.ts" },
-  ]);
+  assert.deepEqual(findings.hashes, [{ algo: "md5", file: "packages/core/src/example.ts" }]);
 
   const dir = mkdtempSync(join(tmpdir(), "sorane-cbom-test-"));
   try {
@@ -40,7 +31,11 @@ test("cbom-check catches unexempted banned hash and drifted website cbom", () =>
       `import { createHash } from "node:crypto";\nexport const h = createHash("sha1");\n`,
     );
     const errors = checkCbomCompliance(dir);
-    assert.ok(errors.some((e) => e.includes("banned hash 'sha1'") && e.includes("packages/core/src/bad.ts")));
+    assert.ok(
+      errors.some(
+        (e) => e.includes("banned hash 'sha1'") && e.includes("packages/core/src/bad.ts"),
+      ),
+    );
 
     rmSync(join(dir, "packages/core/src/bad.ts"));
     mkdirSync(join(dir, "packages/core/assets/demo"), { recursive: true });

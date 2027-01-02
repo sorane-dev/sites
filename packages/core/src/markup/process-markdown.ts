@@ -16,10 +16,7 @@ export interface ProcessMarkdownOptions {
 }
 
 /** Markdown 本文を mdast にパースする（diagram フェンス注釈込み）。 */
-export function processMarkdownToMdast(
-  markdown: string,
-  opts?: ProcessMarkdownOptions,
-): MdastRoot {
+export function processMarkdownToMdast(markdown: string, opts?: ProcessMarkdownOptions): MdastRoot {
   const diagramConfig = opts?.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const processor = unified()
     .use(remarkParse)

@@ -4,13 +4,7 @@ import { visit } from "unist-util-visit";
 import type { DiagramsConfig } from "../config/config.ts";
 
 export type MermaidKind =
-  | "flowchart"
-  | "sequenceDiagram"
-  | "stateDiagram"
-  | "erDiagram"
-  | "gantt"
-  | "pie"
-  | "classDiagram";
+  "flowchart" | "sequenceDiagram" | "stateDiagram" | "erDiagram" | "gantt" | "pie" | "classDiagram";
 
 export type MermaidKindOrUnsupported = MermaidKind | "unsupported";
 

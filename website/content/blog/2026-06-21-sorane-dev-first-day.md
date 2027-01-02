@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: sorane.dev を手に入れてから — 最初の一日
 description: ドメイン取得、公式サイト公開、v0.4.0 リリース、OKF 0.3 と製品ブログのはじまりまで。
@@ -8,11 +9,13 @@ author: Masanori Kusunoki
 digitalSourceType: trainedAlgorithmicMedia
 aiDisclosureNote: 本文は生成 AI が会話とコミット履歴を基に起草した。事実関係と文体は著者が確認した。
 aiSystems:
-  - name: Grok
-    provider: xAI
-tags:
-  - product
-  - release
+
+- name: Grok
+  provider: xAI
+  tags:
+- product
+- release
+
 ---
 
 6 月 20 日夜、**sorane.dev** を本番 URL に据えた。それまで技術検証よりだった TypeScript 版 SSG を、npm で入れてビルドできる製品として公式サイトに載せる——その一点から、昨日から今日にかけて一気に動いた。

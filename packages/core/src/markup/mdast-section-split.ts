@@ -23,7 +23,10 @@ function parseHeadingLabel(node: Heading): {
   readonly anchorId?: string;
   readonly line: number;
 } {
-  const raw = node.children.map((c) => mdastNodeToPlainText(c)).join("").trim();
+  const raw = node.children
+    .map((c) => mdastNodeToPlainText(c))
+    .join("")
+    .trim();
   return { ...parseStructuredHeading(raw), line: node.position?.start.line ?? 1 };
 }
 

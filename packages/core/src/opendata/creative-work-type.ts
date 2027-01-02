@@ -1,11 +1,7 @@
 import type { OkfConcept } from "@sorane/okf";
 import { resolveEffectiveType } from "@sorane/okf";
 
-export type CatalogCreativeWorkType =
-  | "BlogPosting"
-  | "TechArticle"
-  | "FAQPage"
-  | "DefinedTermSet";
+export type CatalogCreativeWorkType = "BlogPosting" | "TechArticle" | "FAQPage" | "DefinedTermSet";
 
 export function resolveCatalogCreativeWorkType(
   concept: OkfConcept,

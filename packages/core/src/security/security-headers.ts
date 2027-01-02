@@ -47,7 +47,10 @@ export interface BuildSecurityHeadersOptions {
    * Site-root paths (e.g. `"/viewer-strict/index.html"`) hosting the split Strict-CSP `@sorane/xml`
    * viewer (`data-viewer-mode="strict-csp"`, zero `'unsafe-inline'`, SRI-verified scripts/styles).
    */
-  readonly strictViewerPaths?: readonly (string | { readonly path: string; readonly embedParentOrigin?: string })[];
+  readonly strictViewerPaths?: readonly (
+    | string
+    | { readonly path: string; readonly embedParentOrigin?: string }
+  )[];
   /** Site-root subdirectory (e.g. `"schemas"`) hosting official Draft 2020-12 JSON Schemas with public CORS headers. */
   readonly xmlSchemasOutDir?: string;
   /** Emit scoped headers for RFC 9116 `/.well-known/security.txt`. */
@@ -87,11 +90,12 @@ export function resolveCspProfile(security?: SecurityConfig): CspProfile {
   return security?.csp_profile === "standard" ? "standard" : "strict";
 }
 
-export function buildContentSecurityPolicy(profile: CspProfile, googleAnalyticsScriptHash?: string): string {
+export function buildContentSecurityPolicy(
+  profile: CspProfile,
+  googleAnalyticsScriptHash?: string,
+): string {
   const scriptSrc =
-    profile === "strict"
-      ? ["'self'"]
-      : ["'self'", "https://static.cloudflareinsights.com"];
+    profile === "strict" ? ["'self'"] : ["'self'", "https://static.cloudflareinsights.com"];
   const connectSrc = profile === "strict" ? ["'self'"] : ["'self'", "https:"];
   if (googleAnalyticsScriptHash) {
     scriptSrc.push("https://www.googletagmanager.com", googleAnalyticsScriptHash);
@@ -130,9 +134,7 @@ export function buildContactSendContentSecurityPolicy(
   googleAnalyticsScriptHash?: string,
 ): string {
   const scriptSrc =
-    profile === "strict"
-      ? ["'self'"]
-      : ["'self'", "https://static.cloudflareinsights.com"];
+    profile === "strict" ? ["'self'"] : ["'self'", "https://static.cloudflareinsights.com"];
   // Always pin connect-src strictly to 'self' + verified relay origins on E2EE contact pages
   // regardless of profile so form payloads cannot be exfiltrated to arbitrary HTTPS hosts.
   const connectSrc = ["'self'"];
@@ -261,7 +263,9 @@ export function buildStandaloneOfflineViewerContentSecurityPolicy(opts?: {
  * `worker-src blob:`), guarding against weakening CSP for arbitrary static HTML files.
  */
 export function isStandaloneOfflineViewerHtmlHead(headChunk: string): boolean {
-  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(headChunk);
+  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(
+    headChunk,
+  );
   if (!metaMatch) return false;
   const csp = metaMatch[1]!;
   return (
@@ -326,7 +330,9 @@ export function buildStrictCspViewerWorkerContentSecurityPolicy(): string {
  */
 export function isStrictCspViewerHtmlHead(headChunk: string): boolean {
   if (!/<html\b[^>]*\bdata-viewer-mode="strict-csp"/i.test(headChunk)) return false;
-  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(headChunk);
+  const metaMatch = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(
+    headChunk,
+  );
   if (!metaMatch) return false;
   const csp = metaMatch[1]!;
   return (
@@ -434,7 +440,12 @@ export function buildSecurityHeadersFile(
   if (websubHub && /^https:\/\/[^\s<>";,]+$/i.test(websubHub)) {
     try {
       const parsedHub = new URL(websubHub);
-      if (parsedHub.protocol === "https:" && !parsedHub.username && !parsedHub.password && parsedHub.hostname) {
+      if (
+        parsedHub.protocol === "https:" &&
+        !parsedHub.username &&
+        !parsedHub.password &&
+        parsedHub.hostname
+      ) {
         blocks.push(`/feed.xml\n  Link: <${parsedHub.href}>; rel="hub"`);
       }
     } catch {

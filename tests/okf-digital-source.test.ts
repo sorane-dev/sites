@@ -9,15 +9,11 @@ describe("resolveDigitalSourceType", () => {
   test("短コードを IPTC URI に解決する", () => {
     const r = resolveDigitalSourceType("trainedAlgorithmicMedia");
     expect(r?.code).toBe("trainedAlgorithmicMedia");
-    expect(r?.uri).toBe(
-      "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
-    );
+    expect(r?.uri).toBe("http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
   });
 
   test("フル URI を受け付ける", () => {
-    const r = resolveDigitalSourceType(
-      "http://cv.iptc.org/newscodes/digitalsourcetype/humanEdits",
-    );
+    const r = resolveDigitalSourceType("http://cv.iptc.org/newscodes/digitalsourcetype/humanEdits");
     expect(r?.code).toBe("humanEdits");
   });
 

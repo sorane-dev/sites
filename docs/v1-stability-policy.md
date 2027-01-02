@@ -60,12 +60,12 @@ The following entrypoints and core APIs are covered by `tests/public-api-v1-cont
 
 The following components are explicitly **opt-in / experimental** or **private** and may evolve in minor releases (always documented in `CHANGELOG.md`):
 
-| Component | Status | Notes |
-| --- | --- | --- |
-| `search.webmcp` (`document.modelContext.registerTool`) | Experimental | Tracks the upstream W3C Web Machine Learning WebMCP draft specification. |
-| `search.ai_answer` (Web Prompt API `LanguageModel`) | Experimental | Depends on browser-native Prompt API availability. |
+| Component                                                             | Status                           | Notes                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `search.webmcp` (`document.modelContext.registerTool`)                | Experimental                     | Tracks the upstream W3C Web Machine Learning WebMCP draft specification.                      |
+| `search.ai_answer` (Web Prompt API `LanguageModel`)                   | Experimental                     | Depends on browser-native Prompt API availability.                                            |
 | `@sorane/admin-worker`, `@sorane/ssg-worker`, `@sorane/public-worker` | Private (`0.x`, `private: true`) | Reference Cloudflare Workers CMS / Artifacts / Mikaki deployment stack; not published to npm. |
-| `site.send` / `view: send-receipt-verifier` | Opt-in / Tracking `soraneSend` | Tracks `sorane-dev/send` PQC delivery protocol schemas (`sorane.delivery.*.v1`). |
+| `site.send` / `view: send-receipt-verifier`                           | Opt-in / Tracking `soraneSend`   | Tracks `sorane-dev/send` PQC delivery protocol schemas (`sorane.delivery.*.v1`).              |
 
 ---
 
@@ -73,11 +73,11 @@ The following components are explicitly **opt-in / experimental** or **private**
 
 To avoid unnecessary breakage for existing `0.x` users upgrading to `1.0.0`, the following legacy aliases remain supported throughout `1.x` (marked deprecated for `2.0.0`):
 
-| Legacy Name | Canonical `1.x` Name | Status |
-| --- | --- | --- |
-| `SORANE_GOV_XML_BIN` / `sorane-gov-xml` binary | `SORANE_XML_BIN` / `sorane-xml` | Deprecated alias (kept in `1.x`, planned removal in `2.0.0`) |
-| `initGovXml` Wasm entrypoint | `initXml` (`@sorane/xml` v1.0.0) | Deprecated fallback (kept in `1.x`) |
-| `build.diagrams.gov_xml`, `build.viewer.gov_xml`, `view: gov-xml-viewer` | Retained as stable `1.x` keys | Supported throughout `1.x` for backward compatibility |
+| Legacy Name                                                              | Canonical `1.x` Name             | Status                                                       |
+| ------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------ |
+| `SORANE_GOV_XML_BIN` / `sorane-gov-xml` binary                           | `SORANE_XML_BIN` / `sorane-xml`  | Deprecated alias (kept in `1.x`, planned removal in `2.0.0`) |
+| `initGovXml` Wasm entrypoint                                             | `initXml` (`@sorane/xml` v1.0.0) | Deprecated fallback (kept in `1.x`)                          |
+| `build.diagrams.gov_xml`, `build.viewer.gov_xml`, `view: gov-xml-viewer` | Retained as stable `1.x` keys    | Supported throughout `1.x` for backward compatibility        |
 
 ---
 

@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
 import { runBuild } from "../packages/core/src/build/build.ts";
 import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
-import { buildSearchIndex, chunkDocument, IndexStore, searchFts } from "../packages/search/src/index.ts";
+import {
+  buildSearchIndex,
+  chunkDocument,
+  IndexStore,
+  searchFts,
+} from "../packages/search/src/index.ts";
 
 function writeSite(dir: string, extra: string): void {
   mkdirSync(join(dir, "content"), { recursive: true });
@@ -31,7 +29,11 @@ build:
 `,
     "utf8",
   );
-  writeFileSync(join(dir, "content", "index.md"), "---\ntype: index\ntitle: Home\n---\n\nHi.\n", "utf8");
+  writeFileSync(
+    join(dir, "content", "index.md"),
+    "---\ntype: index\ntitle: Home\n---\n\nHi.\n",
+    "utf8",
+  );
   writeFileSync(join(dir, "content", "draft-post.md"), extra, "utf8");
 }
 
@@ -213,9 +215,18 @@ test("special draft paths are omitted from clean production output", async () =>
   const dir = mkdtempSync(join(tmpdir(), "sorane-special-draft-"));
   try {
     writeSite(dir, DRAFT_MD);
-    writeFileSync(join(dir, "content/index.md"), "---\ntype: index\ntitle: Draft home\ndraft: true\n---\nDraft home body");
-    writeFileSync(join(dir, "content/404.md"), "---\ntype: article\ntitle: Draft 404\ndraft: true\n---\nDraft 404 body");
-    writeFileSync(join(dir, "content/future.md"), "---\ntype: article\ntitle: Draft redirect\ndraft: true\nredirect: /index.html\n---\nDraft redirect");
+    writeFileSync(
+      join(dir, "content/index.md"),
+      "---\ntype: index\ntitle: Draft home\ndraft: true\n---\nDraft home body",
+    );
+    writeFileSync(
+      join(dir, "content/404.md"),
+      "---\ntype: article\ntitle: Draft 404\ndraft: true\n---\nDraft 404 body",
+    );
+    writeFileSync(
+      join(dir, "content/future.md"),
+      "---\ntype: article\ntitle: Draft redirect\ndraft: true\nredirect: /index.html\n---\nDraft redirect",
+    );
     await runBuild({ cwd: dir, config: okfSiteConfig(), clean: true });
     expect(existsSync(join(dir, "dist/index.html"))).toBe(false);
     expect(readFileSync(join(dir, "dist/404.html"), "utf8").includes("Draft 404 body")).toBe(false);

@@ -21,11 +21,7 @@ export function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
-export function triggerDownload(
-  filename: string,
-  content: BlobPart,
-  mimeType: string,
-): void {
+export function triggerDownload(filename: string, content: BlobPart, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

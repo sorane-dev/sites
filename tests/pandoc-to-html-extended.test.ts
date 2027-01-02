@@ -48,12 +48,7 @@ describe("pandocToHtml comprehensive block, inline, table, and strict sanitize c
         },
         {
           t: "DefinitionList",
-          c: [
-            [
-              [{ t: "Str", c: "Term" }],
-              [[{ t: "Para", c: [{ t: "Str", c: "Definition" }] }]],
-            ],
-          ],
+          c: [[[{ t: "Str", c: "Term" }], [[{ t: "Para", c: [{ t: "Str", c: "Definition" }] }]]]],
         },
         {
           t: "LineBlock",
@@ -62,7 +57,14 @@ describe("pandocToHtml comprehensive block, inline, table, and strict sanitize c
         {
           t: "Div",
           c: [
-            ["box-1", ["callout"], [["data-kind", "info"], ["onclick", "evil()"]]],
+            [
+              "box-1",
+              ["callout"],
+              [
+                ["data-kind", "info"],
+                ["onclick", "evil()"],
+              ],
+            ],
             [{ t: "Para", c: [{ t: "Str", c: "Inside" }] }],
           ],
         },
@@ -171,7 +173,14 @@ describe("pandocToHtml comprehensive block, inline, table, and strict sanitize c
             {
               t: "Link",
               c: [
-                ["lk1", ["btn"], [["data-k", "v"], ["onclick", "no"]]],
+                [
+                  "lk1",
+                  ["btn"],
+                  [
+                    ["data-k", "v"],
+                    ["onclick", "no"],
+                  ],
+                ],
                 [{ t: "Str", c: "Go" }],
                 ["https://example.org/a<b>c", "My Title"],
               ],
@@ -200,9 +209,13 @@ describe("pandocToHtml comprehensive block, inline, table, and strict sanitize c
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<section>");
     expect(html).toContain("<figure><figcaption>Safe</figcaption></figure>");
-    expect(html).toContain("<del>del</del><sup>2</sup><sub>0</sub><span class=\"small-caps\">sc</span>");
+    expect(html).toContain(
+      '<del>del</del><sup>2</sup><sub>0</sub><span class="small-caps">sc</span>',
+    );
     expect(html).toContain("“dq”‘sq’[1]");
-    expect(html).toContain('<span class="math inline">a+b</span><span class="math display">x^2</span>');
+    expect(html).toContain(
+      '<span class="math inline">a+b</span><span class="math display">x^2</span>',
+    );
     expect(html).toContain("<sup>fn</sup>");
     expect(html).toContain("<ruby>漢字<rt>かな</rt></ruby>");
     expect(html).toContain('<span id="sp1" class="tag" lang="en">span</span>');

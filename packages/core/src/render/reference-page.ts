@@ -54,9 +54,7 @@ export function validateReferenceWarnings(
   if (body.trim().length === 0) {
     warnings.push("reference: empty body; add tables or field definitions");
   } else if (!bodyHasGfmTable(body)) {
-    warnings.push(
-      "reference: body has no GFM table; code lists and field enums often use tables",
-    );
+    warnings.push("reference: body has no GFM table; code lists and field enums often use tables");
   }
 
   const identifier = meta.frontmatter.identifier;

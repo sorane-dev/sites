@@ -22,15 +22,7 @@ import { conceptToOkfMarkdown } from "../packages/okf/src/serialize.ts";
 
 describe("chunkMarkdownBody", () => {
   test("## 見出し単位でチャンクする", () => {
-    const body = [
-      "## 第一",
-      "",
-      "あ".repeat(60),
-      "",
-      "## 第二",
-      "",
-      "い".repeat(60),
-    ].join("\n");
+    const body = ["## 第一", "", "あ".repeat(60), "", "## 第二", "", "い".repeat(60)].join("\n");
     const chunks = chunkMarkdownBody(body, "記事");
     expect(chunks.length).toBe(2);
     expect(chunks[0]!.heading_path).toBe("記事 / 第一");
@@ -124,9 +116,9 @@ describe("packOkfc", () => {
         expect(
           db.prepare("SELECT value FROM okfc_meta WHERE key = ?").pluck().get("pack_tool"),
         ).toBe(OKFC_PACK_TOOL);
-        expect(
-          db.prepare("SELECT value FROM okfc_meta WHERE key = ?").pluck().get("title"),
-        ).toBe("Example");
+        expect(db.prepare("SELECT value FROM okfc_meta WHERE key = ?").pluck().get("title")).toBe(
+          "Example",
+        );
         expect(
           db.prepare("SELECT value FROM okfc_meta WHERE key = ?").pluck().get("bundle_type"),
         ).toBe("site");
@@ -150,16 +142,12 @@ describe("packOkfc", () => {
           .all("content");
         expect(fts.length >= 1).toBe(true);
 
-        const chunks = db
-          .prepare("SELECT COUNT(*) AS c FROM chunks")
-          .get() as { c: number };
+        const chunks = db.prepare("SELECT COUNT(*) AS c FROM chunks").get() as { c: number };
         expect(chunks.c).toBe(result.chunkCount);
 
         // no vec table in FTS-only pack
         const vec = db
-          .prepare(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'",
-          )
+          .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
           .get();
         expect(vec).toBe(undefined);
       } finally {
@@ -203,7 +191,12 @@ describe("procedure / portal and sorane.content_sha256", () => {
         "sorane-onboarding",
       );
       const customFormat = normalizeConcept(
-        { type: "procedure", title: "Custom", body_format: "custom-fmt", profile: "sorane-okf/0.3" },
+        {
+          type: "procedure",
+          title: "Custom",
+          body_format: "custom-fmt",
+          profile: "sorane-okf/0.3",
+        },
         "custom body",
         "custom",
       );
@@ -237,9 +230,23 @@ describe("procedure / portal and sorane.content_sha256", () => {
       expect(resA.contentSha256).toBe(resB.contentSha256);
 
       const expectedHash = computeOkfcContentSha256([
-        { id: "faq/onboarding-faq", type: "faq", source_hash: buildOkfcConceptRow({ concept: faq, slug: "onboarding-faq" }).source_hash },
-        { id: "procedure/contributor-onboarding", type: "procedure", source_hash: buildOkfcConceptRow({ concept: procedure, slug: "contributor-onboarding" }).source_hash },
-        { id: "portal/sorane-onboarding", type: "portal", source_hash: buildOkfcConceptRow({ concept: portal, slug: "sorane-onboarding" }).source_hash },
+        {
+          id: "faq/onboarding-faq",
+          type: "faq",
+          source_hash: buildOkfcConceptRow({ concept: faq, slug: "onboarding-faq" }).source_hash,
+        },
+        {
+          id: "procedure/contributor-onboarding",
+          type: "procedure",
+          source_hash: buildOkfcConceptRow({ concept: procedure, slug: "contributor-onboarding" })
+            .source_hash,
+        },
+        {
+          id: "portal/sorane-onboarding",
+          type: "portal",
+          source_hash: buildOkfcConceptRow({ concept: portal, slug: "sorane-onboarding" })
+            .source_hash,
+        },
       ]);
       expect(resA.contentSha256).toBe(expectedHash);
 
@@ -251,13 +258,19 @@ describe("procedure / portal and sorane.content_sha256", () => {
           .get(OKFC_CONTENT_SHA256_META_KEY);
         expect(metaHash).toBe(resA.contentSha256);
 
-        const rows = db
-          .prepare("SELECT id, type, body_format FROM concepts ORDER BY id")
-          .all() as { id: string; type: string; body_format: string }[];
+        const rows = db.prepare("SELECT id, type, body_format FROM concepts ORDER BY id").all() as {
+          id: string;
+          type: string;
+          body_format: string;
+        }[];
         expect(rows).toEqual([
           { id: "faq/onboarding-faq", type: "faq", body_format: "markdown" },
           { id: "portal/sorane-onboarding", type: "portal", body_format: "json" },
-          { id: "procedure/contributor-onboarding", type: "procedure", body_format: "procedure-md" },
+          {
+            id: "procedure/contributor-onboarding",
+            type: "procedure",
+            body_format: "procedure-md",
+          },
         ]);
       } finally {
         db.close();

@@ -8,7 +8,9 @@ import { buildCmsPublicationManifest } from "../packages/core/src/publications/p
 
 async function loadAdminComputeBundleDigest() {
   const result = await build({
-    entryPoints: [new URL("../packages/admin-worker/src/cms-publications.ts", import.meta.url).pathname],
+    entryPoints: [
+      new URL("../packages/admin-worker/src/cms-publications.ts", import.meta.url).pathname,
+    ],
     bundle: true,
     write: false,
     format: "esm",
@@ -52,7 +54,11 @@ describe("buildCmsPublicationManifest", () => {
       "utf8",
     );
 
-    writeFileSync(join(secDir, "toc.html"), "<!doctype html><html lang='en'><body>TOC</body></html>", "utf8");
+    writeFileSync(
+      join(secDir, "toc.html"),
+      "<!doctype html><html lang='en'><body>TOC</body></html>",
+      "utf8",
+    );
     writeFileSync(
       join(secDir, "publication.json"),
       JSON.stringify({ name: "AI-Driven Secure-by-Design Guidelines", inLanguage: "en" }),
@@ -60,18 +66,42 @@ describe("buildCmsPublicationManifest", () => {
     );
     writeFileSync(
       join(secDir, "spec-ir.json"),
-      JSON.stringify({ suite_id: "SORANE-SEC-GL", title: "Security Guidelines", version: "0.1.0-draft" }),
+      JSON.stringify({
+        suite_id: "SORANE-SEC-GL",
+        title: "Security Guidelines",
+        version: "0.1.0-draft",
+      }),
       "utf8",
     );
     writeFileSync(join(secDir, "sorane-security-standard.pdf"), "%PDF-1.7\n", "utf8");
     writeFileSync(join(secDir, "sorane-security-standard.epub"), "PK\x03\x04epub", "utf8");
-    writeFileSync(join(secDir, "lint.sarif"), JSON.stringify({ version: "2.1.0", runs: [] }), "utf8");
-    writeFileSync(join(secDir, "c2pa-manifest.json"), JSON.stringify({ claim_generator: "sorane" }), "utf8");
-    writeFileSync(join(secDir, "slides", "index.html"), "<!doctype html><html>Slides</html>", "utf8");
-    writeFileSync(join(secDir, "slides", "sorane-security-slides.pdf"), "%PDF-1.7 slides\n", "utf8");
+    writeFileSync(
+      join(secDir, "lint.sarif"),
+      JSON.stringify({ version: "2.1.0", runs: [] }),
+      "utf8",
+    );
+    writeFileSync(
+      join(secDir, "c2pa-manifest.json"),
+      JSON.stringify({ claim_generator: "sorane" }),
+      "utf8",
+    );
+    writeFileSync(
+      join(secDir, "slides", "index.html"),
+      "<!doctype html><html>Slides</html>",
+      "utf8",
+    );
+    writeFileSync(
+      join(secDir, "slides", "sorane-security-slides.pdf"),
+      "%PDF-1.7 slides\n",
+      "utf8",
+    );
 
     // Nested Japanese bundle
-    writeFileSync(join(secJaDir, "toc.html"), "<!doctype html><html lang='ja'><body>目次</body></html>", "utf8");
+    writeFileSync(
+      join(secJaDir, "toc.html"),
+      "<!doctype html><html lang='ja'><body>目次</body></html>",
+      "utf8",
+    );
     writeFileSync(
       join(secJaDir, "publication.json"),
       JSON.stringify({ name: "AI駆動型セキュア設計ガイドライン", inLanguage: "ja" }),
@@ -152,8 +182,14 @@ describe("buildCmsPublicationManifest", () => {
       expect(ja.id).toBe("security-ja");
       expect(ja.lang).toBe("ja");
       expect(ja.source_subdir).toBe("ja");
-      expect(ja.artifacts.some((a) => a.kind === "webpub" && a.href === "/security/ja/toc.html")).toBe(true);
-      expect(ja.artifacts.some((a) => a.kind === "pdf" && a.href === "/security/ja/sorane-security-standard.pdf")).toBe(true);
+      expect(
+        ja.artifacts.some((a) => a.kind === "webpub" && a.href === "/security/ja/toc.html"),
+      ).toBe(true);
+      expect(
+        ja.artifacts.some(
+          (a) => a.kind === "pdf" && a.href === "/security/ja/sorane-security-standard.pdf",
+        ),
+      ).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

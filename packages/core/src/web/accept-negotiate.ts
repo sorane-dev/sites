@@ -39,8 +39,7 @@ export function qForType(candidates: readonly AcceptCandidate[], mime: string): 
   for (const c of candidates) {
     const [cMajor, cMinor] = c.type.split("/");
     const matches =
-      c.type === "*/*" ||
-      (cMajor === targetMajor && (cMinor === "*" || cMinor === targetMinor));
+      c.type === "*/*" || (cMajor === targetMajor && (cMinor === "*" || cMinor === targetMinor));
     if (!matches) continue;
     if (c.specificity > bestSpec || (c.specificity === bestSpec && c.q > bestQ)) {
       bestSpec = c.specificity;

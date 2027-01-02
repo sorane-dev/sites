@@ -47,9 +47,7 @@ describe("usage-policy IR & projectors", () => {
 
     const sitePolicy = resolveSiteUsagePolicy(config.site);
     expect(sitePolicy.enabled).toBe(true);
-    expect(formatContentSignal(sitePolicy.site)).toBe(
-      "ai-train=no, search=yes, ai-input=yes",
-    );
+    expect(formatContentSignal(sitePolicy.site)).toBe("ai-train=no, search=yes, ai-input=yes");
 
     const odrl = JSON.parse(
       buildOdrlPolicyJsonLd({
@@ -229,7 +227,9 @@ describe("usage-policy IR & projectors", () => {
     expect(policyHeaders).toContain(
       '  Link: <https://ex.dev/policy.odrl.jsonld>; rel="describedby"; type="application/ld+json"',
     );
-    expect(policyHeaders).toContain("/datasets/*\n  TDM-Reservation: 0\n  Content-Signal: ai-train=yes");
+    expect(policyHeaders).toContain(
+      "/datasets/*\n  TDM-Reservation: 0\n  Content-Signal: ai-train=yes",
+    );
   });
 });
 
@@ -287,9 +287,15 @@ describe("end-to-end build with DCAT + ODRL + TDMRep", () => {
 
       const html = readFileSync(join(out, "dataset.html"), "utf8");
       expect(html).toContain('<meta name="tdm-reservation" content="1">');
-      expect(html).toContain('<meta name="tdm-policy" content="https://ex.dev/policy.odrl.jsonld#page-dataset">');
-      expect(html).toContain('<link rel="describedby" type="application/ld+json" href="./policy.odrl.jsonld">');
-      expect(html).toContain('<link rel="alternate" type="text/turtle" title="DCAT Catalog (Turtle)" href="./catalog-dcat.ttl">');
+      expect(html).toContain(
+        '<meta name="tdm-policy" content="https://ex.dev/policy.odrl.jsonld#page-dataset">',
+      );
+      expect(html).toContain(
+        '<link rel="describedby" type="application/ld+json" href="./policy.odrl.jsonld">',
+      );
+      expect(html).toContain(
+        '<link rel="alternate" type="text/turtle" title="DCAT Catalog (Turtle)" href="./catalog-dcat.ttl">',
+      );
 
       const llms = readFileSync(join(out, "llms.txt"), "utf8");
       expect(llms).toContain("catalog-dcat.ttl");
@@ -340,7 +346,9 @@ describe("end-to-end build with DCAT + ODRL + TDMRep", () => {
           },
         },
       });
-      expect(validateUsagePolicyConfig(badDateCfg.site).some((f) => f.severity === "error")).toBe(true);
+      expect(validateUsagePolicyConfig(badDateCfg.site).some((f) => f.severity === "error")).toBe(
+        true,
+      );
 
       const config = mergeConfig({
         preset: "okf-site",
@@ -443,8 +451,14 @@ Open body.
       const siteJson = JSON.parse(siteRaw) as {
         enabled: boolean;
         iptcDataMiningUri: string;
-        c2paManifestConfig: { assertions: Array<{ label: string; data: { entries: Record<string, { use: string }> } }> };
-        overriddenPages: Array<{ path: string; warnings: string[]; directives: Record<string, unknown> }>;
+        c2paManifestConfig: {
+          assertions: Array<{ label: string; data: { entries: Record<string, { use: string }> } }>;
+        };
+        overriddenPages: Array<{
+          path: string;
+          warnings: string[];
+          directives: Record<string, unknown>;
+        }>;
       };
       expect(siteJson.enabled).toBe(true);
       expect(siteJson.iptcDataMiningUri).toBe(

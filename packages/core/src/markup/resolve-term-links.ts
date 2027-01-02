@@ -4,9 +4,7 @@ import { visit, SKIP } from "unist-util-visit";
 import type { GlossaryLinkIndex } from "./glossary-link-index.ts";
 import type { TermLinkNode } from "./parse-term-link.ts";
 
-export function resolveTermLinksPlugin(
-  index: GlossaryLinkIndex | undefined,
-): Plugin<[], Root> {
+export function resolveTermLinksPlugin(index: GlossaryLinkIndex | undefined): Plugin<[], Root> {
   return () => (tree: Root) => {
     if (!index || index.size === 0) return;
     visit(tree, "termLink", (node, indexPos, parent) => {

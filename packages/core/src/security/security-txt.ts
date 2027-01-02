@@ -99,9 +99,10 @@ export function buildSecurityTxt(opts: BuildSecurityTxtOptions): string | null {
 
   for (const raw of asArray(cfg.contact)) addContact(raw);
   if (contacts.length === 0) {
-    const orgEmail = opts.organizationEmail && !hasControlChars(opts.organizationEmail)
-      ? sanitizeHeaderValue(opts.organizationEmail)
-      : "";
+    const orgEmail =
+      opts.organizationEmail && !hasControlChars(opts.organizationEmail)
+        ? sanitizeHeaderValue(opts.organizationEmail)
+        : "";
     if (orgEmail) {
       addContact(orgEmail.startsWith("mailto:") ? orgEmail : `mailto:${orgEmail}`);
     }
@@ -115,12 +116,14 @@ export function buildSecurityTxt(opts: BuildSecurityTxtOptions): string | null {
   for (const contact of contacts) lines.push(`Contact: ${contact}`);
   lines.push(`Expires: ${resolveExpires(cfg.expires, opts.now ?? new Date())}`);
 
-  const langs = [...new Set(
-    (cfg.preferred_languages ?? opts.preferredLanguages ?? [])
-      .filter((l) => !hasControlChars(l))
-      .map((l) => sanitizeHeaderValue(l))
-      .filter((l) => /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(l)),
-  )];
+  const langs = [
+    ...new Set(
+      (cfg.preferred_languages ?? opts.preferredLanguages ?? [])
+        .filter((l) => !hasControlChars(l))
+        .map((l) => sanitizeHeaderValue(l))
+        .filter((l) => /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(l)),
+    ),
+  ];
   if (langs.length > 0) {
     lines.push(`Preferred-Languages: ${langs.join(", ")}`);
   }

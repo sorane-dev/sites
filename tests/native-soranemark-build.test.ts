@@ -10,7 +10,9 @@ import { buildNativeFenceArgs } from "../packages/core/src/diagrams/compile-nati
 function installMockSoraneRender(cwd: string, expectedArgs?: string[]): string {
   const binary = join(cwd, "sorane-render");
   const expectedJson = expectedArgs ? JSON.stringify(expectedArgs) : "null";
-  writeFileSync(binary, `#!/usr/bin/env node
+  writeFileSync(
+    binary,
+    `#!/usr/bin/env node
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const args = process.argv.slice(2);
@@ -34,7 +36,9 @@ process.stdout.write(JSON.stringify(fences.map(({ info, source }) => {
   }
   return { html: null, error: null };
 })));
-`, { mode: 0o700 });
+`,
+    { mode: 0o700 },
+  );
   return binary;
 }
 
@@ -47,34 +51,41 @@ test("the static build renders native fences when enabled", {
     if (!originalBinary) {
       // The ordinary Node test job has no Rust binary. The integration job
       // exercises the same assertions with the pinned soraneMark executable.
-      process.env.SORANE_MARKUP_BIN = installMockSoraneRender(cwd, ["--no-config", "--fences-json", "-"]);
+      process.env.SORANE_MARKUP_BIN = installMockSoraneRender(cwd, [
+        "--no-config",
+        "--fences-json",
+        "-",
+      ]);
     }
     // Ensure an ancestor sorane-mark.toml with dual theme does not break --fences-json.
     writeFileSync(join(cwd, "sorane-mark.toml"), 'theme = "auto"\n');
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "guide.md"), [
-      "---",
-      "type: article",
-      "title: Check the site",
-      "timestamp: '2026-12-13'",
-      "---",
-      "## Read the observations",
-      "",
-      '```prompt title="Compare results"',
-      "Compare <group> and signature.",
-      '```',
-      "",
-      '```sh',
-      "openssl version",
-      '```',
-      "",
-      '```ascii-art alt="Sample header"',
-      " 0 1 2 3 4 5 6 7",
-      "+-+-+-+-+-+-+-+-+",
-      "| Type  | Flags |",
-      "+-+-+-+-+-+-+-+-+",
-      '```',
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "guide.md"),
+      [
+        "---",
+        "type: article",
+        "title: Check the site",
+        "timestamp: '2026-12-13'",
+        "---",
+        "## Read the observations",
+        "",
+        '```prompt title="Compare results"',
+        "Compare <group> and signature.",
+        "```",
+        "",
+        "```sh",
+        "openssl version",
+        "```",
+        "",
+        '```ascii-art alt="Sample header"',
+        " 0 1 2 3 4 5 6 7",
+        "+-+-+-+-+-+-+-+-+",
+        "| Type  | Flags |",
+        "+-+-+-+-+-+-+-+-+",
+        "```",
+      ].join("\n"),
+    );
     const config = mergeConfig({
       build: { ...DEFAULT_CONFIG.build, diagrams: { enabled: true, native: true } },
     });
@@ -106,18 +117,22 @@ test("the static build renders native fences when enabled", {
 test("buildNativeFenceArgs handles --no-config, themes, and path confinement", () => {
   const cwd = mkdtempSync(join(tmpdir(), "sites-native-args-"));
   try {
-    assert.deepEqual(
-      buildNativeFenceArgs({ enabled: true, native: true }, cwd),
-      ["--no-config", "--fences-json", "-"],
-    );
-    assert.deepEqual(
-      buildNativeFenceArgs({ enabled: true, native: true, no_config: false }, cwd),
-      ["--fences-json", "-"],
-    );
-    assert.deepEqual(
-      buildNativeFenceArgs({ enabled: true, native: true, theme: "light" }, cwd),
-      ["--no-config", "--theme", "light", "--fences-json", "-"],
-    );
+    assert.deepEqual(buildNativeFenceArgs({ enabled: true, native: true }, cwd), [
+      "--no-config",
+      "--fences-json",
+      "-",
+    ]);
+    assert.deepEqual(buildNativeFenceArgs({ enabled: true, native: true, no_config: false }, cwd), [
+      "--fences-json",
+      "-",
+    ]);
+    assert.deepEqual(buildNativeFenceArgs({ enabled: true, native: true, theme: "light" }, cwd), [
+      "--no-config",
+      "--theme",
+      "light",
+      "--fences-json",
+      "-",
+    ]);
     assert.throws(
       () => buildNativeFenceArgs({ enabled: true, native: true, theme: "auto" }, cwd),
       /dual theme/i,
@@ -127,7 +142,11 @@ test("buildNativeFenceArgs handles --no-config, themes, and path confinement", (
       /inside the project/i,
     );
     assert.throws(
-      () => buildNativeFenceArgs({ enabled: true, native: true, theme: "light", theme_tokens_css: "tokens.css" }, cwd),
+      () =>
+        buildNativeFenceArgs(
+          { enabled: true, native: true, theme: "light", theme_tokens_css: "tokens.css" },
+          cwd,
+        ),
       /theme YAML/i,
     );
   } finally {
@@ -142,19 +161,28 @@ test("native fence build accepts diagrams.theme: light", {
   const originalBinary = process.env.SORANE_MARKUP_BIN;
   try {
     if (!originalBinary) {
-      process.env.SORANE_MARKUP_BIN = installMockSoraneRender(cwd, ["--no-config", "--theme", "light", "--fences-json", "-"]);
+      process.env.SORANE_MARKUP_BIN = installMockSoraneRender(cwd, [
+        "--no-config",
+        "--theme",
+        "light",
+        "--fences-json",
+        "-",
+      ]);
     }
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "guide.md"), [
-      "---",
-      "type: article",
-      "title: Themed fences",
-      "timestamp: '2026-12-13'",
-      "---",
-      '```prompt title="Compare results"',
-      "Compare <group> and signature.",
-      '```',
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "guide.md"),
+      [
+        "---",
+        "type: article",
+        "title: Themed fences",
+        "timestamp: '2026-12-13'",
+        "---",
+        '```prompt title="Compare results"',
+        "Compare <group> and signature.",
+        "```",
+      ].join("\n"),
+    );
     const config = mergeConfig({
       build: { ...DEFAULT_CONFIG.build, diagrams: { enabled: true, native: true, theme: "light" } },
     });

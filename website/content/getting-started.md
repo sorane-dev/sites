@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: はじめに
 profile: sorane-okf/0.1

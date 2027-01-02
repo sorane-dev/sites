@@ -122,7 +122,9 @@ export async function fetchUpstreamSchemaHashes({
         redirect: "error",
       });
       if (!rawRes.ok) {
-        throw new Error(`Failed to download ${source.repo}/${source.dir}/${item.name}: HTTP ${rawRes.status}`);
+        throw new Error(
+          `Failed to download ${source.repo}/${source.dir}/${item.name}: HTTP ${rawRes.status}`,
+        );
       }
       const bytes = Buffer.from(await rawRes.arrayBuffer());
       upstreamHashes.set(item.name, sha256Buffer(bytes));
@@ -164,14 +166,20 @@ export async function detectUpstreamDrift({
     const drifted = deployedSha !== upstreamSha;
     repoStatus[repo] = { deployed: deployedSha, upstream: upstreamSha, drifted };
     if (drifted) {
-      reasons.push(`${repo}:${deployedSha ? deployedSha.slice(0, 7) : "missing"}->${upstreamSha.slice(0, 7)}`);
+      reasons.push(
+        `${repo}:${deployedSha ? deployedSha.slice(0, 7) : "missing"}->${upstreamSha.slice(0, 7)}`,
+      );
     }
   }
 
   let schemaStatus = { checked: false, drifted: false, changes: [] };
   if (checkSchemas) {
     const deployedSchemas = parseDeployedSchemaHashes(manifest);
-    const upstreamSchemas = await fetchUpstreamSchemaHashes({ schemaSources, githubToken, fetchImpl });
+    const upstreamSchemas = await fetchUpstreamSchemaHashes({
+      schemaSources,
+      githubToken,
+      fetchImpl,
+    });
     const changes = [];
     for (const [name, sha] of upstreamSchemas.entries()) {
       const prev = deployedSchemas.get(name);

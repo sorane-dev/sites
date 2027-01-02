@@ -1,9 +1,9 @@
 # Content import (external blog exports → OKF articles)
 
-| Field | Value |
-|-------|-------|
-| **Date** | 2026-06-21 |
-| **Status** | Implemented (I1–I5 complete) |
+| Field       | Value                                                                |
+| ----------- | -------------------------------------------------------------------- |
+| **Date**    | 2026-06-21                                                           |
+| **Status**  | Implemented (I1–I5 complete)                                         |
 | **Related** | srn `src/ssg/migrate.ts`, gjs `src/shared/txtbin/encoding-detect.ts` |
 
 ---
@@ -31,13 +31,13 @@ Prior art: **gjs txtbin** (`~/repo/gjs/src/shared/txtbin/encoding-detect.ts`) �
 
 sorane extensions:
 
-| Piece | Source |
-|-------|--------|
-| `detectEncoding`, `scoreUtf8`, `scoreShiftJIS` | Ported from gjs (MIT) |
-| `scoreEucJp` | sorane addition (old Unix / JP blogs) |
-| `parseXmlEncodingDeclaration` | XML/HTML `encoding="…"` before byte sniff |
-| `decodeBytes` for Shift_JIS / EUC-JP | **iconv-lite** (Node CI reliable; gjs uses `TextDecoder` only) |
-| `readImportFile` | `fs` → bytes → text + metadata |
+| Piece                                          | Source                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| `detectEncoding`, `scoreUtf8`, `scoreShiftJIS` | Ported from gjs (MIT)                                          |
+| `scoreEucJp`                                   | sorane addition (old Unix / JP blogs)                          |
+| `parseXmlEncodingDeclaration`                  | XML/HTML `encoding="…"` before byte sniff                      |
+| `decodeBytes` for Shift_JIS / EUC-JP           | **iconv-lite** (Node CI reliable; gjs uses `TextDecoder` only) |
+| `readImportFile`                               | `fs` → bytes → text + metadata                                 |
 
 Detection order when `--encoding auto` (default):
 
@@ -49,18 +49,18 @@ Detection order when `--encoding auto` (default):
 
 Import logs record `import_encoding` in `.sorane/import-manifest.json` per entry.
 
-**Glyph maps (I5):** gjs MJ/JIS *character substitution* is available via `--glyph-map` (opt-in; default off).
+**Glyph maps (I5):** gjs MJ/JIS _character substitution_ is available via `--glyph-map` (opt-in; default off).
 
 ---
 
 ## Format adapters
 
-| ID | Format | Detection | PR |
-|----|--------|-----------|-----|
-| `mt` | Movable Type export | `--------` + `TITLE:` / `BODY:` | **I2** |
-| `hatena-diary` | はてなダイアリー Atom | Atom + hatena NS | **I3** |
-| `wordpress` | WordPress WXR | `<rss` + `wp:` | **I4** |
-| `auto` | Sniff above | default | I2+ |
+| ID             | Format                | Detection                       | PR     |
+| -------------- | --------------------- | ------------------------------- | ------ |
+| `mt`           | Movable Type export   | `--------` + `TITLE:` / `BODY:` | **I2** |
+| `hatena-diary` | はてなダイアリー Atom | Atom + hatena NS                | **I3** |
+| `wordpress`    | WordPress WXR         | `<rss` + `wp:`                  | **I4** |
+| `auto`         | Sniff above           | default                         | I2+    |
 
 ### ImportEntry (internal)
 
@@ -68,10 +68,10 @@ Import logs record `import_encoding` in `.sorane/import-manifest.json` per entry
 interface ImportEntry {
   sourceId: string;
   title: string;
-  timestamp: string;       // ISO 8601
-  status: 'publish' | 'draft';
+  timestamp: string; // ISO 8601
+  status: "publish" | "draft";
   categories?: string[];
-  body: string;            // HTML or text (Phase 1: keep HTML)
+  body: string; // HTML or text (Phase 1: keep HTML)
 }
 ```
 
@@ -106,10 +106,10 @@ Ported from srn `src/ssg/migrate.ts` `importMT`:
 
 `normalize-body.ts` runs on each entry before OKF write:
 
-| Step | Module | Default |
-|------|--------|---------|
-| はてな keyword / okeyword links → inner text | `normalize-html.ts` | on (`--no-normalize-html` to skip) |
-| gjs MJ substitute map (戸籍文字正規化) | `glyph-map.ts` | off; `--glyph-map <substitute_jisx0213_mj_1.0.tsv>` |
+| Step                                         | Module              | Default                                             |
+| -------------------------------------------- | ------------------- | --------------------------------------------------- |
+| はてな keyword / okeyword links → inner text | `normalize-html.ts` | on (`--no-normalize-html` to skip)                  |
+| gjs MJ substitute map (戸籍文字正規化)       | `glyph-map.ts`      | off; `--glyph-map <substitute_jisx0213_mj_1.0.tsv>` |
 
 Glyph map format: gjs `substitute_jisx0213_mj_1.0.txt` TSV (types `1`/`2` applied; IVS/GJ rows skipped).
 
@@ -131,17 +131,17 @@ sorane import \
   [--no-normalize-html]
 ```
 
-| Flag | Meaning |
-|------|---------|
-| `--input` | Export file path (required) |
-| `--format` | Adapter id (`auto` sniffs) |
-| `--out` | Directory under site root (relative) |
-| `--encoding` | Override charset detection |
-| `--dry-run` | List would-write paths only |
-| `--skip-drafts` | Skip non-published MT entries (default) |
-| `--fetch-images` | Download external images in imported bodies to `static/images/imported/` |
-| `--glyph-map` | Apply gjs MJ/JIS substitute TSV to imported bodies |
-| `--no-normalize-html` | Keep legacy はてな keyword `<a>` wrappers |
+| Flag                  | Meaning                                                                  |
+| --------------------- | ------------------------------------------------------------------------ |
+| `--input`             | Export file path (required)                                              |
+| `--format`            | Adapter id (`auto` sniffs)                                               |
+| `--out`               | Directory under site root (relative)                                     |
+| `--encoding`          | Override charset detection                                               |
+| `--dry-run`           | List would-write paths only                                              |
+| `--skip-drafts`       | Skip non-published MT entries (default)                                  |
+| `--fetch-images`      | Download external images in imported bodies to `static/images/imported/` |
+| `--glyph-map`         | Apply gjs MJ/JIS substitute TSV to imported bodies                       |
+| `--no-normalize-html` | Keep legacy はてな keyword `<a>` wrappers                                |
 
 Manifest: `.sorane/import-manifest.json` — `{ version, entries: [{ sourceId, relPath, encoding, importedAt }] }`.
 
@@ -149,13 +149,13 @@ Manifest: `.sorane/import-manifest.json` — `{ version, entries: [{ sourceId, r
 
 ## Phased PR plan
 
-| PR | Scope | Acceptance |
-|----|-------|------------|
-| **I1** | gjs port + EUC-JP + iconv-lite + tests | Shift_JIS / EUC-JP fixtures decode correctly |
-| **I2** | MT adapter + `sorane import` + manifest | MT export → OKF articles; dry-run |
-| **I3** | はてなダイアリー Atom + auto sniff | Atom fixture smoke ✅ |
-| **I4** | WordPress WXR + `--fetch-images` sketch | WXR fixture smoke ✅ |
-| **I5** | HTML normalize (hatena keyword links), optional gjs glyph maps | normalize + glyph-map fixture ✅ |
+| PR     | Scope                                                          | Acceptance                                   |
+| ------ | -------------------------------------------------------------- | -------------------------------------------- |
+| **I1** | gjs port + EUC-JP + iconv-lite + tests                         | Shift_JIS / EUC-JP fixtures decode correctly |
+| **I2** | MT adapter + `sorane import` + manifest                        | MT export → OKF articles; dry-run            |
+| **I3** | はてなダイアリー Atom + auto sniff                             | Atom fixture smoke ✅                        |
+| **I4** | WordPress WXR + `--fetch-images` sketch                        | WXR fixture smoke ✅                         |
+| **I5** | HTML normalize (hatena keyword links), optional gjs glyph maps | normalize + glyph-map fixture ✅             |
 
 Out of default CI (one-shot migration tool).
 

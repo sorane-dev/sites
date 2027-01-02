@@ -45,9 +45,16 @@ describe("search no results", () => {
     const root = mkdtempSync(join(tmpdir(), "sorane-search-empty-"));
     const contentDir = join(root, "content");
     mkdirSync(contentDir);
-    writeFileSync(join(contentDir, "article.md"), "---\ntype: article\ntitle: Example\n---\n\nPublished searchable content in an isolated test site.\n");
+    writeFileSync(
+      join(contentDir, "article.md"),
+      "---\ntype: article\ntitle: Example\n---\n\nPublished searchable content in an isolated test site.\n",
+    );
     try {
-      await buildSearchIndex({ contentDir, indexPath: join(root, ".sorane", "index.db"), force: true });
+      await buildSearchIndex({
+        contentDir,
+        indexPath: join(root, ".sorane", "index.db"),
+        force: true,
+      });
       const r = spawnSync(
         process.execPath,
         [CLI, "search", "zzz-nonexistent-query-xyz", "--cwd", root],

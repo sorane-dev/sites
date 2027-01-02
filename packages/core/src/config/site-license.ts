@@ -36,8 +36,7 @@ export function resolveCopyrightNotice(
 
   let years: string | undefined;
   if (since !== undefined) {
-    years =
-      since === currentYear ? String(since) : `${since}–${currentYear}`;
+    years = since === currentYear ? String(since) : `${since}–${currentYear}`;
   }
   if (years && holder) return `${years} ${holder}`;
   return years ?? holder;
@@ -62,13 +61,8 @@ function formatCopyright(notice: string): string {
 }
 
 /** Footer meta line: license link and optional copyright. */
-export function siteLicenseFooterMeta(
-  license: ResolvedSiteLicense,
-  rootPrefix: string,
-): string {
-  const href = license.page
-    ? `${rootPrefix}${license.page.replace(/^\//, "")}`
-    : license.url;
+export function siteLicenseFooterMeta(license: ResolvedSiteLicense, rootPrefix: string): string {
+  const href = license.page ? `${rootPrefix}${license.page.replace(/^\//, "")}` : license.url;
   const bits = [
     href && isSafeUrl(href)
       ? `<a href="${escapeHtml(href)}" rel="license">${escapeHtml(license.id)}</a>`
@@ -89,10 +83,5 @@ export function llmsLicenseSection(
       ? rel
       : `${baseUrl.replace(/\/$/, "")}/${rel.replace(/^\//, "")}`;
   const pageUrl = license.page ? absPage(license.page) : license.url;
-  return [
-    "",
-    "## License",
-    "",
-    `Site content: [${license.id}](${pageUrl}) (${license.url})`,
-  ];
+  return ["", "## License", "", `Site content: [${license.id}](${pageUrl}) (${license.url})`];
 }

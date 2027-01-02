@@ -45,7 +45,11 @@ describe("notFoundLabels", () => {
 
 describe("renderCustomNotFoundBody", () => {
   test("空タイトルは lang に応じた見出し", () => {
-    const concept = normalizeConcept({ type: "article", title: "  ", profile: "sorane-okf/0.1" }, "body", "404");
+    const concept = normalizeConcept(
+      { type: "article", title: "  ", profile: "sorane-okf/0.1" },
+      "body",
+      "404",
+    );
     const en = renderCustomNotFoundBody(concept, "<p>x</p>", "en");
     expect(en).toContain("<h1>404</h1>");
     const ja = renderCustomNotFoundBody(concept, "<p>x</p>", "ja");
@@ -53,7 +57,11 @@ describe("renderCustomNotFoundBody", () => {
   });
 
   test("タイトルありは concept.title を使う", () => {
-    const concept = normalizeConcept({ type: "article", title: "Custom", profile: "sorane-okf/0.1" }, "body", "404");
+    const concept = normalizeConcept(
+      { type: "article", title: "Custom", profile: "sorane-okf/0.1" },
+      "body",
+      "404",
+    );
     const html = renderCustomNotFoundBody(concept, "<p>copy</p>");
     expect(html).toContain("<h1>Custom</h1>");
     expect(html).toContain("<p>copy</p>");

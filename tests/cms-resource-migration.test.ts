@@ -4,12 +4,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 test("0010 preserves existing CMS article IDs and combines provenance only within a site", () => {
-  const directory=new URL("../packages/admin-worker/migrations/",import.meta.url);
-  const db=new DatabaseSync(":memory:");
+  const directory = new URL("../packages/admin-worker/migrations/", import.meta.url);
+  const db = new DatabaseSync(":memory:");
   try {
     db.exec("PRAGMA foreign_keys=ON");
-    for (const name of readdirSync(directory).filter(name=>name.endsWith(".sql")&&name<"0010").sort()) {
-      db.exec(readFileSync(new URL(name,directory),"utf8"));
+    for (const name of readdirSync(directory)
+      .filter((name) => name.endsWith(".sql") && name < "0010")
+      .sort()) {
+      db.exec(readFileSync(new URL(name, directory), "utf8"));
     }
     db.exec(`
       INSERT INTO site(id,title,artifact_namespace,artifact_repository,created_at)
@@ -36,21 +38,67 @@ test("0010 preserves existing CMS article IDs and combines provenance only withi
       INSERT INTO cms_document(id,site_id,title,publisher,url,version,kind,state,checked_on,description,edited_by)
         VALUES ('reference','pqc','Curated','Publisher','https://example.test/release#current','1','標準','現行','2026-12-12','A reference','owner');
     `);
-    db.exec(readFileSync(new URL("0010_resource_registry.sql",directory),"utf8"));
-    const resource=db.prepare("SELECT * FROM cms_resource WHERE site_id='pqc'").get()!;
-    assert.equal(resource.canonical_url,"https://example.test/release");
-    assert.equal(resource.first_seen_at,90);
-    assert.equal(resource.primary_item_id,"feed-b");
-    assert.equal(db.prepare("SELECT count(*) AS n FROM cms_resource WHERE site_id='pqc'").get()!.n,1);
-    assert.notEqual(db.prepare("SELECT id FROM cms_resource WHERE site_id='other'").get()!.id,resource.id);
-    assert.equal(db.prepare("SELECT resource_id FROM cms_resource_url WHERE url='https://example.test/prior'").get()!.resource_id,resource.id);
-    assert.equal(db.prepare("SELECT resource_id FROM cms_resource_document WHERE document_id='reference'").get()!.resource_id,resource.id);
-    assert.equal(db.prepare("SELECT json_extract(snapshot,'$.publisher') AS publisher FROM cms_document_revision WHERE document_id='reference'").get()!.publisher,"Publisher");
-    assert.equal(db.prepare("SELECT count(DISTINCT provider_id) AS n FROM cms_source_provider WHERE site_id='pqc'").get()!.n,1);
-    assert.equal(db.prepare("SELECT item_id FROM cms_proposal WHERE proposal_id='existing-proposal'").get()!.item_id,"feed-b");
-    assert.equal(db.prepare("SELECT source_revision FROM cms_news_revision WHERE item_id='feed-b'").get()!.source_revision,"digest-b");
-    assert.throws(()=>db.prepare("INSERT INTO cms_resource_url VALUES ('other','https://example.test/cross-site',?)").run(resource.id),/FOREIGN KEY/);
-    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+    db.exec(readFileSync(new URL("0010_resource_registry.sql", directory), "utf8"));
+    const resource = db.prepare("SELECT * FROM cms_resource WHERE site_id='pqc'").get()!;
+    assert.equal(resource.canonical_url, "https://example.test/release");
+    assert.equal(resource.first_seen_at, 90);
+    assert.equal(resource.primary_item_id, "feed-b");
+    assert.equal(
+      db.prepare("SELECT count(*) AS n FROM cms_resource WHERE site_id='pqc'").get()!.n,
+      1,
+    );
+    assert.notEqual(
+      db.prepare("SELECT id FROM cms_resource WHERE site_id='other'").get()!.id,
+      resource.id,
+    );
+    assert.equal(
+      db
+        .prepare("SELECT resource_id FROM cms_resource_url WHERE url='https://example.test/prior'")
+        .get()!.resource_id,
+      resource.id,
+    );
+    assert.equal(
+      db
+        .prepare("SELECT resource_id FROM cms_resource_document WHERE document_id='reference'")
+        .get()!.resource_id,
+      resource.id,
+    );
+    assert.equal(
+      db
+        .prepare(
+          "SELECT json_extract(snapshot,'$.publisher') AS publisher FROM cms_document_revision WHERE document_id='reference'",
+        )
+        .get()!.publisher,
+      "Publisher",
+    );
+    assert.equal(
+      db
+        .prepare(
+          "SELECT count(DISTINCT provider_id) AS n FROM cms_source_provider WHERE site_id='pqc'",
+        )
+        .get()!.n,
+      1,
+    );
+    assert.equal(
+      db.prepare("SELECT item_id FROM cms_proposal WHERE proposal_id='existing-proposal'").get()!
+        .item_id,
+      "feed-b",
+    );
+    assert.equal(
+      db.prepare("SELECT source_revision FROM cms_news_revision WHERE item_id='feed-b'").get()!
+        .source_revision,
+      "digest-b",
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare(
+            "INSERT INTO cms_resource_url VALUES ('other','https://example.test/cross-site',?)",
+          )
+          .run(resource.id),
+      /FOREIGN KEY/,
+    );
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
     db.close();
   }

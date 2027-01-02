@@ -17,7 +17,7 @@ const TINY_PNG = Buffer.from(
 describe("extractMarkdownImagePaths", () => {
   test("ローカル画像のみ抽出、外部 URL は除外", () => {
     const paths = extractMarkdownImagePaths(
-      '![Alt](../static/a.png)\n![Ext](https://ex.dev/x.png)\n',
+      "![Alt](../static/a.png)\n![Ext](https://ex.dev/x.png)\n",
     );
     expect(paths.length).toBe(1);
     expect(paths[0]!.path).toBe("../static/a.png");

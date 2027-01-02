@@ -213,7 +213,9 @@ describe("renderBlogIndexBody", () => {
   test("showListDescriptions で description を出す", () => {
     const html = renderBlogIndexBody({
       siteTitle: "Blog",
-      articles: [{ title: "A", href: "a.html", timestamp: "2025-01-01T00:00:00Z", description: "lead" }],
+      articles: [
+        { title: "A", href: "a.html", timestamp: "2025-01-01T00:00:00Z", description: "lead" },
+      ],
       showListDescriptions: true,
     });
     expect(html).toContain("lead");
@@ -299,7 +301,14 @@ describe("buildSearchHead offline SW", () => {
 describe("buildAtomFeed", () => {
   test("Atom feed を生成", () => {
     const xml = buildAtomFeed(
-      [{ title: "T", url: "https://ex.dev/a.html", id: "https://ex.dev/a.html", updated: "2025-01-01T00:00:00Z" }],
+      [
+        {
+          title: "T",
+          url: "https://ex.dev/a.html",
+          id: "https://ex.dev/a.html",
+          updated: "2025-01-01T00:00:00Z",
+        },
+      ],
       { siteTitle: "S", siteDescription: "D", baseUrl: "https://ex.dev" },
     );
     expect(xml).toContain("<feed");
@@ -413,7 +422,7 @@ describe("buildPage", () => {
     });
     expect(html).toContain('class="skip-link"');
     expect(html).toContain('href="#main"');
-    expect(html).toContain("<main id=\"main\">");
+    expect(html).toContain('<main id="main">');
   });
 
   test("site.license でフッターにライセンス行", () => {
@@ -500,7 +509,7 @@ describe("runBuild", () => {
       expect(html).toContain("Transit Stops");
       expect(html).toContain("dataset-meta");
       expect(html).toContain("Stops CSV");
-      expect(html).toContain('application/ld+json');
+      expect(html).toContain("application/ld+json");
       expect(html).toContain('"@type":"Dataset"');
       const catalog = readFileSync(join(tmp, "dist/catalog.jsonld"), "utf8");
       const parsed = JSON.parse(catalog) as {

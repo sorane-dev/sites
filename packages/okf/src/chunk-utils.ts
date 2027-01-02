@@ -14,9 +14,7 @@ export function nodeToText(node: RootContent | Heading): string {
 export function tableToText(node: Table): string {
   return node.children
     .map((row) =>
-      (row as TableRow).children
-        .map((cell) => nodeToText(cell as TableCell))
-        .join(" | "),
+      (row as TableRow).children.map((cell) => nodeToText(cell as TableCell)).join(" | "),
     )
     .join("\n");
 }

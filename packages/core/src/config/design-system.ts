@@ -43,19 +43,26 @@ function length(value: unknown, field: string, allowZero = false): string {
 export function readDesignSystemCss(cwd: string, name: unknown): string {
   if (name === undefined) return "";
   // Match Docs' project-local folder convention without depending on app data.
-  if (typeof name !== "string" || !name.trim() || /^\.{1,2}$/.test(name.trim()) || /[/\\:*?"<>|\p{Cc}]/u.test(name)) {
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    /^\.{1,2}$/.test(name.trim()) ||
+    /[/\\:*?"<>|\p{Cc}]/u.test(name)
+  ) {
     throw new Error("design_system must name a folder inside DesignSystems/.");
   }
   const root = realpathSync(resolve(cwd));
   const path = join(root, "DesignSystems", name.trim(), "tokens.yaml");
-  if (!statSync(path, { throwIfNoEntry: false })) throw new Error(`Design system not found: ${relative(root, path)}.`);
+  if (!statSync(path, { throwIfNoEntry: false }))
+    throw new Error(`Design system not found: ${relative(root, path)}.`);
   const file = realpathSync(path);
   const rel = relative(root, file);
   if (isAbsolute(rel) || rel === ".." || rel.startsWith(".." + sep)) {
     throw new Error("Design system tokens must resolve inside the project.");
   }
   const info = statSync(file);
-  if (!info.isFile() || info.size > 64 * 1024) throw new Error("Design system tokens must be a YAML file of at most 64 KiB.");
+  if (!info.isFile() || info.size > 64 * 1024)
+    throw new Error("Design system tokens must be a YAML file of at most 64 KiB.");
 
   const tokens = mapping(parseYaml(readFileSync(file, "utf8")), "tokens.yaml");
   const colors = mapping(tokens.colors, "colors");
@@ -88,7 +95,9 @@ export function readDesignSystemCss(cwd: string, name: unknown): string {
     rules.push("body { font-family: var(--font-body); }");
   }
   if (typography.heading_font_family !== undefined) {
-    vars.push(`--font-heading: ${font(typography.heading_font_family, "typography.heading_font_family")}, var(--font-body, system-ui);`);
+    vars.push(
+      `--font-heading: ${font(typography.heading_font_family, "typography.heading_font_family")}, var(--font-body, system-ui);`,
+    );
     rules.push(":is(h1,h2,h3,h4,h5,h6) { font-family: var(--font-heading); }");
   }
   if (typography.mono_font_family !== undefined) {
@@ -99,7 +108,9 @@ export function readDesignSystemCss(cwd: string, name: unknown): string {
   }
   for (const heading of ["body", "h1", "h2", "h3", "h4", "h5", "h6"]) {
     if (sizes[heading] !== undefined) {
-      rules.push(`${heading} { font-size: ${length(sizes[heading], "typography.sizes." + heading)}; }`);
+      rules.push(
+        `${heading} { font-size: ${length(sizes[heading], "typography.sizes." + heading)}; }`,
+      );
     }
   }
   if (typography.line_height !== undefined) {
@@ -113,7 +124,8 @@ export function readDesignSystemCss(cwd: string, name: unknown): string {
   if (colors.text !== undefined) rules.push("body { color: var(--text); }");
   if (colors.link !== undefined) rules.push("a { color: var(--link); }");
   if (colors.visited_link !== undefined) rules.push("a:visited { color: var(--sorane-visited); }");
-  if (colors.primary !== undefined) rules.push(":focus-visible { outline-color: var(--focus-ring); }");
+  if (colors.primary !== undefined)
+    rules.push(":focus-visible { outline-color: var(--focus-ring); }");
   for (const [key, selector, property] of [
     ["paragraph_after", "main p", "margin-block-end"],
     ["heading_before", "main :is(h1,h2,h3,h4,h5,h6)", "margin-block-start"],

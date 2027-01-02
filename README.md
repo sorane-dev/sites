@@ -91,9 +91,9 @@ npx @sorane/cli office-render <file.docx|xlsx|pptx> [--format pdf|png|pdf-image]
 ### Presets
 
 ```yaml
-preset: blog        # lightweight SSG (default behaviour if omitted)
-preset: okf-site    # full machine-readable outputs, diagrams, archives/tags
-preset: gov         # okf-site + strict validate quality gates & strict security/CSP defaults
+preset: blog # lightweight SSG (default behaviour if omitted)
+preset: okf-site # full machine-readable outputs, diagrams, archives/tags
+preset: gov # okf-site + strict validate quality gates & strict security/CSP defaults
 ```
 
 See [Configuration — Presets](https://sorane.dev/configuration.html#プリセット).
@@ -129,7 +129,6 @@ verified: { by: human:author, at: 2025-01-02T00:00:00Z }
 digitalSourceType: compositeWithTrainedAlgorithmicMedia
 aiDisclosureNote: Draft edited with an LLM; facts verified by the author.
 ---
-
 Body markdown here.
 ```
 
@@ -139,24 +138,24 @@ See [OKF profile](https://sorane.dev/okf-profile.html) and [AI content disclosur
 
 Lite defaults (no `preset:` or `preset: blog`) emit HTML, `feed.xml`, `sitemap.xml`, `robots.txt`, and `_headers` (when `build.security.emit_security_headers` is enabled, which defaults to `true`). Full OKF/agent outputs are enabled by `preset: okf-site` / `gov` or explicit config:
 
-| Path | Purpose | Lite default | `okf-site` / `gov` |
-|---|---|---|---|
-| `*.html` | Human-readable pages (plus `404.html`) | on | on |
-| `feed.xml` / `sitemap.xml` / `robots.txt` | Syndication & crawlers | on | on |
-| `_headers` / `_redirects` | Security/CSP/policy headers & redirect rules | on / opt-in | on / opt-in |
-| `*.md` | OKF native alternate source | off | on |
-| `*.ai.md` | AI-ready Markdown (`build.outputs.ai_markdown`, via `sorane-render`) | off | opt-in |
-| `catalog.jsonld` | schema.org site catalog (`dataset[]` / `hasPart[]`) | off | on |
-| `catalog-dcat.jsonld` / `catalog-dcat.ttl` | DCAT-AP 3.0.1 / EU HVD catalog (`site.open_data.dcat_catalog`) | off | opt-in |
-| `datapackage.json` / `csvw/*-metadata.json` | Frictionless Data Package v2 & W3C CSVW (`site.open_data`) | off | opt-in |
-| `policy.odrl.jsonld` / `.well-known/tdmrep.json` | ODRL 2.2 & W3C TDMRep (`site.usage_policy`) | off | opt-in |
-| `.well-known/sorane-send.json` / `.well-known/webfinger` | `soraneSend` signed organization discovery (`site.send`) | off | opt-in |
-| `llms.txt` | LLM site guide | off | on |
-| `okf/bundle.tar.gz` | OKF bundle `{type}/{slug}.md` | off | on |
-| `okf/site.okfc` | OKFC site pack (SQLite + FTS5) | off | on |
-| `okf/units/*.okfc` / `okf/registry.json` | Multi-unit OKFC packs & registry (`build.okfc`) | off | on |
-| `okf/glossary.tar.gz` | Standalone glossary term bundle (`build.outputs.glossary_bundle`) | off | opt-in |
-| `data/faq.json` / `data/faq.csv` | Public FAQ dataset (`build.outputs.faq_data`) | off | opt-in |
+| Path                                                     | Purpose                                                              | Lite default | `okf-site` / `gov` |
+| -------------------------------------------------------- | -------------------------------------------------------------------- | ------------ | ------------------ |
+| `*.html`                                                 | Human-readable pages (plus `404.html`)                               | on           | on                 |
+| `feed.xml` / `sitemap.xml` / `robots.txt`                | Syndication & crawlers                                               | on           | on                 |
+| `_headers` / `_redirects`                                | Security/CSP/policy headers & redirect rules                         | on / opt-in  | on / opt-in        |
+| `*.md`                                                   | OKF native alternate source                                          | off          | on                 |
+| `*.ai.md`                                                | AI-ready Markdown (`build.outputs.ai_markdown`, via `sorane-render`) | off          | opt-in             |
+| `catalog.jsonld`                                         | schema.org site catalog (`dataset[]` / `hasPart[]`)                  | off          | on                 |
+| `catalog-dcat.jsonld` / `catalog-dcat.ttl`               | DCAT-AP 3.0.1 / EU HVD catalog (`site.open_data.dcat_catalog`)       | off          | opt-in             |
+| `datapackage.json` / `csvw/*-metadata.json`              | Frictionless Data Package v2 & W3C CSVW (`site.open_data`)           | off          | opt-in             |
+| `policy.odrl.jsonld` / `.well-known/tdmrep.json`         | ODRL 2.2 & W3C TDMRep (`site.usage_policy`)                          | off          | opt-in             |
+| `.well-known/sorane-send.json` / `.well-known/webfinger` | `soraneSend` signed organization discovery (`site.send`)             | off          | opt-in             |
+| `llms.txt`                                               | LLM site guide                                                       | off          | on                 |
+| `okf/bundle.tar.gz`                                      | OKF bundle `{type}/{slug}.md`                                        | off          | on                 |
+| `okf/site.okfc`                                          | OKFC site pack (SQLite + FTS5)                                       | off          | on                 |
+| `okf/units/*.okfc` / `okf/registry.json`                 | Multi-unit OKFC packs & registry (`build.okfc`)                      | off          | on                 |
+| `okf/glossary.tar.gz`                                    | Standalone glossary term bundle (`build.outputs.glossary_bundle`)    | off          | opt-in             |
+| `data/faq.json` / `data/faq.csv`                         | Public FAQ dataset (`build.outputs.faq_data`)                        | off          | opt-in             |
 
 ## Key features
 
@@ -280,6 +279,7 @@ npm run test:e2e -- tests/e2e/webmcp-*.spec.ts
 
 - **Shared Design Systems (`design_system`)**: Loads project-local `DesignSystems/<name>/tokens.yaml` (shared with `soraneDocs`) into a versioned stylesheet and maps tokens to `--sm-*` custom properties for `soraneMark`. See [`examples/faq-site/`](examples/faq-site/).
 - **Font subsetting (`@sorane/font`)**: Per-page WOFF2 subsetting via bunsen WASM (allsorts). Pages with `noFontEmbedding: true` fall back to system fonts:
+
   ```yaml
   fonts:
     enabled: true
@@ -293,6 +293,7 @@ npm run test:e2e -- tests/e2e/webmcp-*.spec.ts
         weight: "100 900"
   ```
 - **Installable PWA & offline pages (`build.pwa`)**: Emits a manifest and scope-specific service worker for HTTPS sites. Place two square PNG icons under `static/` and list additional offline files in `precache`. Custom postprocessors should call `emitPwaAssets(outDir, config, additionalFiles)` from `@sorane/core` after rewriting output files so offline cache versions stay accurate.
+
   ```yaml
   build:
     pwa:
@@ -343,13 +344,13 @@ Cloudflare Pages serves `website/dist` at **https://sorane.dev/** (canonical) an
 
 ## Distribution & supply chain
 
-| Method | Status | Reference |
-|---|---|---|
-| `npx @sorane/cli` | Published (`1.0.0`, npm provenance) | `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font` |
-| GitHub Releases | Available (`v1.0.0`) | 5 npm tarballs, source archive, SBOM, CBOM, `.sha256`/`.sha384`, SLSA Build-L3 `.intoto.jsonl` |
-| Docker / GHCR | Published (`amd64` / `arm64`, provenance attested) | `ghcr.io/sorane-dev/sites:latest` (and `:1.0.0`) |
-| Homebrew | Formula in repo | [`Formula/sorane.rb`](Formula/sorane.rb) |
-| `git clone` + `npm ci` | Available | https://github.com/sorane-dev/sites |
+| Method                 | Status                                             | Reference                                                                                      |
+| ---------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `npx @sorane/cli`      | Published (`1.0.0`, npm provenance)                | `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`                 |
+| GitHub Releases        | Available (`v1.0.0`)                               | 5 npm tarballs, source archive, SBOM, CBOM, `.sha256`/`.sha384`, SLSA Build-L3 `.intoto.jsonl` |
+| Docker / GHCR          | Published (`amd64` / `arm64`, provenance attested) | `ghcr.io/sorane-dev/sites:latest` (and `:1.0.0`)                                               |
+| Homebrew               | Formula in repo                                    | [`Formula/sorane.rb`](Formula/sorane.rb)                                                       |
+| `git clone` + `npm ci` | Available                                          | https://github.com/sorane-dev/sites                                                            |
 
 Run the container image against a mounted site directory:
 

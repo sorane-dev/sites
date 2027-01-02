@@ -14,9 +14,7 @@ export interface I18nValidateWarning {
   readonly message: string;
 }
 
-function translationKeyFromFrontmatter(
-  frontmatter: Record<string, unknown>,
-): string | undefined {
+function translationKeyFromFrontmatter(frontmatter: Record<string, unknown>): string | undefined {
   const key = frontmatter.translation_key;
   if (typeof key !== "string") return undefined;
   const trimmed = key.trim();
@@ -46,20 +44,13 @@ export function validateI18nWarnings(
   if (!ctx.enabled) {
     for (const p of parsed) {
       if (translationKeyFromFrontmatter(p.concept.frontmatter)) {
-        addWarning(
-          byFile,
-          p.relPath,
-          "translation_key has no effect without site.i18n.locales",
-        );
+        addWarning(byFile, p.relPath, "translation_key has no effect without site.i18n.locales");
       }
     }
     return byFile;
   }
 
-  const groups = new Map<
-    string,
-    Map<string, { readonly rel: string; readonly key?: string }>
-  >();
+  const groups = new Map<string, Map<string, { readonly rel: string; readonly key?: string }>>();
 
   for (const p of parsed) {
     const localeId = localeIdFromRelPath(p.relPath, ctx);
@@ -102,11 +93,7 @@ export function validateI18nWarnings(
     for (const [localeId, entry] of byLocale) {
       for (const targetLocale of configuredLocales) {
         if (targetLocale === localeId || byLocale.has(targetLocale)) continue;
-        addWarning(
-          byFile,
-          entry.rel,
-          missingSiblingMessage(targetLocale, ctx),
-        );
+        addWarning(byFile, entry.rel, missingSiblingMessage(targetLocale, ctx));
       }
     }
   }

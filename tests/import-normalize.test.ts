@@ -27,8 +27,7 @@ describe("normalizeHatenaKeywordLinks", () => {
   });
 
   test("href fallback without class", () => {
-    const html =
-      '<a href="https://d.hatena.ne.jp/keyword/mixi">mixi</a>';
+    const html = '<a href="https://d.hatena.ne.jp/keyword/mixi">mixi</a>';
     expect(normalizeHatenaKeywordLinks(html)).toBe("mixi");
   });
 });

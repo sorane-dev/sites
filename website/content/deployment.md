@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: デプロイ
 profile: sorane-okf/0.1
@@ -14,7 +15,7 @@ excludeFromList: true
 - checkout サイト repo
 - setup-node 23
 - npx @sorane/cli validate --cwd . --json
-- npx @sorane/cli index --cwd . --force   # 検索ページがある場合
+- npx @sorane/cli index --cwd . --force # 検索ページがある場合
 - npx @sorane/cli build --cwd . --clean
 - wrangler pages deploy dist --project-name <name>
 ```
@@ -39,11 +40,11 @@ npx @sorane/cli preview --cwd website --watch
 
 ビルドは常に `dist/404.html` を出力します。Cloudflare Pages はこれを自動的にエラーページとして使います。
 
-| 優先 | ソース | 結果 |
-|------|--------|------|
-| 1 | `content/404.md` | sorane でレンダリング |
-| 2 | `static/404.html` | そのままコピー |
-| 3 | なし | 言語に応じた既定ページ |
+| 優先 | ソース            | 結果                   |
+| ---- | ----------------- | ---------------------- |
+| 1    | `content/404.md`  | sorane でレンダリング  |
+| 2    | `static/404.html` | そのままコピー         |
+| 3    | なし              | 言語に応じた既定ページ |
 
 `404.md` はサイトマップ・ブログ一覧・OKF バンドル・検索インデックスから除外されます。
 
@@ -74,12 +75,12 @@ profile: sorane-okf/0.2
 ---
 ```
 
-| 項目 | 挙動 |
-|------|------|
-| `from` | `permalink` から決まる出力パス（`/foo.html` または `foo.html`） |
-| `to` | 絶対 URL または同一サイト内パス（`/new.html`） |
-| `status` | 301（既定）/ 302 / 303 / 307 / 308 |
-| 出力 | `redirect` 付き記事は HTML・サイトマップ・feed・ブログ一覧から除外 |
+| 項目     | 挙動                                                               |
+| -------- | ------------------------------------------------------------------ |
+| `from`   | `permalink` から決まる出力パス（`/foo.html` または `foo.html`）    |
+| `to`     | 絶対 URL または同一サイト内パス（`/new.html`）                     |
+| `status` | 301（既定）/ 302 / 303 / 307 / 308                                 |
+| 出力     | `redirect` 付き記事は HTML・サイトマップ・feed・ブログ一覧から除外 |
 
 `static/_redirects` に置いても **効きません**（`dist/static/` 配下になるため）。必ず空音の `build.redirects` か記事 `redirect` を使ってください。
 
@@ -87,10 +88,10 @@ profile: sorane-okf/0.2
 
 Mermaid は次の 2 モードがあります。
 
-| モード | CI の追加要件 | ssg.sorane.dev |
-|--------|---------------|------------|
-| `mermaid.mode: client`（既定） | なし（`mermaid` npm パッケージ） | **採用** — Pages ビルドに Chromium 不要 |
-| `mermaid.mode: build` | `@mermaid-js/mermaid-cli`（mmdc）+ Chromium | 未使用 — 静的 SVG が必要なサイト向け |
+| モード                         | CI の追加要件                               | ssg.sorane.dev                          |
+| ------------------------------ | ------------------------------------------- | --------------------------------------- |
+| `mermaid.mode: client`（既定） | なし（`mermaid` npm パッケージ）            | **採用** — Pages ビルドに Chromium 不要 |
+| `mermaid.mode: build`          | `@mermaid-js/mermaid-cli`（mmdc）+ Chromium | 未使用 — 静的 SVG が必要なサイト向け    |
 
 `mermaid.mode: build` を使うサイトは CI で Chromium を用意し、`PUPPETEER_EXECUTABLE_PATH` を設定してください。空音リポジトリの `test.yml` `e2e` ジョブは Playwright の Chromium を mmdc に流用してビルドテストしています。
 
@@ -128,11 +129,11 @@ export const onRequest = createPagesMiddleware({
 
 ## ドメイン構成
 
-| ホスト | 用途 |
-|--------|------|
-| `sorane.dev` | プロダクトサイト（正規 URL、SSG 公式ドキュメント） |
-| `ssg.sorane.dev` | 同じプロダクトサイトの追加ドメイン |
-| `sorane.pages.dev` | Pages 既定 URL |
+| ホスト             | 用途                                               |
+| ------------------ | -------------------------------------------------- |
+| `sorane.dev`       | プロダクトサイト（正規 URL、SSG 公式ドキュメント） |
+| `ssg.sorane.dev`   | 同じプロダクトサイトの追加ドメイン                 |
+| `sorane.pages.dev` | Pages 既定 URL                                     |
 
 Pages プロジェクト `sorane` に両方のカスタムドメインを登録し、DNS の CNAME は `sorane.pages.dev` に向けます。`website/sorane.yaml` の `base_url` は `https://sorane.dev` とし、canonical・サイトマップ・機械可読出力の URL を統一します。
 
@@ -146,10 +147,10 @@ Pages プロジェクト `sorane` に両方のカスタムドメインを登録�
 
 Cloudflare には名前が似た製品が2つあります。**ゾーンの HTTP Traffic で「Upgrade to Pro」が出るのは正常**です（詳細な PV / Visits は Pro 以上）。
 
-| 製品 | 場所 | 無料 | PV 相当 | 空音 HTML |
-|------|------|------|---------|-------------|
-| **Pages Web Analytics** | Workers & Pages → プロジェクト → **Metrics** → Enable | ○ | ○（Core Web Vitals 含む） | ビルド成果物に CF がスニペット注入（ソース Markdown には書かない） |
-| **ゾーン HTTP Traffic** | ゾーン → Analytics & Logs → HTTP Traffic | 基本のみ | Pro 以上で Page views / Visits | エッジ集計（JS 不要） |
+| 製品                    | 場所                                                  | 無料     | PV 相当                        | 空音 HTML                                                          |
+| ----------------------- | ----------------------------------------------------- | -------- | ------------------------------ | ------------------------------------------------------------------ |
+| **Pages Web Analytics** | Workers & Pages → プロジェクト → **Metrics** → Enable | ○        | ○（Core Web Vitals 含む）      | ビルド成果物に CF がスニペット注入（ソース Markdown には書かない） |
+| **ゾーン HTTP Traffic** | ゾーン → Analytics & Logs → HTTP Traffic              | 基本のみ | Pro 以上で Page views / Visits | エッジ集計（JS 不要）                                              |
 
 **sorane.dev のような Pages サイト（解析だけ欲しい・監査不要）:**
 

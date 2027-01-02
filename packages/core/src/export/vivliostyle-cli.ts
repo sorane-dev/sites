@@ -8,8 +8,7 @@ const PROBE_TIMEOUT_MS = 15_000;
 const BUILD_TIMEOUT_MS = 120_000;
 
 export type VivliostyleInvocation =
-  | { readonly kind: "direct"; readonly binary: string }
-  | { readonly kind: "npx" };
+  { readonly kind: "direct"; readonly binary: string } | { readonly kind: "npx" };
 
 function npxFallbackOptedIn(): boolean {
   return process.env.SORANE_ALLOW_NPX_VIVLIOSTYLE === "1";
@@ -36,16 +35,12 @@ function directVivliostyleAvailable(binary: string): boolean {
 
 function npxVivliostyleAvailable(): boolean {
   if (!npxFallbackOptedIn()) return false;
-  const result = spawnSync(
-    "npx",
-    ["--yes", NPX_VIVLIOSTYLE_PACKAGE, "--version"],
-    {
-      cwd: tmpdir(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: PROBE_TIMEOUT_MS,
-    },
-  );
+  const result = spawnSync("npx", ["--yes", NPX_VIVLIOSTYLE_PACKAGE, "--version"], {
+    cwd: tmpdir(),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: PROBE_TIMEOUT_MS,
+  });
   return result.status === 0;
 }
 
@@ -98,15 +93,11 @@ export function vivliostyleHtmlToPdf(
     }
     const absHtml = resolve(opts.cwd, htmlPath);
     // Run npx from tmpdir() so an untrusted site repository's .npmrc cannot hijack package resolution.
-    execFileSync(
-      "npx",
-      ["--yes", NPX_VIVLIOSTYLE_PACKAGE, "build", absHtml, "-o", absOut],
-      {
-        cwd: tmpdir(),
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: BUILD_TIMEOUT_MS,
-      },
-    );
+    execFileSync("npx", ["--yes", NPX_VIVLIOSTYLE_PACKAGE, "build", absHtml, "-o", absOut], {
+      cwd: tmpdir(),
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: BUILD_TIMEOUT_MS,
+    });
   } catch (err) {
     const detail =
       err instanceof Error &&

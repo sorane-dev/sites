@@ -21,7 +21,12 @@ function validateBinaryField(
 ): string | undefined {
   if (!value) return undefined;
   const trimmed = value.trim();
-  if (/[\x00-\x1f\x7f]/.test(trimmed) || trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..")) {
+  if (
+    /[\x00-\x1f\x7f]/.test(trimmed) ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("..")
+  ) {
     return `${label} must be a bare executable name, got ${value}`;
   }
   if (!allowed.includes(trimmed)) {
@@ -79,7 +84,11 @@ export function validateConfigSecurity(config: SoraneConfig): readonly ValidateF
     const checks: Array<[string, string | undefined, readonly string[]]> = [
       ["build.diagrams.mermaid.mmdc", config.build.diagrams?.mermaid?.mmdc, KNOWN_BINARIES.mmdc!],
       ["build.diagrams.gov_xml.binary", govXmlBinary, KNOWN_BINARIES["sorane-gov-xml"]!],
-      ["build.image_metadata.exiftool", config.build.image_metadata?.exiftool, KNOWN_BINARIES.exiftool!],
+      [
+        "build.image_metadata.exiftool",
+        config.build.image_metadata?.exiftool,
+        KNOWN_BINARIES.exiftool!,
+      ],
       ["build.c2pa.binary", config.build.c2pa?.binary, KNOWN_BINARIES.c2patool!],
     ];
     for (const [label, value, allowed] of checks) {

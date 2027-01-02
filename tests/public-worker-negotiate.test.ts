@@ -1,8 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import {
-  buildDiscoveryLinks,
-  negotiateFilePath,
-} from "../packages/public-worker/src/negotiate.ts";
+import { buildDiscoveryLinks, negotiateFilePath } from "../packages/public-worker/src/negotiate.ts";
 import type { Manifest } from "../packages/ssg-worker/src/manifest.ts";
 
 function makeFiles(paths: string[]): Manifest["files"] {

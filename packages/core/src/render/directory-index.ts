@@ -125,8 +125,7 @@ export function discoverDirectoryIndexes(
     if (hasAuthorIndex.has(key)) continue;
     if (entries.length < minEntries) continue;
     const [localeId, dirRel] = key.split("\0") as [string, string];
-    const pathPrefix =
-      localeId === "default" ? "" : (i18n.locales[localeId]?.path_prefix ?? "");
+    const pathPrefix = localeId === "default" ? "" : (i18n.locales[localeId]?.path_prefix ?? "");
     specs.push({
       dirRel,
       localeId,
@@ -198,4 +197,3 @@ export function renderDirectoryIndexBody(
     `</div>`
   );
 }
-

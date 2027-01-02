@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: CLI リファレンス
 profile: sorane-okf/0.1
@@ -9,12 +10,12 @@ excludeFromList: true
 
 ## オプショナルパッケージ
 
-| コマンド / 設定 | 追加パッケージ |
-|-----------------|----------------|
-| `index` / `search`（`index.db` 経路） | `@sorane/search` |
-| `fonts.enabled: true` | `@sorane/font` |
-| `build.diagrams.enabled: true`（Mermaid client） | `mermaid` |
-| `okfc pack` / `search`（`site.okfc` 経路） | `better-sqlite3` |
+| コマンド / 設定                                  | 追加パッケージ   |
+| ------------------------------------------------ | ---------------- |
+| `index` / `search`（`index.db` 経路）            | `@sorane/search` |
+| `fonts.enabled: true`                            | `@sorane/font`   |
+| `build.diagrams.enabled: true`（Mermaid client） | `mermaid`        |
+| `okfc pack` / `search`（`site.okfc` 経路）       | `better-sqlite3` |
 
 未インストール時は `npm install <pkg>` を表示します（yarn / pnpm は lockfile から自動判定）。対話端末ではインストール確認が出ます。`index` / `search` では `--yes`（または `-y`）で確認なしインストールできます。
 
@@ -68,28 +69,28 @@ npx @sorane/cli validate [--cwd <dir>] [--json] \
 - `--json` は AI エージェント向けの構造化レポート（`schema_version: 1`、公式スキーマ `@sorane/core/schemas/validate-report.schema.json`）を stdout に出力します。`ok: false` のとき exit code は非ゼロです。
 - `--mark-lint`（または `sorane.yaml` の `build.quality.mark_lint`）は `sorane-render --lint-json` を実行し、`--mark-lint-profile` でプロファイル（`gov-accessible` / `agent-skill` / `madr` / `standards`）を選択できます。
 
-| `findings[].severity` | 意味 |
-|-----------------------|------|
-| `error` | 修正必須（OKF / frontmatter / `sorane.yaml` 不正プリセット・設定セキュリティ・`site.send` 等） |
-| `warning` | 推奨修正（下表の `category`） |
+| `findings[].severity` | 意味                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `error`               | 修正必須（OKF / frontmatter / `sorane.yaml` 不正プリセット・設定セキュリティ・`site.send` 等） |
+| `warning`             | 推奨修正（下表の `category`）                                                                  |
 
-| `findings[].category` | 内容 |
-|-----------------------|------|
-| `config` | `sorane.yaml` の未知トップレベルキー・不正な `preset`・セクション型不備 |
-| `okf` | プロファイル・必須 frontmatter |
-| `diagram` | 図表フェンスの alt 欠落 |
-| `heading` | 見出し階層の飛び・本文 h1 |
-| `image` | 本文画像の alt 欠落 |
-| `link` | 非説明的リンクテキスト・危険なリンクスキーム |
-| `table` | GFM 表のヘッダー不備 |
-| `date` | `timestamp` / `updated` の形式・順序 |
-| `revision` | `revisions` 配列の形式・日付・要約・並び |
-| `faq` | `type: faq` の `##` 質問見出し・回答の構造 |
-| `glossary` | `type: glossary` / `glossary-term` の構造・推奨 frontmatter |
-| `reference` | `type: reference` の `description` / `resource` 推奨・GFM 表 |
-| `dataset` | `type: dataset` のライセンス・distribution URL・CSV スキーマ整合性 |
-| `i18n` | `translation_key` と `site.i18n` ロケールの整合性 |
-| `lang` | 本文の言語混在・`lang` 属性の形式 |
+| `findings[].category` | 内容                                                                    |
+| --------------------- | ----------------------------------------------------------------------- |
+| `config`              | `sorane.yaml` の未知トップレベルキー・不正な `preset`・セクション型不備 |
+| `okf`                 | プロファイル・必須 frontmatter                                          |
+| `diagram`             | 図表フェンスの alt 欠落                                                 |
+| `heading`             | 見出し階層の飛び・本文 h1                                               |
+| `image`               | 本文画像の alt 欠落                                                     |
+| `link`                | 非説明的リンクテキスト・危険なリンクスキーム                            |
+| `table`               | GFM 表のヘッダー不備                                                    |
+| `date`                | `timestamp` / `updated` の形式・順序                                    |
+| `revision`            | `revisions` 配列の形式・日付・要約・並び                                |
+| `faq`                 | `type: faq` の `##` 質問見出し・回答の構造                              |
+| `glossary`            | `type: glossary` / `glossary-term` の構造・推奨 frontmatter             |
+| `reference`           | `type: reference` の `description` / `resource` 推奨・GFM 表            |
+| `dataset`             | `type: dataset` のライセンス・distribution URL・CSV スキーマ整合性      |
+| `i18n`                | `translation_key` と `site.i18n` ロケールの整合性                       |
+| `lang`                | 本文の言語混在・`lang` 属性の形式                                       |
 
 `build.quality` で `image_alt` / `link_text` / `table_headers` / `dates` / `lang_mixing` の warning を個別に無効化できます。`heading: error` で見出し階層を error に昇格できます（[設定（品質ゲート）](configuration.html#品質ゲートvalidate)）。
 
@@ -129,12 +130,12 @@ npx @sorane/cli search <query> [--cwd <dir>] \
   [--tag <slug>] [--k 10] [--json]
 ```
 
-| フラグ | 意味 |
-|--------|------|
-| （既定） | `{out_dir}/okf/site.okfc` があれば OKFC FTS、なければ作業用 `index.db` |
-| `--okfc <path>` | 指定した配布用 OKFC パックを検索 |
-| `--prefer-index` | 作業用 `index.db` を優先 |
-| `--index <path>` | 作業用 `index.db` のパスを指定 |
+| フラグ           | 意味                                                                   |
+| ---------------- | ---------------------------------------------------------------------- |
+| （既定）         | `{out_dir}/okf/site.okfc` があれば OKFC FTS、なければ作業用 `index.db` |
+| `--okfc <path>`  | 指定した配布用 OKFC パックを検索                                       |
+| `--prefer-index` | 作業用 `index.db` を優先                                               |
+| `--index <path>` | 作業用 `index.db` のパスを指定                                         |
 
 役割は、`sorane index` が作業中のローカル DB を更新し、`sorane okfc pack` または `sorane build` が共有・配布用パックを生成します。OKFC 経路は `better-sqlite3`（`@sorane/okf` の optional）で FTS 検索し、`index.db` 経路は `@sorane/search` を使います。
 
@@ -238,4 +239,3 @@ npx @sorane/cli verify-provenance <url-or-dir> \
 ```
 
 - C2PA 規格本体で ML-DSA が標準化されるまでの移行期においても、埋め込み C2PA 2.1（出所 URL・IPTC `digitalSourceType`・`aiSystems`・`ingredients`）と CNSA 2.0 SHA-384 ＋ ハイブリッド PQC 連署マニフェストの二層で耐量子なデータ出所検証を今すぐ運用できます。
-

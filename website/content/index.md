@@ -1,4 +1,5 @@
 ---
+
 type: index
 title: 空音
 description: OKF-native static site generator

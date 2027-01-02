@@ -238,26 +238,19 @@ export function validateHvdWarnings(
     }
   }
   if (hasEuHvd && catList.length === 0) {
-    warnings.push(
-      `${context}: applicableLegislation references EU-HVD without hvdCategory`,
-    );
+    warnings.push(`${context}: applicableLegislation references EU-HVD without hvdCategory`);
   }
   return warnings;
 }
 
 /** Warn on unknown EU codes; free-form tags (non-code strings) are allowed. */
-export function validateEuThemeWarnings(
-  theme: unknown,
-  context = "dataset",
-): readonly string[] {
+export function validateEuThemeWarnings(theme: unknown, context = "dataset"): readonly string[] {
   if (typeof theme !== "string" || theme.length === 0) return [];
   const code = parseEuDataThemeCode(theme);
   if (code === undefined) return [];
   if (EU_DATA_THEME_CODES.has(code)) return [];
   const list = [...EU_DATA_THEME_CODES].sort().join(", ");
-  return [
-    `${context}: unknown EU data-theme code "${code}"; expected one of ${list}`,
-  ];
+  return [`${context}: unknown EU data-theme code "${code}"; expected one of ${list}`];
 }
 
 export function isKnownLicenseId(license: string): boolean {
@@ -279,9 +272,7 @@ export function resolveMediaType(format: string): string {
   return key;
 }
 
-export function parsePublisher(
-  raw: unknown,
-): PublisherRef | undefined {
+export function parsePublisher(raw: unknown): PublisherRef | undefined {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return undefined;
   }
@@ -296,9 +287,7 @@ export function parsePublisher(
   };
 }
 
-export function parseDistributions(
-  raw: unknown,
-): readonly DistributionRef[] {
+export function parseDistributions(raw: unknown): readonly DistributionRef[] {
   if (!Array.isArray(raw)) return [];
   const out: DistributionRef[] = [];
   for (const item of raw) {

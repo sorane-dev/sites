@@ -67,9 +67,13 @@ export function searchChunksFromKnowledgeIr(ir: KnowledgeIr): Chunk[] {
     if (!entry) continue;
     const concept = entry.concept;
     const sections = concept.frontmatter.section_tags;
-    const tags = (concept.type === "faq" || concept.type === "reference")
-      && sections && typeof sections === "object" && Object.hasOwn(sections, ch.heading_slug)
-      ? (sections as Record<string, unknown>)[ch.heading_slug] : undefined;
+    const tags =
+      (concept.type === "faq" || concept.type === "reference") &&
+      sections &&
+      typeof sections === "object" &&
+      Object.hasOwn(sections, ch.heading_slug)
+        ? (sections as Record<string, unknown>)[ch.heading_slug]
+        : undefined;
     const extra = Array.isArray(tags) ? tags.filter((t): t is string => typeof t === "string") : [];
     out.push({
       source: entry.source_path ?? ch.concept_id,
@@ -80,8 +84,11 @@ export function searchChunksFromKnowledgeIr(ir: KnowledgeIr): Chunk[] {
       docType: concept.type,
       title: concept.title,
       timestamp: concept.timestamp ?? "",
-      tags: searchTagsFromConcept(extra.length
-        ? { ...concept, tags: [...new Set([...(concept.tags ?? []), ...extra])] } : concept),
+      tags: searchTagsFromConcept(
+        extra.length
+          ? { ...concept, tags: [...new Set([...(concept.tags ?? []), ...extra])] }
+          : concept,
+      ),
     });
   }
   return out;

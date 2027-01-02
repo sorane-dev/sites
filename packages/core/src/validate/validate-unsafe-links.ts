@@ -16,9 +16,7 @@ export interface UnsafeLinkFinding {
   readonly line?: number;
 }
 
-function gateSeverity(
-  config: SoraneConfig,
-): QualityGateSeverity | false {
+function gateSeverity(config: SoraneConfig): QualityGateSeverity | false {
   const security = resolveSecurityConfig(config);
   const mode = security.link_scheme_check;
   if (mode === false) return false;
@@ -35,9 +33,7 @@ function extractMarkdownDestination(rawDest: string): string {
   return spaceIdx >= 0 ? trimmed.slice(0, spaceIdx) : trimmed;
 }
 
-export function validateMarkdownLinkSchemes(
-  body: string,
-): readonly UnsafeLinkFinding[] {
+export function validateMarkdownLinkSchemes(body: string): readonly UnsafeLinkFinding[] {
   const findings: UnsafeLinkFinding[] = [];
   const lines = body.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
@@ -106,8 +102,7 @@ export function validateHtmlUnsafeEmbeds(body: string): readonly UnsafeLinkFindi
   const findings: UnsafeLinkFinding[] = [];
   if (RAW_EMBED_RE.test(body) || HTML_SRCDOC_RE.test(body)) {
     findings.push({
-      message:
-        "raw HTML contains iframe/embed/object/script; use strict import or remove embeds",
+      message: "raw HTML contains iframe/embed/object/script; use strict import or remove embeds",
     });
   }
   HTML_URL_ATTR_RE.lastIndex = 0;
@@ -159,9 +154,7 @@ export function linkSchemeGateEnabled(config: SoraneConfig): boolean {
   return gateSeverity(config) !== false;
 }
 
-export function linkSchemeGateSeverity(
-  config: SoraneConfig,
-): "error" | "warning" {
+export function linkSchemeGateSeverity(config: SoraneConfig): "error" | "warning" {
   const mode = gateSeverity(config);
   if (mode === false || mode === "warn") return "warning";
   return "error";

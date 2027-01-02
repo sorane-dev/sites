@@ -35,9 +35,7 @@ export function notFoundLabels(lang: string): NotFoundLabels {
 export function renderDefaultNotFoundBody(lang: string, homeHref = "./index.html"): string {
   const labels = notFoundLabels(lang);
   const alt =
-    labels.messageAlt !== undefined
-      ? `<p lang="en">${escapeHtml(labels.messageAlt)}</p>\n`
-      : "";
+    labels.messageAlt !== undefined ? `<p lang="en">${escapeHtml(labels.messageAlt)}</p>\n` : "";
   return (
     `<article class="article-page not-found-page">\n` +
     `<header>\n<h1>${escapeHtml(labels.heading)}</h1>\n</header>\n` +
@@ -54,8 +52,7 @@ export function renderCustomNotFoundBody(
   bodyHtml: string,
   lang = "ja",
 ): string {
-  const title =
-    concept.title.trim().length > 0 ? concept.title : notFoundLabels(lang).heading;
+  const title = concept.title.trim().length > 0 ? concept.title : notFoundLabels(lang).heading;
   return (
     `<article class="article-page not-found-page">\n` +
     `<header>\n<h1>${escapeHtml(title)}</h1>\n</header>\n` +

@@ -9,10 +9,7 @@ function parseFrontmatterScalar(block: string, re: RegExp): string | undefined {
   const m = block.match(re);
   if (!m) return undefined;
   const raw = m[1]!.trim();
-  if (
-    (raw.startsWith('"') && raw.endsWith('"')) ||
-    (raw.startsWith("'") && raw.endsWith("'"))
-  ) {
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
     return raw.slice(1, -1);
   }
   return raw.length > 0 ? raw : undefined;

@@ -27,9 +27,7 @@ function normalizeExternalUrl(raw: string): string | null {
 }
 
 /** Extract external image URLs from Markdown body (hotlinks). */
-export function extractExternalMarkdownImages(
-  markdown: string,
-): ExternalMarkdownImageRef[] {
+export function extractExternalMarkdownImages(markdown: string): ExternalMarkdownImageRef[] {
   const out: ExternalMarkdownImageRef[] = [];
   const seen = new Set<string>();
   for (const match of markdown.matchAll(MARKDOWN_IMAGE_RE)) {

@@ -52,7 +52,9 @@ export async function mountViewer(root: HTMLElement): Promise<void> {
     root.dataset.loaderUrl || "./assets/gov-xml-viewer/wasm/loader.mjs",
     document.baseURI,
   ).href;
-  const viewsUrl = root.dataset.viewsUrl ? new URL(root.dataset.viewsUrl, document.baseURI).href : "";
+  const viewsUrl = root.dataset.viewsUrl
+    ? new URL(root.dataset.viewsUrl, document.baseURI).href
+    : "";
   const docsUrl = root.dataset.docsUrl || "";
   const standaloneViewerUrl = root.dataset.standaloneViewerUrl || "";
   const manifestUrl = root.dataset.manifestUrl
@@ -240,7 +242,9 @@ export async function mountViewer(root: HTMLElement): Promise<void> {
           throw new Error("Viewer loaderUrl must be same-origin");
         }
         if (verified && loaderUrl !== verified.loaderUrl) {
-          throw new Error("Viewer loaderUrl does not match verified viewer-manifest.json asset base");
+          throw new Error(
+            "Viewer loaderUrl does not match verified viewer-manifest.json asset base",
+          );
         }
         const mod = (await import(loaderUrl)) as SoraneXmlRuntime;
         const initFn = mod.initXml ?? mod.initGovXml;
@@ -758,7 +762,11 @@ export async function mountViewer(root: HTMLElement): Promise<void> {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setStatus(`${t.errorPrefix}${msg}`, true);
-      if (securityAudit && Array.isArray(securityAudit.findings) && securityAudit.findings.length > 0) {
+      if (
+        securityAudit &&
+        Array.isArray(securityAudit.findings) &&
+        securityAudit.findings.length > 0
+      ) {
         renderBlockedAuditWorkspace(name, bytes, securityAudit, msg);
       }
     }

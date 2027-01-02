@@ -10,8 +10,18 @@ const TINY_PNG = Buffer.from(
 );
 
 /** Playwright 用の最小サイトをビルドする。 */
-export async function buildE2eFixture(root, outDir, { webmcp = true, snippetOnly = false, extended = !snippetOnly,
-  nativeContact = false, baseUrl = "https://e2e.example.test", aiAnswer = false } = {}) {
+export async function buildE2eFixture(
+  root,
+  outDir,
+  {
+    webmcp = true,
+    snippetOnly = false,
+    extended = !snippetOnly,
+    nativeContact = false,
+    baseUrl = "https://e2e.example.test",
+    aiAnswer = false,
+  } = {},
+) {
   const contentDir = join(root, "content");
   const staticDir = join(root, "static");
   mkdirSync(contentDir, { recursive: true });
@@ -61,7 +71,9 @@ This page is only for E2E.
 
   writeFileSync(join(staticDir, "pixel.png"), TINY_PNG);
 
-  writeFileSync(join(contentDir, "en", "webmcp.md"), `---
+  writeFileSync(
+    join(contentDir, "en", "webmcp.md"),
+    `---
 type: article
 title: WebMCP Guide
 digitalSourceType: digitalCreation
@@ -83,8 +95,11 @@ WebMCP contractneedle returns the same published sections to people and agents, 
 ## More examples
 
 WebMCP contractneedle can find a second section with useful examples for testing result limits and ordering.
-`);
-  writeFileSync(join(contentDir, "kana.md"), `---
+`,
+  );
+  writeFileSync(
+    join(contentDir, "kana.md"),
+    `---
 type: article
 title: データセットの案内
 tags: [データ, webmcp]
@@ -95,8 +110,11 @@ updated: "2026-10-01"
 ## カタログ
 
 データセットをカタログから探せます。全角ＷｅｂＭＣＰも同じキーワードとして検索できます。
-`);
-  writeFileSync(join(contentDir, "data.md"), `---
+`,
+  );
+  writeFileSync(
+    join(contentDir, "data.md"),
+    `---
 type: dataset
 profile: sorane-okf/0.3
 title: Example dataset
@@ -121,18 +139,30 @@ distributions:
 ## About this data
 
 This datasetneedle contains a small public table for testing published distribution metadata.
-`);
+`,
+  );
   writeFileSync(join(staticDir, "example.csv"), "name,count\na,1");
-  writeFileSync(join(contentDir, "contact.md"), `---
+  writeFileSync(
+    join(contentDir, "contact.md"),
+    `---
 type: article
 title: Contact
 ---
 
 <!-- test-contact -->
-`);
-  writeFileSync(join(contentDir, "kototoi.md"), "---\ntype: article\ntitle: Kototoi contact\n---\n\nContact integration fixture.\n");
-  writeFileSync(join(staticDir, "kototoi-form.js"), readFileSync(new URL("../website/static/kototoi-form.js", import.meta.url)));
-  writeFileSync(join(contentDir, "faq.md"), `---
+`,
+  );
+  writeFileSync(
+    join(contentDir, "kototoi.md"),
+    "---\ntype: article\ntitle: Kototoi contact\n---\n\nContact integration fixture.\n",
+  );
+  writeFileSync(
+    join(staticDir, "kototoi-form.js"),
+    readFileSync(new URL("../website/static/kototoi-form.js", import.meta.url)),
+  );
+  writeFileSync(
+    join(contentDir, "faq.md"),
+    `---
 type: faq
 title: WebMCP FAQ
 profile: sorane-okf/0.3
@@ -142,15 +172,19 @@ digitalSourceType: trainedAlgorithmicMedia
 ## How does search work?
 
 WebMCP contractneedle searches published content with optional type and source filters.
-`);
-  writeFileSync(join(contentDir, "draft.md"), `---
+`,
+  );
+  writeFileSync(
+    join(contentDir, "draft.md"),
+    `---
 type: article
 title: Unpublished contractneedle
 draft: true
 ---
 
 WebMCP contractneedle draftsecret must never appear in public search responses, even though authors keep it locally.
-`);
+`,
+  );
 
   writeFileSync(
     join(contentDir, "search.md"),
@@ -179,7 +213,7 @@ Search the E2E fixture for Welcome and Mermaid keywords.
         title: "E2E",
         description: "fixture",
         base_url: baseUrl,
-        ...(nativeContact ? {contact:{page:"contact.html",form:{enabled:true}}} : {}),
+        ...(nativeContact ? { contact: { page: "contact.html", form: { enabled: true } } } : {}),
         lang: "en",
         i18n: { locales: { en: { lang: "en", path_prefix: "en" } } },
         og_image: "/static/pixel.png",
@@ -195,27 +229,49 @@ Search the E2E fixture for Welcome and Mermaid keywords.
       },
       search: {
         index: ".sorane/index.db",
-        webmcp: webmcp && extended ? { read_page: true, datasets: true, knowledge_packs: true, contact: true } : webmcp,
+        webmcp:
+          webmcp && extended
+            ? { read_page: true, datasets: true, knowledge_packs: true, contact: true }
+            : webmcp,
         ...(aiAnswer ? { ai_answer: true } : {}),
       },
     }),
     clean: true,
   });
   const contactPath = join(outDir, "contact.html");
-  if (!nativeContact) writeFileSync(contactPath, readFileSync(contactPath, "utf8").replace("</main>", `
+  if (!nativeContact)
+    writeFileSync(
+      contactPath,
+      readFileSync(contactPath, "utf8").replace(
+        "</main>",
+        `
     <form data-webmcp-contact method="post" action="/contact-submit">
       <label>Name<input name="name" maxlength="200"></label>
       <label>Subject<input name="subject" maxlength="200" required></label>
       <label>Message<textarea name="body" maxlength="8000" required></textarea></label>
       <input type="hidden" name="csrf" value="private-token">
       <button type="submit">Send</button>
-    </form></main>`));
+    </form></main>`,
+      ),
+    );
   const kototoiPath = join(outDir, "kototoi.html");
-  const kototoiConfig = { endpoint: "/kototoi-test", siteId: "fixture", form: { fields: [
-    { id: "name", label: "Name", type: "text", required: true, max_length: 200 },
-    { id: "body", label: "Message", type: "textarea", required: true, max_length: 8000 },
-  ] } };
-  writeFileSync(kototoiPath, readFileSync(kototoiPath, "utf8")
-    .replace("</main>", `<div data-kototoi-auto data-webmcp-contact data-kototoi-config='${JSON.stringify(kototoiConfig)}'></div></main>`)
-    .replace("</body>", '<script src="./static/kototoi-form.js" defer></script></body>'));
+  const kototoiConfig = {
+    endpoint: "/kototoi-test",
+    siteId: "fixture",
+    form: {
+      fields: [
+        { id: "name", label: "Name", type: "text", required: true, max_length: 200 },
+        { id: "body", label: "Message", type: "textarea", required: true, max_length: 8000 },
+      ],
+    },
+  };
+  writeFileSync(
+    kototoiPath,
+    readFileSync(kototoiPath, "utf8")
+      .replace(
+        "</main>",
+        `<div data-kototoi-auto data-webmcp-contact data-kototoi-config='${JSON.stringify(kototoiConfig)}'></div></main>`,
+      )
+      .replace("</body>", '<script src="./static/kototoi-form.js" defer></script></body>'),
+  );
 }

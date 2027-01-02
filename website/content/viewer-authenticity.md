@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: WASM ビューアの真正性と Blob 検証の仕組み
 description: soraneSites 上で公文書ビューア（XML・ZIP・PDF 一体型）、独立 @sorane/pdf、および soraneDocs 等の WebAssembly ビューアを呼び出し、機密 Blob を安全に解析・受け渡しするための 4 層検証モデルを解説します。

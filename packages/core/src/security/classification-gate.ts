@@ -9,7 +9,13 @@ export function resolveClassification(
   frontmatter: Record<string, unknown> | null | undefined,
 ): string | null {
   if (!frontmatter || typeof frontmatter !== "object") return null;
-  for (const key of ["classification", "tlp", "sensitivity", "security_classification", "機密区分"]) {
+  for (const key of [
+    "classification",
+    "tlp",
+    "sensitivity",
+    "security_classification",
+    "機密区分",
+  ]) {
     const val = frontmatter[key];
     if (typeof val === "string" && val.trim().length > 0) {
       return val.trim();

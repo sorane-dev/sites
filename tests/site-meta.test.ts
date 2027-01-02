@@ -134,9 +134,7 @@ describe("buildLlmsTxt", () => {
       siteDescription: "D",
       baseUrl: "https://ex.dev",
       okfc: true,
-      okfcBundles: [
-        { path: "okf/units/topics.okfc", id: "topics", title: "Topics" },
-      ],
+      okfcBundles: [{ path: "okf/units/topics.okfc", id: "topics", title: "Topics" }],
     });
     expect(txt).toContain("okf/site.okfc");
     expect(txt).toContain("okf/registry.json");

@@ -26,14 +26,12 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function distributionRow(
-  dist: DistributionRef,
-  pageUrl: string,
-  baseUrl: string,
-): string {
+function distributionRow(dist: DistributionRef, pageUrl: string, baseUrl: string): string {
   const href = resolveDistributionUrl(dist.accessURL, baseUrl, pageUrl);
   const size =
-    dist.byteSize !== undefined ? ` <span class="dataset-size">(${formatBytes(dist.byteSize)})</span>` : "";
+    dist.byteSize !== undefined
+      ? ` <span class="dataset-size">(${formatBytes(dist.byteSize)})</span>`
+      : "";
   const checksum = dist.checksum
     ? `<div class="dataset-checksum"><code>${escapeHtml(dist.checksum)}</code></div>`
     : "";
@@ -133,15 +131,10 @@ export function validateDatasetWarnings(
     !/^https?:\/\//i.test(inSeries.trim()) &&
     !(opts?.openData?.series ?? []).some((s) => s.id === inSeries.trim())
   ) {
-    warnings.push(
-      `dataset: inSeries "${inSeries.trim()}" is not defined in site.open_data.series`,
-    );
+    warnings.push(`dataset: inSeries "${inSeries.trim()}" is not defined in site.open_data.series`);
   }
   const publisher = parsePublisher(frontmatter.publisher);
-  if (
-    (typeof licenseRaw === "string" && licenseRaw.length > 0) ||
-    distributions.length > 0
-  ) {
+  if ((typeof licenseRaw === "string" && licenseRaw.length > 0) || distributions.length > 0) {
     if (!publisher) {
       warnings.push("dataset: publisher.name is recommended when license or distributions are set");
     }
@@ -201,10 +194,14 @@ export function renderDatasetPageBody(
     );
   }
   if (typeof theme === "string" && theme.length > 0) {
-    meta.push(`<p class="dataset-meta"><strong>Theme:</strong> <code>${escapeHtml(theme)}</code></p>`);
+    meta.push(
+      `<p class="dataset-meta"><strong>Theme:</strong> <code>${escapeHtml(theme)}</code></p>`,
+    );
   }
   if (typeof language === "string" && language.length > 0) {
-    meta.push(`<p class="dataset-meta"><strong>Language:</strong> <code>${escapeHtml(language)}</code></p>`);
+    meta.push(
+      `<p class="dataset-meta"><strong>Language:</strong> <code>${escapeHtml(language)}</code></p>`,
+    );
   }
   if (concept.resource) {
     const resourceHtml = isSafeUrl(concept.resource)
@@ -218,9 +215,7 @@ export function renderDatasetPageBody(
       ? `<section class="dataset-distributions" aria-labelledby="dataset-distributions-heading">` +
         `<h2 id="dataset-distributions-heading">Distributions</h2>` +
         `<table class="dataset-table"><thead><tr><th>Name</th><th>Format</th><th>Access</th></tr></thead><tbody>` +
-        distributions
-          .map((d) => distributionRow(d, opts.pageUrl, opts.baseUrl))
-          .join("") +
+        distributions.map((d) => distributionRow(d, opts.pageUrl, opts.baseUrl)).join("") +
         `</tbody></table></section>`
       : "";
 

@@ -26,12 +26,12 @@ Code + PKCE S256, ES256 `private_key_jwt`, ID Token verification, managed sessio
 leases and signed back-channel logout. The pinned upstream commit and license
 are included. No runtime checkout of `../mikaki` is required.
 
-| Role | View site/proposals | Submit proposal | Approve commit | Manage members/audit |
-| --- | --- | --- | --- | --- |
-| `viewer` | Yes | | | |
-| `editor` | Yes | Yes | | |
-| `publisher` | Yes | | Yes | |
-| `owner` | Yes | Yes | Yes | Yes |
+| Role        | View site/proposals | Submit proposal | Approve commit | Manage members/audit |
+| ----------- | ------------------- | --------------- | -------------- | -------------------- |
+| `viewer`    | Yes                 |                 |                |                      |
+| `editor`    | Yes                 | Yes             |                |                      |
+| `publisher` | Yes                 |                 | Yes            |                      |
+| `owner`     | Yes                 | Yes             | Yes            | Yes                  |
 
 Login creates no membership. Mikaki's operator role does not confer sorane
 privileges. The first owner is explicitly bootstrapped by the database operator;
@@ -152,21 +152,21 @@ Use the host-only session/browser cookies, `Origin: RP_ORIGIN`,
 `Content-Type: application/json` and `X-CSRF-Token` for JSON mutations. OIDC
 access tokens are UserInfo credentials and are not accepted as API bearer tokens.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/sites` | List sites where the caller is a member |
-| `GET /api/sites/:id` | Site/revision, build status/digest/validation report, active publication, owner-only membership list |
-| `GET /api/sites/:id/audit` | Owner-only last 100 operations |
-| `POST /api/sites/:id/members` | Owner sets `{sub, role}` |
-| `POST /api/sites/:id/members/remove` | Owner removes `{sub}` |
-| `POST /api/sites/:id/proposals` | Editor/owner submits `{commit, message}` |
-| `POST /api/sites/:id/drafts` | Editor/owner submits a base commit and bounded Markdown replacements |
-| `POST /api/sites/:id/editor` | Editor/owner saves `{proposalId, path, title, body, timestamp?}`; empty path creates an article |
-| `POST /api/sites/:id/editor/rebuild` | Editor/owner rebuilds `{proposalId}` against the current engine |
-| `GET /api/sites/:id/proposals/:proposalId/draft` | Member reads the retained manuscript changes |
-| `POST /api/sites/:id/proposals/:proposalId/preview` | Member obtains a short-lived preview URL with `{}` |
-| `POST /api/sites/:id/proposals/:proposalId/approve` | Publisher/owner publishes `{commit, candidate}` |
-| `POST /session/check` | Force a managed session recheck (JSON `{}`) |
+| Endpoint                                            | Purpose                                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /api/sites`                                    | List sites where the caller is a member                                                              |
+| `GET /api/sites/:id`                                | Site/revision, build status/digest/validation report, active publication, owner-only membership list |
+| `GET /api/sites/:id/audit`                          | Owner-only last 100 operations                                                                       |
+| `POST /api/sites/:id/members`                       | Owner sets `{sub, role}`                                                                             |
+| `POST /api/sites/:id/members/remove`                | Owner removes `{sub}`                                                                                |
+| `POST /api/sites/:id/proposals`                     | Editor/owner submits `{commit, message}`                                                             |
+| `POST /api/sites/:id/drafts`                        | Editor/owner submits a base commit and bounded Markdown replacements                                 |
+| `POST /api/sites/:id/editor`                        | Editor/owner saves `{proposalId, path, title, body, timestamp?}`; empty path creates an article      |
+| `POST /api/sites/:id/editor/rebuild`                | Editor/owner rebuilds `{proposalId}` against the current engine                                      |
+| `GET /api/sites/:id/proposals/:proposalId/draft`    | Member reads the retained manuscript changes                                                         |
+| `POST /api/sites/:id/proposals/:proposalId/preview` | Member obtains a short-lived preview URL with `{}`                                                   |
+| `POST /api/sites/:id/proposals/:proposalId/approve` | Publisher/owner publishes `{commit, candidate}`                                                      |
+| `POST /session/check`                               | Force a managed session recheck (JSON `{}`)                                                          |
 
 Site mutations also require a fresh UUID `operationId` and the site's integer
 `revision`. Exact retries reuse **all** fields including the original revision;
@@ -242,11 +242,13 @@ exact ready candidate through the existing approval endpoint.
   "commit": "622a49700ce01c9bbd6c7259fa99f3dde2c2c524",
   "message": "Review a generated article",
   "repositoryId": "ryy6r2arl7mrslik",
-  "changes": [{
-    "path": "content/new.md",
-    "before": null,
-    "text": "---\ntype: article\ntitle: Draft\ntimestamp: 2026-10-10T00:00:00Z\nprofile: sorane-okf/0.1\n---\n\nDraft manuscript.\n"
-  }]
+  "changes": [
+    {
+      "path": "content/new.md",
+      "before": null,
+      "text": "---\ntype: article\ntitle: Draft\ntimestamp: 2026-10-10T00:00:00Z\nprofile: sorane-okf/0.1\n---\n\nDraft manuscript.\n"
+    }
+  ]
 }
 ```
 

@@ -80,7 +80,11 @@ export function resolveMarkdownImageRef(opts: {
     isImageMetadataPath(contentResolved)
   ) {
     const publicPath = publicPathForHtml(opts.outHtmlRel, markdownPath);
-    if (publicPath.startsWith("../") || publicPath.startsWith("/") || publicPath.split("/").includes("..")) {
+    if (
+      publicPath.startsWith("../") ||
+      publicPath.startsWith("/") ||
+      publicPath.split("/").includes("..")
+    ) {
       return null;
     }
     return {

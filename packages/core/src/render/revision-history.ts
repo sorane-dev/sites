@@ -14,17 +14,9 @@ function parseRevisionEntry(raw: unknown): RevisionEntry | undefined {
   if (raw === null || typeof raw !== "object") return undefined;
   const o = raw as Record<string, unknown>;
   const date =
-    typeof o.date === "string"
-      ? o.date
-      : typeof o.updated === "string"
-        ? o.updated
-        : undefined;
+    typeof o.date === "string" ? o.date : typeof o.updated === "string" ? o.updated : undefined;
   const summary =
-    typeof o.summary === "string"
-      ? o.summary
-      : typeof o.note === "string"
-        ? o.note
-        : undefined;
+    typeof o.summary === "string" ? o.summary : typeof o.note === "string" ? o.note : undefined;
   if (!date?.trim() || !summary?.trim()) return undefined;
   return { date: date.trim(), summary: summary.trim() };
 }
@@ -94,10 +86,7 @@ function formatRevisionDate(iso: string): string {
 }
 
 /** 記事フッター向け更新履歴テーブル HTML。 */
-export function revisionHistoryHtml(
-  entries: readonly RevisionEntry[],
-  lang: string,
-): string {
+export function revisionHistoryHtml(entries: readonly RevisionEntry[], lang: string): string {
   if (entries.length === 0) return "";
   const labels = siteLabels(lang);
   const rows = entries

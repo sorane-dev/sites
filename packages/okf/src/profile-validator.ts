@@ -10,7 +10,11 @@ const validators = new Map<string, ReturnType<Ajv["compile"]>>();
 export function profileSchemaPath(profile: string): string {
   const match = profile.match(SUPPORTED_PROFILE_RE);
   if (!match) throw new Error(`unsupported profile: ${profile}`);
-  return join(dirname(fileURLToPath(import.meta.url)), "../profile", `sorane-okf-${match[1]}.schema.json`);
+  return join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../profile",
+    `sorane-okf-${match[1]}.schema.json`,
+  );
 }
 
 export function getProfileValidator(profile: string): ReturnType<Ajv["compile"]> {

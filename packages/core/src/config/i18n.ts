@@ -64,7 +64,12 @@ export function resolveI18nContext(site: SoraneConfig["site"]): I18nContext {
 
   for (const [id, spec] of Object.entries(raw)) {
     const prefix = spec.path_prefix?.trim();
-    if (!prefix || prefix === "." || prefix === ".." || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(prefix)) {
+    if (
+      !prefix ||
+      prefix === "." ||
+      prefix === ".." ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(prefix)
+    ) {
       throw new Error(
         `site.i18n.locales.${id}.path_prefix must be a non-empty single path segment`,
       );
@@ -133,26 +138,17 @@ export function resolvePageLocaleInfo(
 ): PageLocaleInfo {
   const localeId = localeIdFromRelPath(p.relPath, ctx);
   const logical = logicalRelPath(p.relPath, ctx);
-  const pathPrefix =
-    localeId === DEFAULT_LOCALE_ID ? "" : ctx.locales[localeId]!.path_prefix;
+  const pathPrefix = localeId === DEFAULT_LOCALE_ID ? "" : ctx.locales[localeId]!.path_prefix;
   const lang =
     typeof p.concept.frontmatter.lang === "string" && p.concept.frontmatter.lang.length > 0
       ? p.concept.frontmatter.lang
       : langForLocale(localeId, ctx);
-  const outRel = outRelFromLogical(
-    logical,
-    p.concept,
-    config.build.permalink,
-    pathPrefix,
-  );
+  const outRel = outRelFromLogical(logical, p.concept, config.build.permalink, pathPrefix);
   return { localeId, lang, pathPrefix, logicalRelPath: logical, outRel };
 }
 
 /** 翻訳グループキー（`translation_key` または論理パス）。 */
-export function translationGroupKey(
-  p: ParsedConcept,
-  ctx: I18nContext,
-): string {
+export function translationGroupKey(p: ParsedConcept, ctx: I18nContext): string {
   const key = p.concept.frontmatter.translation_key;
   if (typeof key === "string" && key.trim().length > 0) {
     return `key:${key.trim()}`;

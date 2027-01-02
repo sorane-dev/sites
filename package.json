@@ -32,6 +32,9 @@
     "test:c2pa": "node --conditions=sorane-source --test tests/c2pa-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts",
     "test:image-metadata": "node --conditions=sorane-source --test tests/iptc-xmp-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts",
     "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
     "admin:dev": "npm run dev -w @sorane/admin-worker --",
     "admin:types": "npm run types -w @sorane/admin-worker",
     "admin:check": "npm run check -w @sorane/admin-worker",
@@ -58,6 +61,7 @@
     "node": ">=22.18.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@cloudflare/workers-types": "5.20261229.1",
     "@playwright/test": "^1.66.1",
     "@types/js-yaml": "^4.0.9",

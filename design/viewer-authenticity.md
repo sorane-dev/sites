@@ -1,4 +1,5 @@
 ---
+
 title: WASM ビューア真正性検証・安全 Blob 受け渡し設計書
 description: soraneSites 上で公文書ビューア（XML・ZIP・PDF 一体型）、独立 @sorane/pdf、および soraneDocs（sorane-dev/docs）へ機密 Blob を安全に解析・受け渡しするための 4 層検証アーキテクチャと実行可能仕様。
 lang: ja
@@ -538,6 +539,7 @@ items:
 
 :::tabs
 :::tab[sorane.yaml（Strict-CSP ピン留め） active]
+
 ```yaml
 build:
   viewer:
@@ -557,6 +559,7 @@ build:
 ```
 :::
 :::tab[Strict-CSP Embed Protocol v2]
+
 ```json
 {
   "type": "sorane:connect",
@@ -567,6 +570,7 @@ build:
 ```
 :::
 :::tab[soraneDocs 後方互換拡張（IBISOFFICE_HOST_PROTOCOL = 1）]
+
 ```json
 {
   "event": {
@@ -656,10 +660,11 @@ requirements:
 ## 9. 実装状況とロードマップ
 
 :::steps 段階的実装ロードマップ
+
 1. **Phase 1（完了 — `sorane-dev/sites` PR #111・#112 マージ済）**: `viewer-integrity.ts`（`sorane-viewer-manifest/1`）・組み込み `gov-xml-viewer` の SHA-384 検証＋Pre-handoff Gate＋ヘルプ兼サンプル XML・`strict_viewer` ピン留め・`strict-embed-host.mjs`・`admin-worker` の `X-Sorane-Blob-SHA384` / `outputSha384` / `MessageChannel` モード・`sorane-mark` 実行可能設計書。
 2. **Phase 2（完了 — `sorane-dev/xml` PR #47・`sorane-dev/pdf` PR #5 マージ済）**: Strict-CSP 全 Worker 経路（XML / ZIP / PDF）での SHA-384 検証強制・Embed Protocol v2（`MessageChannel` + `sessionNonce` + `input_sha384` + `viewer_attestation`）・独立 `@sorane/pdf` ローダーの `wasmIntegrity` / `wasmModule`。
 3. **Phase 3（完了 — `sorane-dev/sites` PR #113 マージ済・`sorane-dev/docs` PR #637）**: `sorane-dev/docs` の `wasm-loader.ts` / `chunked-fetch.ts` / `host-loader.ts` / `ibisoffice-host.ts` における後方互換 `ViewerAttestation`・`inputSha384` / `outputSha384` 検証、および `sorane-dev/sites` `admin-worker` の `SORANE_DOCS_*` エイリアス＋マニフェスト／WASM ピン留め Pre-handoff Gate。
 4. **Phase 4（完了 — `sorane-dev/sites` PR #114 マージ済）**: アルゴリズムアジャイル分離署名（`sorane-viewer-signature/1`、Ed25519 ネイティブ＋ML-DSA-65/87 ハイブリッド対応、CBOM 登録済）および独立配備検証 CLI `sorane verify-viewer <url-or-dir>`（全アセット照合・ピン留め・分離署名検証・Strict-CSP ヘッダ監査）。
 5. **Phase 5（完了 — `sorane-dev/sites` PR #115 マージ済）**: `_headers` で `viewer-strict/index.html`（`script-src 'self'`）と `viewer-strict/worker.js`（`'wasm-unsafe-eval'` 隔離）の Strict-CSP を厳密分離し、`sorane.yaml` の `strict_viewer.trusted_public_keys` / `signature_file` による `validate`・`build` fail-closed 署名検証、`protocol_version: 2` 自動検出、ローカル `dist/_headers` 監査、および GitHub Actions CI 検証ゲートを統合。
 6. **Phase 6（実装完了 — C2PA 2.1 データ出所強化・PQC 二層来歴マニフェスト・受領証検証器 SRI）**: C2PA 対象形式を WebP / AVIF / SVG / PDF へ拡張し、`asset-provenance.yaml` の一次出所 URL・`ingredients`・`aiSystems` から C2PA 2.1 リッチアサーション（`c2pa.actions`・`stds.schema-org.CreativeWork`・`org.sorane.provenance`）と構造化検査 `inspectC2paManifest`・`fail_on_error` を実装。さらに全資産の SHA-384 と C2PA 状態をまとめた `sorane-provenance-manifest/1`（Ed25519 + ML-DSA-65/87 ハイブリッド連署＋`sorane verify-provenance` CLI）、`sorane verify-viewer --keygen`、およびブラウザ内 PQC 受領証検証器 `send-receipt-verifier` の SHA-384 SRI＋`viewer-manifest.json` 保護を追加。
-:::
+   :::

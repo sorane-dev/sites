@@ -110,8 +110,7 @@ export function buildSupplyChainStatus(version: string): SupplyChainStatus {
 function loadCbomAlgorithms(): SupplyChainStatus["cbom"]["algorithms"] {
   const doc = JSON.parse(readFileSync(CBOM_PATH, "utf8")) as CbomDoc;
   return (doc.components ?? []).map((c) => {
-    const role =
-      c.properties?.find((p) => p.name === "sorane:role")?.value ?? "—";
+    const role = c.properties?.find((p) => p.name === "sorane:role")?.value ?? "—";
     return {
       name: c.name ?? c.cryptoProperties?.algorithmProperties?.parameterSetIdentifier ?? "—",
       oid: c.cryptoProperties?.oid ?? "—",
@@ -123,10 +122,7 @@ function loadCbomAlgorithms(): SupplyChainStatus["cbom"]["algorithms"] {
 
 export function renderStatusMarkdown(status: SupplyChainStatus): string {
   const algoRows = status.cbom.algorithms
-    .map(
-      (a) =>
-        `| ${a.name} | ${a.role} | \`${a.oid}\` | ${a.description.replace(/\|/g, "\\|")} |`,
-    )
+    .map((a) => `| ${a.name} | ${a.role} | \`${a.oid}\` | ${a.description.replace(/\|/g, "\\|")} |`)
     .join("\n");
   const pkgList = status.npm_packages.map((p) => `- \`${p}\``).join("\n");
 
@@ -186,14 +182,11 @@ function main(): void {
   );
   syncCbomToWebsite(PKG.version);
   patchSupplyChainMd(renderStatusMarkdown(status));
-  console.log(
-    `supply-chain-status: ok (v${status.version} → website/static/supply-chain.json)`,
-  );
+  console.log(`supply-chain-status: ok (v${status.version} → website/static/supply-chain.json)`);
 }
 
 const isMain =
-  process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === resolve(import.meta.filename);
+  process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename);
 
 if (isMain) {
   main();

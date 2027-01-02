@@ -62,8 +62,14 @@ test("revocation proxy routes pinned CRLs, allowlisted OCSP/AIA, and blocks unal
       body: JSON.stringify({
         certificates_sha256: [CERT_HASH_A, "not-a-hash"],
         ocsp_requests: [
-          { responder_id: "gpki-ocsp", request_der_base64: Buffer.from([1, 2, 3]).toString("base64") },
-          { responder_id: "https://evil.example/ssrf", request_der_base64: Buffer.from([1, 2, 3]).toString("base64") },
+          {
+            responder_id: "gpki-ocsp",
+            request_der_base64: Buffer.from([1, 2, 3]).toString("base64"),
+          },
+          {
+            responder_id: "https://evil.example/ssrf",
+            request_der_base64: Buffer.from([1, 2, 3]).toString("base64"),
+          },
         ],
         aia_issuers: ["gpki-subca", "../escape"],
       }),
@@ -103,7 +109,9 @@ test("revocation proxy routes pinned CRLs, allowlisted OCSP/AIA, and blocks unal
   // Method not allowed & invalid JSON
   const getRes = await handler(new Request("https://sorane.dev/api/revocation", { method: "GET" }));
   assert.equal(getRes.status, 405);
-  const badJson = await handler(new Request("https://sorane.dev/api/revocation", { method: "POST", body: "{" }));
+  const badJson = await handler(
+    new Request("https://sorane.dev/api/revocation", { method: "POST", body: "{" }),
+  );
   assert.equal(badJson.status, 400);
 });
 
@@ -111,7 +119,10 @@ test("TSA proxy proxies hash-only TSQ for allowlisted responders and rejects unk
   const fakeFetch: typeof fetch = async (input, init) => {
     assert.equal(String(input), "https://tsa.example.go.jp/rfc3161");
     assert.equal(init?.redirect, "error");
-    assert.equal((init?.headers as Record<string, string>)["Content-Type"], "application/timestamp-query");
+    assert.equal(
+      (init?.headers as Record<string, string> | undefined)?.["Content-Type"],
+      "application/timestamp-query",
+    );
     return new Response(new Uint8Array([0x30, 0x04, 0x02, 0x02, 0x00, 0x00]), { status: 200 });
   };
 
@@ -123,18 +134,27 @@ test("TSA proxy proxies hash-only TSQ for allowlisted responders and rejects unk
   const okRes = await handler(
     new Request("https://sorane.dev/api/tsa", {
       method: "POST",
-      body: JSON.stringify({ tsa_id: "jp-tsa-1", tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64") }),
+      body: JSON.stringify({
+        tsa_id: "jp-tsa-1",
+        tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64"),
+      }),
     }),
   );
   assert.equal(okRes.status, 200);
   const okBody = (await okRes.json()) as { tsa_id: string; tsr_der_base64: string };
   assert.equal(okBody.tsa_id, "jp-tsa-1");
-  assert.equal(okBody.tsr_der_base64, Buffer.from([0x30, 0x04, 0x02, 0x02, 0x00, 0x00]).toString("base64"));
+  assert.equal(
+    okBody.tsr_der_base64,
+    Buffer.from([0x30, 0x04, 0x02, 0x02, 0x00, 0x00]).toString("base64"),
+  );
 
   const unknownRes = await handler(
     new Request("https://sorane.dev/api/tsa", {
       method: "POST",
-      body: JSON.stringify({ tsa_id: "unlisted", tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64") }),
+      body: JSON.stringify({
+        tsa_id: "unlisted",
+        tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64"),
+      }),
     }),
   );
   assert.equal(unknownRes.status, 400);
@@ -143,7 +163,10 @@ test("TSA proxy proxies hash-only TSQ for allowlisted responders and rejects unk
   const envRes = await handleZeroTrustProxyRequest(
     new Request("https://sorane.dev/api/tsa", {
       method: "POST",
-      body: JSON.stringify({ tsa_id: "jp-tsa-1", tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64") }),
+      body: JSON.stringify({
+        tsa_id: "jp-tsa-1",
+        tsq_der_base64: Buffer.from([0x30, 0x00]).toString("base64"),
+      }),
     }),
     { TSA_RESPONDERS_JSON: JSON.stringify({ "jp-tsa-1": "https://tsa.example.go.jp/rfc3161" }) },
     { fetcher: fakeFetch },
@@ -153,7 +176,10 @@ test("TSA proxy proxies hash-only TSQ for allowlisted responders and rejects unk
 });
 
 test("validateUpstreamUrl rejects non-HTTP(S) schemes and embedded credentials", () => {
-  assert.equal(validateUpstreamUrl("https://www.gpki.go.jp/jgca/jgrootca.crl"), "https://www.gpki.go.jp/jgca/jgrootca.crl");
+  assert.equal(
+    validateUpstreamUrl("https://www.gpki.go.jp/jgca/jgrootca.crl"),
+    "https://www.gpki.go.jp/jgca/jgrootca.crl",
+  );
   assert.throws(() => validateUpstreamUrl("file:///etc/passwd"), /Disallowed upstream scheme/);
   assert.throws(() => validateUpstreamUrl("https://user:pass@example.com/a.crl"), /credentials/);
 });

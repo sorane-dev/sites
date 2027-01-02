@@ -40,9 +40,9 @@ describe("validateLinkTextFindings", () => {
   });
 
   test("コード風ラベルは許容", () => {
-    expect(
-      validateLinkTextFindings("[`template/site/`](https://github.com/example)").length,
-    ).toBe(0);
+    expect(validateLinkTextFindings("[`template/site/`](https://github.com/example)").length).toBe(
+      0,
+    );
   });
 });
 

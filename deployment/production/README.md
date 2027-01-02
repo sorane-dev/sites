@@ -20,14 +20,14 @@ jq -r '.files[] | select(.path == "build-evidence/cbom.json") | .sha256 + "  cbo
 来歴はSHA-256一覧を署名対象にします。配信ファイルと部品表のダイジェストはその一覧に含まれます。Pages用の `_headers` などもビルド側で照合します。公開経路で変換されるHTMLを調べるときは、Actionsの `pages-portfolio-dist` を取得して確認します。
 静的配信とは別に、次の本番専用 Worker と D1 を使用します。
 
-| リソース | 対象 |
-| --- | --- |
-| 管理 Worker | `sorane-contact-admin` / https://admin.sorane.dev/ |
-| 受付 Worker | `sorane-pages-contact` / 両公開ホストの `/_contact*` |
-| D1 | `sorane-contact-production` / `3062dc10-ff03-4d94-b1f9-2cac0b274e80` / APAC |
-| サイト ID | `sorane` |
-| Mikaki client | `43620e1d-b026-4308-9a81-00e0ddf646e6` |
-| RP origin | `https://admin.sorane.dev` |
+| リソース      | 対象                                                                        |
+| ------------- | --------------------------------------------------------------------------- |
+| 管理 Worker   | `sorane-contact-admin` / https://admin.sorane.dev/                          |
+| 受付 Worker   | `sorane-pages-contact` / 両公開ホストの `/_contact*`                        |
+| D1            | `sorane-contact-production` / `3062dc10-ff03-4d94-b1f9-2cac0b274e80` / APAC |
+| サイト ID     | `sorane`                                                                    |
+| Mikaki client | `43620e1d-b026-4308-9a81-00e0ddf646e6`                                      |
+| RP origin     | `https://admin.sorane.dev`                                                  |
 
 本番 DB は開発用 `sorane-dev-admin` と共有しません。RP の issuer・client・origin は
 D1 に固定されています。コード更新のために RP の再登録や初期化を行わないでください。
@@ -155,6 +155,7 @@ gh workflow run pages.yml --ref main -f sync_current=true
 ONCD/NSA/CISA 共同声明（PP-26-4956 / CNSA 2.0）に沿った本番運用のベースラインと移行計画を以下に維持します。
 
 ### 1. Cloudflare ゾーン / エッジ TLS 設定（必須）
+
 - **Minimum TLS Version:** `TLS 1.3`
 - **Always Use HTTPS / Automatic HTTPS Rewrites:** 有効
 - **HSTS:** Edge Certificates および Worker レスポンス（`max-age=63072000; includeSubDomains`）を有効化
@@ -162,8 +163,9 @@ ONCD/NSA/CISA 共同声明（PP-26-4956 / CNSA 2.0）に沿った本番運用の
 - **監査:** Logpush（`http_requests`）で `ClientSSLProtocol` / `ClientSSLCipher` を記録し、非 TLS 1.3 トラフィックを可視化
 
 ### 2. 上流 `masanork/mikaki`（`vendor/mikaki/oidc.ts`）PQC 移行チェックリスト
+
 `packages/admin-worker/vendor/mikaki/oidc.ts` は `source.json` の SHA-256 と一致させる不変ベンダリングのため、以下の暗号アジリティ・耐量子強化は上流 `masanork/mikaki` で実施し、`npm --prefix packages/admin-worker run sync-mikaki` で取り込みます。
+
 - **JWS アルゴリズム拡張（CNSA 2.0 / NIST IR 8547 移行）:** クライアントアサーション署名・JWKS 検証を現行の `ES256`（`nistQuantumSecurityLevel: 0`）から `ES384` および `ML-DSA-87` / `ML-DSA-65`（Cloudflare Workers / WebCrypto 対応後）へ移行できる設定駆動のアジリティ対応
 - **`issuerKeys()` キャッシュの健全化:** `/oidc/callback` における初回トークン検証時にも JWKS キャッシュ（または Cache API）を利用し、ログインスパイク時の上流フェッチを抑制
 - **ブラウザーセッション Cookie ローテーション:** ログイン完了時・ログアウト時に `__Host-sorane_browser` をローテーションし、セッション固定化耐性を強化
-

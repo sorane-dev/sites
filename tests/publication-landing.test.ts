@@ -126,7 +126,14 @@ describe("renderPublicationHeroHtml & renderPublicationSectionsHtml", () => {
           primary_cta: { label: "Read Online", href: "/security/toc.html", format: "HTML" },
           secondary_ctas: [{ label: "PDF", href: "/security/standard.pdf", format: "PDF" }],
           editions: [
-            { group: "Deck", title: "Slides", href: "/security/slides/", format: "HTML", badge: "New", description: "Deck desc" },
+            {
+              group: "Deck",
+              title: "Slides",
+              href: "/security/slides/",
+              format: "HTML",
+              badge: "New",
+              description: "Deck desc",
+            },
           ],
           chapters: [
             {
@@ -139,7 +146,12 @@ describe("renderPublicationHeroHtml & renderPublicationSectionsHtml", () => {
             },
           ],
           artifacts: [
-            { label: "SARIF", href: "/security/lint.sarif", format: "SARIF 2.1.0", description: "Lint report" },
+            {
+              label: "SARIF",
+              href: "/security/lint.sarif",
+              format: "SARIF 2.1.0",
+              description: "Lint report",
+            },
           ],
         },
       },

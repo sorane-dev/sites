@@ -27,7 +27,9 @@ after(() => {
   }
 });
 
-let cachedWorkerPromise: Promise<{ fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> }> | null = null;
+let cachedWorkerPromise: Promise<{
+  fetch(request: Request, env: unknown, ctx: unknown): Promise<Response>;
+}> | null = null;
 async function loadPublicWorker() {
   if (!cachedWorkerPromise) {
     cachedWorkerPromise = (async () => {
@@ -55,7 +57,12 @@ async function loadPublicWorker() {
   return cachedWorkerPromise;
 }
 
-let cachedSsgConfigPromise: Promise<(source: TestSource, baseUrl: string) => { site: { send?: { portal_pointer?: string; portal_min_seq?: number } } }> | null = null;
+let cachedSsgConfigPromise: Promise<
+  (
+    source: TestSource,
+    baseUrl: string,
+  ) => { site: { send?: { portal_pointer?: string; portal_min_seq?: number } } }
+> | null = null;
 async function loadSsgConfiguration() {
   if (!cachedSsgConfigPromise) {
     cachedSsgConfigPromise = (async () => {
@@ -79,7 +86,8 @@ async function loadSsgConfiguration() {
                 namespace: "stub-sqlite",
               }));
               pluginBuild.onLoad({ filter: /.*/, namespace: "stub-sqlite" }, () => ({
-                contents: "export default function StubDatabase() { throw new Error('better-sqlite3 unused in configuration()'); }",
+                contents:
+                  "export default function StubDatabase() { throw new Error('better-sqlite3 unused in configuration()'); }",
                 loader: "js",
               }));
             },
@@ -89,7 +97,10 @@ async function loadSsgConfiguration() {
         outfile,
       });
       const mod = (await import(pathToFileURL(outfile).href)) as {
-        configuration: (source: TestSource, baseUrl: string) => { site: { send?: { portal_pointer?: string; portal_min_seq?: number } } };
+        configuration: (
+          source: TestSource,
+          baseUrl: string,
+        ) => { site: { send?: { portal_pointer?: string; portal_min_seq?: number } } };
       };
       return mod.configuration;
     })();
@@ -101,7 +112,10 @@ function sha256Hex(input: string | Uint8Array): string {
   return createHash("sha256").update(input).digest("hex");
 }
 
-function makeEnv(files: Array<{ path: string; body: string | Uint8Array; type: string }>, opts?: { mcp?: boolean; preview?: boolean }) {
+function makeEnv(
+  files: Array<{ path: string; body: string | Uint8Array; type: string }>,
+  opts?: { mcp?: boolean; preview?: boolean },
+) {
   const blobs = new Map<string, Uint8Array>();
   const manifestFiles = files.map((file) => {
     const bytes = typeof file.body === "string" ? new TextEncoder().encode(file.body) : file.body;
@@ -136,7 +150,11 @@ function makeEnv(files: Array<{ path: string; body: string | Uint8Array; type: s
                 return {
                   async first<T = unknown>() {
                     if (sql.includes("FROM preview_ticket")) {
-                      return (opts?.preview ? { candidate_digest: manifestDigest, site_id: SITE_ID } : null) as T | null;
+                      return (
+                        opts?.preview
+                          ? { candidate_digest: manifestDigest, site_id: SITE_ID }
+                          : null
+                      ) as T | null;
                     }
                     if (sql.includes("SELECT candidate_digest FROM site_publication")) {
                       return manifestDigest as T;
@@ -174,13 +192,24 @@ describe("public-worker portal pointer parity", () => {
   test("serves .well-known/sorane-portal.json, data/faq.json, and okf/site.okfc with CORS/CORP headers when portal pointer is published", async () => {
     const publicWorker = await loadPublicWorker();
     const pointerJson = JSON.stringify({ schema: "sorane.delivery.portal_pointer.v1", seq: 2 });
-    const faqJson = JSON.stringify({ version: 1, entries: [{ id: "q1", title: "Child allowance" }] });
+    const faqJson = JSON.stringify({
+      version: 1,
+      entries: [{ id: "q1", title: "Child allowance" }],
+    });
     const okfcBytes = new Uint8Array([0x53, 0x51, 0x4c, 0x69, 0x74, 0x65]); // "SQLite" stub bytes
 
     const { env } = makeEnv(
       [
-        { path: "index.html", body: "<!doctype html><title>City</title>", type: "text/html; charset=utf-8" },
-        { path: ".well-known/sorane-portal.json", body: pointerJson, type: "application/json; charset=utf-8" },
+        {
+          path: "index.html",
+          body: "<!doctype html><title>City</title>",
+          type: "text/html; charset=utf-8",
+        },
+        {
+          path: ".well-known/sorane-portal.json",
+          body: pointerJson,
+          type: "application/json; charset=utf-8",
+        },
         { path: "data/faq.json", body: faqJson, type: "application/json; charset=utf-8" },
         { path: "okf/site.okfc", body: okfcBytes, type: "application/octet-stream" },
       ],
@@ -257,7 +286,11 @@ describe("public-worker portal pointer parity", () => {
   test("keeps data/faq.json same-origin without CORS when portal pointer is absent", async () => {
     const publicWorker = await loadPublicWorker();
     const { env } = makeEnv([
-      { path: "index.html", body: "<!doctype html><title>City</title>", type: "text/html; charset=utf-8" },
+      {
+        path: "index.html",
+        body: "<!doctype html><title>City</title>",
+        type: "text/html; charset=utf-8",
+      },
       { path: "data/faq.json", body: "{}", type: "application/json; charset=utf-8" },
     ]);
     const res = await publicWorker.fetch(
@@ -274,8 +307,16 @@ describe("public-worker portal pointer parity", () => {
     const publicWorker = await loadPublicWorker();
     const { env } = makeEnv(
       [
-        { path: "index.html", body: "<!doctype html><title>Preview</title>", type: "text/html; charset=utf-8" },
-        { path: ".well-known/sorane-portal.json", body: "{}", type: "application/json; charset=utf-8" },
+        {
+          path: "index.html",
+          body: "<!doctype html><title>Preview</title>",
+          type: "text/html; charset=utf-8",
+        },
+        {
+          path: ".well-known/sorane-portal.json",
+          body: "{}",
+          type: "application/json; charset=utf-8",
+        },
       ],
       { preview: true },
     );

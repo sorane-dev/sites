@@ -162,9 +162,7 @@ export class IndexStore {
   }
 
   setMeta(): void {
-    const ins = this.db.prepare(
-      "INSERT OR REPLACE INTO index_meta(key, value) VALUES (?, ?)",
-    );
+    const ins = this.db.prepare("INSERT OR REPLACE INTO index_meta(key, value) VALUES (?, ?)");
     const tx = this.db.transaction(() => {
       ins.run("schema_version", String(SCHEMA_VERSION));
       ins.run("built_at", new Date().toISOString());

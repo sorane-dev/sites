@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -97,7 +105,11 @@ test("validateSlidesViewerConfig rejects traversal, duplicates, and unsafe URLs"
           viewer: {
             slides: {
               decks: [
-                { source: "../escape.md", out_path: "../bad.html", edit_href: "javascript:void(0)" },
+                {
+                  source: "../escape.md",
+                  out_path: "../bad.html",
+                  edit_href: "javascript:void(0)",
+                },
                 { source: "deck.md", out_path: "slides/index.html" },
                 { source: "deck.md", out_path: "slides/index.html" },
               ],
@@ -188,7 +200,12 @@ test("runBuild emits configured slide decks and view: slides pages with Strict-C
       clean: true,
       skipC2pa: true,
       config: {
-        site: { title: "Slides Test", description: "", base_url: "https://example.org", lang: "ja" },
+        site: {
+          title: "Slides Test",
+          description: "",
+          base_url: "https://example.org",
+          lang: "ja",
+        },
         build: {
           content_dir: "content",
           out_dir: "dist",
@@ -202,7 +219,8 @@ test("runBuild emits configured slide decks and view: slides pages with Strict-C
                   brand: "テスト",
                   home_href: "../index.html",
                   home_label: "トップ",
-                  edit_href: "https://docs.sorane.dev/editor?open=https%3A%2F%2Fexample.org%2Fdeck.md",
+                  edit_href:
+                    "https://docs.sorane.dev/editor?open=https%3A%2F%2Fexample.org%2Fdeck.md",
                   edit_label: "編集",
                 },
               ],

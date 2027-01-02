@@ -11,10 +11,7 @@ import type { SoraneConfig } from "../config/config.ts";
 import { resolveOgImageUrl } from "../render/og-meta.ts";
 import { extractDescription } from "../render/ssg.ts";
 import type { HreflangAlternate } from "../config/i18n.ts";
-import {
-  emergencyBannerHtml,
-  resolveEmergencyBanner,
-} from "../render/emergency-banner.ts";
+import { emergencyBannerHtml, resolveEmergencyBanner } from "../render/emergency-banner.ts";
 import { resolveBuildOutputs } from "../config/presets.ts";
 import { exportAiMarkdownSync } from "../diagrams/ai-markdown.ts";
 import { resolveSiteLicense } from "../config/site-license.ts";
@@ -135,10 +132,7 @@ export function emitPage(opts: EmitPageOptions): {
   ];
 
   const pageLang = opts.lang ?? opts.config.site.lang;
-  const emergency = resolveEmergencyBanner(
-    opts.config.site,
-    opts.localeId ?? "default",
-  );
+  const emergency = resolveEmergencyBanner(opts.config.site, opts.localeId ?? "default");
   const bannerParts: string[] = [];
   if (opts.previewMode) bannerParts.push(previewSiteBannerHtml(pageLang));
   if (isDraftFrontmatter(opts.concept.frontmatter)) {
@@ -159,8 +153,7 @@ export function emitPage(opts: EmitPageOptions): {
     description,
     canonicalUrl,
     lang: pageLang,
-    emergencyBannerHtml:
-      bannerParts.length > 0 ? bannerParts.join("") : undefined,
+    emergencyBannerHtml: bannerParts.length > 0 ? bannerParts.join("") : undefined,
     hreflangAlternates: opts.hreflangAlternates,
     ogLocaleAlternates: opts.ogLocaleAlternates,
     feedPath: outputs.feed ? "feed.xml" : undefined,

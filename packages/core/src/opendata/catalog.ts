@@ -3,10 +3,7 @@ import { deriveTrustTier, resolveEffectiveType } from "@sorane/okf";
 import type { TranslationEntry } from "../config/i18n.ts";
 import type { OrganizationKind } from "./findability.ts";
 import { parseAiDisclosure } from "./ai-disclosure.ts";
-import {
-  isDatasetCatalogEntry,
-  resolveCatalogCreativeWorkType,
-} from "./creative-work-type.ts";
+import { isDatasetCatalogEntry, resolveCatalogCreativeWorkType } from "./creative-work-type.ts";
 import {
   parseDistributions,
   parsePublisher,
@@ -61,18 +58,12 @@ function applyAiDisclosure(
   target.digitalSourceType = disclosure.digitalSourceType;
   if (disclosure.systems?.length) {
     const kw = (target.keywords as string[] | undefined) ?? [];
-    target.keywords = [
-      ...kw,
-      ...disclosure.systems.map((s) => `ai-system:${s.name}`),
-    ];
+    target.keywords = [...kw, ...disclosure.systems.map((s) => `ai-system:${s.name}`)];
   }
 }
 
 /** OKF v0.3 trust / lifecycle signals as catalog keywords (+ dateModified from generated). */
-function applyOkfTrustSignals(
-  target: Record<string, unknown>,
-  concept: OkfConcept,
-): void {
+function applyOkfTrustSignals(target: Record<string, unknown>, concept: OkfConcept): void {
   const kw = (target.keywords as string[] | undefined) ?? [];
   const extra: string[] = [];
   if (concept.status) extra.push(`status:${concept.status}`);
@@ -214,10 +205,7 @@ function buildCreativeWorkNode(
     "@type": workType,
     "@id": e.url,
     name: e.concept.title,
-    keywords: [
-      resolveEffectiveType(e.concept.type, e.concept.profile),
-      ...(e.concept.tags ?? []),
-    ],
+    keywords: [resolveEffectiveType(e.concept.type, e.concept.profile), ...(e.concept.tags ?? [])],
     distribution: [markdownDistribution(e.url)],
   };
   if (e.concept.description) node.description = e.concept.description;
@@ -287,10 +275,7 @@ export function buildCatalogJsonLd(
 }
 
 /** Per-page Dataset JSON-LD (`<script>` HTML). */
-export function buildDatasetPageJsonLd(
-  entry: CatalogEntry,
-  machineReadable = true,
-): string {
+export function buildDatasetPageJsonLd(entry: CatalogEntry, machineReadable = true): string {
   const node = buildDatasetNode(entry, machineReadable, "", undefined);
   node["@context"] = "https://schema.org";
   return serializeJsonLdScript(node);

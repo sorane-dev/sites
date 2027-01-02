@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: kototoi 問い合わせフォーム
 profile: sorane-okf/0.1
@@ -11,10 +12,10 @@ excludeFromList: true
 
 ## 構成
 
-| ホスト | 役割 |
-|--------|------|
-| `ssg.sorane.dev`（Pages） | 静的 HTML・`kototoi-form.js` / `.css`（同一オリジン） |
-| `ask.sorane.dev`（Worker） | API・管理 UI・D1 |
+| ホスト                     | 役割                                                  |
+| -------------------------- | ----------------------------------------------------- |
+| `ssg.sorane.dev`（Pages）  | 静的 HTML・`kototoi-form.js` / `.css`（同一オリジン） |
+| `ask.sorane.dev`（Worker） | API・管理 UI・D1                                      |
 
 フォーム JS は空音のビルド成果物に同梱し、API 呼び出しだけ `ask.sorane.dev` 向けになります（CORS + `credentials: 'include'`）。Passkey の `rpId` は親ドメイン `sorane.dev` です。
 
@@ -29,7 +30,7 @@ ssg.sorane.dev/contact  →  kototoi-form.js（同一オリジン）
 site:
   base_url: https://ssg.sorane.dev
   contact:
-    page: contact.html   # llms.txt・発見性メタ用
+    page: contact.html # llms.txt・発見性メタ用
 
 kototoi:
   endpoint: https://ask.sorane.dev
@@ -68,6 +69,7 @@ kototoi:
 
 ```markdown
 ---
+
 title: お問い合わせ
 type: article
 ---
@@ -88,10 +90,10 @@ node website/scripts/emit-kototoi.mjs
 node website/scripts/patch-contact.mjs
 ```
 
-| スクリプト | 内容 |
-|-----------|------|
-| `emit-kototoi.mjs` | `kototoi-form.js` / `.css` を `dist/` へコピー、`kototoi-form.json` を `sorane.yaml` から生成 |
-| `patch-contact.mjs` | `dist/contact.html` に埋め込みタグを注入 |
+| スクリプト          | 内容                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `emit-kototoi.mjs`  | `kototoi-form.js` / `.css` を `dist/` へコピー、`kototoi-form.json` を `sorane.yaml` から生成 |
+| `patch-contact.mjs` | `dist/contact.html` に埋め込みタグを注入                                                      |
 
 **クライアント資産の参照順**（`emit-kototoi.mjs`）:
 
@@ -131,9 +133,9 @@ node /path/to/kototoi/packages/cli/dist/bin.mjs site sync --cwd website
 
 ## 管理画面（初回・運用）
 
-| 操作 | URL / 手順 |
-|------|------------|
-| 管理 UI | `https://ask.sorane.dev/admin/sites/<slug>` |
+| 操作           | URL / 手順                                                                |
+| -------------- | ------------------------------------------------------------------------- |
+| 管理 UI        | `https://ask.sorane.dev/admin/sites/<slug>`                               |
 | 初回管理者登録 | 本番 HTML に setup token は埋め込まない。`SETUP_TOKEN` で招待リンクを発行 |
 
 ```bash
@@ -145,9 +147,9 @@ curl -X POST "$KOTOTOI_API_URL/api/v1/operator/sites/<site-id>/admin-invites" \
 
 ## ローカル結合テスト
 
-| サービス | コマンド例 |
-|----------|------------|
-| kototoi API | `npm run dev`（`localhost:8787`） |
+| サービス       | コマンド例                              |
+| -------------- | --------------------------------------- |
+| kototoi API    | `npm run dev`（`localhost:8787`）       |
 | 空音プレビュー | `npx @sorane/cli preview --cwd website` |
 
 ローカル用 `kototoi.endpoint` / `site_id` / `rpId: localhost` は kototoi の dev サイト登録に合わせます。本番 `sorane.yaml` とは別ファイル（ブランチや上書き）で管理するのが安全です。

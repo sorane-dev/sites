@@ -42,7 +42,8 @@ describe("assertFetchUrlAllowed", () => {
 
 describe("guardedFetch", () => {
   test("follows redirects, strips sensitive headers cross-origin, converts POST to GET on 302/303, and enforces downgrade/hop/size guards", async () => {
-    const calls: Array<{ url: string; method?: string; headers: Headers; body?: BodyInit | null }> = [];
+    const calls: Array<{ url: string; method?: string; headers: Headers; body?: BodyInit | null }> =
+      [];
     const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       calls.push({

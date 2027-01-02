@@ -62,7 +62,9 @@ function selectRelaysForContact(
       throw new Error("contact_send_invalid_relay_url");
     }
     const isLocalHttp =
-      allowLocalHttp && parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname);
+      allowLocalHttp &&
+      parsed.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(parsed.hostname);
     if (parsed.username || parsed.password || (parsed.protocol !== "https:" && !isLocalHttp)) {
       throw new Error("contact_send_invalid_relay_url");
     }
@@ -90,11 +92,22 @@ export function resolveContact(
   }
   const transport: ContactFormTransport = rawTransport;
   const page = configuredContactPage(config.site.contact);
-  if (!page || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(page)) throw new Error("invalid_contact_page");
+  if (!page || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(page))
+    throw new Error("invalid_contact_page");
   let base: URL;
-  try { base = new URL(config.site.base_url); } catch { throw new Error("invalid_contact_base_url"); }
-  if (base.username || base.password || base.search || base.hash ||
-    (base.protocol !== "https:" && !(base.protocol === "http:" && ["localhost","127.0.0.1"].includes(base.hostname))))
+  try {
+    base = new URL(config.site.base_url);
+  } catch {
+    throw new Error("invalid_contact_base_url");
+  }
+  if (
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash ||
+    (base.protocol !== "https:" &&
+      !(base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname)))
+  )
     throw new Error("invalid_contact_base_url");
   base.pathname = base.pathname.replace(/\/?$/, "/");
   const defaultNotice =
@@ -102,7 +115,8 @@ export function resolveContact(
       ? CONTACT_SEND_DEFAULT_NOTICE
       : "入力内容は問い合わせへの対応に使用し、受付から30日後に削除します。メール通知は行いません。";
   const notice = form.privacy_notice ?? defaultNotice;
-  if (typeof notice !== "string" || !notice.trim() || notice.length > 2000) throw new Error("invalid_contact_privacy_notice");
+  if (typeof notice !== "string" || !notice.trim() || notice.length > 2000)
+    throw new Error("invalid_contact_privacy_notice");
 
   if (transport === "native") {
     return { transport: "native", page, endpoint: new URL("_contact", base).pathname, notice };
@@ -134,8 +148,12 @@ export function resolveContact(
     targetRelays = match.relays && match.relays.length > 0 ? match.relays : descriptor.relays;
   }
 
-  const allowLocalHttp = base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname);
-  const { primaryUrl, primaryOrigin, origins } = selectRelaysForContact(targetRelays, allowLocalHttp);
+  const allowLocalHttp =
+    base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname);
+  const { primaryUrl, primaryOrigin, origins } = selectRelaysForContact(
+    targetRelays,
+    allowLocalHttp,
+  );
 
   return {
     transport: "sorane-send",
@@ -216,7 +234,7 @@ for (const form of document.querySelectorAll('form[data-sorane-contact]')) {
   });
 }
 `;
-export const CONTACT_SCRIPT_FILE = `contact-${createHash("sha256").update(CONTACT_SCRIPT).digest("hex").slice(0,16)}.js`;
+export const CONTACT_SCRIPT_FILE = `contact-${createHash("sha256").update(CONTACT_SCRIPT).digest("hex").slice(0, 16)}.js`;
 export const CONTACT_CSS = `
 .sorane-contact input:not([type="checkbox"]):not([type="hidden"]),.sorane-contact textarea {
   box-sizing:border-box;display:block;width:100%;max-width:100%;padding:.65rem;
@@ -231,7 +249,7 @@ export const CONTACT_CSS = `
 .sorane-contact [data-sorane-contact-status]{overflow-wrap:anywhere}
 .sorane-contact [data-sorane-contact-receipt]{margin-top:.75rem}
 `;
-export const CONTACT_CSS_FILE = `contact-${createHash("sha256").update(CONTACT_CSS).digest("hex").slice(0,16)}.css`;
+export const CONTACT_CSS_FILE = `contact-${createHash("sha256").update(CONTACT_CSS).digest("hex").slice(0, 16)}.css`;
 export function contactStyleHead(rootPrefix: string) {
   return `<link rel="stylesheet" href="${escape(rootPrefix)}assets/${CONTACT_CSS_FILE}">`;
 }
@@ -244,7 +262,9 @@ export function renderContactForm(
   if (contact.transport === "sorane-send") {
     const { fileName } = loadContactSendScript();
     const target = contact.send;
-    const deptAttr = target.department ? ` data-send-department="${escape(target.department)}"` : "";
+    const deptAttr = target.department
+      ? ` data-send-department="${escape(target.department)}"`
+      : "";
     const recipientNote = target.department
       ? `送信先窓口：${escape(target.departmentDisplayName ?? target.department)}（<code>${escape(target.department)}</code> / soraneSend 耐量子 E2EE）`
       : "送信先：組織代表窓口（soraneSend 耐量子 E2EE）";

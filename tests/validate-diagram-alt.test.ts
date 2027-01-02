@@ -12,7 +12,7 @@ describe("validateDiagramAltWarnings", () => {
     expect(warnings[0]).toContain("mermaid");
   });
 
-  test("alt=\"...\" があれば warning なし", () => {
+  test('alt="..." があれば warning なし', () => {
     const body = '```mermaid alt="Flow"\nflowchart LR\n  A --> B\n```\n';
     expect(validateDiagramAltWarnings(body, DIAGRAMS_ON)).toEqual([]);
   });
@@ -30,5 +30,4 @@ describe("validateDiagramAltWarnings", () => {
     });
     expect(warnings).toEqual([]);
   });
-
 });

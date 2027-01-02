@@ -58,17 +58,20 @@ writeFileSync(join(out, "slide-1.png"), "png1");
 
   const recorded = JSON.parse(readFileSync(argsLog, "utf8")) as string[];
   assert.deepEqual(recorded, [
-    "--export", "png",
-    "--out-dir", outDir,
-    "--width", "1280",
-    "--slides", "1-3,10",
+    "--export",
+    "png",
+    "--out-dir",
+    outDir,
+    "--width",
+    "1280",
+    "--slides",
+    "1-3,10",
     input,
   ]);
-  assert.deepEqual(res.files.map((f) => f.slice(f.lastIndexOf("/") + 1)), [
-    "slide-1.png",
-    "slide-2.png",
-    "slide-10.png",
-  ]);
+  assert.deepEqual(
+    res.files.map((f) => f.slice(f.lastIndexOf("/") + 1)),
+    ["slide-1.png", "slide-2.png", "slide-10.png"],
+  );
 });
 
 test("ibis-office-cli rejects unsupported extensions and invalid options", () => {

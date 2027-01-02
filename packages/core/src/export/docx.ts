@@ -63,9 +63,7 @@ export function exportMarkdownBodyToDocx(
 /** サイト content から docx を export する（Pandoc CLI 必須）。 */
 export function runDocxExport(opts: RunDocxExportOptions): RunDocxExportResult {
   if (!pandocCliAvailable()) {
-    throw new Error(
-      "pandoc CLI not found; install pandoc or set PANDOC to the binary path",
-    );
+    throw new Error("pandoc CLI not found; install pandoc or set PANDOC to the binary path");
   }
 
   const cwd = resolve(opts.cwd);
@@ -109,7 +107,9 @@ export function runDocxExport(opts: RunDocxExportOptions): RunDocxExportResult {
 
   const outIsDir = !outAbs.endsWith(".docx");
   if (!outIsDir) {
-    throw new Error("export all pages requires --out to be a directory (omit --file to batch export)");
+    throw new Error(
+      "export all pages requires --out to be a directory (omit --file to batch export)",
+    );
   }
 
   mkdirSync(outAbs, { recursive: true });

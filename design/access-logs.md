@@ -13,7 +13,7 @@ site:
     cloudflare:
       pages_project: my-site
       zone_name: www.example.go.jp
-      web_analytics: true   # enable in CF dashboard; not embedded by sorane
+      web_analytics: true # enable in CF dashboard; not embedded by sorane
       logpush:
         destination: r2
         r2_bucket: my-site-access-logs
@@ -23,9 +23,9 @@ site:
 
 ### Build outputs
 
-| File | Purpose |
-|------|---------|
-| `ops/cloudflare.json` | Operator/agent manifest (schema v1) |
+| File                     | Purpose                                 |
+| ------------------------ | --------------------------------------- |
+| `ops/cloudflare.json`    | Operator/agent manifest (schema v1)     |
 | `llms.txt` § Access logs | Links to manifest + stack template path |
 
 `exclude_paths` merges with `site.findability.disallow`.

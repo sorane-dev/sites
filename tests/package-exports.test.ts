@@ -28,7 +28,11 @@ test("@sorane/search exports browser assets", async () => {
   const resolvedUrls = new Map<string, string>();
   for (const specifier of specifiers) {
     const resolved = import.meta.resolve(specifier);
-    assert.equal(existsSync(fileURLToPath(resolved)), true, `Expected exported asset to exist: ${specifier}`);
+    assert.equal(
+      existsSync(fileURLToPath(resolved)),
+      true,
+      `Expected exported asset to exist: ${specifier}`,
+    );
     resolvedUrls.set(specifier, resolved);
   }
 

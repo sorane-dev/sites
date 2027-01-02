@@ -5,7 +5,9 @@ export interface GoogleAnalyticsTag {
   readonly scriptHash: string;
 }
 
-export function buildGoogleAnalyticsTag(measurementId: string | undefined): GoogleAnalyticsTag | undefined {
+export function buildGoogleAnalyticsTag(
+  measurementId: string | undefined,
+): GoogleAnalyticsTag | undefined {
   if (measurementId === undefined) return undefined;
   if (typeof measurementId !== "string" || !/^G-[A-Z0-9]+$/.test(measurementId)) {
     throw new Error("site.google_analytics_id must be a GA4 measurement ID (G-...)");

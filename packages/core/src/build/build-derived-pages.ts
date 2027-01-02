@@ -33,7 +33,9 @@ import {
 import { siteLabels } from "../config/site-labels.ts";
 
 /** Phase C: ロケール別のページネーション・年別/月別アーカイブ・タグ・トピックページを生成する。 */
-export async function emitDerivedBlogAndTopicPages(ctx: BuildContext): Promise<readonly BuildTopicPage[]> {
+export async function emitDerivedBlogAndTopicPages(
+  ctx: BuildContext,
+): Promise<readonly BuildTopicPage[]> {
   const { config, i18n, parsed, indexParsed, blogOpts, siteAiFlags, topics } = ctx;
 
   if (indexParsed) {
@@ -48,21 +50,13 @@ export async function emitDerivedBlogAndTopicPages(ctx: BuildContext): Promise<r
 
     for (const { localeId, lang } of localesToEmit) {
       const pathPrefix = localeBlogPathPrefix(localeId, i18n);
-      const localeArticles = articleSummariesForLocale(
-        parsed,
-        config,
-        i18n,
-        localeId,
-      );
+      const localeArticles = articleSummariesForLocale(parsed, config, i18n, localeId);
       if (localeArticles.length === 0) continue;
 
       const localeIndex =
         localeId === DEFAULT_LOCALE_ID
           ? indexParsed
-          : parsed.find(
-              (p) =>
-                isIndexPage(p) && localeIdFromRelPath(p.relPath, i18n) === localeId,
-            );
+          : parsed.find((p) => isIndexPage(p) && localeIdFromRelPath(p.relPath, i18n) === localeId);
       const listForLocalePagination =
         localeIndex && localeArticles[0] ? localeArticles.slice(1) : localeArticles;
       const localeArchivePages = paginate(listForLocalePagination, blogOpts.page_size);
@@ -97,12 +91,7 @@ export async function emitDerivedBlogAndTopicPages(ctx: BuildContext): Promise<r
         await ctx.emitSyntheticListPage({
           outRel: archiveIndexRel,
           title: `${config.site.title} — ${labels.yearArchiveIndex}`,
-          bodyHtml: renderYearArchiveIndexBody(
-            config.site.title,
-            byYear,
-            archiveIndexRel,
-            lang,
-          ),
+          bodyHtml: renderYearArchiveIndexBody(config.site.title, byYear, archiveIndexRel, lang),
           fontLang: lang,
           lang,
           localeId,
@@ -245,7 +234,11 @@ export async function emitNotFoundPage(ctx: BuildContext): Promise<void> {
     });
     ctx.builtPages += 1;
   } else if (existsSync(staticNotFoundHtml)) {
-    const safeSrc = assertFileConfined(realpathSync(staticSrc), staticNotFoundHtml, "static 404.html");
+    const safeSrc = assertFileConfined(
+      realpathSync(staticSrc),
+      staticNotFoundHtml,
+      "static 404.html",
+    );
     const safeDest = resolveSafeUnderDir(outDir, "404.html", "404.html output");
     copyFileSync(safeSrc, safeDest);
     ctx.builtPages += 1;

@@ -730,7 +730,8 @@ var STRINGS = {
     viewValidated: (count, ids) => `Registered ${count} custom view(s): ${ids.join(", ")}`,
     viewMatched: (m) => {
       if (m.status === "unique") return `Matched custom view: ${m.id}`;
-      if (m.status === "multiple") return `Multiple custom views matched: ${(m.ids || []).join(", ")}`;
+      if (m.status === "multiple")
+        return `Multiple custom views matched: ${(m.ids || []).join(", ")}`;
       return "";
     },
     zipSourceNote: (n) => `ZIP package (${n} entries). Inspect contents in Structured and Form (XSLT) tabs.`,
@@ -1073,7 +1074,9 @@ ${t.integrityManifestLabel}: ${info.manifestSha384}`
           throw new Error("Viewer loaderUrl must be same-origin");
         }
         if (verified && loaderUrl !== verified.loaderUrl) {
-          throw new Error("Viewer loaderUrl does not match verified viewer-manifest.json asset base");
+          throw new Error(
+            "Viewer loaderUrl does not match verified viewer-manifest.json asset base"
+          );
         }
         const mod = await import(loaderUrl);
         const initFn = mod.initXml ?? mod.initGovXml;

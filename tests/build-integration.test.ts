@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
@@ -23,7 +16,7 @@ function writeSite(root: string, config: Partial<SoraneConfig>, files: Record<st
   writeFileSync(
     join(root, "sorane.yaml"),
     `preset: okf-site\n` +
-    `site:\n  title: ${config.site?.title ?? "Site"}\n  description: ${config.site?.description ?? "desc"}\n  base_url: "${config.site?.base_url ?? "https://ex.dev"}"\n  lang: ${config.site?.lang ?? "ja"}\n  og_image: /assets/og.png\n` +
+      `site:\n  title: ${config.site?.title ?? "Site"}\n  description: ${config.site?.description ?? "desc"}\n  base_url: "${config.site?.base_url ?? "https://ex.dev"}"\n  lang: ${config.site?.lang ?? "ja"}\n  og_image: /assets/og.png\n` +
       (config.docs?.nav
         ? `docs:\n  nav:\n${config.docs.nav
             .map((n) => {
@@ -163,7 +156,10 @@ Search intro.
     try {
       const result = await runBuild({
         cwd: root,
-        config: { ...loadSoraneConfig(root), build: { ...loadSoraneConfig(root).build, out_dir: outDir } },
+        config: {
+          ...loadSoraneConfig(root),
+          build: { ...loadSoraneConfig(root).build, out_dir: outDir },
+        },
         clean: true,
         skipC2pa: true,
       });
@@ -213,7 +209,11 @@ Search intro.
     const root = mkdtempSync(join(tmpdir(), "sorane-static-404-"));
     const outDir = join(root, "dist");
     mkdirSync(join(root, "static"), { recursive: true });
-    writeFileSync(join(root, "static", "404.html"), "<!DOCTYPE html><html><body>Static 404</body></html>", "utf8");
+    writeFileSync(
+      join(root, "static", "404.html"),
+      "<!DOCTYPE html><html><body>Static 404</body></html>",
+      "utf8",
+    );
     writeSite(
       root,
       { site: { title: "T", description: "d", lang: "en", base_url: "" } },
@@ -222,7 +222,10 @@ Search intro.
     try {
       await runBuild({
         cwd: root,
-        config: { ...loadSoraneConfig(root), build: { ...loadSoraneConfig(root).build, out_dir: outDir } },
+        config: {
+          ...loadSoraneConfig(root),
+          build: { ...loadSoraneConfig(root).build, out_dir: outDir },
+        },
         clean: true,
         skipC2pa: true,
       });
@@ -254,7 +257,10 @@ Custom body only.
     try {
       await runBuild({
         cwd: root,
-        config: { ...loadSoraneConfig(root), build: { ...loadSoraneConfig(root).build, out_dir: outDir } },
+        config: {
+          ...loadSoraneConfig(root),
+          build: { ...loadSoraneConfig(root).build, out_dir: outDir },
+        },
         clean: true,
         skipC2pa: true,
       });
@@ -331,9 +337,13 @@ Custom body only.
       const indexHtml = readFileSync(join(outDir, "index.html"), "utf8");
       expect(indexHtml).toContain("GovernmentOrganization");
       expect(indexHtml).toContain("SearchAction");
-      expect(indexHtml).toContain('<p class="site-operator">運営 <a href="https://www.example.go.jp/">Example Agency</a></p>');
+      expect(indexHtml).toContain(
+        '<p class="site-operator">運営 <a href="https://www.example.go.jp/">Example Agency</a></p>',
+      );
       expect(indexHtml).toContain('<a href="./about.html">このサイトについて</a>');
-      expect(indexHtml).toContain('<a href="https://github.com/example/site/issues/new/choose">お問い合わせ</a>');
+      expect(indexHtml).toContain(
+        '<a href="https://github.com/example/site/issues/new/choose">お問い合わせ</a>',
+      );
       const archiveHtml = readFileSync(join(outDir, "archive", "index.html"), "utf8");
       expect(archiveHtml).toContain('<a href="../about.html">このサイトについて</a>');
       const guideHtml = readFileSync(join(outDir, "guide.html"), "utf8");

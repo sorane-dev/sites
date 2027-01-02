@@ -3,11 +3,7 @@
  * Shared across Node.js (`fetch-url-guard.ts`) and Cloudflare Workers (`admin-worker`).
  */
 
-const BLOCKED_HOSTNAMES = new Set([
-  "localhost",
-  "metadata.google.internal",
-  "metadata.goog",
-]);
+const BLOCKED_HOSTNAMES = new Set(["localhost", "metadata.google.internal", "metadata.goog"]);
 
 function isPrivateIpv4Ints(a: number, b: number, c: number, d: number): boolean {
   void d;

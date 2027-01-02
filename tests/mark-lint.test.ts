@@ -8,7 +8,9 @@ import { validateSiteContent } from "../packages/core/src/validate/validate-site
 
 function installMockLintBinary(cwd: string): string {
   const binary = join(cwd, "sorane-render");
-  writeFileSync(binary, `#!/usr/bin/env node
+  writeFileSync(
+    binary,
+    `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args.includes("--verify-decisions-json")) {
   process.stdout.write(JSON.stringify({ ok: false, tables: [] }));
@@ -51,7 +53,9 @@ process.stdout.write(JSON.stringify({
   })),
   summary: { files: fileArgs.length, errors: 0, warnings: 1, infos: 0 },
 }));
-`, { mode: 0o700 });
+`,
+    { mode: 0o700 },
+  );
   return binary;
 }
 
@@ -66,24 +70,29 @@ test("validateSiteContent integrates opt-in soraneMark --lint-json (single file,
   }
   try {
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "guide.md"), [
-      "---",
-      "type: article",
-      "title: Guide",
-      "timestamp: '2026-12-19'",
-      "---",
-      "",
-      "Check [missing](#does-not-exist).",
-      "",
-      "原則として適宜対応するものとする。",
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "guide.md"),
+      [
+        "---",
+        "type: article",
+        "title: Guide",
+        "timestamp: '2026-12-19'",
+        "---",
+        "",
+        "Check [missing](#does-not-exist).",
+        "",
+        "原則として適宜対応するものとする。",
+      ].join("\n"),
+    );
 
     const config = mergeConfig({});
     const warnReport = validateSiteContent(cwd, config, {
       markLint: { enabled: true, profile: "gov-accessible" },
     });
     assert.equal(warnReport.ok, true);
-    const findings = warnReport.files.flatMap((f) => f.findings).filter((f) => f.category === "mark");
+    const findings = warnReport.files
+      .flatMap((f) => f.findings)
+      .filter((f) => f.category === "mark");
     assert.ok(findings.length > 0);
     assert.ok(findings.every((f) => f.severity === "warning"));
 
@@ -115,30 +124,41 @@ test("validateSiteContent integrates soraneMark --lint-json for multiple files",
   }
   try {
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "a.md"), [
-      "---",
-      "type: article",
-      "title: Page A",
-      "timestamp: '2026-12-19'",
-      "---",
-      "",
-      "TODO: finish this section.",
-    ].join("\n"));
-    writeFileSync(join(cwd, "content", "b.md"), [
-      "---",
-      "type: article",
-      "title: Page B",
-      "timestamp: '2026-12-19'",
-      "---",
-      "",
-      "Clean published content.",
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "a.md"),
+      [
+        "---",
+        "type: article",
+        "title: Page A",
+        "timestamp: '2026-12-19'",
+        "---",
+        "",
+        "TODO: finish this section.",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(cwd, "content", "b.md"),
+      [
+        "---",
+        "type: article",
+        "title: Page B",
+        "timestamp: '2026-12-19'",
+        "---",
+        "",
+        "Clean published content.",
+      ].join("\n"),
+    );
 
     const config = mergeConfig({
-      build: { ...mergeConfig({}).build, quality: { mark_lint: { enabled: true, profile: "gov-accessible" } } },
+      build: {
+        ...mergeConfig({}).build,
+        quality: { mark_lint: { enabled: true, profile: "gov-accessible" } },
+      },
     });
     const report = validateSiteContent(cwd, config);
-    const markFindings = report.files.flatMap((f) => f.findings).filter((f) => f.category === "mark");
+    const markFindings = report.files
+      .flatMap((f) => f.findings)
+      .filter((f) => f.category === "mark");
     assert.ok(markFindings.length >= 1);
   } finally {
     if (!originalBin) delete process.env.SORANE_MARKUP_BIN;

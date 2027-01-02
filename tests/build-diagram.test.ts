@@ -64,9 +64,9 @@ describe("runBuild (diagrams)", () => {
       const html = readFileSync(join(outDir, "diagram.html"), "utf8");
       expect(html).toContain("sorane-mermaid-loader.mjs");
       expect(html).toContain("language-mermaid");
-      expect(
-        existsSync(join(outDir, "assets", "diagrams", "sorane-mermaid-loader.mjs")),
-      ).toBe(true);
+      expect(existsSync(join(outDir, "assets", "diagrams", "sorane-mermaid-loader.mjs"))).toBe(
+        true,
+      );
       const md = readFileSync(join(outDir, "diagram.md"), "utf8");
       expect(md).toContain("```mermaid");
     } finally {

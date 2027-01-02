@@ -56,7 +56,10 @@ export async function runVerifyProvenanceCmd(args: readonly string[]): Promise<v
       publicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawKeyAlg ? keyAlg : undefined });
       i += 1;
     } else if (arg === "--pqc-public-key") {
-      pqcPublicKeySpecs.push({ path: nextCliArg(args, i, arg), alg: sawPqcAlg ? pqcAlg : undefined });
+      pqcPublicKeySpecs.push({
+        path: nextCliArg(args, i, arg),
+        alg: sawPqcAlg ? pqcAlg : undefined,
+      });
       i += 1;
     } else if (arg === "--key-alg") {
       keyAlg = parseSignatureAlg(nextCliArg(args, i, arg));

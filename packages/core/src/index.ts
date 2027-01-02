@@ -550,7 +550,12 @@ export {
   type SiteHostingConfig,
 } from "./config/hosting-cloudflare.ts";
 
-export { extendWebMcpLists, webMcpGeneratedList, webMcpListSection, type WebMcpListItem } from "./web/webmcp-lists.ts";
+export {
+  extendWebMcpLists,
+  webMcpGeneratedList,
+  webMcpListSection,
+  type WebMcpListItem,
+} from "./web/webmcp-lists.ts";
 export {
   parsePublicationMeta,
   renderPublicationHeroHtml,
@@ -596,6 +601,3 @@ export {
   stripInternalAndRedacted,
 } from "./security/classification-gate.ts";
 export { resolveContact } from "./web/contact.ts";
-
-
-

@@ -238,8 +238,7 @@ interface HealthMetrics {
   todoCount: number;
 }
 
-const TODO_RE =
-  /\/\/[^\n]*\b(TODO|FIXME|HACK|XXX)[:(]|\/\*[^*]*\b(TODO|FIXME|HACK|XXX)[:(]/g;
+const TODO_RE = /\/\/[^\n]*\b(TODO|FIXME|HACK|XXX)[:(]|\/\*[^*]*\b(TODO|FIXME|HACK|XXX)[:(]/g;
 
 async function gatherHealth(
   packages: CategoryStats,
@@ -433,9 +432,7 @@ function printStats(s: Stats) {
   console.log();
   console.log(bold("  sorane Project Stats"));
   console.log(
-    dim(
-      `  v${s.version}   ${s.generatedAt}   branch: ${s.git.branch}   commit: ${s.git.commit}`,
-    ),
+    dim(`  v${s.version}   ${s.generatedAt}   branch: ${s.git.branch}   commit: ${s.git.commit}`),
   );
   console.log(sep);
 

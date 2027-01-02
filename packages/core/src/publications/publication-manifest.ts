@@ -7,14 +7,7 @@ import { resolveSafeUnderDir } from "../security/safe-path.ts";
 import { sanitizePublicationMountPath } from "./webpub-reader.ts";
 
 export type CmsArtifactKind =
-  | "webpub"
-  | "pdf"
-  | "epub"
-  | "slides_web"
-  | "slides_pdf"
-  | "spec_ir"
-  | "sarif"
-  | "c2pa";
+  "webpub" | "pdf" | "epub" | "slides_web" | "slides_pdf" | "spec_ir" | "sarif" | "c2pa";
 
 export interface CmsPublicationManifestArtifact {
   readonly kind: CmsArtifactKind;
@@ -210,14 +203,30 @@ function discoverBundleArtifacts(
     const name = entry.name;
     const abs = join(mountDir, name);
     if (name.endsWith(".pdf")) {
-      addFile("pdf", isJa ? "アーカイブ PDF 版" : "Tagged Archival PDF Edition", name, abs, "PDF/A-3b + UA-1");
+      addFile(
+        "pdf",
+        isJa ? "アーカイブ PDF 版" : "Tagged Archival PDF Edition",
+        name,
+        abs,
+        "PDF/A-3b + UA-1",
+      );
     } else if (name.endsWith(".epub")) {
-      addFile("epub", isJa ? "EPUB 3.3 電子書籍版" : "Deterministic Ebook Edition", name, abs, "EPUB 3.3");
+      addFile(
+        "epub",
+        isJa ? "EPUB 3.3 電子書籍版" : "Deterministic Ebook Edition",
+        name,
+        abs,
+        "EPUB 3.3",
+      );
     } else if (name === "spec-ir.json") {
       addFile("spec_ir", "Specification IR (JSON)", name, abs, "JSON");
     } else if (name.endsWith(".sarif") || name.endsWith(".sarif.json")) {
       addFile("sarif", `SARIF Report (${name})`, name, abs, "SARIF 2.1.0");
-    } else if (name.endsWith(".c2pa") || name.endsWith(".c2pa.json") || name === "c2pa-manifest.json") {
+    } else if (
+      name.endsWith(".c2pa") ||
+      name.endsWith(".c2pa.json") ||
+      name === "c2pa-manifest.json"
+    ) {
       addFile("c2pa", `C2PA Provenance (${name})`, name, abs, "C2PA");
     }
   }
@@ -278,15 +287,17 @@ export function buildCmsPublicationManifest(opts: {
       pub.landing_href,
     );
 
-    const lang = strOr(webpubJson?.inLanguage, pub.source_subdir === "ja" ? "ja" : opts.config.site.lang);
-    const code = strOr(pub.code, strOr(specIr?.suite_id, strOr(fm?.code, "")));
-    const title = strOr(
-      pub.title,
-      strOr(webpubJson?.name, strOr(specIr?.title, pub.id)),
+    const lang = strOr(
+      webpubJson?.inLanguage,
+      pub.source_subdir === "ja" ? "ja" : opts.config.site.lang,
     );
+    const code = strOr(pub.code, strOr(specIr?.suite_id, strOr(fm?.code, "")));
+    const title = strOr(pub.title, strOr(webpubJson?.name, strOr(specIr?.title, pub.id)));
     const version = strOr(pub.version, strOr(specIr?.version, strOr(fm?.version, "0.1.0")));
     const rawStatus = strOr(pub.status, strOr(fm?.status, "draft")).toLowerCase();
-    const status = (VALID_STATUSES.has(rawStatus) ? rawStatus : "draft") as CmsPublicationManifestEntry["status"];
+    const status = (
+      VALID_STATUSES.has(rawStatus) ? rawStatus : "draft"
+    ) as CmsPublicationManifestEntry["status"];
     const rawTlp = strOr(pub.tlp, strOr(fm?.tlp, "CLEAR")).toUpperCase().replace(/^TLP:/, "");
     const tlp = (VALID_TLPS.has(rawTlp) ? rawTlp : "CLEAR") as CmsPublicationManifestEntry["tlp"];
     const scope = strOr(fm?.scope, "");

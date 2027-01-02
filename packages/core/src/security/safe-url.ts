@@ -6,7 +6,8 @@ const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 
 function hasControlOrBackslashLead(raw: string, trimmed: string): boolean {
   if (CONTROL_CHAR_RE.test(raw)) return true;
-  if (trimmed.startsWith("//") || trimmed.startsWith("\\") || trimmed.startsWith("/\\")) return true;
+  if (trimmed.startsWith("//") || trimmed.startsWith("\\") || trimmed.startsWith("/\\"))
+    return true;
   return false;
 }
 
@@ -86,7 +87,12 @@ export function validateHttpNavUrl(url: string): string | undefined {
 export function isSameOriginUrl(target: string, baseUrl: string): boolean {
   if (CONTROL_CHAR_RE.test(target) || /\s/.test(target.trim())) return false;
   const trimmed = target.trim();
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\") && !trimmed.includes("\\")) {
+  if (
+    trimmed.startsWith("/") &&
+    !trimmed.startsWith("//") &&
+    !trimmed.startsWith("/\\") &&
+    !trimmed.includes("\\")
+  ) {
     return true;
   }
   if (!/^https?:\/\//i.test(trimmed)) return false;

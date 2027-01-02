@@ -59,8 +59,7 @@ function parseGlossaryTermsFrontmatter(
     const rec = entry as Record<string, unknown>;
     const label = typeof rec.label === "string" ? rec.label.trim() : "";
     if (label.length === 0) continue;
-    const definition =
-      typeof rec.definition === "string" ? rec.definition : "";
+    const definition = typeof rec.definition === "string" ? rec.definition : "";
     const anchorId = typeof rec.id === "string" && rec.id.length > 0 ? rec.id : undefined;
     const seeAlso = Array.isArray(rec.seeAlso)
       ? rec.seeAlso.filter((x): x is string => typeof x === "string")
@@ -100,10 +99,7 @@ export function validateGlossaryWarnings(
   const warnings: string[] = [];
   const bodyTerms = parseGlossaryBody(body);
   const fmTerms = parseGlossaryTermsFrontmatter(frontmatter);
-  const { items, preambleMarkdown, preambleLine, source } = resolveGlossaryTerms(
-    body,
-    frontmatter,
-  );
+  const { items, preambleMarkdown, preambleLine, source } = resolveGlossaryTerms(body, frontmatter);
 
   if (bodyTerms.items.length > 0 && fmTerms.length > 0) {
     warnings.push(
@@ -112,16 +108,12 @@ export function validateGlossaryWarnings(
   }
 
   if (items.length === 0) {
-    warnings.push(
-      "glossary: no terms found; use ## headings in body or a frontmatter terms: list",
-    );
+    warnings.push("glossary: no terms found; use ## headings in body or a frontmatter terms: list");
     return warnings;
   }
 
   if (source === "body" && preambleMarkdown.length > 0 && preambleLine !== undefined) {
-    warnings.push(
-      `glossary: content before first term (line ${preambleLine}); start body with ##`,
-    );
+    warnings.push(`glossary: content before first term (line ${preambleLine}); start body with ##`);
   }
 
   const anchorIds = new Set<string>();
@@ -134,9 +126,7 @@ export function validateGlossaryWarnings(
         `glossary: term "${term.label}" has no {#id} anchor (line ${term.line}); recommended for cross-glossary links`,
       );
     } else if (anchorIds.has(term.anchorId)) {
-      warnings.push(
-        `glossary: duplicate anchor id "${term.anchorId}" (line ${term.line})`,
-      );
+      warnings.push(`glossary: duplicate anchor id "${term.anchorId}" (line ${term.line})`);
     } else {
       anchorIds.add(term.anchorId);
     }
@@ -153,9 +143,7 @@ export function validateGlossaryWarnings(
         return;
       }
       if (!seenTerm) {
-        warnings.push(
-          `glossary: use ## for terms; first heading is h${level} (line ${lineNo})`,
-        );
+        warnings.push(`glossary: use ## for terms; first heading is h${level} (line ${lineNo})`);
       } else if (level === 1) {
         warnings.push(`glossary: h1 in body (line ${lineNo}); use ## for terms`);
       }
@@ -168,9 +156,7 @@ export function validateGlossaryWarnings(
 function seeAlsoHtml(links: readonly string[]): string {
   const anchors = links
     .map((href) =>
-      isSafeUrl(href)
-        ? `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`
-        : escapeHtml(href),
+      isSafeUrl(href) ? `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>` : escapeHtml(href),
     )
     .join(", ");
   return `<p class="glossary-see-also"><strong>See also:</strong> ${anchors}</p>`;
@@ -178,8 +164,7 @@ function seeAlsoHtml(links: readonly string[]): string {
 
 function glossaryTermHtml(term: GlossaryTerm, definitionHtml: string): string {
   const idAttr = term.anchorId ? ` id="${escapeHtml(term.anchorId)}"` : "";
-  const seeAlso =
-    term.seeAlso && term.seeAlso.length > 0 ? seeAlsoHtml(term.seeAlso) : "";
+  const seeAlso = term.seeAlso && term.seeAlso.length > 0 ? seeAlsoHtml(term.seeAlso) : "";
   return (
     `<section class="glossary-term"${idAttr}>` +
     `<h2 class="glossary-label">${escapeHtml(term.label)}</h2>` +
@@ -201,8 +186,7 @@ export function renderGlossaryPageBody(
       : "";
 
   const language =
-    typeof concept.frontmatter.language === "string" &&
-    concept.frontmatter.language.length > 0
+    typeof concept.frontmatter.language === "string" && concept.frontmatter.language.length > 0
       ? `<p class="glossary-meta"><strong>Language:</strong> <code>${escapeHtml(concept.frontmatter.language)}</code></p>`
       : "";
 
@@ -210,9 +194,7 @@ export function renderGlossaryPageBody(
     .map((term, i) => glossaryTermHtml(term, definitionHtmls[i] ?? ""))
     .join("\n");
 
-  const intro = introHtml?.trim()
-    ? `<div class="glossary-intro">${introHtml}</div>`
-    : "";
+  const intro = introHtml?.trim() ? `<div class="glossary-intro">${introHtml}</div>` : "";
 
   return (
     `<article class="glossary-page">` +
@@ -254,8 +236,7 @@ export function buildGlossaryPageJsonLd(opts: {
       "@type": "DefinedTerm",
       name: term.label,
       description:
-        plainTextFromHtml(opts.definitionHtmls[i] ?? "").trim() ||
-        term.definitionMarkdown,
+        plainTextFromHtml(opts.definitionHtmls[i] ?? "").trim() || term.definitionMarkdown,
       inDefinedTermSet: { "@type": "DefinedTermSet", name: opts.title },
     };
     const termId = termJsonLdId(opts.url, term);

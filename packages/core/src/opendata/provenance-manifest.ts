@@ -1,7 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AssetAiSystemEntry, AssetIngredientEntry } from "./asset-provenance.ts";
-import { inspectC2paManifest, type C2paInspectionReport, type C2paSiteMetadata } from "./c2pa-pass.ts";
+import {
+  inspectC2paManifest,
+  type C2paInspectionReport,
+  type C2paSiteMetadata,
+} from "./c2pa-pass.ts";
 import { assertFetchUrlAllowed } from "../security/fetch-url-guard.ts";
 import { readBoundedBytes } from "../web/mcp-protocol.ts";
 import { assertFileConfined } from "../security/safe-path.ts";
@@ -115,7 +119,10 @@ export interface VerifyProvenanceDeploymentReport {
   readonly manifestSha384?: string;
   readonly manifestSha256?: string;
   readonly signatureVerified: boolean;
-  readonly verifiedSigners: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }>;
+  readonly verifiedSigners: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+  }>;
   readonly pqcCosigned: boolean;
   readonly assetsChecked: number;
   readonly assetsFailed: number;
@@ -146,7 +153,9 @@ export function buildSiteProvenanceManifest(opts: {
   for (const key of Object.keys(opts.assets).sort()) {
     sortedAssets[key] = opts.assets[key]!;
   }
-  const hasSite = Boolean(opts.site?.title || opts.site?.baseUrl || opts.site?.copyrightHolder || opts.site?.license);
+  const hasSite = Boolean(
+    opts.site?.title || opts.site?.baseUrl || opts.site?.copyrightHolder || opts.site?.license,
+  );
   const manifest: SiteProvenanceManifest = {
     schema: PROVENANCE_MANIFEST_SCHEMA,
     generator: opts.generator ?? "sorane-sites",
@@ -242,10 +251,16 @@ export async function verifyProvenanceDeployment(
       const manifestUrl = opts.manifest
         ? isHttpTarget(opts.manifest)
           ? opts.manifest
-          : new URL(opts.manifest.replace(/^\/+/, ""), base.pathname.endsWith("/") ? base : new URL(`${base.href}/`)).href
+          : new URL(
+              opts.manifest.replace(/^\/+/, ""),
+              base.pathname.endsWith("/") ? base : new URL(`${base.href}/`),
+            ).href
         : base.pathname.endsWith(".json")
           ? base.href
-          : new URL("provenance-manifest.json", base.pathname.endsWith("/") ? base : new URL(`${base.href}/`)).href;
+          : new URL(
+              "provenance-manifest.json",
+              base.pathname.endsWith("/") ? base : new URL(`${base.href}/`),
+            ).href;
       manifestSource = manifestUrl;
       manifestBytes = await fetchBytesStrict(fetchImpl, manifestUrl, enforceNetworkGuard);
       httpBaseDirUrl = new URL("./", manifestUrl);
@@ -290,7 +305,10 @@ export async function verifyProvenanceDeployment(
   }
 
   let signatureVerified = false;
-  let verifiedSigners: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }> = [];
+  let verifiedSigners: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+  }> = [];
   if (opts.signature || (opts.trustedKeys && opts.trustedKeys.length > 0)) {
     if (!opts.trustedKeys || opts.trustedKeys.length === 0) {
       errors.push("Detached signature provided without any trusted public key");
@@ -302,27 +320,40 @@ export async function verifyProvenanceDeployment(
         } else if (opts.signature && targetKind === "http" && !existsSync(opts.signature)) {
           const resolvedSig = new URL(opts.signature, httpBaseDirUrl!);
           if (resolvedSig.origin !== httpBaseDirUrl!.origin) {
-            throw new Error(`Detached signature URL resolved outside manifest origin: ${opts.signature}`);
+            throw new Error(
+              `Detached signature URL resolved outside manifest origin: ${opts.signature}`,
+            );
           }
           sigBytes = await fetchBytesStrict(fetchImpl, resolvedSig.href, enforceNetworkGuard);
         } else if (opts.signature) {
           sigBytes = new Uint8Array(readFileSync(resolve(opts.signature)));
         } else if (targetKind === "http") {
-          sigBytes = await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`, enforceNetworkGuard);
+          sigBytes = await fetchBytesStrict(
+            fetchImpl,
+            `${manifestSource}.sig.json`,
+            enforceNetworkGuard,
+          );
         } else {
           sigBytes = new Uint8Array(readFileSync(`${manifestSource}.sig.json`));
         }
         const sigDoc = JSON.parse(new TextDecoder().decode(sigBytes)) as unknown;
-        const sigResult = await verifyViewerManifestSignature(manifestBytes, sigDoc, opts.trustedKeys, {
-          expectedManifestSchema: PROVENANCE_MANIFEST_SCHEMA,
-          requireAllAlgorithms: opts.requireAllAlgorithms,
-          customVerify: opts.customVerify,
-        });
+        const sigResult = await verifyViewerManifestSignature(
+          manifestBytes,
+          sigDoc,
+          opts.trustedKeys,
+          {
+            expectedManifestSchema: PROVENANCE_MANIFEST_SCHEMA,
+            requireAllAlgorithms: opts.requireAllAlgorithms,
+            customVerify: opts.customVerify,
+          },
+        );
         signatureVerified = sigResult.ok;
         verifiedSigners = sigResult.verifiedSignatures;
         if (!sigResult.ok) errors.push(...sigResult.errors);
       } catch (err) {
-        errors.push(`Detached provenance signature verification failed: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(
+          `Detached provenance signature verification failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -333,7 +364,9 @@ export async function verifyProvenanceDeployment(
   try {
     parsed = JSON.parse(new TextDecoder().decode(manifestBytes)) as SiteProvenanceManifest;
   } catch (err) {
-    errors.push(`Provenance manifest JSON parse error: ${err instanceof Error ? err.message : String(err)}`);
+    errors.push(
+      `Provenance manifest JSON parse error: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return {
       schema: PROVENANCE_VERIFY_REPORT_SCHEMA,
       ok: false,
@@ -353,9 +386,12 @@ export async function verifyProvenanceDeployment(
   }
 
   if (parsed.schema !== PROVENANCE_MANIFEST_SCHEMA) {
-    errors.push(`Unexpected provenance manifest schema: ${String(parsed.schema)} (expected ${PROVENANCE_MANIFEST_SCHEMA})`);
+    errors.push(
+      `Unexpected provenance manifest schema: ${String(parsed.schema)} (expected ${PROVENANCE_MANIFEST_SCHEMA})`,
+    );
   }
-  const entries = parsed.assets && typeof parsed.assets === "object" ? Object.entries(parsed.assets) : [];
+  const entries =
+    parsed.assets && typeof parsed.assets === "object" ? Object.entries(parsed.assets) : [];
   if (entries.length === 0) {
     errors.push("Provenance manifest contains no asset entries");
   }
@@ -364,7 +400,14 @@ export async function verifyProvenanceDeployment(
     if (!isSafeRelativeAssetPath(relPath)) {
       const msg = `Unsafe relative asset path in provenance manifest: ${relPath}`;
       errors.push(msg);
-      assetsReport.push({ asset: relPath, bytes: 0, sha384: "", sha256: "", ok: false, error: msg });
+      assetsReport.push({
+        asset: relPath,
+        bytes: 0,
+        sha384: "",
+        sha256: "",
+        ok: false,
+        error: msg,
+      });
       continue;
     }
     try {
@@ -427,7 +470,14 @@ export async function verifyProvenanceDeployment(
     } catch (err) {
       const msg = `${relPath}: ${err instanceof Error ? err.message : String(err)}`;
       errors.push(msg);
-      assetsReport.push({ asset: relPath, bytes: 0, sha384: "", sha256: "", ok: false, error: msg });
+      assetsReport.push({
+        asset: relPath,
+        bytes: 0,
+        sha384: "",
+        sha256: "",
+        ok: false,
+        error: msg,
+      });
     }
   }
 

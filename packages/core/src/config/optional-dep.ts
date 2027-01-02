@@ -67,11 +67,7 @@ export function formatMissingOptionalMessage(
   const lead = spec.command
     ? `The "${spec.command}" command requires optional package ${spec.packageName}`
     : `Optional package ${spec.packageName} is required`;
-  return (
-    `[sorane] ${lead} (${spec.feature}).\n\n` +
-    `Install it with:\n` +
-    `  ${installCommand}\n`
-  );
+  return `[sorane] ${lead} (${spec.feature}).\n\n` + `Install it with:\n` + `  ${installCommand}\n`;
 }
 
 export function warnOptionalPackageMissing(spec: OptionalPackageSpec, cwd = process.cwd()): void {

@@ -1,4 +1,5 @@
 ---
+
 type: article
 title: 機能
 profile: sorane-okf/0.1
@@ -10,17 +11,17 @@ excludeFromList: true
 ## プリセット（軽量 vs フル OKF）
 
 ```yaml
-preset: blog        # 軽量 SSG（既定に近い）
-preset: okf-site    # sorane.dev 相当のフル出力
-preset: gov         # 行政向け + 厳格 validate & 厳格セキュリティ/CSP 既定
+preset: blog # 軽量 SSG（既定に近い）
+preset: okf-site # sorane.dev 相当のフル出力
+preset: gov # 行政向け + 厳格 validate & 厳格セキュリティ/CSP 既定
 ```
 
-| 出力 | `blog` / 既定 | `okf-site` | `gov` |
-|------|---------------|------------|-------|
-| HTML + `feed` / `sitemap` / `robots` / `_headers` | on | on | on（strict CSP） |
-| 各ページ `.md` / `catalog.jsonld` / `llms.txt` / `okf/bundle` / `okf/site.okfc` | off | on | on |
-| 図表・ブログ archive/tag | off | on | on（Mermaid build モード） |
-| 厳格品質ゲート・セキュリティ検査 | 既定 | 既定 | 強化（`heading: error` 等） |
+| 出力                                                                            | `blog` / 既定 | `okf-site` | `gov`                       |
+| ------------------------------------------------------------------------------- | ------------- | ---------- | --------------------------- |
+| HTML + `feed` / `sitemap` / `robots` / `_headers`                               | on            | on         | on（strict CSP）            |
+| 各ページ `.md` / `catalog.jsonld` / `llms.txt` / `okf/bundle` / `okf/site.okfc` | off           | on         | on                          |
+| 図表・ブログ archive/tag                                                        | off           | on         | on（Mermaid build モード）  |
+| 厳格品質ゲート・セキュリティ検査                                                | 既定          | 既定       | 強化（`heading: error` 等） |
 
 詳細は [設定（プリセット）](configuration.html#プリセット)。
 
@@ -28,17 +29,17 @@ preset: gov         # 行政向け + 厳格 validate & 厳格セキュリティ/
 
 `preset: okf-site`（または `build.outputs`）で有効になる主な成果物:
 
-| 出力 | 用途 |
-|------|------|
-| HTML + `.md` 代替 | 人間の閲覧とエージェントのテキスト取得 |
-| `*.ai.md`（opt-in） | `sorane-render --ai-markdown` による AI 向け最適化 Markdown |
-| `catalog.jsonld` | サイト全体の構造化カタログ（schema.org） |
-| `llms.txt` | LLM / エージェント向けサイト要約とリンク |
-| `okf/bundle.tar.gz` | OKF v0.3 準拠のコンテンツバンドル |
+| 出力                                                       | 用途                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| HTML + `.md` 代替                                          | 人間の閲覧とエージェントのテキスト取得                          |
+| `*.ai.md`（opt-in）                                        | `sorane-render --ai-markdown` による AI 向け最適化 Markdown     |
+| `catalog.jsonld`                                           | サイト全体の構造化カタログ（schema.org）                        |
+| `llms.txt`                                                 | LLM / エージェント向けサイト要約とリンク                        |
+| `okf/bundle.tar.gz`                                        | OKF v0.3 準拠のコンテンツバンドル                               |
 | `okf/site.okfc` / `okf/units/*.okfc` / `okf/registry.json` | OKFC（SQLite + FTS5）— エージェント向け単一・まとまり単位パック |
-| `data/faq.json` / `data/faq.csv`（opt-in） | 公開 FAQ の構造化データ配布 |
-| `okf/glossary.tar.gz`（opt-in） | 単一用語ページの OKF バンドル |
-| `sitemap.xml` / `robots.txt` / `feed.xml` | 検索エンジン・購読 |
+| `data/faq.json` / `data/faq.csv`（opt-in）                 | 公開 FAQ の構造化データ配布                                     |
+| `okf/glossary.tar.gz`（opt-in）                            | 単一用語ページの OKF バンドル                                   |
+| `sitemap.xml` / `robots.txt` / `feed.xml`                  | 検索エンジン・購読                                              |
 
 OKF v0.3 ベースのプロファイル（`sorane-okf/0.1`〜`0.3`）で `article` / `index` に加え `dataset`・`reference`・`glossary`・`glossary-term`・`faq` と trust / lifecycle フィールドを検証・出力できます（[OKF プロファイル](okf-profile.html)）。さらに `build.topics` の [共有トピック](https://github.com/sorane-dev/sites/blob/main/docs/shared-topics.md) で記事・個別 FAQ 回答・参照文書・用語を固定 ID で横断リンクできます。
 

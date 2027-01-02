@@ -121,10 +121,7 @@ export function buildCloudflareOpsManifest(
 }
 
 /** `llms.txt` 向けアクセスログ節。 */
-export function llmsHostingSection(
-  site: SoraneConfig["site"],
-  baseUrl: string,
-): string[] {
+export function llmsHostingSection(site: SoraneConfig["site"], baseUrl: string): string[] {
   if (!isCloudflareHostingEnabled(site)) return [];
   const abs = (u: string) =>
     /^https?:/.test(u) || baseUrl.length === 0 ? u : `${baseUrl.replace(/\/$/, "")}/${u}`;

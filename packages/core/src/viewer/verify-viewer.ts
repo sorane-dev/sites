@@ -79,7 +79,10 @@ export interface VerifyViewerDeploymentReport {
   readonly wasmFile?: string;
   readonly wasmSha384?: string;
   readonly signatureVerified: boolean;
-  readonly verifiedSigners: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }>;
+  readonly verifiedSigners: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+  }>;
   readonly filesChecked: number;
   readonly filesFailed: number;
   readonly files: readonly VerifiedViewerFileReport[];
@@ -110,7 +113,11 @@ function isSafeRelativeAssetPath(rel: string): boolean {
   return parts.every((part) => part.length > 0 && part !== "." && part !== "..");
 }
 
-function auditStrictCspHeader(url: string, csp: string | null, kind: "html" | "worker"): ViewerCspAuditReport {
+function auditStrictCspHeader(
+  url: string,
+  csp: string | null,
+  kind: "html" | "worker",
+): ViewerCspAuditReport {
   const findings: string[] = [];
   if (!csp) {
     findings.push(`Missing Content-Security-Policy header on ${url}`);
@@ -124,7 +131,9 @@ function auditStrictCspHeader(url: string, csp: string | null, kind: "html" | "w
   }
   if (kind === "html") {
     if (/'wasm-unsafe-eval'/i.test(csp)) {
-      findings.push(`Strict-CSP HTML page should not grant 'wasm-unsafe-eval' (keep WASM compile isolated to worker.js): ${url}`);
+      findings.push(
+        `Strict-CSP HTML page should not grant 'wasm-unsafe-eval' (keep WASM compile isolated to worker.js): ${url}`,
+      );
     }
     if (!/\bdefault-src\s+'none'/i.test(csp)) {
       findings.push(`Strict-CSP HTML page missing default-src 'none' on ${url}`);
@@ -134,7 +143,9 @@ function auditStrictCspHeader(url: string, csp: string | null, kind: "html" | "w
     }
   } else if (kind === "worker") {
     if (!/'wasm-unsafe-eval'/i.test(csp)) {
-      findings.push(`Strict-CSP Worker missing 'wasm-unsafe-eval' for WebAssembly.compile on ${url}`);
+      findings.push(
+        `Strict-CSP Worker missing 'wasm-unsafe-eval' for WebAssembly.compile on ${url}`,
+      );
     }
     if (!/\bdefault-src\s+'none'/i.test(csp)) {
       findings.push(`Strict-CSP Worker missing default-src 'none' on ${url}`);
@@ -148,12 +159,19 @@ function auditStrictCspHeader(url: string, csp: string | null, kind: "html" | "w
 
 interface CloudflareHeaderRule {
   readonly pattern: string;
-  readonly entries: readonly { readonly remove: boolean; readonly name: string; readonly value: string }[];
+  readonly entries: readonly {
+    readonly remove: boolean;
+    readonly name: string;
+    readonly value: string;
+  }[];
 }
 
 function parseCloudflareHeadersFile(raw: string): CloudflareHeaderRule[] {
   const rules: CloudflareHeaderRule[] = [];
-  let current: { pattern: string; entries: { remove: boolean; name: string; value: string }[] } | null = null;
+  let current: {
+    pattern: string;
+    entries: { remove: boolean; name: string; value: string }[];
+  } | null = null;
   for (const rawLine of raw.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
@@ -230,7 +248,10 @@ async function fetchBytesStrict(
   return { bytes: bounded.bytes, headers: res.headers, status: res.status };
 }
 
-function resolveHttpBaseAndManifest(target: string, explicitManifest?: string): {
+function resolveHttpBaseAndManifest(
+  target: string,
+  explicitManifest?: string,
+): {
   candidateUrls: string[];
 } {
   const baseUrl = new URL(target);
@@ -250,7 +271,10 @@ function resolveHttpBaseAndManifest(target: string, explicitManifest?: string): 
   };
 }
 
-function resolveLocalManifest(target: string, explicitManifest?: string): {
+function resolveLocalManifest(
+  target: string,
+  explicitManifest?: string,
+): {
   manifestPath: string;
   baseDir: string;
 } {
@@ -379,7 +403,10 @@ export async function verifyViewerDeployment(
 
   // Optional detached signature verification
   let signatureVerified = false;
-  let verifiedSigners: ReadonlyArray<{ readonly alg: ViewerSignatureAlgorithm; readonly keyId: string }> = [];
+  let verifiedSigners: ReadonlyArray<{
+    readonly alg: ViewerSignatureAlgorithm;
+    readonly keyId: string;
+  }> = [];
   if (opts.signature || (opts.trustedKeys && opts.trustedKeys.length > 0)) {
     if (!opts.trustedKeys || opts.trustedKeys.length === 0) {
       errors.push("Detached signature provided without any trusted public key");
@@ -391,29 +418,40 @@ export async function verifyViewerDeployment(
         } else if (opts.signature && targetKind === "http" && !existsSync(opts.signature)) {
           const sigUrl = new URL(opts.signature, httpBaseDirUrl!);
           if (sigUrl.origin !== httpBaseDirUrl!.origin) {
-            throw new Error(`Detached signature URL must stay on manifest origin (${httpBaseDirUrl!.origin})`);
+            throw new Error(
+              `Detached signature URL must stay on manifest origin (${httpBaseDirUrl!.origin})`,
+            );
           }
           sigBytes = (await fetchBytesStrict(fetchImpl, sigUrl.href, enforceNetworkGuard)).bytes;
         } else if (opts.signature) {
           sigBytes = new Uint8Array(readFileSync(resolve(opts.signature)));
         } else if (targetKind === "http") {
-          sigBytes = (await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`, enforceNetworkGuard)).bytes;
+          sigBytes = (
+            await fetchBytesStrict(fetchImpl, `${manifestSource}.sig.json`, enforceNetworkGuard)
+          ).bytes;
         } else {
           sigBytes = new Uint8Array(readFileSync(`${manifestSource}.sig.json`));
         }
         const sigDoc = JSON.parse(new TextDecoder().decode(sigBytes)) as unknown;
-        const sigResult = await verifyViewerManifestSignature(manifestBytes, sigDoc, opts.trustedKeys, {
-          expectedManifestSchema: VIEWER_MANIFEST_SCHEMA,
-          requireAllAlgorithms: opts.requireAllAlgorithms,
-          customVerify: opts.customVerify,
-        });
+        const sigResult = await verifyViewerManifestSignature(
+          manifestBytes,
+          sigDoc,
+          opts.trustedKeys,
+          {
+            expectedManifestSchema: VIEWER_MANIFEST_SCHEMA,
+            requireAllAlgorithms: opts.requireAllAlgorithms,
+            customVerify: opts.customVerify,
+          },
+        );
         signatureVerified = sigResult.ok;
         verifiedSigners = sigResult.verifiedSignatures;
         if (!sigResult.ok) {
           errors.push(...sigResult.errors);
         }
       } catch (err) {
-        errors.push(`Detached signature verification failed: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(
+          `Detached signature verification failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -443,7 +481,9 @@ export async function verifyViewerDeployment(
   }
 
   if (parsed.schema !== VIEWER_MANIFEST_SCHEMA) {
-    errors.push(`Unexpected viewer manifest schema: ${String(parsed.schema)} (expected ${VIEWER_MANIFEST_SCHEMA})`);
+    errors.push(
+      `Unexpected viewer manifest schema: ${String(parsed.schema)} (expected ${VIEWER_MANIFEST_SCHEMA})`,
+    );
   }
   if (!parsed.files || typeof parsed.files !== "object" || Object.keys(parsed.files).length === 0) {
     errors.push("Viewer manifest contains no files entries");
@@ -454,7 +494,9 @@ export async function verifyViewerDeployment(
     if (!parsed.wasm_sha384) {
       errors.push("Manifest does not declare wasm_sha384");
     } else if (parsed.wasm_sha384 !== pinnedWasm) {
-      errors.push(`WASM SHA-384 pin mismatch: expected ${pinnedWasm}, manifest reports ${parsed.wasm_sha384}`);
+      errors.push(
+        `WASM SHA-384 pin mismatch: expected ${pinnedWasm}, manifest reports ${parsed.wasm_sha384}`,
+      );
     }
   }
 
@@ -462,15 +504,19 @@ export async function verifyViewerDeployment(
     const pinnedSums = opts.approvedSumsSha256.trim().toLowerCase();
     const provSums = parsed.provenance?.approved_sums_sha256?.toLowerCase();
     if (provSums && provSums !== pinnedSums) {
-      errors.push(`Manifest provenance approved_sums_sha256 mismatch: expected ${pinnedSums}, got ${provSums}`);
+      errors.push(
+        `Manifest provenance approved_sums_sha256 mismatch: expected ${pinnedSums}, got ${provSums}`,
+      );
     }
   }
 
-  const fileEntries = parsed.files && typeof parsed.files === "object" ? Object.entries(parsed.files) : [];
+  const fileEntries =
+    parsed.files && typeof parsed.files === "object" ? Object.entries(parsed.files) : [];
   const checkCsp = opts.checkCspHeaders !== false;
   let verifiedWasmPin = false;
   let verifiedSumsPin = false;
-  let parsedSumsEntries: readonly { readonly sha256: string; readonly name: string }[] | null = null;
+  let parsedSumsEntries: readonly { readonly sha256: string; readonly name: string }[] | null =
+    null;
   const verifiedSha256ByFile = new Map<string, string>();
 
   for (const [relPath, expected] of fileEntries) {
@@ -534,17 +580,27 @@ export async function verifyViewerDeployment(
         try {
           parsedSumsEntries = parseSha256Sums(new TextDecoder().decode(bytes));
         } catch (err) {
-          fileErrors.push(`SHA256SUMS.txt parse error: ${err instanceof Error ? err.message : String(err)}`);
+          fileErrors.push(
+            `SHA256SUMS.txt parse error: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       }
 
       if (targetKind === "http" && checkCsp && parsed.mode === "strict-csp" && responseHeaders) {
         if (relPath === "index.html") {
-          const audit = auditStrictCspHeader(assetUrl, responseHeaders.get("Content-Security-Policy"), "html");
+          const audit = auditStrictCspHeader(
+            assetUrl,
+            responseHeaders.get("Content-Security-Policy"),
+            "html",
+          );
           cspAudits.push(audit);
           if (!audit.ok) errors.push(...audit.findings);
         } else if (relPath === "worker.js") {
-          const audit = auditStrictCspHeader(assetUrl, responseHeaders.get("Content-Security-Policy"), "worker");
+          const audit = auditStrictCspHeader(
+            assetUrl,
+            responseHeaders.get("Content-Security-Policy"),
+            "worker",
+          );
           cspAudits.push(audit);
           if (!audit.ok) errors.push(...audit.findings);
         }
@@ -584,7 +640,9 @@ export async function verifyViewerDeployment(
     );
   }
   if (opts.approvedSumsSha256 && !verifiedSumsPin) {
-    errors.push("Pinned approvedSumsSha256 requires SHA256SUMS.txt to be present and verified in manifest.files");
+    errors.push(
+      "Pinned approvedSumsSha256 requires SHA256SUMS.txt to be present and verified in manifest.files",
+    );
   }
   if (parsedSumsEntries) {
     const isRewrittenIndex =
@@ -608,7 +666,9 @@ export async function verifyViewerDeployment(
       existsSync(headersPath) &&
       statSync(headersPath).isFile()
     ) {
-      const mountRel = relative(resolvedTarget, localBaseDir).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
+      const mountRel = relative(resolvedTarget, localBaseDir)
+        .replaceAll("\\", "/")
+        .replace(/^\/+|\/+$/g, "");
       if (!mountRel.startsWith("..")) {
         const prefix = mountRel ? `/${mountRel}` : "";
         const rules = parseCloudflareHeadersFile(readFileSync(headersPath, "utf8"));
