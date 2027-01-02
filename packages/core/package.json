@@ -30,6 +30,18 @@
       "import": "./dist/pages-adapter.js",
       "default": "./dist/pages-adapter.js"
     },
+    "./workers": {
+      "sorane-source": "./src/workers.ts",
+      "types": "./dist/workers.d.ts",
+      "import": "./dist/workers.js",
+      "default": "./dist/workers.js"
+    },
+    "./ssg-runtime": {
+      "sorane-source": "./src/ssg-runtime.ts",
+      "types": "./dist/ssg-runtime.d.ts",
+      "import": "./dist/ssg-runtime.js",
+      "default": "./dist/ssg-runtime.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "engines": {

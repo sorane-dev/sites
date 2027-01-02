@@ -595,5 +595,7 @@ export {
   resolveClassification,
   stripInternalAndRedacted,
 } from "./classification-gate.ts";
+export { resolveContact } from "./contact.ts";
+
 
 

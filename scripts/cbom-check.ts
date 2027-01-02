@@ -36,6 +36,7 @@ const SCAN_REL_DIRS = [
   "packages/search/assets",
   "packages/xml-viewer-assets/wasm",
   "packages/admin-worker/src",
+  "packages/admin-worker/assets",
   "packages/admin-worker/scripts",
   "packages/admin-worker/vendor",
   "packages/ssg-worker/src",

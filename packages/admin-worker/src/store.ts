@@ -1,5 +1,5 @@
 import { fail, now, type Session } from "../vendor/mikaki/oidc.ts";
-import { draftDigest, type ContentDraft } from '../../ssg-worker/src/draft-input.ts';
+import { draftDigest, type ContentDraft } from "@sorane/ssg-worker/draft-input";
 
 export const ROLES = ["viewer", "editor", "publisher", "owner"] as const;
 export type Role = typeof ROLES[number];

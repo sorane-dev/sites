@@ -1,10 +1,10 @@
-import type { Manifest } from "../../ssg-worker/src/manifest.ts";
+import type { Manifest } from "@sorane/ssg-worker/manifest";
 import {
   exactQForType,
   parseAcceptHeader,
   qForType,
   validHttpsLinkUrl,
-} from "../../core/src/accept-negotiate.ts";
+} from "@sorane/core/workers";
 
 export interface NegotiatedTarget {
   readonly path: string;

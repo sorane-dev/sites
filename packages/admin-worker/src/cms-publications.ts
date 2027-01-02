@@ -1,8 +1,8 @@
-import { extract } from "../../okf/src/extract.ts";
-import { patchFrontmatterActorEvent, patchFrontmatterBlock } from "../../okf/src/frontmatter-patch.ts";
-import { dumpYaml, parseYaml } from "../../okf/src/yaml.ts";
-import { isSafeUrl } from "../../core/src/safe-url.ts";
-import { contentDraft, type ContentChange } from "../../ssg-worker/src/draft-input.ts";
+import { extract } from "@sorane/okf/frontmatter";
+import { patchFrontmatterActorEvent, patchFrontmatterBlock } from "@sorane/okf/frontmatter";
+import { dumpYaml, parseYaml } from "@sorane/okf/frontmatter";
+import { isSafeUrl } from "@sorane/core/workers";
+import { contentDraft, type ContentChange } from "@sorane/ssg-worker/draft-input";
 import { fail, now, type Session } from "../vendor/mikaki/oidc.ts";
 import { cmsActor, cmsAuthority } from "./cms-collect.ts";
 import { article, workspace } from "./editor.ts";

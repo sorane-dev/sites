@@ -12,6 +12,9 @@
     "build": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
+    "@sorane/core": "1.0.0",
+    "@sorane/okf": "1.0.0",
+    "@sorane/ssg-worker": "0.1.0",
     "jose": "6.3.1",
     "saxes": "6.0.0"
   }

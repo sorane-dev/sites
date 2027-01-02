@@ -12,8 +12,8 @@
 // - Zero trust in proxy: all returned DER blobs are cryptographically verified inside
 //   the browser's Rust/Wasm engine against pinned trust anchors.
 
-import { isBlockedHostname, isBlockedIpAddress } from "../../core/src/ip-guard.ts";
-import { readBoundedBytes, readBoundedUtf8Body } from "../../core/src/mcp-protocol.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "@sorane/core/workers";
+import { readBoundedBytes, readBoundedUtf8Body } from "@sorane/core/workers";
 
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const MAX_CERT_HASHES = 32;

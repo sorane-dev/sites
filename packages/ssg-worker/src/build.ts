@@ -1,27 +1,28 @@
 import { mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, statSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { runBuild } from "../../core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../../core/src/config.ts";
-import { normalizeOkfConfig } from "../../core/src/okf-config.ts";
-import { validateSiteContent } from "../../core/src/validate-site.ts";
-import { extract, parseYaml } from "@sorane/okf";
-import { safePath, sha256, type Source } from "./artifacts.ts";
-import { isolated } from "./safe-fs.ts";
-import { POLICY, type Manifest, type ManifestPathPolicy, type ManifestUsagePolicy } from "./manifest.ts";
-import { resolveContact } from "../../core/src/contact.ts";
 import {
+  mergeConfig,
+  normalizeOkfConfig,
   ODRL_POLICY_FILENAME,
   formatContentSignal,
+  resolveContact,
   resolveExplicitPolicyUrl,
   resolveSiteUsagePolicy,
   resolveTdmPolicyUrl,
   resolveTdmReservation,
-} from "../../core/src/usage-policy.ts";
+  runBuild,
+  validateSiteContent,
+  type MergeConfigInput,
+} from "@sorane/core/ssg-runtime";
+import { validHttpsLinkUrl } from "@sorane/core/workers";
+import { extract, parseYaml } from "@sorane/okf";
+import { safePath, sha256, type Source } from "./artifacts.ts";
+import { isolated } from "./safe-fs.ts";
+import { POLICY, type Manifest, type ManifestPathPolicy, type ManifestUsagePolicy } from "./manifest.ts";
 import { contentType } from "./content-type.ts";
 export { contentType } from "./content-type.ts";
-import { applyDraft } from './draft.ts';
-import { assertSafeOfficeArchive, decodeOfficeBase64, draftDigest, OFFICE_EXT, type ContentDraft } from './draft-input.ts';
-import { validHttpsLinkUrl } from "../../core/src/accept-negotiate.ts";
+import { applyDraft } from "./draft.ts";
+import { assertSafeOfficeArchive, decodeOfficeBase64, draftDigest, OFFICE_EXT, type ContentDraft } from "./draft-input.ts";
 
 declare const SORANE_ENGINE_ID: string;
 export const ENGINE_ID = SORANE_ENGINE_ID;

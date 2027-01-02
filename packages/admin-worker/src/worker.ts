@@ -6,8 +6,8 @@ import {
 import { errors } from "jose";
 import { ROLES, can, checkInstance, getSite, listSites, siteDetails, mutate, type Action, type Role } from "./store.ts";
 import { enqueueBuilds, preview, redactProposal } from "./builds.ts";
-import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
-import { readBoundedUtf8Body } from '../../core/src/mcp-protocol.ts';
+import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, draftDigest, MAX_DRAFT_REQUEST, MAX_OFFICE_DRAFT_REQUEST } from "@sorane/ssg-worker/draft-input";
+import { readBoundedUtf8Body } from "@sorane/core/workers";
 import { CSS, SCRIPT, shell, roleLabels } from './ui.ts';
 import { article, workspace, articleList, editorPage, editorDraft } from './editor.ts';
 import { ibisOfficeOrigin, ibisOfficeExpectedVersion, ibisOfficeHandoffMode, soraneDocsExpectedManifestSha384, soraneDocsExpectedWasmSha256, sha384Sri, createOfficeBlobTicket, verifyOfficeBlobTicket, fetchOfficeFile, officeDraft, officeEditorPage } from './office.ts';

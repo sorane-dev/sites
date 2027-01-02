@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
-import { CONTACT_LIMITS, CONTACT_RETENTION_SECONDS } from "../../core/src/contact.ts";
-import { escapeHtml } from "../../core/src/html-escape.ts";
-import { readBoundedUtf8Body } from "../../core/src/mcp-protocol.ts";
+import { CONTACT_LIMITS, CONTACT_RETENTION_SECONDS } from "@sorane/core/workers";
+import { escapeHtml } from "@sorane/core/workers";
+import { readBoundedUtf8Body } from "@sorane/core/workers";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");

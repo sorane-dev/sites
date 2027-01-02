@@ -1,12 +1,12 @@
-import type { Manifest } from "../../ssg-worker/src/manifest.ts";
-import { safePath, sha256 } from "../../ssg-worker/src/artifacts.ts";
+import type { Manifest } from "@sorane/ssg-worker/manifest";
+import { safePath, sha256 } from "@sorane/ssg-worker/artifacts";
 import {
   DEFAULT_MCP_SERVER_VERSION,
   handleJsonRpcMcpRequest,
   isCloudflareReservedPath,
   isReadableResourceType,
   type McpTextFile,
-} from "../../core/src/mcp-protocol.ts";
+} from "@sorane/core/workers";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 

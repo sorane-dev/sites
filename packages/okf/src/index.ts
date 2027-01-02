@@ -73,7 +73,11 @@ export {
   type ResolvedOkfPath,
   type ResolveOkfPathOptions,
 } from "./path.ts";
-export { patchFrontmatterScalar, patchFrontmatterActorEvent } from "./frontmatter-patch.ts";
+export {
+  patchFrontmatterScalar,
+  patchFrontmatterActorEvent,
+  patchFrontmatterBlock,
+} from "./frontmatter-patch.ts";
 export { parseConcept, type ParsedConcept } from "./parse.ts";
 export {
   OKF_SPEC_VERSION,

@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { POLICY, type Manifest, type ManifestUsagePolicy } from "../../ssg-worker/src/manifest.ts";
-import { safePath, sha256 } from "../../ssg-worker/src/artifacts.ts";
+import { POLICY, type Manifest, type ManifestUsagePolicy } from "@sorane/ssg-worker/manifest";
+import { safePath, sha256 } from "@sorane/ssg-worker/artifacts";
 import { receiveContact } from "./contact.ts";
 import { handleMcpRequest } from "./mcp.ts";
 import { buildDiscoveryLinks, negotiateFilePath } from "./negotiate.ts";
 import { handleZeroTrustProxyRequest, type RevocationProxyEnv } from "./revocation-proxy.ts";
-import { validHttpsLinkUrl } from "../../core/src/accept-negotiate.ts";
-import { isCloudflareReservedPath } from "../../core/src/mcp-protocol.ts";
+import { validHttpsLinkUrl } from "@sorane/core/workers";
+import { isCloudflareReservedPath } from "@sorane/core/workers";
 
 const SHA256 = /^[0-9a-f]{64}$/, SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

@@ -3,8 +3,8 @@ import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { randomUUID, createHash } from 'node:crypto';
-import { contentDraft, MAX_DRAFT_REQUEST } from '../../ssg-worker/src/draft-input.ts';
-import { safePath } from '../../ssg-worker/src/source-limits.ts';
+import { contentDraft, MAX_DRAFT_REQUEST } from "@sorane/ssg-worker/draft-input";
+import { safePath } from "@sorane/ssg-worker/source-limits";
 
 // Read selected local files only. No network, tokens, repository writes or model.
 const {values}=parseArgs({options:{cwd:{type:'string'},base:{type:'string'},'repository-id':{type:'string'},revision:{type:'string'},

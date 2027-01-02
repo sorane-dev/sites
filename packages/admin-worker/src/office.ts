@@ -1,8 +1,8 @@
-import { extract } from '../../okf/src/extract.ts';
-import { patchFrontmatterActorEvent } from '../../okf/src/frontmatter-patch.ts';
+import { extract } from "@sorane/okf/frontmatter";
+import { patchFrontmatterActorEvent } from "@sorane/okf/frontmatter";
 import { fail, escape, formCsrf, hash, now, random, type Session } from '../vendor/mikaki/oidc.ts';
-import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, OFFICE_EXT, type ContentChange } from '../../ssg-worker/src/draft-input.ts';
-import type { ContentWorkspace } from '../../ssg-worker/src/content-workspace.ts';
+import { assertSafeOfficeArchive, contentDraft, decodeOfficeBase64, OFFICE_EXT, type ContentChange } from "@sorane/ssg-worker/draft-input";
+import type { ContentWorkspace } from "@sorane/ssg-worker/content-workspace";
 import { icon } from './ui.ts';
 import type { Site } from './store.ts';
 

@@ -31,9 +31,13 @@ export async function bundleWorker(entry = join(workerRoot, "src/worker.ts")) {
     validators[version] = standalone(ajv, ajv.compile(schema));
   }
   const plugin: Plugin = { name: "sorane-worker-runtime", setup(builder) {
-    // Keep builds from isolated checkouts on their own OKF sources even when
+    // Keep builds from isolated checkouts on their own workspace sources even when
     // third-party node_modules are shared with the main workspace.
     builder.onResolve({filter:/^@sorane\/okf$/}, () => ({path:join(root,"packages/okf/src/index.ts")}));
+    builder.onResolve({filter:/^@sorane\/okf\/frontmatter$/}, () => ({path:join(root,"packages/okf/src/frontmatter.ts")}));
+    builder.onResolve({filter:/^@sorane\/core$/}, () => ({path:join(root,"packages/core/src/index.ts")}));
+    builder.onResolve({filter:/^@sorane\/core\/workers$/}, () => ({path:join(root,"packages/core/src/workers.ts")}));
+    builder.onResolve({filter:/^@sorane\/core\/ssg-runtime$/}, () => ({path:join(root,"packages/core/src/ssg-runtime.ts")}));
     builder.onResolve({filter:/profile-validator\.ts$/}, (args) => args.importer.endsWith("/okf/src/validate.ts") ?
       { path: "profile-validator", namespace: "sorane" } : undefined);
     builder.onResolve({filter:/^standalone:/}, (args) => ({ path: args.path.slice(11), namespace: "sorane-validator" }));

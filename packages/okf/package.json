@@ -23,6 +23,12 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./frontmatter": {
+      "sorane-source": "./src/frontmatter.ts",
+      "types": "./dist/frontmatter.d.ts",
+      "import": "./dist/frontmatter.js",
+      "default": "./dist/frontmatter.js"
+    },
     "./profile/*": "./profile/*"
   },
   "engines": {

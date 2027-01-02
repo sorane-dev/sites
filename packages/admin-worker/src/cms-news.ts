@@ -1,6 +1,6 @@
 import { fail, now, type Session } from "../vendor/mikaki/oidc.ts";
-import { dumpYaml } from "../../okf/src/yaml.ts";
-import { contentDraft, type ContentChange } from "../../ssg-worker/src/draft-input.ts";
+import { dumpYaml } from "@sorane/okf/frontmatter";
+import { contentDraft, type ContentChange } from "@sorane/ssg-worker/draft-input";
 import { cmsActor, cmsAuthority, cmsSources } from "./cms-collect.ts";
 import { calendarDate } from "./cms-feed.ts";
 import { cmsDocuments, documentLink } from "./cms-documents.ts";

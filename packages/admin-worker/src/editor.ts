@@ -1,10 +1,10 @@
-import { extract } from '../../okf/src/extract.ts';
-import { patchFrontmatterActorEvent, patchFrontmatterBlock, patchFrontmatterScalar } from '../../okf/src/frontmatter-patch.ts';
-import { parseYaml, dumpYaml } from '../../okf/src/yaml.ts';
-import { isSafeUrl } from '../../core/src/safe-url.ts';
+import { extract } from "@sorane/okf/frontmatter";
+import { patchFrontmatterActorEvent, patchFrontmatterBlock, patchFrontmatterScalar } from "@sorane/okf/frontmatter";
+import { parseYaml, dumpYaml } from "@sorane/okf/frontmatter";
+import { isSafeUrl } from "@sorane/core/workers";
 import { fail, escape, formCsrf } from '../vendor/mikaki/oidc.ts';
-import { contentDraft, type ContentChange } from '../../ssg-worker/src/draft-input.ts';
-import type { ContentWorkspace } from '../../ssg-worker/src/content-workspace.ts';
+import { contentDraft, type ContentChange } from "@sorane/ssg-worker/draft-input";
+import type { ContentWorkspace } from "@sorane/ssg-worker/content-workspace";
 import { icon } from './ui.ts';
 import type { Site } from './store.ts';
 

@@ -90,6 +90,37 @@ compareFiles(
   "packages/core/src/diagrams/sorane-mark.css",
 );
 
+// 4. admin-worker UI assets: packages/admin-worker/assets/admin.{css,js} -> packages/admin-worker/src/ui-assets.ts
+{
+  const cssPath = join(ROOT, "packages/admin-worker/assets/admin.css");
+  const jsPath = join(ROOT, "packages/admin-worker/assets/admin.js");
+  const outPath = join(ROOT, "packages/admin-worker/src/ui-assets.ts");
+  if (!existsSync(cssPath) || !existsSync(jsPath)) {
+    errors.push("missing packages/admin-worker/assets/admin.{css,js}");
+  } else {
+    const css = readFileSync(cssPath, "utf8");
+    const js = readFileSync(jsPath, "utf8");
+    const expected = [
+      "// Generated from packages/admin-worker/assets/admin.{css,js} — do not hand-edit.",
+      `export const CSS = ${JSON.stringify(css)};`,
+      `export const SCRIPT = ${JSON.stringify(js)};`,
+      "",
+    ].join("\n");
+    const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
+    if (current !== expected) {
+      if (SYNC) {
+        const { writeFileSync } = await import("node:fs");
+        writeFileSync(outPath, expected, "utf8");
+        syncedCount += 1;
+      } else {
+        errors.push(
+          "drift detected: packages/admin-worker/src/ui-assets.ts differs from packages/admin-worker/assets/admin.{css,js} (run npm run schemas:sync)",
+        );
+      }
+    }
+  }
+}
+
 if (errors.length > 0) {
   for (const e of errors) process.stderr.write(`[schemas:check] ${e}\n`);
   process.exit(1);
