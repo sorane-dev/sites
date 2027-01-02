@@ -1,6 +1,6 @@
 import { describe, expect, test } from "./_expect.ts";
 import { validateDiagramAltWarnings } from "../packages/core/src/diagrams/validate-diagram-alt.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 
 const DIAGRAMS_ON = { ...DEFAULT_DIAGRAMS_CONFIG, enabled: true };
 

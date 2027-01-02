@@ -12,33 +12,33 @@ import {
   isSafeEmbedSrc,
   validateRedirectTarget,
   validateLinkHref,
-} from "../packages/core/src/safe-url.ts";
+} from "../packages/core/src/security/safe-url.ts";
 import {
   isBlockedIpAddress,
   isBlockedHostname,
   guardedFetch,
-} from "../packages/core/src/fetch-url-guard.ts";
+} from "../packages/core/src/security/fetch-url-guard.ts";
 import { buildSanitizeSchema } from "../packages/core/src/markup/sanitize-schema.ts";
 import { rehypeFilterEmbeds } from "../packages/core/src/markup/rehype-filter-embeds.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { resolveSecurityConfig } from "../packages/core/src/config.ts";
-import { serializeJsonLdScript } from "../packages/core/src/render.ts";
-import { validateHtmlUnsafeEmbeds } from "../packages/core/src/validate-unsafe-links.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { resolveSecurityConfig } from "../packages/core/src/config/config.ts";
+import { serializeJsonLdScript } from "../packages/core/src/render/render.ts";
+import { validateHtmlUnsafeEmbeds } from "../packages/core/src/validate/validate-unsafe-links.ts";
 import {
   normalizeRedirectFrom,
   normalizeRedirectTo,
-} from "../packages/core/src/redirects.ts";
-import { assertBinaryAllowed } from "../packages/core/src/validate-config-security.ts";
-import { isPathInside, resolveSafeUnderDir } from "../packages/core/src/safe-path.ts";
+} from "../packages/core/src/security/redirects.ts";
+import { assertBinaryAllowed } from "../packages/core/src/validate/validate-config-security.ts";
+import { isPathInside, resolveSafeUnderDir } from "../packages/core/src/security/safe-path.ts";
 import { fetchImportImages } from "../packages/core/src/import/fetch-images.ts";
-import { validateDatasetWarnings } from "../packages/core/src/dataset-page.ts";
+import { validateDatasetWarnings } from "../packages/core/src/render/dataset-page.ts";
 import { formatScalar } from "../packages/okf/src/serialize.ts";
 import { buildFtsWebIndex } from "../packages/search/src/web-export.ts";
 import { stripUnsafeHtmlEmbeds } from "../packages/core/src/import/strip-unsafe-html.ts";
-import { emergencyBannerHtml } from "../packages/core/src/emergency-banner.ts";
-import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
-import { buildSecurityTxt } from "../packages/core/src/security-txt.ts";
-import { computeSha384Integrity, injectHtmlSubresourceIntegrity } from "../packages/core/src/sri.ts";
+import { emergencyBannerHtml } from "../packages/core/src/render/emergency-banner.ts";
+import { buildSecurityHeadersFile } from "../packages/core/src/security/security-headers.ts";
+import { buildSecurityTxt } from "../packages/core/src/security/security-txt.ts";
+import { computeSha384Integrity, injectHtmlSubresourceIntegrity } from "../packages/core/src/security/sri.ts";
 import type { ChunkRow } from "../packages/search/src/store.ts";
 
 describe("safe-url", () => {

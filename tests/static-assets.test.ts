@@ -1,11 +1,11 @@
 import { describe, expect, test } from "./_expect.ts";
 import { spawnSync } from "node:child_process";
-import { processStaticAssets } from "../packages/core/src/static-assets.ts";
+import { processStaticAssets } from "../packages/core/src/build/static-assets.ts";
 import {
   c2patoolAvailable,
   probeC2paManifest,
-} from "../packages/core/src/c2pa-pass.ts";
-import { exiftoolAvailable, probeIptcXmp } from "../packages/core/src/iptc-xmp-pass.ts";
+} from "../packages/core/src/opendata/c2pa-pass.ts";
+import { exiftoolAvailable, probeIptcXmp } from "../packages/core/src/opendata/iptc-xmp-pass.ts";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

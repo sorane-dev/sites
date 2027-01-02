@@ -718,8 +718,10 @@ build:
   viewer:
     gov_xml:
       views_dir: views                  # 任意の xml_view v2 JSON ディレクトリを事前同梱
+      # help_url: xml-viewer-help.html  # 使い方・サンプル案内ページへのリンク（相対パスまたは https://）
+      # authenticity_help_url: viewer-authenticity.html  # 真正性検証の解説ページへのリンク
       # docs_url: https://docs.sorane.dev/  # Office 形式ドロップ時の案内先（false で無効）
-      # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き
+      # wasm_dir: custom-wasm           # プロジェクト内の独自 Wasm ディレクトリで上書き（既定は optional な @sorane/xml-viewer-assets）
       # emit_schemas: true              # 公式 Draft 2020-12 JSON Schema 9 本を dist/schemas/ へ出力（CORS 付き）
       # xsl_catalog:                    # 静的 .xsl / xml_view v2 カタログ（SHA-384 SRI manifest.json 自動生成）
       #   source_dir: xml-catalog

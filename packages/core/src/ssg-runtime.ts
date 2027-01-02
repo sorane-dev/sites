@@ -1,7 +1,7 @@
-export { runBuild } from "./build.ts";
-export { mergeConfig, type MergeConfigInput } from "./config.ts";
-export { resolveContact } from "./contact.ts";
-export { normalizeOkfConfig } from "./okf-config.ts";
+export { runBuild } from "./build/build.ts";
+export { mergeConfig, type MergeConfigInput } from "./config/config.ts";
+export { resolveContact } from "./web/contact.ts";
+export { normalizeOkfConfig } from "./config/okf-config.ts";
 export {
   ODRL_POLICY_FILENAME,
   formatContentSignal,
@@ -9,5 +9,5 @@ export {
   resolveSiteUsagePolicy,
   resolveTdmPolicyUrl,
   resolveTdmReservation,
-} from "./usage-policy.ts";
-export { validateSiteContent } from "./validate-site.ts";
+} from "./opendata/usage-policy.ts";
+export { validateSiteContent } from "./validate/validate-site.ts";

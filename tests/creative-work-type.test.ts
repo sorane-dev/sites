@@ -2,7 +2,7 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   isDatasetCatalogEntry,
   resolveCatalogCreativeWorkType,
-} from "../packages/core/src/creative-work-type.ts";
+} from "../packages/core/src/opendata/creative-work-type.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("resolveCatalogCreativeWorkType", () => {

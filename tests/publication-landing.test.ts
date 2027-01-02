@@ -6,11 +6,11 @@ import {
   parsePublicationMeta,
   renderPublicationHeroHtml,
   renderPublicationSectionsHtml,
-} from "../packages/core/src/publication-landing.ts";
-import { renderDocsArticleFromConcept } from "../packages/core/src/docs.ts";
-import { renderArticleBody } from "../packages/core/src/ssg.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/publications/publication-landing.ts";
+import { renderDocsArticleFromConcept } from "../packages/core/src/render/docs.ts";
+import { renderArticleBody } from "../packages/core/src/render/ssg.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("parsePublicationMeta", () => {

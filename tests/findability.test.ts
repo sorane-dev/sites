@@ -6,11 +6,11 @@ import {
   creativeWorkFindabilityFields,
   llmsContactSection,
   resolveSitemapLastmod,
-} from "../packages/core/src/findability.ts";
-import { buildCreativeWorkJsonLd } from "../packages/core/src/ssg.ts";
-import { buildRobotsTxt } from "../packages/core/src/site-meta.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { renderSiteFooterInfo } from "../packages/core/src/site-footer.ts";
+} from "../packages/core/src/opendata/findability.ts";
+import { buildCreativeWorkJsonLd } from "../packages/core/src/render/ssg.ts";
+import { buildRobotsTxt } from "../packages/core/src/build/site-meta.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { renderSiteFooterInfo } from "../packages/core/src/config/site-footer.ts";
 
 describe("resolveSitemapLastmod", () => {
   test("updated が新しければ updated", () => {

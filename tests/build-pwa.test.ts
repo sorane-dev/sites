@@ -4,9 +4,9 @@ import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { emitPwaAssets } from "../packages/core/src/pwa.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { emitPwaAssets } from "../packages/core/src/build/pwa.ts";
 
 function minimalPng(size: number): Buffer {
   const buf = Buffer.alloc(33);

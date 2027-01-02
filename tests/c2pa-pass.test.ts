@@ -6,7 +6,7 @@ import {
   probeC2paManifest,
   resolveC2paCredentials,
   signRasterWithC2pa,
-} from "../packages/core/src/c2pa-pass.ts";
+} from "../packages/core/src/opendata/c2pa-pass.ts";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import { buildCatalogJsonLd } from "../packages/core/src/catalog.ts";
+import { buildCatalogJsonLd } from "../packages/core/src/opendata/catalog.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("buildCatalogJsonLd", () => {

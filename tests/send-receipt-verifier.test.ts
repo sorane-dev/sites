@@ -4,13 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
 import {
   SORANE_SEND_WELL_KNOWN_SCHEMA,
   computeDidJwkKeyHash,
-} from "../packages/core/src/sorane-send.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/web/sorane-send.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 import {
   SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR,
   buildSendReceiptVerifierHead,

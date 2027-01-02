@@ -14,9 +14,9 @@ import {
   extractSearchChunksFromChapter,
   renderWebPubReaderBody,
   sanitizePublicationMountPath,
-} from "../packages/core/src/webpub-reader.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/publications/webpub-reader.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 function createSampleWebPubBundle(bundleDir: string): void {
   mkdirSync(join(bundleDir, "foundations/chapters"), { recursive: true });

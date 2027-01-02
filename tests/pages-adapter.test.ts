@@ -2,7 +2,7 @@ import { describe, expect, test } from "./_expect.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { runBuild } from "../packages/core/src/build.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
 import {
   appendLinkHeaders,
   createPagesMiddleware,

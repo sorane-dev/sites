@@ -1,5 +1,5 @@
-import type { TocEntry, RenderOptions } from "../render.ts";
-import { renderMarkdownDocument } from "../render.ts";
+import type { TocEntry, RenderOptions } from "../render/render.ts";
+import { renderMarkdownDocument } from "../render/render.ts";
 import type { DiagramRenderMeta } from "./diagram-meta.ts";
 import { emptyDiagramMeta } from "./diagram-meta.ts";
 import { needsAsyncDiagramCompile } from "./needs-async-compile.ts";

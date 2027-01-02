@@ -8,7 +8,7 @@ import {
   resolveMermaidMode,
 } from "../packages/core/src/diagrams/diagram-meta.ts";
 import { buildMermaidHead } from "../packages/core/src/diagrams/mermaid-head.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 import remarkParse from "remark-parse";
 import { unified } from "unified";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { spawn, execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { loadSoraneConfig } from "../packages/cli/src/config-load.ts";
-import { resolveContact } from "../packages/core/src/contact.ts";
+import { resolveContact } from "../packages/core/src/web/contact.ts";
 import { cloudflareClient, digest, formPresent, publishPages, verifyPublishedForm, UUID } from "./pages-publication.ts";
 
 // Production release coordinator. Credentials stay in the environment and are

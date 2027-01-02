@@ -4,7 +4,7 @@ import {
   parseFaqBody,
   renderFaqPageBody,
   validateFaqWarnings,
-} from "../packages/core/src/faq-page.ts";
+} from "../packages/core/src/render/faq-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("parseFaqBody", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import { ogLocaleFromLang, resolveOgImageUrl } from "../packages/core/src/og-meta.ts";
+import { ogLocaleFromLang, resolveOgImageUrl } from "../packages/core/src/render/og-meta.ts";
 
 describe("resolveOgImageUrl", () => {
   test("絶対 URL はそのまま", () => {

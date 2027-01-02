@@ -4,7 +4,7 @@ import {
   buildReferencePageJsonLd,
   renderReferencePageBody,
   validateReferenceWarnings,
-} from "../packages/core/src/reference-page.ts";
+} from "../packages/core/src/render/reference-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("bodyHasGfmTable", () => {

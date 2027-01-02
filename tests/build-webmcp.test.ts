@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { runBuild } from "../packages/core/src/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
 
 test("built WebMCP export shares publication gates, supports duplicate locale slugs and revokes bodies", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sorane-webmcp-build-"));

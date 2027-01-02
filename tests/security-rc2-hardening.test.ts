@@ -15,14 +15,14 @@ import {
   resolveSafeUnderDir,
   startPreviewServer,
 } from "@sorane/core";
-import { isBlockedHostname, isBlockedIpAddress } from "../packages/core/src/ip-guard.ts";
-import { processStaticAssets } from "../packages/core/src/static-assets.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "../packages/core/src/security/ip-guard.ts";
+import { processStaticAssets } from "../packages/core/src/build/static-assets.ts";
 import { pandocToHtml } from "../packages/core/src/ast/pandoc-to-html.ts";
 import {
   SORANE_SEND_WELL_KNOWN_SCHEMA,
   computeDidJwkKeyHash,
   validateSoraneSendDescriptor,
-} from "../packages/core/src/sorane-send.ts";
+} from "../packages/core/src/web/sorane-send.ts";
 import { buildFtsQuery } from "../packages/search/src/search.ts";
 import { validateWebhookEndpointUrl } from "../packages/admin-worker/src/publish-webhooks.ts";
 import {

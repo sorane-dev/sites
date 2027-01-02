@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
-import { validateI18nWarnings } from "../packages/core/src/validate-i18n.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
+import { validateI18nWarnings } from "../packages/core/src/validate/validate-i18n.ts";
 
 describe("validateI18nWarnings", () => {
   test("translation_key without site.i18n warns", () => {

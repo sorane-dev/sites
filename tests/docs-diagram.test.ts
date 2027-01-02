@@ -2,8 +2,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   renderDocsArticleFromConcept,
   renderDocsArticleFromConceptWithMeta,
-} from "../packages/core/src/docs.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+} from "../packages/core/src/render/docs.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 

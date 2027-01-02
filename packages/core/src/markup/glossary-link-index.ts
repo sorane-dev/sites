@@ -3,11 +3,11 @@ import {
   resolveEffectiveType,
   type ParsedConcept,
 } from "@sorane/okf";
-import type { SoraneConfig } from "../config.ts";
-import { resolveGlossaryTerms } from "../glossary-page.ts";
-import { resolveGlossaryTermMeta } from "../glossary-term-page.ts";
-import { resolveI18nContext, resolvePageLocaleInfo, type I18nContext } from "../i18n.ts";
-import { extractDescription } from "../ssg.ts";
+import type { SoraneConfig } from "../config/config.ts";
+import { resolveGlossaryTerms } from "../render/glossary-page.ts";
+import { resolveGlossaryTermMeta } from "../render/glossary-term-page.ts";
+import { resolveI18nContext, resolvePageLocaleInfo, type I18nContext } from "../config/i18n.ts";
+import { extractDescription } from "../render/ssg.ts";
 
 export interface GlossaryLinkEntry {
   readonly termId: string;

@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { buildCmsPublicationManifest } from "../packages/core/src/publication-manifest.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { buildCmsPublicationManifest } from "../packages/core/src/publications/publication-manifest.ts";
 
 async function loadAdminComputeBundleDigest() {
   const result = await build({

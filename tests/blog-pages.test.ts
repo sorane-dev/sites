@@ -4,9 +4,9 @@ import {
   renderMonthListForYear,
   renderYearArchiveIndexBody,
   blogPaginationRel,
-} from "../packages/core/src/blog-pages.ts";
-import { parseAiDisclosure } from "../packages/core/src/ai-disclosure.ts";
-import { relLinkFrom } from "../packages/core/src/ssg.ts";
+} from "../packages/core/src/render/blog-pages.ts";
+import { parseAiDisclosure } from "../packages/core/src/opendata/ai-disclosure.ts";
+import { relLinkFrom } from "../packages/core/src/render/ssg.ts";
 
 describe("relLinkFrom", () => {
   test("archive/index から同年ページへ", () => {

@@ -5,8 +5,8 @@ import {
   groupByYearMonth,
   paginate,
   renderArchiveListBody,
-} from "../packages/core/src/blog-pages.ts";
-import type { ArticleListEntry } from "../packages/core/src/ssg.ts";
+} from "../packages/core/src/render/blog-pages.ts";
+import type { ArticleListEntry } from "../packages/core/src/render/ssg.ts";
 
 const articles: ArticleListEntry[] = [
   { title: "A", href: "a.html", timestamp: "2025-03-15T00:00:00Z", tags: ["Hello World", ""] },

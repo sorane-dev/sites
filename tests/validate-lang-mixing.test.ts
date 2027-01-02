@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import { validateLangMixingWarnings } from "../packages/core/src/validate-lang-mixing.ts";
+import { validateLangMixingWarnings } from "../packages/core/src/validate/validate-lang-mixing.ts";
 
 describe("validateLangMixingWarnings", () => {
   test("warns on mixed JA/Latin without lang markup", () => {

@@ -1,4 +1,4 @@
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 import { isGovXmlEnabled } from "./compile-gov-xml.ts";
 import { isMermaidBuildEnabled } from "./compile-mermaid.ts";
 import { isNativeFenceCompileEnabled } from "./compile-native-fences.ts";

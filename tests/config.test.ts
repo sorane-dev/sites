@@ -7,8 +7,8 @@ import {
   DEFAULT_DIAGRAMS_CONFIG,
   mergeConfig,
   resolvePermalink,
-} from "../packages/core/src/config.ts";
-import { resolveBuildOutputs } from "../packages/core/src/presets.ts";
+} from "../packages/core/src/config/config.ts";
+import { resolveBuildOutputs } from "../packages/core/src/config/presets.ts";
 import { loadSoraneConfig, parseCwdFlag } from "../packages/cli/src/config-load.ts";
 
 describe("mergeConfig", () => {

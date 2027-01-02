@@ -3,7 +3,7 @@ import {
   loadAssetProvenance,
   lookupAssetProvenance,
   resolveC2paCreateIntent,
-} from "../packages/core/src/asset-provenance.ts";
+} from "../packages/core/src/opendata/asset-provenance.ts";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

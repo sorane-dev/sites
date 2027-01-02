@@ -15,7 +15,7 @@ import {
   validateSiteContent,
   validateUsagePolicyConfig,
 } from "../packages/core/src/index.ts";
-import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
+import { buildSecurityHeadersFile } from "../packages/core/src/security/security-headers.ts";
 
 describe("usage-policy IR & projectors", () => {
   test("resolves ODRL 2.2 Offer, W3C TDMRep, and Content-Signal", () => {

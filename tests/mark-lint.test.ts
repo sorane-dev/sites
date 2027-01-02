@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 function installMockLintBinary(cwd: string): string {
   const binary = join(cwd, "sorane-render");

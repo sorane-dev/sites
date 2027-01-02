@@ -9,7 +9,7 @@ import {
   resolveMmdcBinary,
 } from "../packages/core/src/diagrams/compile-mermaid.ts";
 import { diagramSourceHash } from "../packages/core/src/diagrams/diagram-hash.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 
 describe("isMermaidBuildEnabled", () => {
   test("mode: build で true", () => {

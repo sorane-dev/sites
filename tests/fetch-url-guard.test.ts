@@ -4,7 +4,7 @@ import {
   assertFetchUrlAllowed,
   guardedFetch,
   readGuardedResponse,
-} from "../packages/core/src/fetch-url-guard.ts";
+} from "../packages/core/src/security/fetch-url-guard.ts";
 
 describe("assertFetchUrlAllowed", () => {
   test("rejects invalid URLs, credentials, disallowed schemes, and private/loopback hosts", async () => {

@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { escapeHtml } from "../render.ts";
+import { escapeHtml } from "../render/render.ts";
 import {
   buildViewerIntegrityManifest,
   entryFromBytes,

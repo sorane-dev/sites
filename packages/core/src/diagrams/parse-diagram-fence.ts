@@ -1,7 +1,7 @@
 import type { Code, Root } from "mdast";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 
 export type MermaidKind =
   | "flowchart"

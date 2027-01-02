@@ -7,7 +7,7 @@ import {
   dedupeMarkdownImageRefs,
   extractMarkdownImagePaths,
   resolveMarkdownImageRef,
-} from "../packages/core/src/markdown-image-refs.ts";
+} from "../packages/core/src/render/markdown-image-refs.ts";
 
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",

@@ -6,9 +6,9 @@ import {
   discoverDirectoryIndexes,
   humanizeDirectoryLabel,
   renderDirectoryIndexBody,
-} from "../packages/core/src/directory-index.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { resolveI18nContext } from "../packages/core/src/i18n.ts";
+} from "../packages/core/src/render/directory-index.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { resolveI18nContext } from "../packages/core/src/config/i18n.ts";
 import { parseConcept } from "../packages/okf/src/index.ts";
 
 const CFG = mergeConfig({

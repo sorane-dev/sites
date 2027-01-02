@@ -10,15 +10,15 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { GovXmlViewerConfig, SoraneConfig, ViewerConfig } from "../config.ts";
+import type { GovXmlViewerConfig, SoraneConfig, ViewerConfig } from "../config/config.ts";
 import {
   resolveConfinedProjectDir,
   resolveGovXmlConfig,
 } from "../diagrams/compile-gov-xml.ts";
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
-import { escapeHtml } from "../render.ts";
-import { assertFileConfined } from "../safe-path.ts";
-import type { ValidateFinding } from "../validate-site.ts";
+import { escapeHtml } from "../render/render.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
+import type { ValidateFinding } from "../validate/validate-site.ts";
 import {
   OPTIONAL_STRICT_VIEWER_FILES,
   REQUIRED_STRICT_VIEWER_FILES,

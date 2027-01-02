@@ -10,9 +10,9 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import type { DiagramsConfig } from "../config.ts";
-import { installCommandFor } from "../optional-dep.ts";
-import { resolveThemeAssetDir } from "../theme-assets.ts";
+import type { DiagramsConfig } from "../config/config.ts";
+import { installCommandFor } from "../config/optional-dep.ts";
+import { resolveThemeAssetDir } from "../build/theme-assets.ts";
 import { contentNeedsMermaidClient, resolveMermaidMode } from "./diagram-meta.ts";
 
 

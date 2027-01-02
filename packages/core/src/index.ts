@@ -1,12 +1,12 @@
-export { runBuild, type BuildOptions, type BuildResult } from "./build.ts";
-export { emitPwaAssets, type PwaConfig } from "./pwa.ts";
+export { runBuild, type BuildOptions, type BuildResult } from "./build/build.ts";
+export { emitPwaAssets, type PwaConfig } from "./build/pwa.ts";
 export {
   collectAllRedirectRules,
   formatRedirectsFile,
   isRedirectPage,
   type RedirectRule,
-} from "./redirects.ts";
-export type { RedirectRuleConfig } from "./config.ts";
+} from "./security/redirects.ts";
+export type { RedirectRuleConfig } from "./config/config.ts";
 export {
   exportMarkdownBodyToDocx,
   runDocxExport,
@@ -108,13 +108,13 @@ export {
   type OkfcUnitConfig,
   type OkfcUnitMatch,
   type ResolvedOkfcBuildConfig,
-} from "./config.ts";
+} from "./config/config.ts";
 export {
   resolveOkfcPackPlans,
   toOkfcEligible,
   type OkfcEligibleConcept,
   type OkfcPackPlan,
-} from "./okfc-units.ts";
+} from "./build/okfc-units.ts";
 export {
   presetPartial,
   resolveBuildOutputs,
@@ -124,7 +124,7 @@ export {
   type SoranePreset,
   type BuildOutputsConfig,
   type ResolvedBuildOutputs,
-} from "./presets.ts";
+} from "./config/presets.ts";
 export {
   requireOptionalModule,
   importOptionalModule,
@@ -136,9 +136,9 @@ export {
   OptionalPackageMissingError,
   type OptionalPackageSpec,
   type RequireOptionalModuleOptions,
-} from "./optional-dep.ts";
-export { normalizeOkfConfig, okfValidateOptions } from "./okf-config.ts";
-export { validateHeadingWarnings } from "./validate-heading-structure.ts";
+} from "./config/optional-dep.ts";
+export { normalizeOkfConfig, okfValidateOptions } from "./config/okf-config.ts";
+export { validateHeadingWarnings } from "./validate/validate-heading-structure.ts";
 export {
   validateSiteContent,
   VALIDATE_JSON_SCHEMA_VERSION,
@@ -146,13 +146,13 @@ export {
   type ValidateSiteReport,
   type ValidateFileReport,
   type ValidateFinding,
-} from "./validate-site.ts";
+} from "./validate/validate-site.ts";
 export {
   validateSoraneYamlConfig,
   KNOWN_SORANE_YAML_TOP_KEYS,
   VALID_SORANE_PRESETS,
   type ConfigValidationFinding,
-} from "./validate-config.ts";
+} from "./validate/validate-config.ts";
 export {
   exportAiMarkdownSync,
   type AiMarkdownExportOptions,
@@ -301,22 +301,22 @@ export {
   isStrictCspViewerHtmlHead,
   type BuildSecurityHeadersOptions,
   type StandaloneViewerHeaderTarget,
-} from "./security-headers.ts";
+} from "./security/security-headers.ts";
 export {
   SECURITY_TXT_WELL_KNOWN_PATH,
   buildSecurityTxt,
   emitSecurityTxt,
   type BuildSecurityTxtOptions,
   type EmitSecurityTxtOptions,
-} from "./security-txt.ts";
+} from "./security/security-txt.ts";
 export {
   computeSha384Integrity,
   extractInlineAssetHashes,
   injectHtmlSubresourceIntegrity,
   injectSiteSubresourceIntegrity,
   type InlineAssetHashes,
-} from "./sri.ts";
-export type { SecurityTxtConfig } from "./config.ts";
+} from "./security/sri.ts";
+export type { SecurityTxtConfig } from "./config/config.ts";
 export {
   SORANE_PORTAL_POINTER_SCHEMA,
   SORANE_PORTAL_WELL_KNOWN_PATH,
@@ -339,8 +339,8 @@ export {
   type SoraneSendRelayEndpoint,
   type SoraneSendWebFingerDocument,
   type SoraneSendWellKnownDescriptor,
-} from "./sorane-send.ts";
-export { processStaticAssets, type StaticAssetPassResult } from "./static-assets.ts";
+} from "./web/sorane-send.ts";
+export { processStaticAssets, type StaticAssetPassResult } from "./build/static-assets.ts";
 export {
   DEFAULT_C2PA_FORMATS,
   buildC2paManifestConfig,
@@ -354,7 +354,7 @@ export {
   type C2paInspectionReport,
   type C2paManifestContext,
   type C2paSiteMetadata,
-} from "./c2pa-pass.ts";
+} from "./opendata/c2pa-pass.ts";
 export {
   PROVENANCE_VERIFY_REPORT_SCHEMA,
   buildSiteProvenanceManifest,
@@ -366,19 +366,19 @@ export {
   type VerifiedProvenanceAssetReport,
   type VerifyProvenanceDeploymentOptions,
   type VerifyProvenanceDeploymentReport,
-} from "./provenance-manifest.ts";
+} from "./opendata/provenance-manifest.ts";
 export {
   buildIptcXmpExiftoolArgs,
   hasImageMetadataFields,
   resolveIptcDataMiningUri,
-} from "./iptc-xmp-pass.ts";
+} from "./opendata/iptc-xmp-pass.ts";
 export {
   loadAssetProvenance,
   resolveC2paCreateIntent,
   type AssetIngredientEntry,
   type AssetIngredientRelationship,
   type AssetProvenanceEntry,
-} from "./asset-provenance.ts";
+} from "./opendata/asset-provenance.ts";
 export {
   buildPage,
   extractDescription,
@@ -393,19 +393,19 @@ export {
   articleFontClass,
   renderFeaturedExcerpt,
   buildWebSiteJsonLd,
-} from "./ssg.ts";
-export { siteLabels, type SiteLabels } from "./site-labels.ts";
-export type { FeaturedMode } from "./config.ts";
+} from "./render/ssg.ts";
+export { siteLabels, type SiteLabels } from "./config/site-labels.ts";
+export type { FeaturedMode } from "./config/config.ts";
 export {
   renderMarkdown,
   rewriteLinks,
   escapeHtml,
   serializeJsonLdScript,
   stripDuplicateTitleHeading,
-} from "./render.ts";
-export { isSafeUrl } from "./safe-url.ts";
-export { isPathInside, resolveSafeUnderDir } from "./safe-path.ts";
-export { buildCatalogJsonLd, type CatalogEntry } from "./catalog.ts";
+} from "./render/render.ts";
+export { isSafeUrl } from "./security/safe-url.ts";
+export { isPathInside, resolveSafeUnderDir } from "./security/safe-path.ts";
+export { buildCatalogJsonLd, type CatalogEntry } from "./opendata/catalog.ts";
 export {
   buildCsvwFiles,
   buildFrictionlessDataPackage,
@@ -422,19 +422,19 @@ export {
   type CsvwOutputFile,
   type TableFieldType,
   type TableSchemaField,
-} from "./open-data-package.ts";
+} from "./opendata/open-data-package.ts";
 export type {
   OpenDataSeriesConfig,
   OpenDataServiceConfig,
   SiteMcpConfig,
   SiteOpenDataConfig,
-} from "./config.ts";
+} from "./config/config.ts";
 export {
   buildCatalogDcatJsonLd,
   buildCatalogDcatTurtle,
   hasDcatCatalogDatasets,
   type BuildCatalogDcatOptions,
-} from "./catalog-dcat.ts";
+} from "./opendata/catalog-dcat.ts";
 export {
   EU_HVD_CATEGORY_URIS,
   EU_HVD_LEGISLATION_URI,
@@ -454,7 +454,7 @@ export {
   type DistributionRef,
   type ParsedChecksum,
   type PublisherRef,
-} from "./open-data.ts";
+} from "./opendata/open-data.ts";
 export {
   ODRL_POLICY_FILENAME,
   TDMREP_WELL_KNOWN_PATH,
@@ -481,7 +481,7 @@ export {
   type TdmRepEntry,
   type UsagePolicyDirectives,
   type UsagePolicyRuleConfig,
-} from "./usage-policy.ts";
+} from "./opendata/usage-policy.ts";
 export {
   buildRobotsTxt,
   buildSitemapXml,
@@ -490,7 +490,7 @@ export {
   type SiteEntry,
   type FeedEntry,
   type LlmsTxtOptions,
-} from "./site-meta.ts";
+} from "./build/site-meta.ts";
 export {
   resolveCopyrightNotice,
   resolveSiteLicense,
@@ -498,48 +498,48 @@ export {
   llmsLicenseSection,
   type ResolvedSiteLicense,
   type SiteLicenseSpec,
-} from "./site-license.ts";
+} from "./config/site-license.ts";
 export {
   isDraftFrontmatter,
   previewSiteBannerHtml,
   draftPageBannerHtml,
-} from "./preview-banner.ts";
-export { isNotFoundSource } from "./not-found.ts";
-export { resolvePreviewFilePath, startPreviewServer } from "./preview-server.ts";
+} from "./build/preview-banner.ts";
+export { isNotFoundSource } from "./render/not-found.ts";
+export { resolvePreviewFilePath, startPreviewServer } from "./build/preview-server.ts";
 export {
   docsNavLinks,
   isDocsNavLink,
   type DocsNavEntry,
   type DocsNavLink,
   type DocsNavSection,
-} from "./docs.ts";
+} from "./render/docs.ts";
 export {
   buildBreadcrumbJsonLd,
   creativeWorkFindabilityFields,
   organizationFromSite,
   resolveSitemapLastmod,
   type OrganizationSpec,
-} from "./findability.ts";
+} from "./opendata/findability.ts";
 export { validateDiagramAltWarnings } from "./diagrams/validate-diagram-alt.ts";
-export { resolveOgImageUrl, ogLocaleFromLang } from "./og-meta.ts";
+export { resolveOgImageUrl, ogLocaleFromLang } from "./render/og-meta.ts";
 export {
   resolveI18nContext,
   resolvePageLocaleInfo,
   hreflangAlternatesForPage,
   type I18nContext,
   type SiteI18nConfig,
-} from "./i18n.ts";
+} from "./config/i18n.ts";
 export {
   resolveEmergencyBanner,
   emergencyBannerHtml,
   type SiteEmergencyConfig,
-} from "./emergency-banner.ts";
+} from "./render/emergency-banner.ts";
 export {
   parseRevisionHistory,
   revisionHistoryHtml,
   validateRevisionFindings,
   type RevisionEntry,
-} from "./revision-history.ts";
+} from "./render/revision-history.ts";
 export {
   buildCloudflareOpsManifest,
   llmsHostingSection,
@@ -548,9 +548,9 @@ export {
   CLOUDFLARE_OPS_SCHEMA_VERSION,
   type CloudflareOpsManifest,
   type SiteHostingConfig,
-} from "./hosting-cloudflare.ts";
+} from "./config/hosting-cloudflare.ts";
 
-export { extendWebMcpLists, webMcpGeneratedList, webMcpListSection, type WebMcpListItem } from "./webmcp-lists.ts";
+export { extendWebMcpLists, webMcpGeneratedList, webMcpListSection, type WebMcpListItem } from "./web/webmcp-lists.ts";
 export {
   parsePublicationMeta,
   renderPublicationHeroHtml,
@@ -561,7 +561,7 @@ export {
   type PublicationCta,
   type PublicationEdition,
   type PublicationLandingMeta,
-} from "./publication-landing.ts";
+} from "./publications/publication-landing.ts";
 export {
   emitWebPubPublications,
   extractChapterHeadings,
@@ -578,24 +578,24 @@ export {
   type WebPubHeading,
   type WebPubMountResult,
   type WebPubSearchChunk,
-} from "./webpub-reader.ts";
+} from "./publications/webpub-reader.ts";
 export type {
   WebPubPublicationConfig,
   WebPubPublicationEditionLink,
-} from "./config.ts";
+} from "./config/config.ts";
 export {
   buildCmsPublicationManifest,
   type CmsArtifactKind,
   type CmsPublicationManifestArtifact,
   type CmsPublicationManifestEntry,
   type CmsPublicationReleaseManifest,
-} from "./publication-manifest.ts";
+} from "./publications/publication-manifest.ts";
 export {
   isPubliclyReleasable,
   resolveClassification,
   stripInternalAndRedacted,
-} from "./classification-gate.ts";
-export { resolveContact } from "./contact.ts";
+} from "./security/classification-gate.ts";
+export { resolveContact } from "./web/contact.ts";
 
 
 

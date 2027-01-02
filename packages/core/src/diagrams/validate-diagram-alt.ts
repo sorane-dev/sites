@@ -1,4 +1,4 @@
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 import { extractAltText } from "./parse-diagram-fence.ts";
 
 const FENCE_OPEN_RE = /^(`{3,}|~{3,})(\S*)\s*(.*)$/;

@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
 import { createPagesMiddleware } from "../packages/core/src/pages-adapter.ts";
 import {
   SORANE_PORTAL_POINTER_SCHEMA,
@@ -15,7 +15,7 @@ import {
   loadAndValidateSiteSend,
   validateSoranePortalPointer,
   type SoranePortalPointerV1,
-} from "../packages/core/src/sorane-send.ts";
+} from "../packages/core/src/web/sorane-send.ts";
 
 function encodeCborUint(major: number, value: number): Uint8Array {
   const mt = major << 5;

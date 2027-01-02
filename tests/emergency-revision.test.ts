@@ -2,20 +2,20 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import type { SoraneConfig } from "../packages/core/src/config.ts";
-import { buildPage } from "../packages/core/src/ssg.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import type { SoraneConfig } from "../packages/core/src/config/config.ts";
+import { buildPage } from "../packages/core/src/render/ssg.ts";
 import {
   emergencyBannerHtml,
   resolveEmergencyBanner,
-} from "../packages/core/src/emergency-banner.ts";
+} from "../packages/core/src/render/emergency-banner.ts";
 import {
   parseRevisionHistory,
   revisionHistoryHtml,
   validateRevisionFindings,
-} from "../packages/core/src/revision-history.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/render/revision-history.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 describe("resolveEmergencyBanner", () => {
   test("message 無しなら undefined", () => {

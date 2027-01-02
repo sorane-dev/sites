@@ -7,7 +7,7 @@ import {
   isImageMetadataPath,
   probeIptcXmp,
   resolveIptcDataMiningUri,
-} from "../packages/core/src/iptc-xmp-pass.ts";
+} from "../packages/core/src/opendata/iptc-xmp-pass.ts";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

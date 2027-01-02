@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { mergeConfig, runBuild, validateSiteContent } from "../packages/core/src/index.ts";
-import { readDesignSystemCss } from "../packages/core/src/design-system.ts";
+import { readDesignSystemCss } from "../packages/core/src/config/design-system.ts";
 
 test("a project-local Docs token set updates a site while preserving the stylesheet", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "sorane-design-system-"));

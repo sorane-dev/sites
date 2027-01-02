@@ -1,6 +1,6 @@
 import { describe, expect, test } from "./_expect.ts";
-import { extractExternalMarkdownImages } from "../packages/core/src/markdown-external-images.ts";
-import { buildAssociatedMediaForArticle } from "../packages/core/src/associated-media.ts";
+import { extractExternalMarkdownImages } from "../packages/core/src/render/markdown-external-images.ts";
+import { buildAssociatedMediaForArticle } from "../packages/core/src/opendata/associated-media.ts";
 
 describe("extractExternalMarkdownImages", () => {
   test("http(s) と // を抽出する", () => {

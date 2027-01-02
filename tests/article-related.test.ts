@@ -3,8 +3,8 @@ import {
   docsLandingCtas,
   renderArticleRelatedHtml,
   resolveRelatedLinks,
-} from "../packages/core/src/article-related.ts";
-import { docsSectionPeers } from "../packages/core/src/docs.ts";
+} from "../packages/core/src/render/article-related.ts";
+import { docsSectionPeers } from "../packages/core/src/render/docs.ts";
 
 describe("docsSectionPeers", () => {
   test("同一セクションの他ページを返す", () => {

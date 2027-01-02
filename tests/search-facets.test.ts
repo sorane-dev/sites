@@ -5,7 +5,7 @@ import {
   matchesSourceFacet,
   searchFacetOptionsHtml,
   searchSourceFacetOptionsHtml,
-} from "../packages/core/src/search-facets.ts";
+} from "../packages/core/src/render/search-facets.ts";
 
 describe("searchFacetOptionsHtml", () => {
   test("OKF 0.3 型をファセットに含む", () => {

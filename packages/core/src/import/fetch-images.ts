@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { guardedFetch, readGuardedResponse } from '../fetch-url-guard.ts';
-import { resolveSafeUnderDir } from '../safe-path.ts';
+import { guardedFetch, readGuardedResponse } from '../security/fetch-url-guard.ts';
+import { resolveSafeUnderDir } from '../security/safe-path.ts';
 
 const MD_IMG_RE = /!\[[^\]]*]\((https?:\/\/[^)]+)\)/g;
 const HTML_SRC_RE = /<img\b[^>]*\bsrc="(https?:\/\/[^"]+)"/gi;

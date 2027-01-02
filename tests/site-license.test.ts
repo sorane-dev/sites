@@ -4,7 +4,7 @@ import {
   resolveCopyrightNotice,
   resolveSiteLicense,
   siteLicenseFooterMeta,
-} from "../packages/core/src/site-license.ts";
+} from "../packages/core/src/config/site-license.ts";
 
 describe("resolveCopyrightNotice", () => {
   test("copyright_since と holder で範囲を組み立て", () => {

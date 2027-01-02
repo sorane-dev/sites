@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixture, now, COMMIT } from "./admin-fixture.ts";
-import { runBuild } from "../../packages/core/src/build.ts";
-import { mergeConfig } from "../../packages/core/src/config.ts";
+import { runBuild } from "../../packages/core/src/build/build.ts";
+import { mergeConfig } from "../../packages/core/src/config/config.ts";
 import { contentType } from "../../packages/ssg-worker/src/content-type.ts";
 import { notificationWorkerFixture } from './contact-notifications.ts';
 import { notificationPolicySql } from '../../packages/public-worker/scripts/contact-notification-policy.ts';

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveAiAnswerConfig } from "../packages/core/src/config.ts";
-import { buildSearchMount } from "../packages/core/src/ssg.ts";
+import { resolveAiAnswerConfig } from "../packages/core/src/config/config.ts";
+import { buildSearchMount } from "../packages/core/src/render/ssg.ts";
 // @ts-expect-error untyped browser ESM asset
 import { answerFromSources, buildGroundedPrompt, checkPromptAvailability, extractSearchKeywords, promptModelOptions, shouldExpandQuery } from "../packages/search/assets/ai-answer.mjs";
 

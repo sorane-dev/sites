@@ -19,8 +19,8 @@ import type {
   TableRow,
   TableCell,
 } from './pandoc-types.ts';
-import { escapeHtml as escapeAttr } from '../html-escape.ts';
-import { isSafeUrl } from '../safe-url.ts';
+import { escapeHtml as escapeAttr } from '../security/html-escape.ts';
+import { isSafeUrl } from '../security/safe-url.ts';
 
 export interface RenderHtmlOpts {
   readonly sanitize: 'strict';

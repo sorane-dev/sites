@@ -10,7 +10,7 @@ import { loadImportManifest, saveImportManifest, upsertManifestEntry } from './m
 import { loadGlyphSubstitutionMap, type GlyphSubstitutionMap } from './glyph-map.ts';
 import { normalizeImportBody } from './normalize-body.ts';
 import type { ImportEntry, ImportFormatId } from './types.ts';
-import { resolveSafeUnderDir } from '../safe-path.ts';
+import { resolveSafeUnderDir } from '../security/safe-path.ts';
 
 export interface RunImportOptions {
   readonly cwd: string;

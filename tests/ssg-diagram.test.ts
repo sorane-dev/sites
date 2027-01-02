@@ -2,9 +2,9 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   buildPage,
   renderArticleBodyWithMeta,
-} from "../packages/core/src/ssg.ts";
+} from "../packages/core/src/render/ssg.ts";
 import { diagramHeadForPage } from "../packages/core/src/diagrams/diagram-meta.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 const MERMAID_BODY = `# Diagram post

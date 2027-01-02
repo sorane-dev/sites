@@ -21,28 +21,28 @@ import {
   SORANE_SEND_WELL_KNOWN_SCHEMA,
   computeDidJwkKeyHash,
   validateSoraneSendDescriptor,
-} from "../packages/core/src/sorane-send.ts";
+} from "../packages/core/src/web/sorane-send.ts";
 import {
   buildContactSendContentSecurityPolicy,
-} from "../packages/core/src/security-headers.ts";
-import { processStaticAssets } from "../packages/core/src/static-assets.ts";
+} from "../packages/core/src/security/security-headers.ts";
+import { processStaticAssets } from "../packages/core/src/build/static-assets.ts";
 import {
   resolveEffectivePagePolicy,
   resolveSiteUsagePolicy,
   usagePolicyFooterHtml,
-} from "../packages/core/src/usage-policy.ts";
+} from "../packages/core/src/opendata/usage-policy.ts";
 import { sanitizeSvgMarkup } from "../packages/core/src/diagrams/compile-mermaid.ts";
 import { rehypeNativeFences } from "../packages/core/src/diagrams/rehype-native-fences.ts";
 import { fetchImportImages } from "../packages/core/src/import/fetch-images.ts";
 import {
   validateHtmlUnsafeEmbeds,
   validateMarkdownLinkSchemes,
-} from "../packages/core/src/validate-unsafe-links.ts";
+} from "../packages/core/src/validate/validate-unsafe-links.ts";
 import {
   handleJsonRpcMcpRequest,
   isCloudflareReservedPath,
   type McpBackend,
-} from "../packages/core/src/mcp-protocol.ts";
+} from "../packages/core/src/web/mcp-protocol.ts";
 import {
   PROVENANCE_MANIFEST_SCHEMA,
   signViewerManifest,
@@ -51,7 +51,7 @@ import {
 import {
   buildSiteProvenanceManifest,
   verifyProvenanceDeployment,
-} from "../packages/core/src/provenance-manifest.ts";
+} from "../packages/core/src/opendata/provenance-manifest.ts";
 import {
   VIEWER_MANIFEST_SCHEMA,
   buildViewerIntegrityManifest,
@@ -721,17 +721,20 @@ describe("Security audit hardening regressions", () => {
 
   test("admin-worker UI enforces fail-closed attestation before accepting office downloads or saves", () => {
     const adminUiSource = readFileSync(
-      join(process.cwd(), "packages/admin-worker/src/ui.ts"),
+      join(process.cwd(), "packages/admin-worker/assets/admin.js"),
       "utf8",
     );
     const adminWorkerSource = readFileSync(
       join(process.cwd(), "packages/admin-worker/src/worker.ts"),
       "utf8",
     );
-    assert.match(adminUiSource, /attestationVerified=!requiresAttestation/);
-    assert.match(adminUiSource, /if\(handoffMode==='channel'\)\{blockAttestation\('チャネル外からの保存要求を遮断しました。'\);return;\}/);
-    assert.match(adminUiSource, /if\(requiresAttestation&&!attestationVerified\)/);
-    assert.match(adminWorkerSource, /'outputSha384'/);
+    assert.match(adminUiSource, /\battestationVerified\s*=\s*!requiresAttestation\b/);
+    assert.match(
+      adminUiSource,
+      /if\s*\(\s*handoffMode\s*===\s*["']channel["']\s*\)\s*\{\s*blockAttestation\(\s*["']チャネル外からの保存要求を遮断しました。["']\s*\);\s*return;\s*\}/,
+    );
+    assert.match(adminUiSource, /if\s*\(\s*requiresAttestation\s*&&\s*!attestationVerified\s*\)/);
+    assert.match(adminWorkerSource, /["']outputSha384["']/);
   });
 
   test("security-headers always pins connect-src on soraneSend contact pages even under standard CSP profile", () => {

@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config/config.ts";
 import { buildNativeFenceArgs } from "../packages/core/src/diagrams/compile-native-fences.ts";
 
 function installMockSoraneRender(cwd: string, expectedArgs?: string[]): string {

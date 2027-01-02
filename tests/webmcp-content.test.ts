@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildKnowledgeIr, chunkConceptBody, normalizeConcept } from "@sorane/okf";
-import { resolveWebMcpConfig } from "../packages/core/src/config.ts";
-import { buildWebMcpContent, webMcpSections, webMcpUpdated } from "../packages/core/src/webmcp-content.ts";
-import { buildSearchMount } from "../packages/core/src/ssg.ts";
+import { resolveWebMcpConfig } from "../packages/core/src/config/config.ts";
+import { buildWebMcpContent, webMcpSections, webMcpUpdated } from "../packages/core/src/web/webmcp-content.ts";
+import { buildSearchMount } from "../packages/core/src/render/ssg.ts";
 
 test("WebMCP feature opt-ins preserve boolean search-only configuration", () => {
   assert.deepEqual(resolveWebMcpConfig(true), { enabled: true, read_page: false, datasets: false, knowledge_packs: false, contact: false });
@@ -132,7 +132,7 @@ test("projects curated section citations and public Markdown links", () => {
 });
 
 test("public list extension preserves existing sections and filters unsafe targets", async () => {
-  const { extendWebMcpLists, webMcpGeneratedList } = await import("../packages/core/src/webmcp-lists.ts");
+  const { extendWebMcpLists, webMcpGeneratedList } = await import("../packages/core/src/web/webmcp-lists.ts");
   const section = webMcpGeneratedList(
     '<ul><li><a href="../guide.html">Read &amp; learn</a></li><li><a href="javascript:alert(1)">Bad</a></li></ul>',
     "Guides", "guides",
@@ -150,7 +150,7 @@ test("Mark passages load only for emitted sources and link to the published sect
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { loadMarkPassages } = await import("../packages/core/src/webmcp-passages.ts");
+  const { loadMarkPassages } = await import("../packages/core/src/web/webmcp-passages.ts");
   const temp = mkdtempSync(join(tmpdir(), "sorane-mark-passages-"));
   try {
     mkdirSync(join(temp, "rag/en"), { recursive: true });

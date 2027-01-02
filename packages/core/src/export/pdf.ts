@@ -14,10 +14,10 @@ import {
   walkMarkdown,
   type ParsedConcept,
 } from "@sorane/okf";
-import type { SoraneConfig } from "../config.ts";
-import { resolveI18nContext, resolvePageLocaleInfo } from "../i18n.ts";
-import { okfValidateOptions } from "../okf-config.ts";
-import { isPathInside, resolveSafeUnderDir } from "../safe-path.ts";
+import type { SoraneConfig } from "../config/config.ts";
+import { resolveI18nContext, resolvePageLocaleInfo } from "../config/i18n.ts";
+import { okfValidateOptions } from "../config/okf-config.ts";
+import { isPathInside, resolveSafeUnderDir } from "../security/safe-path.ts";
 import { prepareHtmlForPdfAsync } from "./pdf-html.ts";
 import {
   typesetCliAvailable,

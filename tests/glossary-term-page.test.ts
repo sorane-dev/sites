@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
 import {
   buildGlossaryTermJsonLd,
   renderGlossaryTermIndexBody,
   renderGlossaryTermPageBody,
   resolveGlossaryTermMeta,
   validateGlossaryTermWarnings,
-} from "../packages/core/src/glossary-term-page.ts";
+} from "../packages/core/src/render/glossary-term-page.ts";
 import { normalizeConcept } from "@sorane/okf";
 
 describe("resolveGlossaryTermMeta", () => {

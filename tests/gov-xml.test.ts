@@ -3,15 +3,15 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config/config.ts";
 import {
   extractXmlStylesheetHref,
   GOV_XML_FENCE_LANGUAGES,
   parseGovXmlFenceAttr,
   resolveGovXmlViews,
 } from "../packages/core/src/diagrams/compile-gov-xml.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 const SAMPLE_ALLOWANCE_VIEW = {
   version: 2,

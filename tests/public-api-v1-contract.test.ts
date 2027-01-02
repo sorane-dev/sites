@@ -14,7 +14,7 @@ import * as pagesAdapter from "@sorane/core/pages-adapter";
 import * as okf from "@sorane/okf";
 import * as search from "@sorane/search";
 import * as font from "@sorane/font";
-import { resolveThemeAssetDir, resolveThemeAssetFile, resolveThemeCss } from "../packages/core/src/theme-assets.ts";
+import { resolveThemeAssetDir, resolveThemeAssetFile, resolveThemeCss } from "../packages/core/src/build/theme-assets.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CLI_MAIN = join(ROOT, "packages/cli/src/main.ts");

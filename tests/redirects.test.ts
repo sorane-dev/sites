@@ -2,18 +2,18 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 import {
   collectAllRedirectRules,
   formatRedirectsFile,
   mergeRedirectRules,
   normalizeRedirectFrom,
   validateRedirectTarget,
-} from "../packages/core/src/redirects.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/security/redirects.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 import { parseConcept } from "@sorane/okf";
-import { resolveI18nContext } from "../packages/core/src/i18n.ts";
+import { resolveI18nContext } from "../packages/core/src/config/i18n.ts";
 
 describe("redirects", () => {
   test("normalizeRedirectFrom は先頭スラッシュを付与", () => {

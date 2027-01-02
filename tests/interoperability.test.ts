@@ -2,8 +2,8 @@ import { describe, expect, test } from "./_expect.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runBuild } from "../packages/core/src/build.ts";
-import { EU_HVD_CATEGORY_URIS, EU_HVD_LEGISLATION_URI } from "../packages/core/src/open-data.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { EU_HVD_CATEGORY_URIS, EU_HVD_LEGISLATION_URI } from "../packages/core/src/opendata/open-data.ts";
 
 interface TurtleStatement {
   readonly subject: string;

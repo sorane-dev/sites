@@ -3,7 +3,7 @@ import {
   renderDocsArticleFromConceptWithMetaForConfig,
   renderDocsIndexBody,
   resolveDocsNav,
-} from "../packages/core/src/docs.ts";
+} from "../packages/core/src/render/docs.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("renderDocsIndexBody", () => {

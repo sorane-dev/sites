@@ -2,7 +2,7 @@ import type { Element, ElementContent, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import { isSafeUrl } from "../safe-url.ts";
+import { isSafeUrl } from "../security/safe-url.ts";
 import {
   hasUnsafeCssUrl,
   sanitizeCssText,

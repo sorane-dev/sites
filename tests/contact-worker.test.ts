@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { contactFixture, PUBLIC } from "./helpers/contact-fixture.ts";
 import { now, ORIGIN } from "./helpers/admin-fixture.ts";
-import { resolveContact } from "../packages/core/src/contact.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+import { resolveContact } from "../packages/core/src/web/contact.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 test("native contact configuration is opt-in and keeps submission on the site origin",()=>{
   assert.equal(resolveContact(mergeConfig()),undefined);

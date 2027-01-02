@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import { validateHeadingWarnings } from "../packages/core/src/validate-heading-structure.ts";
+import { validateHeadingWarnings } from "../packages/core/src/validate/validate-heading-structure.ts";
 
 describe("validateHeadingWarnings", () => {
   test("h1 in body を警告", () => {

@@ -4,7 +4,7 @@ import {
   buildLlmsTxt,
   buildRobotsTxt,
   buildSitemapXml,
-} from "../packages/core/src/site-meta.ts";
+} from "../packages/core/src/build/site-meta.ts";
 
 describe("buildRobotsTxt", () => {
   test("base_url ありで Sitemap 行を出す", () => {

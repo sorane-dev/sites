@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import type { SoraneConfig } from "../packages/core/src/config.ts";
-import { buildPage } from "../packages/core/src/ssg.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import type { SoraneConfig } from "../packages/core/src/config/config.ts";
+import { buildPage } from "../packages/core/src/render/ssg.ts";
 import {
   buildTranslationMap,
   hreflangAlternatesForPage,
@@ -13,8 +13,8 @@ import {
   resolveI18nContext,
   resolvePageLocaleInfo,
   translationGroupKey,
-} from "../packages/core/src/i18n.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/config/i18n.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 import { parseConcept } from "@sorane/okf";
 
 const i18nSite: SoraneConfig["site"] = {

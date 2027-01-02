@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { okfValidateOptions, normalizeOkfConfig } from "../packages/core/src/okf-config.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { okfValidateOptions, normalizeOkfConfig } from "../packages/core/src/config/okf-config.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 import { parseConcept, validateSource } from "@sorane/okf";
 
 describe("normalizeOkfConfig", () => {

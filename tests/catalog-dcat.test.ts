@@ -2,12 +2,12 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   buildCatalogDcatJsonLd,
   buildCatalogDcatTurtle,
-} from "../packages/core/src/catalog-dcat.ts";
+} from "../packages/core/src/opendata/catalog-dcat.ts";
 import {
   parseChecksum,
   validateHvdWarnings,
-} from "../packages/core/src/open-data.ts";
-import { validateDatasetWarnings } from "../packages/core/src/dataset-page.ts";
+} from "../packages/core/src/opendata/open-data.ts";
+import { validateDatasetWarnings } from "../packages/core/src/render/dataset-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 function datasetConcept() {

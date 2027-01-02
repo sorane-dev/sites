@@ -4,7 +4,7 @@ import {
   isPubliclyReleasable,
   resolveClassification,
   stripInternalAndRedacted,
-} from "../packages/core/src/classification-gate.ts";
+} from "../packages/core/src/security/classification-gate.ts";
 
 test("strict mode treats unclassified as CONFIDENTIAL and allows only PUBLIC/TLP:CLEAR/公開", () => {
   assert.equal(resolveClassification(undefined), null);

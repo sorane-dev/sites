@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { assertFileConfined } from "../safe-path.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
 
 export const VIEWER_MANIFEST_SCHEMA = "sorane-viewer-manifest/1" as const;
 

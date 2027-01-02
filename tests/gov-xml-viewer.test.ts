@@ -3,15 +3,15 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config/config.ts";
 import {
   buildSecurityHeadersFile,
   buildStandaloneOfflineViewerContentSecurityPolicy,
   buildViewerContentSecurityPolicy,
   isStandaloneOfflineViewerHtmlHead,
-} from "../packages/core/src/security-headers.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/security/security-headers.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 import {
   buildGovXmlViewerHead,
   buildGovXmlViewerMount,

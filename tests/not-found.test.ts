@@ -7,9 +7,9 @@ import {
   notFoundLabels,
   renderCustomNotFoundBody,
   renderDefaultNotFoundBody,
-} from "../packages/core/src/not-found.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/render/not-found.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("isNotFoundSource", () => {

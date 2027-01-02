@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../config/config.ts";
 import {
   compileMermaidToSvg,
   resolveMmdcBinary,
   sanitizeSvgMarkup,
 } from "../diagrams/compile-mermaid.ts";
-import { decodeHtmlEntities } from "../html-escape.ts";
-import { escapeHtml } from "../render.ts";
+import { decodeHtmlEntities } from "../security/html-escape.ts";
+import { escapeHtml } from "../render/render.ts";
 
 const MAIN_CSS_LINK_RE =
   /(<link rel="stylesheet" href="([^"]*)assets\/main\.css"[^>]*>)/;

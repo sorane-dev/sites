@@ -2,10 +2,10 @@ import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import type { OkfConcept } from "@sorane/okf";
-import type { SlideDeckConfig, SlidesViewerConfig, SoraneConfig } from "../config.ts";
+import type { SlideDeckConfig, SlidesViewerConfig, SoraneConfig } from "../config/config.ts";
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
-import { resolveSafeUnderDir } from "../safe-path.ts";
-import type { ValidateFinding } from "../validate-site.ts";
+import { resolveSafeUnderDir } from "../security/safe-path.ts";
+import type { ValidateFinding } from "../validate/validate-site.ts";
 
 export const SLIDES_VIEWER_ASSETS_SUBDIR = "assets/slides-viewer";
 

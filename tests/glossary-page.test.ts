@@ -5,7 +5,7 @@ import {
   renderGlossaryPageBody,
   resolveGlossaryTerms,
   validateGlossaryWarnings,
-} from "../packages/core/src/glossary-page.ts";
+} from "../packages/core/src/render/glossary-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("parseGlossaryBody", () => {

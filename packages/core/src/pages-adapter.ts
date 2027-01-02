@@ -17,15 +17,15 @@ import {
   qForType,
   validHttpsLinkUrl,
   type AcceptCandidate,
-} from "./accept-negotiate.ts";
+} from "./web/accept-negotiate.ts";
 import {
   DEFAULT_MCP_SERVER_VERSION,
   handleJsonRpcMcpRequest,
   isCloudflareReservedPath,
   readBoundedBytes,
-} from "./mcp-protocol.ts";
+} from "./web/mcp-protocol.ts";
 
-export { parseAcceptHeader, type AcceptCandidate } from "./accept-negotiate.ts";
+export { parseAcceptHeader, type AcceptCandidate } from "./web/accept-negotiate.ts";
 
 const DEFAULT_MAX_ASSET_BYTES = 1048576;
 

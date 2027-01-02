@@ -6,8 +6,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   renderDatasetPageBody,
   validateDatasetWarnings,
-} from "../packages/core/src/dataset-page.ts";
-import { resolveMediaType } from "../packages/core/src/open-data.ts";
+} from "../packages/core/src/render/dataset-page.ts";
+import { resolveMediaType } from "../packages/core/src/opendata/open-data.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("validateDatasetWarnings", () => {

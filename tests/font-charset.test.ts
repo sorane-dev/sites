@@ -1,6 +1,6 @@
 import { describe, expect, test } from "./_expect.ts";
 import { extractCharset, plainTextFromHtml } from "../packages/font/src/extract-charset.ts";
-import { siteChromeText } from "../packages/core/src/site-labels.ts";
+import { siteChromeText } from "../packages/core/src/config/site-labels.ts";
 
 describe("plainTextFromHtml", () => {
   test("タグを除去する", () => {

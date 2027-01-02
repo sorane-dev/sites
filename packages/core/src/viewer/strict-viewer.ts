@@ -15,10 +15,10 @@ import type {
   GovXmlStrictViewerConfig,
   GovXmlStrictViewerTrustedKeyConfig,
   GovXmlXslCatalogConfig,
-} from "../config.ts";
-import { escapeXml } from "../html-escape.ts";
-import { assertFileConfined, resolveConfinedPath } from "../safe-path.ts";
-import { isStrictCspViewerHtmlHead } from "../security-headers.ts";
+} from "../config/config.ts";
+import { escapeXml } from "../security/html-escape.ts";
+import { assertFileConfined, resolveConfinedPath } from "../security/safe-path.ts";
+import { isStrictCspViewerHtmlHead } from "../security/security-headers.ts";
 import {
   buildViewerIntegrityManifest,
   computeSha384Sri,

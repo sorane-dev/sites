@@ -4,7 +4,7 @@ import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Code, Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 
 interface FenceOutput {
   readonly html: string | null;

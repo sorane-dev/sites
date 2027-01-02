@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { assertFileConfined } from "../safe-path.ts";
-import { assertFetchUrlAllowed } from "../fetch-url-guard.ts";
-import { readBoundedBytes } from "../mcp-protocol.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
+import { assertFetchUrlAllowed } from "../security/fetch-url-guard.ts";
+import { readBoundedBytes } from "../web/mcp-protocol.ts";
 import {
   computeSha256Hex,
   computeSha384Sri,

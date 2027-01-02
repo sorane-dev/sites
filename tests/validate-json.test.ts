@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, describe } from "node:test";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 describe("validateSiteContent", () => {
   test("valid minimal site has ok report", () => {

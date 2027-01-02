@@ -15,9 +15,9 @@ import type { Element, ElementContent, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { isSafeUrl } from "../safe-url.ts";
-import { assertBinaryAllowed } from "../validate-config-security.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { isSafeUrl } from "../security/safe-url.ts";
+import { assertBinaryAllowed } from "../validate/validate-config-security.ts";
 import { diagramSourceHash } from "./diagram-hash.ts";
 
 const execFileAsync = promisify(execFile);

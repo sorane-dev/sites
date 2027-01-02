@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { mergeConfig, runBuild } from "../packages/core/src/index.ts";
-import { TopicIndex } from "../packages/core/src/topics.ts";
+import { TopicIndex } from "../packages/core/src/render/topics.ts";
 
 const topics = { tls: { title: "TLS", group: "Protocol", archive_tag: "Transport", aliases: ["transport"] }, signatures: { title: "署名" } };
 

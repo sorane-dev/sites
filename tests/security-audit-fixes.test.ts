@@ -21,7 +21,7 @@ import {
   resolveC2paCredentials,
   signRasterWithC2pa,
   validateC2paTsaUrl,
-} from "../packages/core/src/c2pa-pass.ts";
+} from "../packages/core/src/opendata/c2pa-pass.ts";
 import {
   hasUnsafeCssUrl,
   sanitizeCssText,
@@ -29,7 +29,7 @@ import {
 } from "../packages/core/src/diagrams/compile-mermaid.ts";
 import { rehypeNativeFences } from "../packages/core/src/diagrams/rehype-native-fences.ts";
 import { prepareHtmlForPdf } from "../packages/core/src/export/pdf-html.ts";
-import { escapeXml } from "../packages/core/src/html-escape.ts";
+import { escapeXml } from "../packages/core/src/security/html-escape.ts";
 import {
   parseWebhookAllowedOrigins,
   validateWebhookEndpointUrl,

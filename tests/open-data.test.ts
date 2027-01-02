@@ -9,7 +9,7 @@ import {
   resolveLicenseUrl,
   resolveMediaType,
   validateEuThemeWarnings,
-} from "../packages/core/src/open-data.ts";
+} from "../packages/core/src/opendata/open-data.ts";
 
 describe("parseEuDataThemeCode", () => {
   test("短コードと Publications Office URI", () => {

@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
-import { CONTACT_SCRIPT_FILE, loadContactSendScript, resolveContact } from "../packages/core/src/contact.ts";
-import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
+import { CONTACT_SCRIPT_FILE, loadContactSendScript, resolveContact } from "../packages/core/src/web/contact.ts";
+import { buildSecurityHeadersFile } from "../packages/core/src/security/security-headers.ts";
 import {
   SORANE_SEND_WEBFINGER_REL,
   SORANE_SEND_WELL_KNOWN_PATH,
@@ -19,8 +19,8 @@ import {
   resolveSiteSendConfig,
   validateSoraneSendDescriptor,
   type SoraneSendWellKnownDescriptor,
-} from "../packages/core/src/sorane-send.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/web/sorane-send.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 function encodeCborUint(major: number, value: number): Uint8Array {
   const mt = major << 5;

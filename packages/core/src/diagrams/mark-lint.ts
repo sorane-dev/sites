@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { MarkLintConfig, MarkLintProfile, QualityGateConfig } from "../config.ts";
-import type { ValidateFinding, ValidateFindingSeverity } from "../validate-site.ts";
+import type { MarkLintConfig, MarkLintProfile, QualityGateConfig } from "../config/config.ts";
+import type { ValidateFinding, ValidateFindingSeverity } from "../validate/validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
 export interface ResolvedMarkLintConfig {

@@ -5,9 +5,9 @@ import {
   renderDocsArticleFromConcept,
   renderDocsIndexBody,
   resolveDocsNav,
-} from "../packages/core/src/docs.ts";
-import { buildPage } from "../packages/core/src/ssg.ts";
-import { renderMarkdownDocument } from "../packages/core/src/render.ts";
+} from "../packages/core/src/render/docs.ts";
+import { buildPage } from "../packages/core/src/render/ssg.ts";
+import { renderMarkdownDocument } from "../packages/core/src/render/render.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("renderMarkdownDocument", () => {

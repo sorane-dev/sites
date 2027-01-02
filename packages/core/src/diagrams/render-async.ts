@@ -1,6 +1,6 @@
 import type { Code, Root } from "mdast";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../config/config.ts";
 import {
   countDiagramsForConfig,
   emptyDiagramMeta,
@@ -23,8 +23,8 @@ import type {
   RenderOptions,
   RenderedMarkdown,
   TocEntry,
-} from "../render.ts";
-import { rewriteLinks } from "../render.ts";
+} from "../render/render.ts";
+import { rewriteLinks } from "../render/render.ts";
 import { processMarkdownToMdast } from "../markup/process-markdown.ts";
 import { renderMdastToHtml } from "../markup/render-mdast.ts";
 import { attachRehypePostPlugins } from "../markup/rehype-post.ts";

@@ -9,8 +9,8 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import type { SoraneConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import type { SoraneConfig } from "../packages/core/src/config/config.ts";
 import { loadSoraneConfig } from "../packages/cli/src/config-load.ts";
 
 function writeSite(root: string, config: Partial<SoraneConfig>, files: Record<string, string>) {

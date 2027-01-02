@@ -13,11 +13,11 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Code, Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { escapeHtml, renderMarkdownDocument } from "../render.ts";
-import { assertBinaryAllowed } from "../validate-config-security.ts";
-import { assertFileConfined } from "../safe-path.ts";
-import type { ValidateFinding } from "../validate-site.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { escapeHtml, renderMarkdownDocument } from "../render/render.ts";
+import { assertBinaryAllowed } from "../validate/validate-config-security.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
+import type { ValidateFinding } from "../validate/validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
 /** Built-in fence languages recognized by `sorane-xml` (v1.1.0). */

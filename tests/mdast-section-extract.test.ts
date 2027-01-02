@@ -1,7 +1,7 @@
 import { describe, expect, test } from "./_expect.ts";
-import { parseFaqBody } from "../packages/core/src/faq-page.ts";
-import { parseGlossaryBody } from "../packages/core/src/glossary-page.ts";
-import { renderMarkdown } from "../packages/core/src/render.ts";
+import { parseFaqBody } from "../packages/core/src/render/faq-page.ts";
+import { parseGlossaryBody } from "../packages/core/src/render/glossary-page.ts";
+import { renderMarkdown } from "../packages/core/src/render/render.ts";
 
 describe("mdast section extract (FAQ)", () => {
   test("### は回答の一部として保持", () => {

@@ -1,6 +1,6 @@
 import type { Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 import { buildMermaidHead } from "./mermaid-head.ts";
 
 export interface DiagramRenderMeta {

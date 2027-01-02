@@ -3,11 +3,11 @@ import {
   draftPageBannerHtml,
   isDraftFrontmatter,
   previewSiteBannerHtml,
-} from "../packages/core/src/preview-banner.ts";
+} from "../packages/core/src/build/preview-banner.ts";
 import {
   resolvePreviewFilePath,
   startPreviewServer,
-} from "../packages/core/src/preview-server.ts";
+} from "../packages/core/src/build/preview-server.ts";
 import { parsePortFlag, previewBuildArgv } from "../packages/cli/src/preview.ts";
 
 describe("isDraftFrontmatter", () => {
