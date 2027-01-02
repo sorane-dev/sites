@@ -77,13 +77,29 @@ export function extractDescription(body: string, maxLen = 200): string | null {
   return text.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
 }
 
+function stripHtmlTags(input: string): string {
+  let out = "";
+  let i = 0;
+  while (i < input.length) {
+    const lt = input.indexOf("<", i);
+    if (lt === -1) {
+      out += input.slice(i);
+      break;
+    }
+    const gt = input.indexOf(">", lt + 1);
+    if (gt === -1) {
+      out += input.slice(i);
+      break;
+    }
+    out += input.slice(i, lt);
+    i = gt + 1;
+  }
+  return out;
+}
+
 /** リスト用 description の HTML タグ・エスケープ残骸を除去する。 */
 export function sanitizeListDescription(text: string, maxLen = 200): string {
-  const t = decodeHtmlEntities(
-    text
-      .replace(/\\</g, "<")
-      .replace(/<[^>]+>/g, ""),
-  )
+  const t = decodeHtmlEntities(stripHtmlTags(text.replace(/\\</g, "<")))
     .replace(/\s+/g, " ")
     .trim();
   if (t.length <= maxLen) return t;
