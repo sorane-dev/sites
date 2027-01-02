@@ -2,6 +2,14 @@
 
 All notable changes to sorane are documented here. Versioning follows [SemVer](https://semver.org/).
 
+## [1.1.1] - 2027-01-02
+
+Patch release across all lockstep `@sorane/*` workspaces fixing downstream `npm ci` compatibility for `@sorane/core`.
+
+### Fixed
+
+- **Optional `@sorane/xml-viewer-assets` as `peerDependencies` (`optional: true`)** — Moved `@sorane/xml-viewer-assets` from `@sorane/core`'s `optionalDependencies` to `peerDependencies` with `peerDependenciesMeta.optional = true`, preventing strict `npm ci` (`Missing: @sorane/xml-viewer-assets@ from lock file`) failures on downstream sites that do not install the XML viewer Wasm runtime.
+
 ## [1.1.0] - 2027-01-02
 
 Feature, security-hardening, and architectural-health release across all 6 lockstep npm workspaces (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, and the new optional `@sorane/xml-viewer-assets`).
