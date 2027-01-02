@@ -52,7 +52,7 @@
     "stats:history": "node scripts/stats-history.ts",
     "stats:trend": "node scripts/stats-history.ts trend",
     "pack:cli": "npm run build:packages && npm pack -w @sorane/cli",
-    "publish:workspaces": "npm run build:packages && npm publish -w @sorane/font --access public && npm publish -w @sorane/okf --access public && npm publish -w @sorane/search --access public && npm publish -w @sorane/core --access public && npm publish -w @sorane/cli --access public"
+    "publish:workspaces": "npm run build:packages && npm publish -w @sorane/font --access public && npm publish -w @sorane/xml-viewer-assets --access public && npm publish -w @sorane/okf --access public && npm publish -w @sorane/search --access public && npm publish -w @sorane/core --access public && npm publish -w @sorane/cli --access public"
   },
   "engines": {
     "node": ">=22.18.0"

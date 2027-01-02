@@ -453,6 +453,19 @@ export interface EmitGovXmlViewerAssetsResult {
   readonly integrity: GovXmlViewerIntegrity;
 }
 
+function resolveDefaultWasmDir(bundledDir: string): string {
+  try {
+    const loaderPath = fileURLToPath(import.meta.resolve("@sorane/xml-viewer-assets/wasm/loader.mjs"));
+    const pkgWasmDir = resolve(loaderPath, "..");
+    if (existsSync(pkgWasmDir)) return pkgWasmDir;
+  } catch {
+    // Optional @sorane/xml-viewer-assets package not installed; fall back to bundled/legacy locations.
+  }
+  const siblingWorkspaceWasmDir = resolve(bundledDir, "../../../xml-viewer-assets/wasm");
+  if (existsSync(siblingWorkspaceWasmDir)) return siblingWorkspaceWasmDir;
+  return join(bundledDir, "wasm");
+}
+
 /** Copy viewer UI scripts, CSS, `@sorane/xml` Wasm runtime, optional bundled views, and SHA-384 `viewer-manifest.json` into `dist/`. */
 export function emitGovXmlViewerAssets(
   opts: EmitGovXmlViewerAssetsOptions,
@@ -473,14 +486,14 @@ export function emitGovXmlViewerAssets(
     manifestFiles[file] = entryFromBytes(bytes);
   }
 
-  // Copy Wasm runtime (bundled by default, or from project-confined `wasm_dir`).
+  // Copy Wasm runtime (from optional `@sorane/xml-viewer-assets` by default, or project-confined `wasm_dir`).
   const wasmSrcRoot = opts.config.wasm_dir?.trim()
     ? resolveConfinedProjectDir(
         opts.cwd,
         opts.config.wasm_dir,
         "build.viewer.gov_xml.wasm_dir",
       )
-    : join(bundledDir, "wasm");
+    : resolveDefaultWasmDir(bundledDir);
 
   const resolveWasmRuntimeFiles = (
     wasmDir: string,
@@ -507,7 +520,7 @@ export function emitGovXmlViewerAssets(
   const resolvedWasm = resolveWasmRuntimeFiles(wasmSrcRoot);
   if (!resolvedWasm || !existsSync(join(wasmSrcRoot, "loader.mjs"))) {
     throw new Error(
-      `gov-xml viewer Wasm assets not found (expected loader.mjs and full/sorane_xml.{js,_bg.wasm} in ${wasmSrcRoot})`,
+      `gov-xml viewer Wasm assets not found (expected loader.mjs and full/sorane_xml.{js,_bg.wasm} in ${wasmSrcRoot}; install optional package @sorane/xml-viewer-assets or set build.viewer.gov_xml.wasm_dir)`,
     );
   }
   const wasmConfineRoot = realpathSync(wasmSrcRoot);

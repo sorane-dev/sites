@@ -258,7 +258,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json"), "utf8"),
     ) as { wasm_sha384: string };
     const loaderHref = new URL(
-      "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
+      "../packages/xml-viewer-assets/wasm/loader.mjs",
       import.meta.url,
     ).href;
     const wasmApi = await import(loaderHref);
