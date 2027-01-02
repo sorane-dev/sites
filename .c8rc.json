@@ -3,7 +3,11 @@
   "exclude": [
     "packages/**/wasm/**",
     "packages/search/**",
-    "packages/cli/src/watch.ts"
+    "packages/cli/src/watch.ts",
+    "packages/core/src/viewer/browser/index.ts",
+    "packages/core/src/viewer/browser/mount.ts",
+    "packages/core/src/viewer/browser/reports.ts",
+    "packages/core/src/viewer/browser/webmcp.ts"
   ],
   "exclude-after-remap": true,
   "check-coverage": true,

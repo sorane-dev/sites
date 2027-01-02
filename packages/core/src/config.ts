@@ -211,6 +211,8 @@ export interface GovXmlViewerConfig {
   readonly docs_url?: string | false;
   /** Optional site-relative or https:// help link explaining viewer authenticity verification (shown next to the verified badge). */
   readonly authenticity_help_url?: string;
+  /** Optional site-relative or https:// help link for viewer usage and external sample guides. */
+  readonly help_url?: string;
   /** Optional Strict-CSP split `@sorane/xml` viewer deployment (`viewer-strict`) with zero `'unsafe-inline'` and same-origin cooperation hooks. */
   readonly strict_viewer?: boolean | GovXmlStrictViewerConfig;
   /** Optional static signed XSL / `xml_view` catalog built with deterministic SHA-384 SRI `manifest.json`. */

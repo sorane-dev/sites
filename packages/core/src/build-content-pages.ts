@@ -419,6 +419,10 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
         typeof p.concept.frontmatter.authenticity_help_url === "string"
           ? p.concept.frontmatter.authenticity_help_url
           : govXmlViewerConfig.authenticity_help_url;
+      const pageUsageHelpUrl =
+        typeof p.concept.frontmatter.help_url === "string"
+          ? p.concept.frontmatter.help_url
+          : govXmlViewerConfig.help_url;
       const mountHtml = useStrictEmbed && emittedStrictViewer
         ? buildStrictEmbedViewerMount(rootPrefix, {
             strictViewerMountPath: emittedStrictViewer.mountPath,
@@ -426,6 +430,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
             siteManifestIntegrity: emittedStrictViewer.siteManifestSha384,
             ...(emittedStrictViewer.wasmSha384 ? { wasmIntegrity: emittedStrictViewer.wasmSha384 } : {}),
             ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
+            ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
           })
         : buildGovXmlViewerMount(rootPrefix, {
             lang: pageLang,
@@ -436,6 +441,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
               ? { manifestIntegrity: govXmlViewerEmitted.integrity.manifestSha384 }
               : {}),
             ...(pageHelpUrl ? { authenticityHelpUrl: pageHelpUrl } : {}),
+            ...(pageUsageHelpUrl ? { helpUrl: pageUsageHelpUrl } : {}),
           });
       bodyHtml =
         `<article class="article">` +

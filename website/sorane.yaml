@@ -43,6 +43,7 @@ build:
       enabled: true
       emit_schemas: true
       authenticity_help_url: viewer-authenticity.html
+      help_url: xml-viewer-help.html
       xsl_catalog:
         source_dir: xml-catalog
         out_dir: api/xsl-catalog
@@ -70,6 +71,7 @@ docs:
     - diagrams.html
     - xml-viewer.html
     - xml-viewer-strict.html
+    - xml-viewer-help.html
     - viewer-authenticity.html
     - section: OKF・オープンデータ
     - okf-profile.html

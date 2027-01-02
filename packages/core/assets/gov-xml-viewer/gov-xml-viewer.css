@@ -139,25 +139,19 @@
   font-size: .82rem;
 }
 
-.gxv-samples {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .45rem;
-  margin-block: .85rem;
-}
-
-.gxv-samples-label {
-  font-size: .84rem;
+.gxv-help-link {
+  font-size: .82rem;
   font-weight: 600;
-  color: var(--gxv-muted);
-  margin-inline-end: .25rem;
+  color: var(--gxv-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
 }
 
 .gxv-drawers {
   display: grid;
   gap: .5rem;
-  margin-block-end: 1rem;
+  margin-block: 1rem;
 }
 
 .gxv-drawer {
@@ -651,7 +645,6 @@
 @media print {
   .gxv-privacy,
   .gxv-dropzone,
-  .gxv-samples,
   .gxv-drawers,
   .gxv-status,
   .gxv-notice,

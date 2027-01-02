@@ -837,4 +837,95 @@ test("emitGovXmlViewerAssets forwards @sorane/xml wasm/manifest.json when presen
   }
 });
 
+test("gov-xml-viewer omits inline samples, supports help_url, and modular browser helpers work", async () => {
+  const mountJa = buildGovXmlViewerMount("./", {
+    lang: "ja",
+    helpUrl: "xml-viewer-help.html",
+  });
+  assert.doesNotMatch(mountJa, /data-gxv-samples/);
+  assert.match(mountJa, /data-help-url="\.\/xml-viewer-help\.html"/);
+  assert.match(mountJa, /href="\.\/xml-viewer-help\.html"/);
+  assert.match(mountJa, /使い方・サンプル案内/);
+
+  const mountEn = buildGovXmlViewerMount("../", {
+    lang: "en",
+    helpUrl: "https://sorane.dev/xml-viewer-help.html",
+  });
+  assert.match(mountEn, /data-help-url="https:\/\/sorane\.dev\/xml-viewer-help\.html"/);
+  assert.match(mountEn, /Help &amp; sample guide/);
+
+  const unsafeMount = buildGovXmlViewerMount("./", {
+    lang: "en",
+    helpUrl: "javascript:alert(1)",
+  });
+  assert.doesNotMatch(unsafeMount, /data-help-url=/);
+
+  const cwd = mkdtempSync(join(tmpdir(), "sorane-viewer-help-url-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    writeFileSync(
+      join(cwd, "content", "index.md"),
+      "---\ntype: article\ntitle: Home\ntimestamp: '2026-12-29'\n---\n\nHi.\n",
+    );
+    const badCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: { gov_xml: { help_url: "javascript:alert(1)" } },
+      },
+    });
+    const res = validateSiteContent(cwd, badCfg);
+    assert.equal(res.ok, false);
+    assert.ok(
+      res.files.flatMap((f) => f.findings).some((f) => /build\.viewer\.gov_xml\.help_url/.test(f.message)),
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+
+  const viewerBundle = readFileSync(
+    join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
+    "utf8",
+  );
+  assert.doesNotMatch(viewerBundle, /const SAMPLES\s*=/);
+  assert.doesNotMatch(viewerBundle, /data-gxv-sample/);
+
+  const integrity = await import("../packages/core/src/viewer/browser/integrity.ts");
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04])), true);
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x3c, 0x3f]), "archive.zip"), true);
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x3c, 0x3f]), "doc.xml"), false);
+  assert.equal(integrity.formatBytes(512), "512 B");
+  assert.equal(integrity.formatBytes(2048), "2.0 KiB");
+  assert.equal(integrity.formatBytes(2 * 1024 * 1024), "2.00 MiB");
+  assert.equal(integrity.baseStem("notice.xml"), "notice");
+  assert.equal(integrity.baseStem(""), "document");
+  const sampleBytes = new TextEncoder().encode("sorane-viewer");
+  const b64 = integrity.bytesToBase64Local(sampleBytes);
+  assert.deepEqual(integrity.decodeBase64Bytes(b64), sampleBytes);
+  const sri = await integrity.computeSha384SriBrowser(sampleBytes);
+  assert.match(sri, integrity.SHA384_SRI_RE);
+  assert.match(integrity.formatShortSri(sri), /^sha384-.+….+$/);
+  assert.equal(integrity.formatShortSri("short"), "short");
+
+  const sanitize = await import("../packages/core/src/viewer/browser/sanitize.ts");
+  assert.equal(sanitize.isSafeViewerUrl("#section", false), true);
+  assert.equal(sanitize.isSafeViewerUrl("https://sorane.dev/", false), false);
+  assert.equal(sanitize.isSafeViewerUrl("https://sorane.dev/", true), true);
+  assert.equal(sanitize.isSafeViewerUrl("//evil.example/x", true), false);
+  assert.equal(sanitize.isSafeViewerUrl("javascript:alert(1)", true), false);
+  assert.equal(sanitize.isSafeViewerUrl("/relative/path", true), true);
+  assert.equal(sanitize.isSameOriginViewerUrl("https://example.test/a"), true);
+
+  const { STRINGS } = await import("../packages/core/src/viewer/browser/strings.ts");
+  assert.match(STRINGS.ja.loadedSummary("a.xml", "xml", ""), /a\.xml/);
+  assert.match(STRINGS.en.loadedSummary("a.xml", "xml", "ok"), /ok/);
+  assert.match(STRINGS.ja.sigVerified(1, 1), /タイムスタンプ/);
+  assert.match(STRINGS.en.sigVerified(1, 0), /integrity OK/);
+  assert.match(STRINGS.ja.cdrActions(1, 2, true), /署名無効化/);
+  assert.match(STRINGS.en.cdrActions(1, 0, false), /stripped 1/);
+  assert.match(STRINGS.ja.viewMatched({ status: "unique", id: "v1" }), /v1/);
+  assert.match(STRINGS.en.viewMatched({ status: "multiple", ids: ["v1", "v2"] }), /v1, v2/);
+  assert.equal(STRINGS.en.viewMatched({ status: "none" }), "");
+});
+
+
 

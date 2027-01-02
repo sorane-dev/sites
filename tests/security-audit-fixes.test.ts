@@ -110,7 +110,7 @@ function buildZip(entries: readonly ZipEntrySpec[]): Uint8Array {
 }
 
 describe("security audit fixes regressions", () => {
-  test("1. CSS backslash-escape bypass, image-set(), and src() are blocked across core, mermaid-loader, and gov-xml-viewer", () => {
+  test("1. CSS backslash-escape bypass, image-set(), and src() are blocked across core, mermaid-loader, and gov-xml-viewer", async () => {
     // Core helpers (used by compile-mermaid & rehype-native-fences)
     assert.equal(hasUnsafeCssUrl("background: u\\72 l(https://evil.example/x)"), true);
     assert.equal(hasUnsafeCssUrl('background: image-set("https://evil.example/x" 1x)'), true);
@@ -153,28 +153,18 @@ describe("security audit fixes regressions", () => {
       /evil\.example/i,
     );
 
-    // Client-side gov-xml-viewer.mjs
-    const viewerSrc = readFileSync(
-      join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
-      "utf8",
-    );
-    const viewerBlock = viewerSrc.slice(
-      viewerSrc.indexOf("const VIEWER_SVG_URL_PRESENTATION_ATTRS"),
-      viewerSrc.indexOf("/** Belt-and-suspenders DOM sanitizer"),
-    );
-    const viewerCtx = vm.createContext({});
-    vm.runInContext(
-      `${viewerBlock}\nglobalThis.ATTRS = VIEWER_SVG_URL_PRESENTATION_ATTRS; globalThis.isSafe = isSafeSvgPresentationValue;`,
-      viewerCtx,
-    );
-    assert.equal((viewerCtx.ATTRS as Set<string>).has("marker"), true);
-    const isSafePres = viewerCtx.isSafe as (v: string) => boolean;
-    assert.equal(isSafePres("u\\72 l(https://evil.example/x)"), false);
-    assert.equal(isSafePres("u/*x*/rl(https://evil.example/x)"), false);
-    assert.equal(isSafePres('image-set("https://evil.example/x" 1x)'), false);
-    assert.equal(isSafePres('src("https://evil.example/x")'), false);
-    assert.equal(isSafePres("url(#arrow-1)"), true);
-    assert.equal(isSafePres("#123456"), true);
+    // Client-side gov-xml-viewer (modular TypeScript source bundled into gov-xml-viewer.mjs)
+    const {
+      VIEWER_SVG_URL_PRESENTATION_ATTRS,
+      isSafeSvgPresentationValue,
+    } = await import("../packages/core/src/viewer/browser/sanitize.ts");
+    assert.equal(VIEWER_SVG_URL_PRESENTATION_ATTRS.has("marker"), true);
+    assert.equal(isSafeSvgPresentationValue("u\\72 l(https://evil.example/x)"), false);
+    assert.equal(isSafeSvgPresentationValue("u/*x*/rl(https://evil.example/x)"), false);
+    assert.equal(isSafeSvgPresentationValue('image-set("https://evil.example/x" 1x)'), false);
+    assert.equal(isSafeSvgPresentationValue('src("https://evil.example/x")'), false);
+    assert.equal(isSafeSvgPresentationValue("url(#arrow-1)"), true);
+    assert.equal(isSafeSvgPresentationValue("#123456"), true);
   });
 
   test("2. Parser-based sanitizeSvgMarkup blocks namespace-prefixed tags, entity-encoded URLs, external use/image, foreignObject, and unsafe styles", () => {
@@ -706,7 +696,7 @@ describe("security audit fixes regressions", () => {
     );
   });
 
-  test("10. gov-xml-viewer.mjs and sorane-mermaid-loader.mjs reject DTD/XInclude before DOMParser and strip xml:base and active XLink attributes", () => {
+  test("10. gov-xml-viewer.mjs and sorane-mermaid-loader.mjs reject DTD/XInclude before DOMParser and strip xml:base and active XLink attributes", async () => {
     const viewerSrc = readFileSync(
       join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
       "utf8",
@@ -716,15 +706,9 @@ describe("security audit fixes regressions", () => {
       "utf8",
     );
 
-    const viewerFnStart = viewerSrc.indexOf("const VIEWER_XML_NS");
-    const viewerFnEnd = viewerSrc.indexOf("function toSafeFragment");
-    assert.ok(viewerFnStart > 0 && viewerFnEnd > viewerFnStart);
-    const viewerCtx = vm.createContext({});
-    vm.runInContext(
-      `${viewerSrc.slice(viewerFnStart, viewerFnEnd)}\nglobalThis.check = hasUnsafeSvgXmlConstruct;`,
-      viewerCtx,
+    const { hasUnsafeSvgXmlConstruct: viewerCheck } = await import(
+      "../packages/core/src/viewer/browser/sanitize.ts"
     );
-    const viewerCheck = viewerCtx.check as (raw: string) => boolean;
 
     const mermaidFnStart = mermaidSrc.indexOf("const XML_NS");
     const mermaidFnEnd = mermaidSrc.indexOf("function sanitizeSvgElement");

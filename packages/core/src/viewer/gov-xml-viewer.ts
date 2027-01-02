@@ -54,6 +54,7 @@ export interface ResolvedGovXmlViewerConfig {
   readonly wasm_dir?: string;
   readonly docs_url: string | false;
   readonly authenticity_help_url?: string;
+  readonly help_url?: string;
 }
 
 /** Return true when a page's frontmatter selects the built-in official XML / ZIP viewer view. */
@@ -134,9 +135,13 @@ export function resolveGovXmlViewerConfig(
     const views = Array.isArray(cfg.views)
       ? cfg.views.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
       : fallbackDiagrams.views;
-    const helpUrl =
+    const authHelpUrl =
       typeof cfg.authenticity_help_url === "string" && cfg.authenticity_help_url.trim().length > 0
         ? cfg.authenticity_help_url.trim()
+        : undefined;
+    const usageHelpUrl =
+      typeof cfg.help_url === "string" && cfg.help_url.trim().length > 0
+        ? cfg.help_url.trim()
         : undefined;
     return {
       enabled: cfg.enabled !== false,
@@ -148,7 +153,8 @@ export function resolveGovXmlViewerConfig(
       views,
       ...(cfg.wasm_dir !== undefined ? { wasm_dir: cfg.wasm_dir } : {}),
       docs_url: normalizeDocsUrl(cfg.docs_url),
-      ...(helpUrl ? { authenticity_help_url: helpUrl } : {}),
+      ...(authHelpUrl ? { authenticity_help_url: authHelpUrl } : {}),
+      ...(usageHelpUrl ? { help_url: usageHelpUrl } : {}),
     };
   }
   return {
@@ -166,6 +172,7 @@ export interface BuildGovXmlViewerMountOptions {
   readonly standaloneViewerUrl?: string;
   readonly manifestIntegrity?: string;
   readonly authenticityHelpUrl?: string;
+  readonly helpUrl?: string;
 }
 
 /** Build the semantic, CSP-safe mount container for the client-side `@sorane/xml` Wasm viewer. */
@@ -188,6 +195,7 @@ export function buildGovXmlViewerMount(
       ? opts.docsUrl
       : "";
   const helpHref = resolveViewerHelpHref(rootPrefix, opts.authenticityHelpUrl);
+  const usageHelpHref = resolveViewerHelpHref(rootPrefix, opts.helpUrl);
   const standaloneViewerUrl =
     typeof opts.standaloneViewerUrl === "string" &&
     opts.standaloneViewerUrl.trim().length > 0 &&
@@ -203,6 +211,7 @@ export function buildGovXmlViewerMount(
     : "Files are parsed, audited, and disarmed (CDR) strictly inside your browser using @sorane/xml WebAssembly and are never uploaded to any server.";
   const integrityPendingLabel = ja ? "SHA-384 整合性検証待機中" : "SHA-384 integrity pending";
   const helpLinkLabel = ja ? "ビューア真正性の仕組み" : "How viewer authenticity works";
+  const usageHelpLinkLabel = ja ? "使い方・サンプル案内" : "Help & sample guide";
   const dropHeading = ja
     ? "XML / SVG / ZIP / XSL ファイルをここにドロップ、または選択"
     : "Drop XML, SVG, ZIP, or XSL files here, or choose files";
@@ -222,6 +231,7 @@ export function buildGovXmlViewerMount(
     ...(manifestUrl ? [`data-manifest-url="${escapeHtml(manifestUrl)}"`] : []),
     ...(manifestIntegrity ? [`data-manifest-integrity="${escapeHtml(manifestIntegrity)}"`] : []),
     ...(helpHref ? [`data-authenticity-help-url="${escapeHtml(helpHref)}"`] : []),
+    ...(usageHelpHref ? [`data-help-url="${escapeHtml(usageHelpHref)}"`] : []),
     ...(docsUrl ? [`data-docs-url="${escapeHtml(docsUrl)}"`] : []),
     ...(standaloneViewerUrl
       ? [`data-standalone-viewer-url="${escapeHtml(standaloneViewerUrl)}"`]
@@ -238,6 +248,9 @@ export function buildGovXmlViewerMount(
     (helpHref
       ? `<a class="gxv-integrity-link" href="${escapeHtml(helpHref)}">${escapeHtml(helpLinkLabel)}</a>`
       : "") +
+    (usageHelpHref
+      ? `<a class="gxv-help-link" href="${escapeHtml(usageHelpHref)}">${escapeHtml(usageHelpLinkLabel)}</a>`
+      : "") +
     `<p class="gxv-privacy-text">${escapeHtml(privacyNote)}</p>` +
     `</div>` +
     `<div class="gxv-dropzone" data-gxv-dropzone tabindex="0" role="region" aria-label="${escapeHtml(dropHeading)}">` +
@@ -248,9 +261,11 @@ export function buildGovXmlViewerMount(
     `<span>${escapeHtml(pickBtn)}</span>` +
     `<input type="file" data-gxv-file-input multiple accept=".xml,.xtx,.xbrl,.gml,.landxml,.kml,.gpx,.rdf,.opf,.ifcxml,.rss,.atom,.svg,.htm,.html,.zip,.xsl,.xslt,.json,application/xml,text/xml,image/svg+xml,application/zip,application/json" hidden>` +
     `</label>` +
+    (usageHelpHref
+      ? `<a class="gxv-btn" href="${escapeHtml(usageHelpHref)}">${escapeHtml(usageHelpLinkLabel)}</a>`
+      : "") +
     `</div>` +
     `</div>` +
-    `<div class="gxv-samples" data-gxv-samples></div>` +
     `<div class="gxv-drawers" data-gxv-drawers></div>` +
     `<div class="gxv-status" data-gxv-status role="status" aria-live="polite"></div>` +
     `<div class="gxv-notice" data-gxv-notice hidden></div>` +
@@ -267,6 +282,7 @@ export interface BuildStrictEmbedViewerMountOptions {
   readonly siteManifestIntegrity?: string;
   readonly wasmIntegrity?: string;
   readonly authenticityHelpUrl?: string;
+  readonly helpUrl?: string;
 }
 
 /**
@@ -292,11 +308,13 @@ export function buildStrictEmbedViewerMount(
       ? opts.wasmIntegrity
       : "";
   const helpHref = resolveViewerHelpHref(rootPrefix, opts.authenticityHelpUrl);
+  const usageHelpHref = resolveViewerHelpHref(rootPrefix, opts.helpUrl);
   const heading = ja ? "Strict-CSP 公文書ビューア（完全ローカル処理）" : "Strict-CSP Official Document Viewer (100% local)";
   const openTabLabel = ja ? "ビューアを単独タブで開く" : "Open viewer in standalone tab";
   const frameTitle = ja ? "公文書 XML / ZIP / PDF ビューア (Strict-CSP)" : "Official XML / ZIP / PDF Viewer (Strict-CSP)";
   const pendingBadge = ja ? "マニフェスト検証中…" : "Verifying manifest…";
   const helpLinkLabel = ja ? "真正性の仕組み" : "How authenticity works";
+  const usageHelpLinkLabel = ja ? "使い方・サンプル案内" : "Help & sample guide";
 
   const attrs = [
     `data-sorane-strict-embed="true"`,
@@ -307,6 +325,7 @@ export function buildStrictEmbedViewerMount(
       ? [`data-site-manifest-integrity="${escapeHtml(siteManifestIntegrity)}"`]
       : []),
     ...(wasmIntegrity ? [`data-wasm-integrity="${escapeHtml(wasmIntegrity)}"`] : []),
+    ...(usageHelpHref ? [`data-help-url="${escapeHtml(usageHelpHref)}"`] : []),
   ].join(" ");
 
   return (
@@ -319,6 +338,9 @@ export function buildStrictEmbedViewerMount(
       : "") +
     (helpHref
       ? `<a class="gxv-integrity-link" href="${escapeHtml(helpHref)}">${escapeHtml(helpLinkLabel)}</a>`
+      : "") +
+    (usageHelpHref
+      ? `<a class="gxv-help-link" href="${escapeHtml(usageHelpHref)}">${escapeHtml(usageHelpLinkLabel)}</a>`
       : "") +
     `</div>` +
     `<a class="gxv-btn" href="${escapeHtml(iframeSrc)}" target="_blank" rel="noopener noreferrer">${escapeHtml(openTabLabel)}</a>` +
@@ -570,6 +592,14 @@ export function validateGovXmlViewerConfig(opts: {
       severity: "error",
       category: "gov_xml",
       message: "build.viewer.gov_xml.authenticity_help_url must be a safe relative path or https:// URL",
+    });
+  }
+
+  if (typeof resolved.help_url === "string" && !isValidViewerHelpUrl(resolved.help_url)) {
+    findings.push({
+      severity: "error",
+      category: "gov_xml",
+      message: "build.viewer.gov_xml.help_url must be a safe relative path or https:// URL",
     });
   }
 
