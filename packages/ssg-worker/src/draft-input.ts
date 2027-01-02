@@ -196,9 +196,66 @@ function decodeXmlEntities(raw: string): string {
   });
 }
 
+function hasUtf7XmlPrefix(rawBytes: Uint8Array): boolean {
+  if (rawBytes.length >= 4 && rawBytes[0] === 0x2b && rawBytes[1] === 0x2f && rawBytes[2] === 0x76) {
+    const b3 = rawBytes[3];
+    if (b3 === 0x38 || b3 === 0x39 || b3 === 0x2b || b3 === 0x2f) {
+      return true;
+    }
+  }
+  let idx = 0;
+  const maxScan = Math.min(rawBytes.length, 64);
+  while (
+    idx < maxScan &&
+    (rawBytes[idx] === 0x20 || rawBytes[idx] === 0x09 || rawBytes[idx] === 0x0a || rawBytes[idx] === 0x0d)
+  ) {
+    idx++;
+  }
+  if (idx + 4 <= rawBytes.length && rawBytes[idx] === 0x2b && rawBytes[idx + 1] === 0x41 && rawBytes[idx + 2] === 0x44) {
+    const b3 = rawBytes[idx + 3];
+    if (b3 === 0x77 || b3 === 0x78 || b3 === 0x79 || b3 === 0x7a) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isExternalOrTraversalUri(raw: string): boolean {
+  const decoded = decodeXmlEntities(raw);
+  const candidates = [decoded];
+  if (decoded.includes("%")) {
+    candidates.push(
+      decoded.replace(/%([0-9a-fA-F]{2})/g, (m, hex) => {
+        const v = Number.parseInt(hex, 16);
+        return v <= 0x7f ? String.fromCharCode(v) : m;
+      }),
+    );
+  }
+  for (const candidate of candidates) {
+    if (/[\x00-\x1f\x7f]/.test(candidate)) return true;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (
+      trimmed.startsWith("//") ||
+      trimmed.startsWith("/") ||
+      trimmed.startsWith("\\") ||
+      /^[a-zA-Z]:[\\/]/.test(trimmed) ||
+      trimmed.split(/[\\/]/).some((seg) => seg === "..")
+    ) {
+      return true;
+    }
+    const compact = trimmed.replace(/[\s\x00-\x1f\x7f]+/g, "");
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(compact)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function decodeSafeXmlPart(rawBytes: Uint8Array): string {
-  // Reject UTF-16/UTF-32 BOMs and embedded NUL bytes (prevents BOM-less UTF-16/UTF-32 bypass of regex checks)
+  // Reject UTF-7 signatures, UTF-16/UTF-32 BOMs, and embedded NUL bytes (prevents encoding bypass of regex checks)
   if (
+    hasUtf7XmlPrefix(rawBytes) ||
     (rawBytes.length >= 2 && ((rawBytes[0] === 0xfe && rawBytes[1] === 0xff) || (rawBytes[0] === 0xff && rawBytes[1] === 0xfe))) ||
     rawBytes.includes(0x00)
   ) {
@@ -214,6 +271,41 @@ function decodeSafeXmlPart(rawBytes: Uint8Array): string {
   }
   if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml)) {
     throw new Error('invalid_content_draft');
+  }
+  // Reject XInclude namespaces/directives (2001 and legacy 2003) and <?xml-stylesheet?> PIs
+  if (
+    /http:\/\/www\.w3\.org\/200[13]\/XInclude/i.test(xml) ||
+    /<xi:include\b/i.test(xml) ||
+    /<\?xml-stylesheet\b/i.test(xml)
+  ) {
+    throw new Error('invalid_content_draft');
+  }
+  // Reject external/traversal xml:base attributes
+  for (const m of xml.matchAll(/\bxml:base\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const val = m[1] ?? m[2] ?? "";
+    if (isExternalOrTraversalUri(val)) {
+      throw new Error('invalid_content_draft');
+    }
+  }
+  // Reject active/dangerous XLink attributes
+  for (const m of xml.matchAll(/\bxlink:href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const val = decodeXmlEntities(m[1] ?? m[2] ?? "").replace(/[\s\x00-\x1f\x7f]+/g, "").toLowerCase();
+    if (/^(?:javascript|vbscript|file|data|blob|gopher|php|expect|jar|netdoc|ldap|ldaps|dict|smb):/.test(val)) {
+      throw new Error('invalid_content_draft');
+    }
+  }
+  if (/\bxlink:(?:actuate\s*=\s*["']\s*onload\s*["']|show\s*=\s*["']\s*embed\s*["'])/i.test(xml)) {
+    throw new Error('invalid_content_draft');
+  }
+  // Reject external/traversal xsi:schemaLocation and xsi:noNamespaceSchemaLocation
+  for (const m of xml.matchAll(/\b(?:xsi:)?(noNamespaceSchemaLocation|schemaLocation)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const attrName = (m[1] ?? "").toLowerCase();
+    const rawVal = decodeXmlEntities(m[2] ?? m[3] ?? "");
+    const tokens = rawVal.trim().split(/\s+/).filter(Boolean);
+    const locations = attrName === "schemalocation" ? tokens.filter((_, idx) => idx % 2 === 1) : tokens;
+    if (locations.some((loc) => isExternalOrTraversalUri(loc))) {
+      throw new Error('invalid_content_draft');
+    }
   }
   return xml;
 }
@@ -298,6 +390,7 @@ function classifyXmlEntry(lowerName: string, ctInfo: ContentTypesInfo): {
 
 function looksLikeXmlBytes(rawBytes: Uint8Array): boolean {
   if (rawBytes.length === 0) return false;
+  if (hasUtf7XmlPrefix(rawBytes)) return true;
   if (
     rawBytes.length >= 2 &&
     ((rawBytes[0] === 0xfe && rawBytes[1] === 0xff) ||

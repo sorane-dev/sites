@@ -108,10 +108,26 @@ function isSafeSvgHref(value, tagName) {
   }
 }
 
+const XML_NS = "http://www.w3.org/XML/1998/namespace";
+
+function hasUnsafeSvgXmlConstruct(rawXml) {
+  const text = String(rawXml ?? "");
+  if (!text) return false;
+  if (/^\s*\+(?:\/v[89+\/]|AD[wxyz])/i.test(text)) return true;
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(text)) return true;
+  if (/<\?xml-stylesheet\b/i.test(text)) return true;
+  if (/https?:\/\/www\.w3\.org\/200[13]\/XInclude/i.test(text)) return true;
+  return false;
+}
+
 function sanitizeSvgElement(svg) {
+  if (hasUnsafeSvgXmlConstruct(svg)) {
+    return null;
+  }
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
   if (
+    doc.doctype ||
     !root ||
     root.namespaceURI !== SVG_NS ||
     (root.localName ?? root.tagName).toLowerCase() !== "svg" ||
@@ -135,7 +151,16 @@ function sanitizeSvgElement(svg) {
     for (const attr of [...node.attributes]) {
       const local = (attr.localName ?? attr.name).toLowerCase();
       const full = attr.name.toLowerCase();
-      if (local.startsWith("on") || full.startsWith("on") || local === "formaction" || local === "action") {
+      if (
+        local.startsWith("on") ||
+        full.startsWith("on") ||
+        full === "xml:base" ||
+        (attr.namespaceURI === XML_NS && local === "base") ||
+        full === "xlink:actuate" ||
+        full === "xlink:show" ||
+        local === "formaction" ||
+        local === "action"
+      ) {
         node.removeAttributeNode(attr);
       } else if (local === "style" || URL_PRESENTATION_ATTRS.has(local)) {
         if (hasUnsafeCssUrl(attr.value)) {
