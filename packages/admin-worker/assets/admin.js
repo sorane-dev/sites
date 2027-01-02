@@ -244,27 +244,56 @@ if (editor) {
 }
 const compareRoot = document.querySelector("[data-compare-root]");
 if (compareRoot) {
+  const encodeSegment = (part) => {
+    try {
+      return encodeURIComponent(decodeURIComponent(part));
+    } catch {
+      return encodeURIComponent(part);
+    }
+  };
+  const toSafeHttpsUrl = (raw) => {
+    if (typeof raw !== "string" || !raw.startsWith("https://")) return "";
+    const rest = raw.slice(8);
+    const hashIdx = rest.indexOf("#");
+    const withoutHash = hashIdx === -1 ? rest : rest.slice(0, hashIdx);
+    const rawHash = hashIdx === -1 ? "" : rest.slice(hashIdx + 1);
+    const queryIdx = withoutHash.indexOf("?");
+    const authorityAndPath = queryIdx === -1 ? withoutHash : withoutHash.slice(0, queryIdx);
+    const rawQuery = queryIdx === -1 ? "" : withoutHash.slice(queryIdx + 1);
+    const slashIdx = authorityAndPath.indexOf("/");
+    const authority = slashIdx === -1 ? authorityAndPath : authorityAndPath.slice(0, slashIdx);
+    const rawPath = slashIdx === -1 ? "" : authorityAndPath.slice(slashIdx);
+    const colonIdx = authority.lastIndexOf(":");
+    const hostname = colonIdx === -1 ? authority : authority.slice(0, colonIdx);
+    const portStr = colonIdx === -1 ? "" : authority.slice(colonIdx + 1);
+    if (!/^[A-Za-z0-9.-]+$/.test(hostname)) return "";
+    if (portStr && !/^\d{1,5}$/.test(portStr)) return "";
+    const safeHost = encodeURIComponent(hostname);
+    const safePort = portStr ? `:${Number.parseInt(portStr, 10)}` : "";
+    const safePath = rawPath ? rawPath.split("/").map(encodeSegment).join("/") : "";
+    const safeQuery = rawQuery
+      ? `?${rawQuery
+          .split("&")
+          .map((part) => {
+            const eq = part.indexOf("=");
+            if (eq === -1) return encodeSegment(part);
+            return `${encodeSegment(part.slice(0, eq))}=${encodeSegment(part.slice(eq + 1))}`;
+          })
+          .join("&")}`
+      : "";
+    const safeHash = rawHash ? `#${encodeSegment(rawHash)}` : "";
+    return `https://${safeHost}${safePort}${safePath}${safeQuery}${safeHash}`;
+  };
   for (const sel of compareRoot.querySelectorAll("[data-compare-select]")) {
     sel.addEventListener("change", () => {
       const pane = sel.dataset.compareSelect;
-      let safeUrl = "";
-      try {
-        const parsed = new URL(sel.value);
-        if (parsed.protocol === "https:") {
-          safeUrl = `https://${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
-        }
-      } catch {
-        return;
-      }
-      if (!safeUrl.startsWith("https://")) return;
-      const frame = [...compareRoot.querySelectorAll("[data-compare-frame]")].find(
-        (el) => el.dataset.compareFrame === pane,
-      );
-      const open = [...compareRoot.querySelectorAll("[data-compare-open]")].find(
-        (el) => el.dataset.compareOpen === pane,
-      );
-      if (frame instanceof HTMLIFrameElement) frame.src = safeUrl;
-      if (open instanceof HTMLAnchorElement) open.href = safeUrl;
+      if (!pane || !/^[a-z0-9_-]+$/i.test(pane)) return;
+      const safeUrl = toSafeHttpsUrl(sel.value);
+      if (!safeUrl) return;
+      const frame = compareRoot.querySelector(`[data-compare-frame="${pane}"]`);
+      const open = compareRoot.querySelector(`[data-compare-open="${pane}"]`);
+      if (frame) frame.setAttribute("src", safeUrl);
+      if (open) open.setAttribute("href", safeUrl);
     });
   }
   const stage = compareRoot.querySelector("[data-viewport-stage]");
