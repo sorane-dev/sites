@@ -17,9 +17,11 @@ export interface NegotiatedTarget {
 export function negotiateFilePath(
   acceptHeader: string | null,
   requestedPath: string,
-  files: Manifest["files"],
+  files: Manifest["files"] | ReadonlyMap<string, Manifest["files"][number]>,
 ): NegotiatedTarget {
-  const hasFile = (p: string) => files.some((f) => f.path === p);
+  const hasFile = Array.isArray(files)
+    ? (p: string) => files.some((f) => f.path === p)
+    : (p: string) => files.has(p);
   const candidates = parseAcceptHeader(acceptHeader);
 
   if (requestedPath === "index.html") {
@@ -96,9 +98,12 @@ function encodeSafeUrlPath(relPath: string): string {
 export function buildDiscoveryLinks(
   requestedPath: string,
   manifest: Manifest,
+  filesByPath?: ReadonlyMap<string, Manifest["files"][number]>,
 ): string[] {
   const links: string[] = [];
-  const hasFile = (p: string) => manifest.files.some((f) => f.path === p);
+  const hasFile = filesByPath
+    ? (p: string) => filesByPath.has(p)
+    : (p: string) => manifest.files.some((f) => f.path === p);
   const safeRelativeLink = (relPath: string): string | undefined =>
     validHttpsLinkUrl(`${manifest.baseUrl}${encodeSafeUrlPath(relPath)}`);
 

@@ -3,9 +3,9 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { resolveDigitalSourceType } from "@sorane/okf";
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---/;
+const DIGITAL_SOURCE_TYPE_RE = /^digitalSourceType:\s*(.+)$/m;
 
-function parseFrontmatterScalar(block: string, key: string): string | undefined {
-  const re = new RegExp(`^${key}:\\s*(.+)$`, "m");
+function parseFrontmatterScalar(block: string, re: RegExp): string | undefined {
   const m = block.match(re);
   if (!m) return undefined;
   const raw = m[1]!.trim();
@@ -46,7 +46,7 @@ export function buildSourceDisclosureMap(
     const text = readFileSync(real, "utf8");
     const fm = FRONTMATTER_RE.exec(text);
     if (!fm) continue;
-    const dst = parseFrontmatterScalar(fm[1]!, "digitalSourceType");
+    const dst = parseFrontmatterScalar(fm[1]!, DIGITAL_SOURCE_TYPE_RE);
     if (!dst) continue;
     const resolved = resolveDigitalSourceType(dst);
     if (resolved) map.set(source, resolved.uri);

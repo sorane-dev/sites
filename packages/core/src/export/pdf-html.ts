@@ -7,6 +7,7 @@ import {
   resolveMmdcBinary,
   sanitizeSvgMarkup,
 } from "../diagrams/compile-mermaid.ts";
+import { decodeHtmlEntities } from "../html-escape.ts";
 import { escapeHtml } from "../render.ts";
 
 const MAIN_CSS_LINK_RE =
@@ -27,14 +28,6 @@ export interface PrepareHtmlForPdfOptions {
   readonly security?: SecurityConfig;
   /** Compile client diagram fences to inline SVG when tools are available (default on). */
   readonly prerenderDiagrams?: boolean;
-}
-
-function decodeHtmlText(raw: string): string {
-  return raw
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"');
 }
 
 function stripClientScripts(html: string): string {
@@ -107,7 +100,7 @@ async function prerenderDiagramBlocks(
   while ((m = DIAGRAM_PRE_RE.exec(html)) !== null) {
     const full = m[0]!;
     const alt = m[1]!;
-    const source = decodeHtmlText(m[2]!.trim());
+    const source = decodeHtmlEntities(m[2]!.trim());
 
     if (mmdcOk) {
       const result = await compileMermaidToSvg({ source, binary: mmdc, outDir });

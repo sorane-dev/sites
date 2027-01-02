@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { CONTACT_LIMITS, CONTACT_RETENTION_SECONDS } from "../../core/src/contact.ts";
 import { escapeHtml } from "../../core/src/html-escape.ts";
+import { readBoundedUtf8Body } from "../../core/src/mcp-protocol.ts";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -39,23 +40,17 @@ function reject(status: number, reason: string): never { throw new InputError(st
 async function input(request: Request) {
   const type = request.headers.get("Content-Type")?.split(";")[0].trim();
   if (type !== "application/json" && type !== "application/x-www-form-urlencoded") reject(415, "unsupported_content_type");
-  if (Number(request.headers.get("Content-Length")) > MAX_REQUEST) reject(413, "request_too_large");
   if (!request.body) reject(400, "invalid_input");
-  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const {done,value} = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_REQUEST) { await reader.cancel(); reject(413, "request_too_large"); }
-    chunks.push(value);
+  const bodyRes = await readBoundedUtf8Body(request, MAX_REQUEST);
+  if (!bodyRes.ok) {
+    reject(
+      bodyRes.reason === "too_large" ? 413 : 400,
+      bodyRes.reason === "too_large" ? "request_too_large" : "invalid_input",
+    );
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   let value: Record<string,unknown>;
   try {
-    const text = new TextDecoder("utf-8", {fatal:true,ignoreBOM:false}).decode(bytes);
+    const text = bodyRes.text;
     if (type === "application/json") value = JSON.parse(text);
     else {
       const fields = new URLSearchParams(text);

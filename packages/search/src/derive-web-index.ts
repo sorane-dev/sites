@@ -19,15 +19,19 @@ export function deriveWebIndexFromChunks(
   opts?: {
     readonly navigationPages?: Parameters<typeof indexPublicNavigation>[1];
     readonly contentDir?: string;
+    readonly disclosureMap?: ReadonlyMap<string, string>;
     readonly machineReadable?: boolean;
     readonly snippetOnly?: boolean;
     readonly metadataBySource?: ReadonlyMap<string, { lang: string; updated?: string }>;
   },
 ): DeriveResult {
   const disclosureMap =
-    opts?.contentDir && opts.machineReadable !== false
-      ? buildSourceDisclosureMap(opts.contentDir, rows.map((r) => r.source))
-      : undefined;
+    opts?.machineReadable === false
+      ? undefined
+      : opts?.disclosureMap ??
+        (opts?.contentDir
+          ? buildSourceDisclosureMap(opts.contentDir, rows.map((r) => r.source))
+          : undefined);
   const index = buildFtsWebIndex(rows, sourceToUrl, {
     disclosureMap,
     machineReadable: opts?.machineReadable,

@@ -140,8 +140,9 @@ export default {
         (manifest.draft!==undefined && (manifest.draft?.schema!==1 || !SHA256.test(manifest.draft.digest))) ||
         !validUsagePolicy(manifest.usagePolicy) || !validMcpConfig(manifest.mcp) || !validWebsubHub(manifest.websubHub) ||
         manifest.baseUrl!==`${env.PUBLIC_ORIGIN}/${siteId}/` || !Array.isArray(manifest.files) || manifest.files.length>256) return error(503);
+      const filesByPath = new Map(manifest.files.map((f) => [f.path, f]));
       const contactEnabled = manifest.contact?.schema === 1 && typeof manifest.contact.page === "string" &&
-        safePath(manifest.contact.page) && manifest.files.some((f)=>f.path===manifest.contact!.page && f.type==="text/html; charset=utf-8");
+        safePath(manifest.contact.page) && filesByPath.get(manifest.contact.page)?.type === "text/html; charset=utf-8";
       if (contactRequest) {
         if (request.method !== "POST") return methodNotAllowed("POST");
         if (!contactEnabled) return error(404);
@@ -153,9 +154,9 @@ export default {
         return await handleMcpRequest(request,env,siteId,manifest);
       }
       const negotiated = !preview
-        ? negotiateFilePath(request.headers.get("Accept"), path, manifest.files)
+        ? negotiateFilePath(request.headers.get("Accept"), path, filesByPath)
         : { path, varyAccept: false };
-      const file=manifest.files.find((f)=>f.path===negotiated.path);
+      const file = filesByPath.get(negotiated.path);
       if (!file) return error(404);
       if (!SHA256.test(file.digest) || !Number.isSafeInteger(file.bytes) || file.bytes<0 || file.bytes>1048576 ||
         typeof file.type!=="string" || UNSAFE_HDR.test(file.type)) return error(503);
@@ -176,8 +177,8 @@ export default {
           if (effectivePolicy.tdmPolicy) responseHeaders.set("TDM-Policy", effectivePolicy.tdmPolicy);
           if (effectivePolicy.contentSignal) responseHeaders.set("Content-Signal", effectivePolicy.contentSignal);
         }
-        applyPortalCrossOriginHeaders(responseHeaders, negotiated.path, manifest);
-        const discoveryLinks = buildDiscoveryLinks(path, manifest);
+        applyPortalCrossOriginHeaders(responseHeaders, negotiated.path, filesByPath);
+        const discoveryLinks = buildDiscoveryLinks(path, manifest, filesByPath);
         if (discoveryLinks.length > 0) {
           responseHeaders.set("Link", discoveryLinks.join(", "));
         }
@@ -196,10 +197,9 @@ const OKFC_PATH = "okf/site.okfc";
 function applyPortalCrossOriginHeaders(
   responseHeaders: Headers,
   filePath: string,
-  manifest: Manifest,
+  filesByPath: ReadonlyMap<string, Manifest["files"][number]>,
 ): void {
-  const hasPortalPointer = manifest.files.some((f) => f.path === PORTAL_POINTER_PATH);
-  if (!hasPortalPointer) return;
+  if (!filesByPath.has(PORTAL_POINTER_PATH)) return;
   if (filePath === PORTAL_POINTER_PATH || filePath === FAQ_DATA_PATH) {
     responseHeaders.set("Content-Type", "application/json; charset=utf-8");
     responseHeaders.set("Access-Control-Allow-Origin", "*");

@@ -24,6 +24,7 @@ import { SlugLedger } from "./heading-slug.ts";
 export const CONCEPT_MIN_STRUCTURED = 12;
 
 const STRUCTURED_DOC_TYPES = new Set(["faq", "glossary"]);
+const MARKDOWN_PARSER = unified().use(remarkParse).use(remarkGfm).freeze();
 
 export interface ConceptChunk {
   readonly text: string;
@@ -55,7 +56,7 @@ interface H2Section {
 
 /** mdast `##` split (fence-safe). */
 function splitMdastH2Sections(body: string): H2Section[] {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as Root;
+  const tree = MARKDOWN_PARSER.parse(body) as Root;
   const ledger = new SlugLedger();
   const sections: H2Section[] = [];
   let current: { heading: string; slug: string; body: RootContent[] } | null = null;
@@ -147,7 +148,7 @@ function proseToConceptChunks(prose: readonly ProseChunk[]): ConceptChunk[] {
 }
 
 function flatBodyFallback(body: string, title: string): ConceptChunk[] {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as Root;
+  const tree = MARKDOWN_PARSER.parse(body) as Root;
   const flat = tree.children
     .map((n) => blockToText(n as RootContent))
     .filter(Boolean)

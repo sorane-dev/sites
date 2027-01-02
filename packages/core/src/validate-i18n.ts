@@ -1,4 +1,4 @@
-import { parseConcept } from "@sorane/okf";
+import { parseConcept, type ParsedConcept } from "@sorane/okf";
 import type { SoraneConfig } from "./config.ts";
 import {
   localeIdFromRelPath,
@@ -37,17 +37,18 @@ function addWarning(
 export function validateI18nWarnings(
   entries: ReadonlyArray<{ readonly rel: string; readonly source: string }>,
   site: SoraneConfig["site"],
+  preParsed?: readonly ParsedConcept[],
 ): Map<string, readonly I18nValidateWarning[]> {
   const byFile = new Map<string, I18nValidateWarning[]>();
   const ctx = resolveI18nContext(site);
+  const parsed = preParsed ?? entries.map((e) => parseConcept("", e.rel, e.source));
 
   if (!ctx.enabled) {
-    for (const { rel, source } of entries) {
-      const p = parseConcept("", rel, source);
+    for (const p of parsed) {
       if (translationKeyFromFrontmatter(p.concept.frontmatter)) {
         addWarning(
           byFile,
-          rel,
+          p.relPath,
           "translation_key has no effect without site.i18n.locales",
         );
       }
@@ -55,7 +56,6 @@ export function validateI18nWarnings(
     return byFile;
   }
 
-  const parsed = entries.map((e) => parseConcept("", e.rel, e.source));
   const groups = new Map<
     string,
     Map<string, { readonly rel: string; readonly key?: string }>

@@ -36,9 +36,11 @@ export function webMcpListSection(
   return { id, title: safeTitle, depth: 2, body, items: visible };
 }
 
+const HTML_FRAGMENT_PARSER = unified().use(rehypeParse, { fragment: true }).freeze();
+
 /** Project anchors from an engine-rendered list fragment, including pager links. */
 export function webMcpGeneratedList(html: string, title: string, id = ""): WebMcpListSection {
-  const tree = unified().use(rehypeParse, { fragment: true }).parse(html);
+  const tree = HTML_FRAGMENT_PARSER.parse(html);
   const dates = new Map<object, string>();
   visit(tree, "element", node => {
     if (node.tagName !== "li") return;

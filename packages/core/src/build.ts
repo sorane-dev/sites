@@ -50,7 +50,7 @@ import { readDesignSystemCss } from "./design-system.ts";
 import { isGovXmlEnabled, resolveGovXmlConfig } from "./diagrams/compile-gov-xml.ts";
 import { isMermaidBuildEnabled } from "./diagrams/compile-mermaid.ts";
 import { isNativeFenceCompileEnabled } from "./diagrams/compile-native-fences.ts";
-import { contentHasMermaidFences, emitDiagramAssets } from "./diagrams/emit-diagram-assets.ts";
+import { bodiesHaveMermaidFences, emitDiagramAssets } from "./diagrams/emit-diagram-assets.ts";
 import type { BodySectionOptions } from "./diagrams/render-body-section.ts";
 import { docsNavLinks, resolveDocsNav } from "./docs.ts";
 import { emitPage } from "./emit-page.ts";
@@ -779,7 +779,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   const webpubMounts = emitWebPubPublications(ctx);
   const webpubSearchChunks = webpubMounts.flatMap((m) => m.searchChunks);
   // Feeds, robots, sitemap, ODRL/TDMRep, catalogs, OKF/OKFC bundles, contact assets
-  const webmcpPacks = await emitSiteFeedsAndCatalogs(ctx, directoryIndexBundleRows);
+  const { webmcpPacks, siteIr } = await emitSiteFeedsAndCatalogs(ctx, directoryIndexBundleRows);
 
   emitThemeAssets({
     cwd,
@@ -795,7 +795,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     cwd,
     outDir,
     config: diagramConfig,
-    contentHasMermaid: contentHasMermaidFences(parsed.map(page => page.file)),
+    contentHasMermaid: bodiesHaveMermaidFences(parsed.map((page) => page.concept.body)),
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
@@ -901,7 +901,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
     onProgress: (message) => process.stdout.write(`[sorane] ${message}\n`),
   });
 
-  await emitSiteSearchAssets(ctx, topicPages, webmcpPacks, webpubSearchChunks);
+  await emitSiteSearchAssets(ctx, topicPages, webmcpPacks, webpubSearchChunks, siteIr);
 
   injectSiteSubresourceIntegrity(outDir);
 

@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { WebPubPublicationConfig, WebPubPublicationEditionLink } from "./config.ts";
+import { decodeHtmlEntities } from "./html-escape.ts";
 import { plainTextFromHtml } from "./plain-text.ts";
 import { escapeHtml } from "./render.ts";
 import { assertFileConfined, resolveSafeUnderDir } from "./safe-path.ts";
@@ -100,23 +101,6 @@ function sanitizeBundleRelPath(raw: string): string | null {
   return parts.join("/");
 }
 
-function decodeBasicEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-      const cp = Number.parseInt(hex, 16);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : "";
-    })
-    .replace(/&#([0-9]+);/g, (_, dec: string) => {
-      const cp = Number.parseInt(dec, 10);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : "";
-    });
-}
-
 function humanizePartSlug(slug: string, lang: string): string {
   const ja = lang.toLowerCase().startsWith("ja");
   const known: Record<string, { en: string; ja: string }> = {
@@ -175,12 +159,12 @@ export function extractMetaContent(html: string, name: string): string | undefin
   );
   const m = re.exec(html);
   const val = (m?.[1] ?? m?.[2] ?? "").trim();
-  return val.length > 0 ? decodeBasicEntities(val) : undefined;
+  return val.length > 0 ? decodeHtmlEntities(val) : undefined;
 }
 
 export function extractHtmlTitle(html: string): string | undefined {
   const m = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  const text = m ? decodeBasicEntities(m[1]!).replace(/\s+/g, " ").trim() : "";
+  const text = m ? decodeHtmlEntities(m[1]!).replace(/\s+/g, " ").trim() : "";
   return text.length > 0 ? text : undefined;
 }
 
@@ -234,7 +218,7 @@ export function extractChapterHeadings(innerHtml: string): WebPubHeading[] {
   const re = /<h([23])\b[^>]*\bid=["']([^"']+)["'][^>]*>([\s\S]*?)<\/h\1>/gi;
   for (const m of innerHtml.matchAll(re)) {
     const depth = Number(m[1]) as 2 | 3;
-    const id = decodeBasicEntities(m[2]!).trim();
+    const id = decodeHtmlEntities(m[2]!).trim();
     const text = plainTextFromHtml(m[3]!).replace(/\s*#\s*$/, "").trim();
     if (id && text) {
       headings.push({ depth, id, text });
@@ -279,7 +263,7 @@ export function extractSearchChunksFromChapter(opts: {
       const m = matches[i]!;
       const start = (m.index ?? 0) + m[0].length;
       const end = i + 1 < matches.length ? matches[i + 1]!.index : opts.innerHtml.length;
-      const slug = decodeBasicEntities(m[1]!).trim();
+      const slug = decodeHtmlEntities(m[1]!).trim();
       const heading = plainTextFromHtml(m[2]!).replace(/\s*#\s*$/, "").trim();
       const body = plainTextFromHtml(opts.innerHtml.slice(start, end));
       const combined = heading ? `${heading}\n${body}`.trim() : body;
