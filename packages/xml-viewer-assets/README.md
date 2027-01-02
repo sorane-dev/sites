@@ -6,7 +6,7 @@ Separating the 8+ MiB WebAssembly runtime into an optional package keeps `@soran
 
 ## Usage
 
-`@sorane/core` declares `@sorane/xml-viewer-assets` in `optionalDependencies` and resolves it automatically when present. Alternatively, point `build.viewer.gov_xml.wasm_dir` in `sorane.yaml` to a project-local `@sorane/xml` Wasm directory.
+`@sorane/core` declares `@sorane/xml-viewer-assets` as an optional `peerDependency` and resolves it automatically when installed alongside `@sorane/core` (without forcing non-viewer sites to download the Wasm bundle or breaking strict `npm ci` lockfile checks). Alternatively, point `build.viewer.gov_xml.wasm_dir` in `sorane.yaml` to a project-local `@sorane/xml` Wasm directory.
 
 ## License
 

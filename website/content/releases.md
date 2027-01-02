@@ -5,18 +5,22 @@ profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開準備中 v1.1.0（最新安定版 v1.0.0）
+## 最新安定版 v1.1.1
 
 | 手段 | 状態 | 用途 |
 |------|------|------|
-| `npx @sorane/cli` | **利用可能**（安定版 `1.0.0` / 次期 `1.1.0`） | サイトビルド・検証（検索は `@sorane/search`、XML ビューア Wasm は optional な `@sorane/xml-viewer-assets`） |
+| `npx @sorane/cli` | **利用可能**（安定版 `1.1.1`） | サイトビルド・検証（検索は `@sorane/search`、XML ビューア Wasm は optional peer な `@sorane/xml-viewer-assets`） |
 | git clone + `npm ci` | **利用可能** | 空音本体の開発 |
-| GitHub Release タグ | **v1.0.0**（次期 `v1.1.0`） | バージョン固定・SLSA 成果物 |
+| GitHub Release タグ | **v1.1.1** | バージョン固定・SLSA 成果物 |
 | Homebrew | **利用可能** | `sorane-dev/sites` formula |
 | Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
 | Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
-npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, `@sorane/xml-viewer-assets`（optional）
+npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, `@sorane/xml-viewer-assets`（optional peer）
+
+### v1.1.1 の主な変更
+
+- **下流 `npm ci` 互換修正（`@sorane/xml-viewer-assets` の optional `peerDependencies` 化）** — `@sorane/core` が `@sorane/xml-viewer-assets` を `optionalDependencies` ではなく `peerDependencies`（`peerDependenciesMeta.optional: true`）として宣言するように変更し、XML ビューア Wasm を導入しない下流サイトでも厳格な `npm ci` ロックファイル検証が通るように修正。
 
 ### v1.1.0 の主な変更
 

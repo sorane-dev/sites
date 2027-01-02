@@ -11,13 +11,13 @@ excludeFromList: true
 ## 現在の状態
 
 <!-- supply-chain-status:auto -->
-| 項目            | 値                                                                  |
-| --------------- | ------------------------------------------------------------------- |
-| バージョン      | `1.1.0`                                                             |
-| リリースタグ    | [`v1.1.0`](https://github.com/sorane-dev/sites/releases/tag/v1.1.0) |
-| SLSA            | Build-L3（`.intoto.jsonl`）                                         |
-| npm provenance  | あり（Trusted Publisher / OIDC）                                    |
-| 生成日時（UTC） | 2027-01-02T11:42:19.600Z                                            |
+| 項目 | 値 |
+|------|-----|
+| バージョン | `1.1.1` |
+| リリースタグ | [`v1.1.1`](https://github.com/sorane-dev/sites/releases/tag/v1.1.1) |
+| SLSA | Build-L3（`.intoto.jsonl`） |
+| npm provenance | あり（Trusted Publisher / OIDC） |
+| 生成日時（UTC） | 2027-01-02T12:34:08.376Z |
 
 ### 公開 npm パッケージ
 
@@ -29,19 +29,19 @@ excludeFromList: true
 
 ### プロセス内ハッシュ（CBOM）
 
-| アルゴリズム              | 用途                                | OID                       | 説明                                                                                                                                                                                 |
-| ------------------------- | ----------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SHA-256                   | integrity                           | `2.16.840.1.101.3.4.2.1`  | Node.js crypto.createHash('sha256') and Web Crypto SHA-256 for font cache keys, search/artifact integrity, CSRF digests, and PKCE.                                                   |
-| SHA-384                   | integrity-cnsa2                     | `2.16.840.1.101.3.4.2.2`  | CNSA 2.0 compliant SHA-384 for dataset checksum verification and release digest sidecars (.sha384).                                                                                  |
-| SHA-512                   | integrity-cnsa2                     | `2.16.840.1.101.3.4.2.3`  | High-margin SHA-512 for dataset distribution checksum verification.                                                                                                                  |
-| HMAC-SHA-384              | pseudonymization                    | `1.2.840.113549.2.10`     | HMAC-SHA-384 (CONTACT_IP_PEPPER) for privacy-preserving rate-limit bucket hashing in public-worker.                                                                                  |
-| ECDSA-P256-SHA256         | oidc-auth-legacy-quantum-vulnerable | `1.2.840.10045.4.3.2`     | ES256 JWS assertion & ID-token verification in vendored masanork/mikaki OIDC client (NIST IR 8547 deprecation track).                                                                |
-| SHA-1                     | legacy-interoperability-exempted    | `1.3.14.3.2.26`           | Quarantined Git object framing (40-hex SHA-1 tree/blob IDs) strictly scoped to Cloudflare Workers Git Artifacts compatibility.                                                       |
-| TLS 1.3 + X25519MLKEM768  | transport-pqc-hybrid                | `—`                       | Cloudflare Edge HTTPS transport configured for TLS 1.3 minimum, HSTS, and hybrid post-quantum key agreement (X25519MLKEM768), audited via Logpush ClientSSLProtocol/ClientSSLCipher. |
-| C2PA (delegated c2patool) | provenance-delegated                | `—`                       | Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process.                                                           |
-| Ed25519                   | viewer-manifest-signature           | `1.3.101.112`             | Detached Ed25519 signing and verification for sorane-viewer-signature/1 viewer manifests (pairable with ML-DSA-65/87 in hybrid envelopes).                                           |
-| ML-DSA-65                 | manifest-signature-pqc              | `2.16.840.1.101.3.4.3.18` | Algorithm-agile FIPS 204 ML-DSA-65 detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.                        |
-| ML-DSA-87                 | viewer-manifest-signature-pqc       | `2.16.840.1.101.3.4.3.19` | Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier.             |
+| アルゴリズム | 用途 | OID | 説明 |
+|-------------|------|-----|------|
+| SHA-256 | integrity | `2.16.840.1.101.3.4.2.1` | Node.js crypto.createHash('sha256') and Web Crypto SHA-256 for font cache keys, search/artifact integrity, CSRF digests, and PKCE. |
+| SHA-384 | integrity-cnsa2 | `2.16.840.1.101.3.4.2.2` | CNSA 2.0 compliant SHA-384 for dataset checksum verification and release digest sidecars (.sha384). |
+| SHA-512 | integrity-cnsa2 | `2.16.840.1.101.3.4.2.3` | High-margin SHA-512 for dataset distribution checksum verification. |
+| HMAC-SHA-384 | pseudonymization | `1.2.840.113549.2.10` | HMAC-SHA-384 (CONTACT_IP_PEPPER) for privacy-preserving rate-limit bucket hashing in public-worker. |
+| ECDSA-P256-SHA256 | oidc-auth-legacy-quantum-vulnerable | `1.2.840.10045.4.3.2` | ES256 JWS assertion & ID-token verification in vendored masanork/mikaki OIDC client (NIST IR 8547 deprecation track). |
+| SHA-1 | legacy-interoperability-exempted | `1.3.14.3.2.26` | Quarantined Git object framing (40-hex SHA-1 tree/blob IDs) strictly scoped to Cloudflare Workers Git Artifacts compatibility. |
+| TLS 1.3 + X25519MLKEM768 | transport-pqc-hybrid | `—` | Cloudflare Edge HTTPS transport configured for TLS 1.3 minimum, HSTS, and hybrid post-quantum key agreement (X25519MLKEM768), audited via Logpush ClientSSLProtocol/ClientSSLCipher. |
+| C2PA (delegated c2patool) | provenance-delegated | `—` | Optional media Content Credentials delegated to external SHA-256-pinned c2patool; sorane holds no signing keys in-process. |
+| Ed25519 | viewer-manifest-signature | `1.3.101.112` | Detached Ed25519 signing and verification for sorane-viewer-signature/1 viewer manifests (pairable with ML-DSA-65/87 in hybrid envelopes). |
+| ML-DSA-65 | manifest-signature-pqc | `2.16.840.1.101.3.4.3.18` | Algorithm-agile FIPS 204 ML-DSA-65 detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier. |
+| ML-DSA-87 | viewer-manifest-signature-pqc | `2.16.840.1.101.3.4.3.19` | Algorithm-agile FIPS 204 ML-DSA-87 (CNSA 2.0) detached viewer & provenance manifest signature envelope and keygen support via native Node 24+ crypto or custom verifier. |
 
 機械可読: [supply-chain.json](/supply-chain.json) · [cbom.json](/cbom.json)
 <!-- /supply-chain-status:auto -->
