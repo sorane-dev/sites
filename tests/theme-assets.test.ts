@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "./_expect.ts";
-import { resolveThemeAssetDir } from "../packages/core/src/theme-assets.ts";
+import { resolveThemeAssetDir } from "../packages/core/src/build/theme-assets.ts";
 
 describe("resolveThemeAssetDir", () => {
   test("ai-labels ディレクトリを解決する", () => {

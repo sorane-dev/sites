@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { assertFileConfined } from "../safe-path.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
 
 export const VIEWER_MANIFEST_SCHEMA = "sorane-viewer-manifest/1" as const;
 
@@ -75,7 +75,9 @@ export function sanitizePinnedSha384(raw: string | undefined, label: string): st
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
   if (!isValidSha384Sri(trimmed)) {
-    throw new Error(`${label} must be a valid SHA-384 SRI digest (sha384-<64 base64 chars>), got: ${raw}`);
+    throw new Error(
+      `${label} must be a valid SHA-384 SRI digest (sha384-<64 base64 chars>), got: ${raw}`,
+    );
   }
   return trimmed;
 }
@@ -85,7 +87,9 @@ export function sanitizePinnedSha256(raw: string | undefined, label: string): st
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed) return undefined;
   if (!isValidSha256Hex(trimmed)) {
-    throw new Error(`${label} must be a valid 64-character lowercase SHA-256 hex digest, got: ${raw}`);
+    throw new Error(
+      `${label} must be a valid 64-character lowercase SHA-256 hex digest, got: ${raw}`,
+    );
   }
   return trimmed;
 }
@@ -145,7 +149,9 @@ export function buildViewerIntegrityManifest(opts: {
   };
 }
 
-export function parseSha256Sums(text: string): readonly { readonly sha256: string; readonly name: string }[] {
+export function parseSha256Sums(
+  text: string,
+): readonly { readonly sha256: string; readonly name: string }[] {
   const out: { sha256: string; name: string }[] = [];
   const seen = new Set<string>();
   const lines = text.split(/\r?\n/);
@@ -215,7 +221,11 @@ export function verifyStrictViewerSourceBundle(opts: {
     if (!existsSync(candidate)) {
       throw new Error(`Strict-CSP viewer bundle is missing file "${name}"`);
     }
-    const realPath = assertFileConfined(opts.projectRootReal, candidate, "strict_viewer.source_dir");
+    const realPath = assertFileConfined(
+      opts.projectRootReal,
+      candidate,
+      "strict_viewer.source_dir",
+    );
     if (!statSync(realPath).isFile()) {
       throw new Error(`Strict-CSP viewer bundle entry is not a regular file: "${name}"`);
     }
@@ -279,7 +289,12 @@ export function verifyStrictViewerSourceBundle(opts: {
         if (!metaRaw || typeof metaRaw !== "object" || Array.isArray(metaRaw)) {
           throw new Error(`strict_viewer manifest.json has invalid entry for "${name}"`);
         }
-        const meta = metaRaw as { bytes?: unknown; sha256?: unknown; integrity?: unknown; sha384?: unknown };
+        const meta = metaRaw as {
+          bytes?: unknown;
+          sha256?: unknown;
+          integrity?: unknown;
+          sha384?: unknown;
+        };
         const actualBytes = readConfinedAsset(name);
         const actualEntry = fileEntries[name]!;
         if (typeof meta.bytes === "number" && meta.bytes !== actualEntry.bytes) {
@@ -299,7 +314,9 @@ export function verifyStrictViewerSourceBundle(opts: {
               ? meta.sha384
               : undefined;
         if (!declaredSri || !isValidSha384Sri(declaredSri)) {
-          throw new Error(`strict_viewer manifest.json is missing valid SHA-384 integrity for "${name}"`);
+          throw new Error(
+            `strict_viewer manifest.json is missing valid SHA-384 integrity for "${name}"`,
+          );
         }
         if (declaredSri !== actualEntry.sha384) {
           throw new Error(
@@ -310,7 +327,11 @@ export function verifyStrictViewerSourceBundle(opts: {
         // Keep compiler happy when actualBytes was used to populate fileEntries.
         void actualBytes;
       }
-      const unmanifestedMetadata = new Set(["manifest.json", "manifest.json.sig.json", "SHA256SUMS.txt"]);
+      const unmanifestedMetadata = new Set([
+        "manifest.json",
+        "manifest.json.sig.json",
+        "SHA256SUMS.txt",
+      ]);
       for (const presentName of fileBytes.keys()) {
         if (unmanifestedMetadata.has(presentName) || presentName.endsWith(".sig.json")) continue;
         if (!manifestedNames.has(presentName)) {

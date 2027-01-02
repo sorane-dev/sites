@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 test("build.outputs.ai_markdown emits .ai.md alongside intact OKF .md", {
   skip: process.platform === "win32" && !process.env.SORANE_MARKUP_BIN,
@@ -14,7 +14,9 @@ test("build.outputs.ai_markdown emits .ai.md alongside intact OKF .md", {
   const originalBin = process.env.SORANE_MARKUP_BIN;
   if (!originalBin) {
     const mock = join(cwd, "sorane-render");
-    writeFileSync(mock, `#!/usr/bin/env node
+    writeFileSync(
+      mock,
+      `#!/usr/bin/env node
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 assert.deepEqual(process.argv.slice(2), ["--no-config", "--ai-markdown", "-"]);
@@ -22,22 +24,27 @@ const input = readFileSync(0, "utf8");
 assert.match(input, /---/);
 const stripped = input.replace(/^---[\\s\\S]*?---\\s*/, "");
 process.stdout.write("# Expanded\\n\\n" + stripped.trim() + "\\n");
-`, { mode: 0o700 });
+`,
+      { mode: 0o700 },
+    );
     process.env.SORANE_MARKUP_BIN = mock;
   }
   try {
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "guide.md"), [
-      "---",
-      "type: article",
-      "title: AI Guide",
-      "timestamp: '2026-12-19'",
-      "---",
-      "",
-      "## Overview",
-      "",
-      "Machine-readable summary body.",
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "guide.md"),
+      [
+        "---",
+        "type: article",
+        "title: AI Guide",
+        "timestamp: '2026-12-19'",
+        "---",
+        "",
+        "## Overview",
+        "",
+        "Machine-readable summary body.",
+      ].join("\n"),
+    );
 
     const config = mergeConfig({
       build: {

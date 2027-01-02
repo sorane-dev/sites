@@ -2,7 +2,7 @@ import { describe, expect, test } from "./_expect.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { runBuild } from "../packages/core/src/build.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
 import {
   appendLinkHeaders,
   createPagesMiddleware,
@@ -26,7 +26,10 @@ function contentTypeForPath(path: string): string {
 }
 
 function createMemoryAssets(
-  files: Record<string, { body: string | Uint8Array; type?: string; headers?: Record<string, string> }>,
+  files: Record<
+    string,
+    { body: string | Uint8Array; type?: string; headers?: Record<string, string> }
+  >,
   opts: { spaHtmlFallback?: boolean } = {},
 ) {
   const fetches: string[] = [];
@@ -92,13 +95,20 @@ function makeContext(
 async function callMcp(
   fetcher: PagesAssetFetcher,
   payload: unknown,
-  opts: { origin?: string; method?: string; headers?: Record<string, string>; bodyRaw?: string } = {},
+  opts: {
+    origin?: string;
+    method?: string;
+    headers?: Record<string, string>;
+    bodyRaw?: string;
+  } = {},
 ) {
   const origin = opts.origin ?? "https://example.sorane.dev";
   const { context, nextCalls } = makeContext(`${origin}/_mcp`, fetcher, {
     method: opts.method ?? "POST",
     headers: opts.headers ?? { "Content-Type": "application/json" },
-    body: opts.bodyRaw ?? (opts.method === "OPTIONS" || opts.method === "GET" ? undefined : JSON.stringify(payload)),
+    body:
+      opts.bodyRaw ??
+      (opts.method === "OPTIONS" || opts.method === "GET" ? undefined : JSON.stringify(payload)),
   });
   const res = await handlePagesRequest(context);
   return { res, nextCalls };
@@ -106,7 +116,10 @@ async function callMcp(
 
 describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () => {
   test("zero node:* imports so it works without nodejs_compat", () => {
-    const src = readFileSync(resolve(import.meta.dirname, "../packages/core/src/pages-adapter.ts"), "utf8");
+    const src = readFileSync(
+      resolve(import.meta.dirname, "../packages/core/src/pages-adapter.ts"),
+      "utf8",
+    );
     expect(src).not.toMatch(/from\s+["']node:/);
     expect(src).not.toMatch(/import\s+["']node:/);
   });
@@ -140,7 +153,10 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
     const mdPlan = planContentNegotiation("text/markdown, text/html;q=0.8", "guide.html");
     expect(mdPlan.candidates).toEqual([{ path: "guide.md", mime: "text/markdown; charset=utf-8" }]);
 
-    const indexTtlPlan = planContentNegotiation("text/turtle, application/ld+json;q=0.5", "index.html");
+    const indexTtlPlan = planContentNegotiation(
+      "text/turtle, application/ld+json;q=0.5",
+      "index.html",
+    );
     expect(indexTtlPlan.candidates.map((c) => c.path)).toEqual([
       "catalog-dcat.ttl",
       "catalog-dcat.jsonld",
@@ -327,13 +343,21 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
     };
     const { fetcher } = createMemoryAssets({
       "catalog.jsonld": { body: JSON.stringify(catalog) },
-      "catalog-dcat.jsonld": { body: JSON.stringify({ "dcat:dataset": [{ "@id": "https://example.sorane.dev/transit.html" }] }) },
+      "catalog-dcat.jsonld": {
+        body: JSON.stringify({
+          "dcat:dataset": [{ "@id": "https://example.sorane.dev/transit.html" }],
+        }),
+      },
       "guide.md": { body: "# Usage Guide\nHello world\n" },
       "transit.md": { body: "# Transit Stops\nCSV download\n" },
       "llms.txt": { body: "# Demo\n" },
       "policy.odrl.jsonld": { body: JSON.stringify({ "@type": "Offer", permission: [] }) },
-      ".well-known/tdmrep.json": { body: JSON.stringify([{ location: "/*", "tdm-reservation": 0 }]) },
-      "robots.txt": { body: "User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n" },
+      ".well-known/tdmrep.json": {
+        body: JSON.stringify([{ location: "/*", "tdm-reservation": 0 }]),
+      },
+      "robots.txt": {
+        body: "User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n",
+      },
       "assets/search-index.json": {
         body: JSON.stringify({
           chunks: [
@@ -356,7 +380,7 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
           ],
         }),
       },
-      "_headers": { body: "/*\n  X-Frame-Options: DENY\n" },
+      _headers: { body: "/*\n  X-Frame-Options: DENY\n" },
       ".env": { body: "SECRET=1\n" },
       "huge.json": { body: "x".repeat(200) },
     });
@@ -370,7 +394,11 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
     expect(getMethod.res.status).toBe(405);
     expect(getMethod.res.headers.get("Allow")).toBe("POST, OPTIONS");
 
-    const badCt = await callMcp(fetcher, { jsonrpc: "2.0", method: "ping" }, { headers: { "Content-Type": "text/plain" } });
+    const badCt = await callMcp(
+      fetcher,
+      { jsonrpc: "2.0", method: "ping" },
+      { headers: { "Content-Type": "text/plain" } },
+    );
     expect(badCt.res.status).toBe(415);
 
     const tooBig = await callMcp(fetcher, null, { bodyRaw: "x".repeat(17000) });
@@ -405,7 +433,8 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
       params: { name: "list_pages", arguments: { type: "dataset", query: "transit" } },
     });
     const listParsed = JSON.parse(
-      ((await listRes.res.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text,
+      ((await listRes.res.json()) as { result: { content: Array<{ text: string }> } }).result
+        .content[0]!.text,
     ) as { items: Array<{ name: string }> };
     expect(listParsed.items.length).toBe(1);
     expect(listParsed.items[0]!.name).toBe("Transit Stops");
@@ -447,7 +476,8 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
       params: { name: "get_usage_policy", arguments: {} },
     });
     const polParsed = JSON.parse(
-      ((await polRes.res.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text,
+      ((await polRes.res.json()) as { result: { content: Array<{ text: string }> } }).result
+        .content[0]!.text,
     ) as { odrl: { "@type": string }; tdmrep: unknown[]; contentSignal: string };
     expect(polParsed.odrl["@type"]).toBe("Offer");
     expect(polParsed.tdmrep.length).toBe(1);
@@ -461,7 +491,8 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
       params: { name: "search_content", arguments: { query: "gtfs transit", doc_type: "dataset" } },
     });
     const searchParsed = JSON.parse(
-      ((await searchRes.res.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text,
+      ((await searchRes.res.json()) as { result: { content: Array<{ text: string }> } }).result
+        .content[0]!.text,
     ) as { source: string; hits: Array<{ title: string; score: number }> };
     expect(searchParsed.source).toBe("search-index");
     expect(searchParsed.hits[0]!.title).toBe("Transit Stops");
@@ -482,7 +513,9 @@ describe("Cloudflare Pages Functions adapter (@sorane/core/pages-adapter)", () =
       method: "resources/read",
       params: { uri: "sorane://example.sorane.dev/guide.md" },
     });
-    const resReadBody = (await resRead.res.json()) as { result: { contents: Array<{ text: string }> } };
+    const resReadBody = (await resRead.res.json()) as {
+      result: { contents: Array<{ text: string }> };
+    };
     expect(resReadBody.result.contents[0]!.text).toContain("# Usage Guide");
 
     // Reserved/hidden/oversized blocked
@@ -617,11 +650,17 @@ Stop dataset.
 
       const mcpPolicy = await callMcp(
         diskAssets,
-        { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_usage_policy", arguments: {} } },
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "get_usage_policy", arguments: {} },
+        },
         { origin: "https://e2e.sorane.dev" },
       );
       const mcpPolJson = JSON.parse(
-        ((await mcpPolicy.res.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text,
+        ((await mcpPolicy.res.json()) as { result: { content: Array<{ text: string }> } }).result
+          .content[0]!.text,
       ) as { odrl: unknown; tdmrep: unknown; contentSignal: string };
       expect(mcpPolJson.odrl).not.toBe(null);
       expect(mcpPolJson.tdmrep).not.toBe(null);

@@ -13,11 +13,11 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Code, Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { escapeHtml, renderMarkdownDocument } from "../render.ts";
-import { assertBinaryAllowed } from "../validate-config-security.ts";
-import { assertFileConfined } from "../safe-path.ts";
-import type { ValidateFinding } from "../validate-site.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { escapeHtml, renderMarkdownDocument } from "../render/render.ts";
+import { assertBinaryAllowed } from "../validate/validate-config-security.ts";
+import { assertFileConfined } from "../security/safe-path.ts";
+import type { ValidateFinding } from "../validate/validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
 /** Built-in fence languages recognized by `sorane-xml` (v1.1.0). */
@@ -196,11 +196,7 @@ function inside(root: string, target: string): boolean {
 }
 
 /** Resolve a project-relative directory path and reject escapes outside `cwd`. */
-export function resolveConfinedProjectDir(
-  cwd: string,
-  rawPath: string,
-  label: string,
-): string {
+export function resolveConfinedProjectDir(cwd: string, rawPath: string, label: string): string {
   const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed) || isAbsolute(trimmed)) {
     throw new Error(`${label} must be a project-relative directory path`);
@@ -261,11 +257,7 @@ export function resolveGovXmlViews(
     }
   }
   for (const viewPath of config.views) {
-    const fileAbs = resolveConfinedProjectFile(
-      cwd,
-      viewPath,
-      "build.diagrams.gov_xml.views",
-    );
+    const fileAbs = resolveConfinedProjectFile(cwd, viewPath, "build.diagrams.gov_xml.views");
     cliArgs.push("--view", fileAbs);
     validatePaths.push(fileAbs);
     viewFiles.push(fileAbs);
@@ -349,9 +341,7 @@ function runGovXmlExec(binary: string, args: readonly string[]): Promise<string>
           const detail = stderr?.trim();
           reject(
             new Error(
-              detail
-                ? `sorane-xml failed: ${detail}`
-                : `sorane-xml failed: ${error.message}`,
+              detail ? `sorane-xml failed: ${detail}` : `sorane-xml failed: ${error.message}`,
               { cause: error },
             ),
           );

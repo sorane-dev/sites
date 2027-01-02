@@ -31,11 +31,7 @@ const ATTR_RE = /\b(rel|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
  * Extract local `<link rel="stylesheet">` paths referenced by `html`,
  * confined strictly inside `distDir`.
  */
-export function extractLocalStylesheets(
-  html: string,
-  htmlAbs: string,
-  distDir: string,
-): string[] {
+export function extractLocalStylesheets(html: string, htmlAbs: string, distDir: string): string[] {
   const realDist = realpathSync(resolve(distDir));
   const rawBaseDir = dirname(resolve(htmlAbs));
   let baseDir = rawBaseDir;
@@ -108,7 +104,12 @@ export interface TypesetHtmlToPdfOptions {
   readonly autoFonts?: boolean;
 }
 
-const ALLOWED_PDF_STANDARDS = new Set<PdfStandard>(["default", "pdf-a2b", "pdf-ua1", "pdf-a2b-ua1"]);
+const ALLOWED_PDF_STANDARDS = new Set<PdfStandard>([
+  "default",
+  "pdf-a2b",
+  "pdf-ua1",
+  "pdf-a2b-ua1",
+]);
 
 /** Render a built HTML file to PDF via `sorane-typeset --from html`. */
 export function typesetHtmlToPdf(

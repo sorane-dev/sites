@@ -6,7 +6,7 @@ import {
   parseInfoString,
   remarkDiagramFences,
 } from "../packages/core/src/diagrams/parse-diagram-fence.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -99,9 +99,6 @@ describe("remarkDiagramFences", () => {
       )
       .runSync(tree);
     const code = firstCode(tree);
-    expect((code.data as { soraneDiagram?: unknown } | undefined)?.soraneDiagram).toBe(
-      undefined,
-    );
+    expect((code.data as { soraneDiagram?: unknown } | undefined)?.soraneDiagram).toBe(undefined);
   });
-
 });

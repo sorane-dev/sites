@@ -20,7 +20,9 @@ async function waitForAllTools(page: Page) {
   return page.webmcp.tools();
 }
 
-test("conformance and schema contract hold across published pages via page.webmcp.tools()", async ({ page }) => {
+test("conformance and schema contract hold across published pages via page.webmcp.tools()", async ({
+  page,
+}) => {
   for (const path of ["/", "/search.html"]) {
     await page.goto(path);
     const tools = await waitForAllTools(page);
@@ -50,8 +52,13 @@ test("conformance and schema contract hold across published pages via page.webmc
       for (const [propName, prop] of Object.entries(schema.properties ?? {})) {
         expect(typeof prop.type, `${tool.name}.${propName}.type`).toBe("string");
         expect(typeof prop.description, `${tool.name}.${propName}.description`).toBe("string");
-        expect((prop.description as string).trim().length, `${tool.name}.${propName}.description empty`).toBeGreaterThan(0);
-        expect(prop.description as string, `${tool.name}.${propName}.description ASCII`).toMatch(ASCII_PRINTABLE);
+        expect(
+          (prop.description as string).trim().length,
+          `${tool.name}.${propName}.description empty`,
+        ).toBeGreaterThan(0);
+        expect(prop.description as string, `${tool.name}.${propName}.description ASCII`).toMatch(
+          ASCII_PRINTABLE,
+        );
         expect(prop.pattern, `${tool.name}.${propName}.pattern`).toBeUndefined();
       }
     }
@@ -74,7 +81,9 @@ test("executes all 6 site tools natively via page.webmcp.callTool()", async ({ p
     query: "same published sections nested heading",
     limit: 3,
   })) as { passages: Array<{ url: string; text: string; sources: unknown[] }> };
-  const targetPassage = passages.passages.find((entry) => entry.url.endsWith("/en/webmcp.html#search-contract"));
+  const targetPassage = passages.passages.find((entry) =>
+    entry.url.endsWith("/en/webmcp.html#search-contract"),
+  );
   expect(targetPassage).toBeTruthy();
   expect(targetPassage?.sources.length).toBeGreaterThan(0);
 
@@ -94,7 +103,9 @@ test("executes all 6 site tools natively via page.webmcp.callTool()", async ({ p
   expect(listed.current_page).not.toBeNull();
   expect(listed.current_page?.url).toMatch(/\/index\.html$/);
   expect(listed.pages.length).toBeGreaterThan(0);
-  expect(listed.pages.every((entry) => `${entry.title} ${entry.url}`.toLowerCase().includes("webmcp"))).toBe(true);
+  expect(
+    listed.pages.every((entry) => `${entry.title} ${entry.url}`.toLowerCase().includes("webmcp")),
+  ).toBe(true);
 
   const articles = (await page.webmcp.callTool("list_pages", {
     doc_type: "article",
@@ -163,7 +174,9 @@ test("executes all 6 site tools natively via page.webmcp.callTool()", async ({ p
   await expect(page.locator(".webmcp-preview")).toContainText(secondChunk.body.trim());
 });
 
-test("records native page.webmcp.callTool() executions in Inspector Agent Log", async ({ page }) => {
+test("records native page.webmcp.callTool() executions in Inspector Agent Log", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -193,7 +206,9 @@ test("rejects invalid arguments cleanly via page.webmcp.callTool()", async ({ pa
   await waitForAllTools(page);
 
   await expect(page.webmcp.callTool("search_site", { unknown_key: 1 })).rejects.toThrow();
-  await expect(page.webmcp.callTool("read_page", { url: "/does-not-exist.html" })).rejects.toThrow();
+  await expect(
+    page.webmcp.callTool("read_page", { url: "/does-not-exist.html" }),
+  ).rejects.toThrow();
   await expect(page.webmcp.callTool("find_passages", {})).rejects.toThrow();
   expect(errors).toEqual([]);
 });

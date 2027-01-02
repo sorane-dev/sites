@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
 
 function writeFixture(root: string, files: Record<string, string>, yaml?: string): void {
   mkdirSync(join(root, "content"), { recursive: true });
@@ -64,9 +64,9 @@ describe("runBuild (diagrams)", () => {
       const html = readFileSync(join(outDir, "diagram.html"), "utf8");
       expect(html).toContain("sorane-mermaid-loader.mjs");
       expect(html).toContain("language-mermaid");
-      expect(
-        existsSync(join(outDir, "assets", "diagrams", "sorane-mermaid-loader.mjs")),
-      ).toBe(true);
+      expect(existsSync(join(outDir, "assets", "diagrams", "sorane-mermaid-loader.mjs"))).toBe(
+        true,
+      );
       const md = readFileSync(join(outDir, "diagram.md"), "utf8");
       expect(md).toContain("```mermaid");
     } finally {

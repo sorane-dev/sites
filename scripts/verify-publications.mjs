@@ -10,8 +10,17 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 export const REQUIRED_MOUNTS = [
-  "architecture", "books/security", "books/security/ja", "coding-practice",
-  "integration", "manual", "manual/ja", "mark", "operations", "security", "security/ja",
+  "architecture",
+  "books/security",
+  "books/security/ja",
+  "coding-practice",
+  "integration",
+  "manual",
+  "manual/ja",
+  "mark",
+  "operations",
+  "security",
+  "security/ja",
 ];
 
 const profiles = { "3b": "PDF/A-3b", ua1: "PDF/UA-1" };
@@ -29,9 +38,12 @@ export function collectBooks(dist) {
     }
     const book = {};
     for (const { kind, href, bytes, sha256: digest } of files) {
-      if (book[kind] || !href.startsWith(`/${mount}/`) ||
-          !/^[a-zA-Z0-9_-]+\.(pdf|epub)$/.test(href.slice(mount.length + 2)) ||
-          !href.endsWith(`.${kind}`)) {
+      if (
+        book[kind] ||
+        !href.startsWith(`/${mount}/`) ||
+        !/^[a-zA-Z0-9_-]+\.(pdf|epub)$/.test(href.slice(mount.length + 2)) ||
+        !href.endsWith(`.${kind}`)
+      ) {
         throw new Error(`Invalid or repeated ${kind} artifact for ${mount}`);
       }
       const path = join(dist, href);
@@ -55,28 +67,48 @@ export function checkPdfBatch(report, paths, profile) {
   for (const { itemDetails, validationResult } of report.jobs) {
     const file = itemDetails?.name;
     const result = validationResult?.[0];
-    if (!pending.delete(file) || validationResult?.length !== 1 ||
-        result?.jobEndStatus !== "normal" || result?.compliant !== true ||
-        result.profileName !== `${profile} validation profile` ||
-        result.details?.failedRules !== 0 || result.details?.failedChecks !== 0) {
-      throw new Error(`${profile} validation failed: ${file} (${result?.statement ?? "invalid report"})`);
+    if (
+      !pending.delete(file) ||
+      validationResult?.length !== 1 ||
+      result?.jobEndStatus !== "normal" ||
+      result?.compliant !== true ||
+      result.profileName !== `${profile} validation profile` ||
+      result.details?.failedRules !== 0 ||
+      result.details?.failedChecks !== 0
+    ) {
+      throw new Error(
+        `${profile} validation failed: ${file} (${result?.statement ?? "invalid report"})`,
+      );
     }
   }
   const summary = report.batchSummary;
   const counts = summary?.validationSummary;
-  if (pending.size || summary?.totalJobs !== paths.length ||
-      [summary.failedEncryptedJobs, summary.failedParsingJobs, summary.veraExceptions, summary.outOfMemory].some(n => n !== 0) ||
-      counts?.successfulJobCount !== paths.length || counts.totalJobCount !== paths.length ||
-      counts.failedJobCount !== 0 || counts.nonCompliantPdfaCount !== 0) {
+  if (
+    pending.size ||
+    summary?.totalJobs !== paths.length ||
+    [
+      summary.failedEncryptedJobs,
+      summary.failedParsingJobs,
+      summary.veraExceptions,
+      summary.outOfMemory,
+    ].some((n) => n !== 0) ||
+    counts?.successfulJobCount !== paths.length ||
+    counts.totalJobCount !== paths.length ||
+    counts.failedJobCount !== 0 ||
+    counts.nonCompliantPdfaCount !== 0
+  ) {
     throw new Error(`Incomplete ${profile} report: ${[...pending].join(", ")}`);
   }
 }
 
 export function checkEpub(report, path) {
   const c = report.checker;
-  const findings = report.messages?.filter(({ severity }) => ["FATAL", "ERROR", "WARNING"].includes(severity)) ?? [];
+  const findings =
+    report.messages?.filter(({ severity }) => ["FATAL", "ERROR", "WARNING"].includes(severity)) ??
+    [];
   // For files below its working directory EPUBCheck may emit ././portfolio/dist/...
-  const samePath = typeof c?.path === "string" && c.path.length > 0 && resolve(c.path) === resolve(path);
+  const samePath =
+    typeof c?.path === "string" && c.path.length > 0 && resolve(c.path) === resolve(path);
   if (!samePath || c.nFatal !== 0 || c.nError !== 0 || c.nWarning !== 0 || findings.length) {
     const brief = findings.slice(0, 3).map(({ ID, message, locations }) => {
       const point = locations?.[0];
@@ -95,7 +127,11 @@ export function verifyStandards(books, { VERAPDF_BIN, EPUBCHECK_JAR } = process.
   const failures = [];
   for (const [flavour, profile] of Object.entries(profiles)) {
     try {
-      const text = execFileSync(VERAPDF_BIN, ["--format", "json", "--flavour", flavour, ...paths], options);
+      const text = execFileSync(
+        VERAPDF_BIN,
+        ["--format", "json", "--flavour", flavour, ...paths],
+        options,
+      );
       checkPdfBatch(JSON.parse(text).report, paths, profile);
       console.log(`${profile} passed for ${paths.length} PDFs`);
     } catch (err) {
@@ -107,11 +143,16 @@ export function verifyStandards(books, { VERAPDF_BIN, EPUBCHECK_JAR } = process.
     for (const [index, { epub }] of books.entries()) {
       const report = join(temp, `${index}.json`);
       try {
-        const check = spawnSync("java", ["-jar", EPUBCHECK_JAR, epub.path, "--failonwarnings", "--json", report], options);
+        const check = spawnSync(
+          "java",
+          ["-jar", EPUBCHECK_JAR, epub.path, "--failonwarnings", "--json", report],
+          options,
+        );
         if (check.error) throw check.error;
         // EPUBCheck writes its actionable locations to the report even on a nonzero exit.
         checkEpub(JSON.parse(readFileSync(report, "utf8")), epub.path);
-        if (check.status !== 0) throw new Error(`EPUBCheck exited with ${check.status ?? check.signal}`);
+        if (check.status !== 0)
+          throw new Error(`EPUBCheck exited with ${check.status ?? check.signal}`);
         console.log(`EPUBCheck passed for ${epub.href}`);
       } catch (err) {
         failures.push(`${epub.href}: ${err.message}`);
@@ -123,16 +164,23 @@ export function verifyStandards(books, { VERAPDF_BIN, EPUBCHECK_JAR } = process.
   if (failures.length) throw new Error(failures.join("\n"));
 }
 
-export async function verifyDownloads(books, host, {
-  fetchImpl = fetch, token, attempts = 6, retryDelayMs = 3000,
-} = {}) {
-  if (!["sorane.dev", "ssg.sorane.dev"].includes(host)) throw new Error("Unexpected deployment host");
+export async function verifyDownloads(
+  books,
+  host,
+  { fetchImpl = fetch, token, attempts = 6, retryDelayMs = 3000 } = {},
+) {
+  if (!["sorane.dev", "ssg.sorane.dev"].includes(host))
+    throw new Error("Unexpected deployment host");
   const headers = token ? { "X-Sorane-Deploy-Verify": token } : {};
   for (const file of books.flatMap(({ pdf, epub }) => [pdf, epub])) {
     const url = `https://${host}${file.href}`;
     for (let i = 1; i <= attempts; i++) {
       try {
-        const response = await fetchImpl(url, { headers, redirect: "error", signal: AbortSignal.timeout(30_000) });
+        const response = await fetchImpl(url, {
+          headers,
+          redirect: "error",
+          signal: AbortSignal.timeout(30_000),
+        });
         if (response.status !== 200 || !response.body) {
           await response.body?.cancel();
           throw new Error(`HTTP ${response.status}`);
@@ -144,7 +192,8 @@ export async function verifyDownloads(books, host, {
           if (bytes > file.bytes) throw new Error("digest mismatch (oversized download)");
           hash.update(chunk);
         }
-        if (bytes !== file.bytes || hash.digest("hex") !== file.digest) throw new Error("digest mismatch");
+        if (bytes !== file.bytes || hash.digest("hex") !== file.digest)
+          throw new Error("digest mismatch");
         break;
       } catch (err) {
         if (i === attempts) throw new Error(`${url}: ${err.message}`);
@@ -156,7 +205,9 @@ export async function verifyDownloads(books, host, {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { dist: { type: "string" }, host: { type: "string", multiple: true } } });
+  const { values } = parseArgs({
+    options: { dist: { type: "string" }, host: { type: "string", multiple: true } },
+  });
   if (!values.dist) throw new Error("Missing --dist <directory>");
   const books = collectBooks(resolve(values.dist));
   if (values.host) {

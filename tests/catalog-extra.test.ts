@@ -2,8 +2,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   buildCatalogJsonLd,
   buildDatasetPageJsonLd,
-} from "../packages/core/src/catalog.ts";
-import type { TranslationEntry } from "../packages/core/src/i18n.ts";
+} from "../packages/core/src/opendata/catalog.ts";
+import type { TranslationEntry } from "../packages/core/src/config/i18n.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 function translationEntry(

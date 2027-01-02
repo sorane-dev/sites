@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveAiAnswerConfig } from "../packages/core/src/config.ts";
-import { buildSearchMount } from "../packages/core/src/ssg.ts";
-// @ts-expect-error untyped browser ESM asset
-import { answerFromSources, buildGroundedPrompt, checkPromptAvailability, extractSearchKeywords, promptModelOptions, shouldExpandQuery } from "../packages/search/assets/ai-answer.mjs";
+import { resolveAiAnswerConfig } from "../packages/core/src/config/config.ts";
+import { buildSearchMount } from "../packages/core/src/render/ssg.ts";
+import {
+  answerFromSources,
+  buildGroundedPrompt,
+  checkPromptAvailability,
+  extractSearchKeywords,
+  promptModelOptions,
+  shouldExpandQuery,
+  // @ts-expect-error untyped browser ESM asset
+} from "../packages/search/assets/ai-answer.mjs";
 
 test("resolveAiAnswerConfig handles booleans, objects, defaults, and clamping", () => {
   for (const raw of [false, undefined, null]) {
@@ -18,11 +25,14 @@ test("resolveAiAnswerConfig handles booleans, objects, defaults, and clamping", 
     max_sources: 5,
     query_expansion: true,
   });
-  assert.deepEqual(resolveAiAnswerConfig({ enabled: true, max_sources: 99, query_expansion: false }), {
-    enabled: true,
-    max_sources: 10,
-    query_expansion: false,
-  });
+  assert.deepEqual(
+    resolveAiAnswerConfig({ enabled: true, max_sources: 99, query_expansion: false }),
+    {
+      enabled: true,
+      max_sources: 10,
+      query_expansion: false,
+    },
+  );
   assert.deepEqual(resolveAiAnswerConfig({ max_sources: 0 }), {
     enabled: true,
     max_sources: 1,
@@ -47,7 +57,7 @@ test("buildSearchMount emits AI container only on page variant when opted in", (
   assert.ok(pageHtml.includes('data-ai-answer="true"'));
   assert.ok(pageHtml.includes('data-ai-max-sources="3"'));
   assert.ok(pageHtml.includes('data-ai-query-expansion="false"'));
-  assert.ok(pageHtml.includes('data-search-ai hidden'));
+  assert.ok(pageHtml.includes("data-search-ai hidden"));
 
   const headerHtml = buildSearchMount("./", {
     variant: "header",
@@ -73,10 +83,20 @@ test("promptModelOptions, shouldExpandQuery, and buildGroundedPrompt format inpu
   assert.equal(shouldExpandQuery("検索の契約について教えて", []), true);
   assert.equal(shouldExpandQuery("how do I search this site?", [{ title: "One" }]), true);
 
-  const prompt = buildGroundedPrompt("計画の目標は？", [
-    { title: "政策1-14", heading: "概要", url: "https://example.test/p.html", text: "X".repeat(2000) },
-    { title: "政策1-1", url: "https://example.test/p2.html", snippet: "27万人以上" },
-  ], "ja", 700);
+  const prompt = buildGroundedPrompt(
+    "計画の目標は？",
+    [
+      {
+        title: "政策1-14",
+        heading: "概要",
+        url: "https://example.test/p.html",
+        text: "X".repeat(2000),
+      },
+      { title: "政策1-1", url: "https://example.test/p2.html", snippet: "27万人以上" },
+    ],
+    "ja",
+    700,
+  );
   assert.ok(prompt.includes("<sources>"));
   assert.ok(prompt.includes("[1] 政策1-14 (概要)"));
   assert.ok(prompt.includes("[2] 政策1-1"));
@@ -110,10 +130,10 @@ test("checkPromptAvailability, extractSearchKeywords, and answerFromSources inte
         return JSON.stringify({ keywords: ["contractneedle", "contractneedle", "", "WebMCP"] });
       },
     };
-    assert.deepEqual(
-      await extractSearchKeywords(kwSession, "WebMCP について教えて", "ja"),
-      ["contractneedle", "WebMCP"],
-    );
+    assert.deepEqual(await extractSearchKeywords(kwSession, "WebMCP について教えて", "ja"), [
+      "contractneedle",
+      "WebMCP",
+    ]);
 
     const brokenKwSession = {
       prompt: async () => "not json",
@@ -155,7 +175,11 @@ test("checkPromptAvailability, extractSearchKeywords, and answerFromSources inte
     const ac = new AbortController();
     ac.abort();
     await assert.rejects(
-      answerFromSources({ query: "x", sources: [{ title: "A", url: "https://example.test/a" }], signal: ac.signal }),
+      answerFromSources({
+        query: "x",
+        sources: [{ title: "A", url: "https://example.test/a" }],
+        signal: ac.signal,
+      }),
       (err: any) => err?.name === "AbortError",
     );
   } finally {

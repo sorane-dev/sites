@@ -5,16 +5,14 @@ import {
   renderDocsArticleFromConcept,
   renderDocsIndexBody,
   resolveDocsNav,
-} from "../packages/core/src/docs.ts";
-import { buildPage } from "../packages/core/src/ssg.ts";
-import { renderMarkdownDocument } from "../packages/core/src/render.ts";
+} from "../packages/core/src/render/docs.ts";
+import { buildPage } from "../packages/core/src/render/ssg.ts";
+import { renderMarkdownDocument } from "../packages/core/src/render/render.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("renderMarkdownDocument", () => {
   test("見出しに id とアンカーを付与する", () => {
-    const { html, outline } = renderMarkdownDocument(
-      "## First\n\nText\n\n### Nested\n\nMore\n",
-    );
+    const { html, outline } = renderMarkdownDocument("## First\n\nText\n\n### Nested\n\nMore\n");
     expect(html).toContain('id="first"');
     expect(html).toContain('class="heading-anchor"');
     expect(outline.length >= 2).toBe(true);
@@ -70,12 +68,7 @@ describe("docsSidebarHtml", () => {
     expect(htmlJa).toContain('aria-label="ドキュメント"');
     expect(htmlJa).toContain(">B</a>");
 
-    const htmlEn = docsSidebarHtml(
-      [{ href: "a.html", title: "A" }],
-      "a.html",
-      "a.html",
-      "en",
-    );
+    const htmlEn = docsSidebarHtml([{ href: "a.html", title: "A" }], "a.html", "a.html", "en");
     expect(htmlEn).toContain('aria-label="Documentation"');
   });
 });
@@ -99,11 +92,7 @@ describe("renderDocsArticleFromConcept", () => {
   });
 
   test("badgeHtml をヘッダに挿入する", () => {
-    const concept = normalizeConcept(
-      { type: "article", title: "Test" },
-      "Body\n",
-      "test",
-    );
+    const concept = normalizeConcept({ type: "article", title: "Test" }, "Body\n", "test");
     const html = renderDocsArticleFromConcept(concept, undefined, "ja", {
       badgeHtml: '<aside class="ai-disclosure">badge</aside>',
     });

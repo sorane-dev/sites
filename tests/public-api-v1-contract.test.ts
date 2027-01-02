@@ -14,12 +14,19 @@ import * as pagesAdapter from "@sorane/core/pages-adapter";
 import * as okf from "@sorane/okf";
 import * as search from "@sorane/search";
 import * as font from "@sorane/font";
-import { resolveThemeAssetDir, resolveThemeAssetFile, resolveThemeCss } from "../packages/core/src/theme-assets.ts";
+import {
+  resolveThemeAssetDir,
+  resolveThemeAssetFile,
+  resolveThemeCss,
+} from "../packages/core/src/build/theme-assets.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CLI_MAIN = join(ROOT, "packages/cli/src/main.ts");
 
-function runCli(args: readonly string[], cwd = ROOT): { status: number; stdout: string; stderr: string } {
+function runCli(
+  args: readonly string[],
+  cwd = ROOT,
+): { status: number; stdout: string; stderr: string } {
   try {
     const stdout = execFileSync(
       process.execPath,
@@ -73,7 +80,11 @@ describe("v1.0 Public API contracts", () => {
       "emitFontBundle",
     ] as const;
     for (const name of expectedFns) {
-      assert.equal(typeof (core as Record<string, unknown>)[name], "function", `@sorane/core.${name}`);
+      assert.equal(
+        typeof (core as Record<string, unknown>)[name],
+        "function",
+        `@sorane/core.${name}`,
+      );
     }
     assert.equal(core.VALIDATE_JSON_SCHEMA_VERSION, 1);
     assert.equal(typeof core.DEFAULT_CONFIG, "object");
@@ -102,7 +113,11 @@ describe("v1.0 Public API contracts", () => {
       "SlugLedger",
       "slugifyHeading",
     ]) {
-      assert.equal(typeof (okf as Record<string, unknown>)[name], "function", `@sorane/okf.${name}`);
+      assert.equal(
+        typeof (okf as Record<string, unknown>)[name],
+        "function",
+        `@sorane/okf.${name}`,
+      );
     }
     for (const name of [
       "buildSearchIndex",
@@ -115,7 +130,11 @@ describe("v1.0 Public API contracts", () => {
       "copySearchScript",
       "readSearchScript",
     ]) {
-      assert.equal(typeof (search as Record<string, unknown>)[name], "function", `@sorane/search.${name}`);
+      assert.equal(
+        typeof (search as Record<string, unknown>)[name],
+        "function",
+        `@sorane/search.${name}`,
+      );
     }
     for (const name of [
       "createFontProcessor",
@@ -124,7 +143,11 @@ describe("v1.0 Public API contracts", () => {
       "buildFontStackCss",
       "subsetWoff2",
     ]) {
-      assert.equal(typeof (font as Record<string, unknown>)[name], "function", `@sorane/font.${name}`);
+      assert.equal(
+        typeof (font as Record<string, unknown>)[name],
+        "function",
+        `@sorane/font.${name}`,
+      );
     }
   });
 });
@@ -176,9 +199,15 @@ describe("v1.0 JSON Schemas & config validation", () => {
         "utf8",
       );
       const findings = core.validateSoraneYamlConfig(tmp);
-      assert.ok(findings.some((f) => f.severity === "warning" && f.message.includes("unknown_section")));
-      assert.ok(findings.some((f) => f.severity === "error" && f.message.includes("invalid preset")));
-      assert.ok(findings.some((f) => f.severity === "error" && f.message.includes('section "site"')));
+      assert.ok(
+        findings.some((f) => f.severity === "warning" && f.message.includes("unknown_section")),
+      );
+      assert.ok(
+        findings.some((f) => f.severity === "error" && f.message.includes("invalid preset")),
+      );
+      assert.ok(
+        findings.some((f) => f.severity === "error" && f.message.includes('section "site"')),
+      );
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -246,7 +275,10 @@ describe("v1.0 CLI UX (--version, --help, init) & bundled theme fallback", () =>
       const aiLabels = resolveThemeAssetDir(isolated, "ai-labels");
       assert.ok(aiLabels && existsSync(join(aiLabels, "basic.svg")), "bundled ai-labels found");
       const diagrams = resolveThemeAssetDir(isolated, "diagrams");
-      assert.ok(diagrams && existsSync(join(diagrams, "sorane-mermaid-loader.mjs")), "bundled mermaid loader found");
+      assert.ok(
+        diagrams && existsSync(join(diagrams, "sorane-mermaid-loader.mjs")),
+        "bundled mermaid loader found",
+      );
     } finally {
       rmSync(isolated, { recursive: true, force: true });
     }

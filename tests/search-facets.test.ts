@@ -5,7 +5,7 @@ import {
   matchesSourceFacet,
   searchFacetOptionsHtml,
   searchSourceFacetOptionsHtml,
-} from "../packages/core/src/search-facets.ts";
+} from "../packages/core/src/render/search-facets.ts";
 
 describe("searchFacetOptionsHtml", () => {
   test("OKF 0.3 型をファセットに含む", () => {
@@ -31,10 +31,8 @@ describe("searchSourceFacetOptionsHtml", () => {
 });
 
 describe("matchesSourceFacet", () => {
-  const aiUri =
-    "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
-  const humanUri =
-    "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture";
+  const aiUri = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+  const humanUri = "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture";
 
   test("空 facet は常に true", () => {
     expect(matchesSourceFacet(undefined, "")).toBe(true);

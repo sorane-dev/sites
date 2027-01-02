@@ -48,7 +48,9 @@ export interface TrustParseResult {
 const KNOWN_STATUS_SET = new Set<string>(["draft", "stable", "deprecated"]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 /** OKF v0.3 §11.2 #1: null, empty string, and empty list are equivalent to an absent key. */
@@ -73,9 +75,23 @@ export function isRfc3339Date(value: string): boolean {
 
 /** RFC 3339 date-time with explicit UTC offset. */
 export function isRfc3339DateTime(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(
+      value,
+    );
   if (!match || !Number.isFinite(Date.parse(value))) return false;
-  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , offsetHourText, offsetMinuteText] = match;
+  const [
+    ,
+    yearText,
+    monthText,
+    dayText,
+    hourText,
+    minuteText,
+    secondText,
+    ,
+    offsetHourText,
+    offsetMinuteText,
+  ] = match;
   return (
     isValidCalendarDate(Number(yearText), Number(monthText), Number(dayText)) &&
     Number(hourText) <= 23 &&
@@ -157,10 +173,16 @@ function parseDateRange(
   const from = isAbsentOkfValue(value.from) ? undefined : coerceOkfTimestamp(value.from);
   const to = isAbsentOkfValue(value.to) ? undefined : coerceOkfTimestamp(value.to);
   if (!isAbsentOkfValue(value.from) && from === undefined) {
-    issues.push({ path: `${path}/from`, message: `${path}.from must be an RFC 3339 date or date-time` });
+    issues.push({
+      path: `${path}/from`,
+      message: `${path}.from must be an RFC 3339 date or date-time`,
+    });
   }
   if (!isAbsentOkfValue(value.to) && to === undefined) {
-    issues.push({ path: `${path}/to`, message: `${path}.to must be an RFC 3339 date or date-time` });
+    issues.push({
+      path: `${path}/to`,
+      message: `${path}.to must be an RFC 3339 date or date-time`,
+    });
   }
   if (from === undefined && to === undefined) {
     issues.push({ path, message: `${path} needs from and/or to` });
@@ -185,7 +207,10 @@ function parseActorEvent(
   }
   const at = coerceOkfTimestamp(value.at);
   if (!at) {
-    issues.push({ path: `${path}/at`, message: `${path}.at is required and must be an RFC 3339 date or date-time` });
+    issues.push({
+      path: `${path}/at`,
+      message: `${path}.at is required and must be an RFC 3339 date or date-time`,
+    });
     return undefined;
   }
   const extra = collectExtensionKeys(value, ACTOR_EVENT_KNOWN_KEYS);

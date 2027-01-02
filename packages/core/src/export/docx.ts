@@ -8,12 +8,12 @@ import {
   type ParsedConcept,
 } from "@sorane/okf";
 import { mdastToPandoc } from "../ast/mdast-to-pandoc.ts";
-import type { SoraneConfig } from "../config.ts";
+import type { SoraneConfig } from "../config/config.ts";
 import { buildGlossaryLinkIndex } from "../markup/glossary-link-index.ts";
 import { processMarkdownToMdast } from "../markup/process-markdown.ts";
-import { okfValidateOptions } from "../okf-config.ts";
-import { resolveI18nContext } from "../i18n.ts";
-import { stripDuplicateTitleHeading } from "../render.ts";
+import { okfValidateOptions } from "../config/okf-config.ts";
+import { resolveI18nContext } from "../config/i18n.ts";
+import { stripDuplicateTitleHeading } from "../render/render.ts";
 import { pandocCliAvailable, pandocJsonToDocx, resolvePandocBinary } from "./pandoc-cli.ts";
 import type { GlossaryLinkIndex } from "../markup/glossary-link-index.ts";
 
@@ -63,9 +63,7 @@ export function exportMarkdownBodyToDocx(
 /** サイト content から docx を export する（Pandoc CLI 必須）。 */
 export function runDocxExport(opts: RunDocxExportOptions): RunDocxExportResult {
   if (!pandocCliAvailable()) {
-    throw new Error(
-      "pandoc CLI not found; install pandoc or set PANDOC to the binary path",
-    );
+    throw new Error("pandoc CLI not found; install pandoc or set PANDOC to the binary path");
   }
 
   const cwd = resolve(opts.cwd);
@@ -109,7 +107,9 @@ export function runDocxExport(opts: RunDocxExportOptions): RunDocxExportResult {
 
   const outIsDir = !outAbs.endsWith(".docx");
   if (!outIsDir) {
-    throw new Error("export all pages requires --out to be a directory (omit --file to batch export)");
+    throw new Error(
+      "export all pages requires --out to be a directory (omit --file to batch export)",
+    );
   }
 
   mkdirSync(outAbs, { recursive: true });

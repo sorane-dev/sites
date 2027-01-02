@@ -7,24 +7,24 @@ export interface EncodingResult {
 }
 
 export type EncodingName =
-  | 'UTF-8'
-  | 'UTF-16LE'
-  | 'UTF-16BE'
-  | 'UTF-32LE'
-  | 'UTF-32BE'
-  | 'Shift_JIS'
-  | 'EUC-JP'
-  | 'ASCII'
-  | 'unknown';
+  | "UTF-8"
+  | "UTF-16LE"
+  | "UTF-16BE"
+  | "UTF-32LE"
+  | "UTF-32BE"
+  | "Shift_JIS"
+  | "EUC-JP"
+  | "ASCII"
+  | "unknown";
 
-export type ImportFormatId = 'mt' | 'hatena-diary' | 'wordpress' | 'unknown';
+export type ImportFormatId = "mt" | "hatena-diary" | "wordpress" | "unknown";
 
 /** Normalized blog post from an export adapter. */
 export interface ImportEntry {
   readonly sourceId: string;
   readonly title: string;
   readonly timestamp: string;
-  readonly status: 'publish' | 'draft';
+  readonly status: "publish" | "draft";
   readonly categories?: readonly string[];
   readonly body: string;
 }

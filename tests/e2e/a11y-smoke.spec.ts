@@ -11,7 +11,7 @@ test("skip link and main landmark on index", async ({ page }) => {
 
 test("focus-visible ring on skip link", async ({ page }) => {
   await page.goto("/index.html");
-  const outline = await page.locator('a.skip-link').evaluate((el) => {
+  const outline = await page.locator("a.skip-link").evaluate((el) => {
     el.focus();
     return getComputedStyle(el).outlineStyle;
   });

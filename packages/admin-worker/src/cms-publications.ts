@@ -1,8 +1,8 @@
-import { extract } from "../../okf/src/extract.ts";
-import { patchFrontmatterActorEvent, patchFrontmatterBlock } from "../../okf/src/frontmatter-patch.ts";
-import { dumpYaml, parseYaml } from "../../okf/src/yaml.ts";
-import { isSafeUrl } from "../../core/src/safe-url.ts";
-import { contentDraft, type ContentChange } from "../../ssg-worker/src/draft-input.ts";
+import { extract } from "@sorane/okf/frontmatter";
+import { patchFrontmatterActorEvent, patchFrontmatterBlock } from "@sorane/okf/frontmatter";
+import { dumpYaml, parseYaml } from "@sorane/okf/frontmatter";
+import { isSafeUrl } from "@sorane/core/workers";
+import { contentDraft, type ContentChange } from "@sorane/ssg-worker/draft-input";
 import { fail, now, type Session } from "../vendor/mikaki/oidc.ts";
 import { cmsActor, cmsAuthority } from "./cms-collect.ts";
 import { article, workspace } from "./editor.ts";
@@ -193,13 +193,55 @@ function artifactsFromFormShortcuts(rec: Record<string, unknown>): PublicationBu
     label: string;
     format: string;
   }> = [
-    { field: "webpub_href", shaField: "webpub_sha256", kind: "webpub", label: "Online HTML Edition", format: "WebPub" },
-    { field: "pdf_href", shaField: "pdf_sha256", kind: "pdf", label: "Tagged Archival PDF Edition", format: "PDF/A-3b + UA-1" },
-    { field: "epub_href", shaField: "epub_sha256", kind: "epub", label: "Reflowable Ebook Edition", format: "EPUB 3.3" },
-    { field: "slides_href", shaField: "slides_sha256", kind: "slides_web", label: "Interactive Web Slide Deck", format: "HTML Slides" },
-    { field: "slides_pdf_href", shaField: "slides_pdf_sha256", kind: "slides_pdf", label: "Widescreen PDF Slide Deck", format: "PDF/A-3b" },
-    { field: "spec_ir_href", shaField: "spec_ir_sha256", kind: "spec_ir", label: "Specification IR (JSON)", format: "JSON" },
-    { field: "sarif_href", shaField: "sarif_sha256", kind: "sarif", label: "SARIF Conformance Report", format: "SARIF 2.1.0" },
+    {
+      field: "webpub_href",
+      shaField: "webpub_sha256",
+      kind: "webpub",
+      label: "Online HTML Edition",
+      format: "WebPub",
+    },
+    {
+      field: "pdf_href",
+      shaField: "pdf_sha256",
+      kind: "pdf",
+      label: "Tagged Archival PDF Edition",
+      format: "PDF/A-3b + UA-1",
+    },
+    {
+      field: "epub_href",
+      shaField: "epub_sha256",
+      kind: "epub",
+      label: "Reflowable Ebook Edition",
+      format: "EPUB 3.3",
+    },
+    {
+      field: "slides_href",
+      shaField: "slides_sha256",
+      kind: "slides_web",
+      label: "Interactive Web Slide Deck",
+      format: "HTML Slides",
+    },
+    {
+      field: "slides_pdf_href",
+      shaField: "slides_pdf_sha256",
+      kind: "slides_pdf",
+      label: "Widescreen PDF Slide Deck",
+      format: "PDF/A-3b",
+    },
+    {
+      field: "spec_ir_href",
+      shaField: "spec_ir_sha256",
+      kind: "spec_ir",
+      label: "Specification IR (JSON)",
+      format: "JSON",
+    },
+    {
+      field: "sarif_href",
+      shaField: "sarif_sha256",
+      kind: "sarif",
+      label: "SARIF Conformance Report",
+      format: "SARIF 2.1.0",
+    },
   ];
   const out: PublicationBundleArtifact[] = [];
   for (const s of shortcuts) {
@@ -276,7 +318,8 @@ function normalizeReleaseInput(
   const version = requiredStr(rec.version, 80);
   const status = (optionalStr(rec.status, 32) || "draft") as PublicationStatus;
   if (!PUBLICATION_STATUSES.includes(status)) fail(400, "invalid_cms_publication");
-  const tlp = (optionalStr(rec.tlp, 32).toUpperCase().replace(/^TLP:/, "") || "CLEAR") as PublicationTlp;
+  const tlp = (optionalStr(rec.tlp, 32).toUpperCase().replace(/^TLP:/, "") ||
+    "CLEAR") as PublicationTlp;
   if (!PUBLICATION_TLPS.includes(tlp)) fail(400, "invalid_cms_publication");
   const lang = optionalStr(rec.lang, 32) || "en";
   if (!LANG_RE.test(lang)) fail(400, "invalid_cms_publication");
@@ -357,7 +400,10 @@ function hydrateRow(row: PublicationReleaseRow): PublicationRelease {
   };
 }
 
-export async function cmsPublications(env: SoraneAdminEnv, siteId: string): Promise<PublicationRelease[]> {
+export async function cmsPublications(
+  env: SoraneAdminEnv,
+  siteId: string,
+): Promise<PublicationRelease[]> {
   const { results } = await env.DB.withSession("first-primary")
     .prepare(
       `SELECT id,code,title,version,status,tlp,lang,scope,landing_path,mount_path,source_env,source_subdir,
@@ -400,7 +446,13 @@ export async function cmsPublicationHistory(
        WHERE site_id=? AND publication_id=? ORDER BY revision DESC LIMIT 30`,
     )
     .bind(siteId, id)
-    .all<{ revision: number; bundle_digest: string; actor: string; recorded_at: number; snapshot: string }>();
+    .all<{
+      revision: number;
+      bundle_digest: string;
+      actor: string;
+      recorded_at: number;
+      snapshot: string;
+    }>();
   return results.map((r) => ({
     revision: r.revision,
     bundle_digest: r.bundle_digest,

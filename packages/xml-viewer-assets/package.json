@@ -1,0 +1,28 @@
+{
+  "name": "@sorane/xml-viewer-assets",
+  "version": "1.1.0",
+  "description": "Optional @sorane/xml WebAssembly runtime assets for sorane gov-xml-viewer",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sorane-dev/sites.git",
+    "directory": "packages/xml-viewer-assets"
+  },
+  "homepage": "https://sorane.dev/sites",
+  "bugs": "https://github.com/sorane-dev/sites/issues",
+  "files": [
+    "wasm",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./wasm/loader.mjs",
+    "./wasm/*": "./wasm/*"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

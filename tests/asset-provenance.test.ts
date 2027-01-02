@@ -3,7 +3,7 @@ import {
   loadAssetProvenance,
   lookupAssetProvenance,
   resolveC2paCreateIntent,
-} from "../packages/core/src/asset-provenance.ts";
+} from "../packages/core/src/opendata/asset-provenance.ts";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -32,9 +32,9 @@ describe("lookupAssetProvenance", () => {
 
 describe("resolveC2paCreateIntent", () => {
   test("digitalSourceType から create intent を解決", () => {
-    expect(
-      resolveC2paCreateIntent({ digitalSourceType: "trainedAlgorithmicMedia" }),
-    ).toBe("trainedAlgorithmicMedia");
+    expect(resolveC2paCreateIntent({ digitalSourceType: "trainedAlgorithmicMedia" })).toBe(
+      "trainedAlgorithmicMedia",
+    );
   });
 
   test("未指定は digitalCapture", () => {

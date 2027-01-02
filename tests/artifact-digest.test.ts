@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-// @ts-expect-error Standalone Node module shared with non-TypeScript sites.
 import { artifactDigest } from "../scripts/artifact-digest.mjs";
 
 test("release tree binds file names and bytes independently of creation order", async (t) => {

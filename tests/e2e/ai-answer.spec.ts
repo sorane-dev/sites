@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-test("keeps ordinary search working cleanly in real browser without automatic download", async ({ page }) => {
+test("keeps ordinary search working cleanly in real browser without automatic download", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -14,9 +16,16 @@ test("keeps ordinary search working cleanly in real browser without automatic do
 
   await expect(page.locator(".search-hit")).not.toHaveCount(0);
   const avail = await page.evaluate(async () => {
-    const api = (globalThis as unknown as { LanguageModel?: { availability?: (o: unknown) => Promise<string> } }).LanguageModel;
+    const api = (
+      globalThis as unknown as {
+        LanguageModel?: { availability?: (o: unknown) => Promise<string> };
+      }
+    ).LanguageModel;
     if (!api?.availability) return "unavailable";
-    return api.availability({ expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] });
+    return api.availability({
+      expectedInputs: [{ type: "text", languages: ["en"] }],
+      expectedOutputs: [{ type: "text", languages: ["en"] }],
+    });
   });
   if (avail === "unavailable") {
     await expect(page.locator("[data-search-ai]")).toBeHidden();
@@ -48,7 +57,9 @@ test("keeps AI summary hidden when LanguageModel reports unavailable", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("streams grounded summary automatically when available and neutralizes HTML payloads", async ({ page }) => {
+test("streams grounded summary automatically when available and neutralizes HTML payloads", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -79,19 +90,26 @@ test("streams grounded summary automatically when available and neutralizes HTML
   const ai = page.locator("[data-search-ai]");
   await expect(ai).toBeVisible();
   await expect(ai.locator(".search-ai-status")).toHaveText("Done");
-  await expect(ai.locator(".search-ai-body")).toContainText("The published search contract guarantees parity [1].");
-  await expect(ai.locator(".search-ai-body")).toContainText("<img src=x onerror=\"window.__xss=1\">");
+  await expect(ai.locator(".search-ai-body")).toContainText(
+    "The published search contract guarantees parity [1].",
+  );
+  await expect(ai.locator(".search-ai-body")).toContainText('<img src=x onerror="window.__xss=1">');
   await expect(ai.locator(".search-ai-body img")).toHaveCount(0);
   await expect(ai.locator("[data-search-ai-sources] a").first()).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
+  expect(
+    await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss),
+  ).toBeUndefined();
   expect(errors).toEqual([]);
 });
 
-test("prompts before model download when downloadable and runs automatically afterwards", async ({ page }) => {
+test("prompts before model download when downloadable and runs automatically afterwards", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     let createCalls = 0;
     let status = "downloadable";
-    (globalThis as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls = () => createCalls;
+    (globalThis as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls = () =>
+      createCalls;
 
     const createSession = () => ({
       prompt: async () => JSON.stringify({ keywords: [] }),
@@ -124,12 +142,20 @@ test("prompts before model download when downloadable and runs automatically aft
   await expect(ai).toBeVisible();
   const downloadBtn = ai.locator(".search-ai-btn--primary");
   await expect(downloadBtn).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls())).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls(),
+    ),
+  ).toBe(0);
 
   await downloadBtn.click();
   await expect(ai.locator(".search-ai-status")).toHaveText("Done");
   await expect(ai.locator(".search-ai-body")).toContainText("Downloaded model summary [1].");
-  expect(await page.evaluate(() => (window as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls())).toBe(1);
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __aiCreateCalls: () => number }).__aiCreateCalls(),
+    ),
+  ).toBe(1);
 
   await page.locator(".search-input").fill("datasetneedle");
   await page.locator(".search-submit").click();
@@ -137,7 +163,9 @@ test("prompts before model download when downloadable and runs automatically aft
   await expect(ai.locator("[data-search-ai-sources]")).toContainText("Example dataset");
 });
 
-test("expands natural-language queries with zero initial hits into keyword matches", async ({ page }) => {
+test("expands natural-language queries with zero initial hits into keyword matches", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const createSession = () => ({
       prompt: async () => JSON.stringify({ keywords: ["contractneedle"] }),
@@ -209,10 +237,14 @@ test("cancels in-flight stream cleanly when superseded by a newer search", async
   const ai = page.locator("[data-search-ai]");
   await expect(ai.locator(".search-ai-status")).toHaveText("Done");
   await expect(ai.locator(".search-ai-body")).toHaveText("SECOND_FRESH_ANSWER [1].");
-  expect(await page.evaluate(() => (window as unknown as { __aiAborts: () => number }).__aiAborts())).toBeGreaterThanOrEqual(1);
+  expect(
+    await page.evaluate(() => (window as unknown as { __aiAborts: () => number }).__aiAborts()),
+  ).toBeGreaterThanOrEqual(1);
 });
 
-test("hides AI summary without hallucinating when expanded search still has zero hits", async ({ page }) => {
+test("hides AI summary without hallucinating when expanded search still has zero hits", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const createSession = () => ({
       prompt: async () => JSON.stringify({ keywords: ["nonexistentxyz"] }),

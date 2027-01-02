@@ -2,15 +2,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { buildLlmsTxt } from "../packages/core/src/site-meta.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { buildLlmsTxt } from "../packages/core/src/build/site-meta.ts";
 import {
   buildCloudflareOpsManifest,
   CLOUDFLARE_OPS_SCHEMA_VERSION,
   llmsHostingSection,
   RECOMMENDED_LOGPUSH_FIELDS,
-} from "../packages/core/src/hosting-cloudflare.ts";
+} from "../packages/core/src/config/hosting-cloudflare.ts";
 
 const hostingSite: SoraneConfig["site"] = {
   title: "Gov Site",

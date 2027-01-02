@@ -5,9 +5,9 @@ import {
   validateImageAltFindings,
   validateLinkTextFindings,
   validateTableFindings,
-} from "../packages/core/src/validate-content-quality.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/validate/validate-content-quality.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -40,9 +40,9 @@ describe("validateLinkTextFindings", () => {
   });
 
   test("コード風ラベルは許容", () => {
-    expect(
-      validateLinkTextFindings("[`template/site/`](https://github.com/example)").length,
-    ).toBe(0);
+    expect(validateLinkTextFindings("[`template/site/`](https://github.com/example)").length).toBe(
+      0,
+    );
   });
 });
 

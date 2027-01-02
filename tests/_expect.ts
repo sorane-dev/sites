@@ -36,16 +36,27 @@ function makeMatchers(actual: unknown, neg: boolean): Matchers {
       check(Object.is(actual, expected), `expected ${expected}, got ${actual}`);
     },
     toEqual(expected) {
-      check(deepEqual(actual, expected), `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+      check(
+        deepEqual(actual, expected),
+        `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+      );
     },
     toContain(expected) {
-      if (typeof actual === "string") check(actual.includes(String(expected)), `missing ${expected}`);
-      else if (Array.isArray(actual)) check(actual.some((v) => v === expected), `missing ${expected}`);
+      if (typeof actual === "string")
+        check(actual.includes(String(expected)), `missing ${expected}`);
+      else if (Array.isArray(actual))
+        check(
+          actual.some((v) => v === expected),
+          `missing ${expected}`,
+        );
       else fail("toContain requires string or array");
     },
     toMatch(expected) {
       const s = String(actual);
-      check(expected instanceof RegExp ? expected.test(s) : s.includes(expected), `no match ${expected}`);
+      check(
+        expected instanceof RegExp ? expected.test(s) : s.includes(expected),
+        `no match ${expected}`,
+      );
     },
   };
 }

@@ -66,8 +66,7 @@ export function snapshotFromFullStats(full: FullStatsJson): StatsSnapshot {
   }
   const implLines = full.packages.lines + full.scripts.lines;
   const testLines = full.tests.lines + full.e2e.lines;
-  const commit =
-    process.env.GITHUB_SHA?.slice(0, 7) ?? full.git.commit;
+  const commit = process.env.GITHUB_SHA?.slice(0, 7) ?? full.git.commit;
 
   return {
     at: full.generatedAt,
@@ -82,9 +81,7 @@ export function snapshotFromFullStats(full: FullStatsJson): StatsSnapshot {
     totalLoc: full.health.totalLoc,
     dependencies: full.health.dependencyCount,
     todoCount: full.health.todoCount,
-    ...(full.coverage
-      ? { coveragePercent: Math.round(full.coverage.totalPercent * 10) / 10 }
-      : {}),
+    ...(full.coverage ? { coveragePercent: Math.round(full.coverage.totalPercent * 10) / 10 } : {}),
     workspaces,
     ...(process.env.GITHUB_RUN_ID
       ? {
@@ -154,10 +151,7 @@ function fmtPctDelta(n: number | undefined): string {
   return `${sign}${n.toFixed(1)}%`;
 }
 
-export function renderTrendMarkdown(
-  history: readonly StatsSnapshot[],
-  window = 30,
-): string {
+export function renderTrendMarkdown(history: readonly StatsSnapshot[], window = 30): string {
   const rows = history.slice(-window);
   const lines: string[] = [];
   lines.push("# sorane Project Stats — Trend");
@@ -196,20 +190,11 @@ export function renderTrendMarkdown(
     lines.push("");
     lines.push("| Metric | Δ |");
     lines.push("|--------|---|");
-    lines.push(
-      `| Packages LOC | ${fmtDelta(latest.packagesLines - prev.packagesLines)} |`,
-    );
-    lines.push(
-      `| Test functions | ${fmtDelta(latest.testFunctions - prev.testFunctions)} |`,
-    );
+    lines.push(`| Packages LOC | ${fmtDelta(latest.packagesLines - prev.packagesLines)} |`);
+    lines.push(`| Test functions | ${fmtDelta(latest.testFunctions - prev.testFunctions)} |`);
     lines.push(`| Total LOC | ${fmtDelta(latest.totalLoc - prev.totalLoc)} |`);
-    if (
-      latest.coveragePercent !== undefined &&
-      prev.coveragePercent !== undefined
-    ) {
-      lines.push(
-        `| Coverage | ${fmtPctDelta(latest.coveragePercent - prev.coveragePercent)} |`,
-      );
+    if (latest.coveragePercent !== undefined && prev.coveragePercent !== undefined) {
+      lines.push(`| Coverage | ${fmtPctDelta(latest.coveragePercent - prev.coveragePercent)} |`);
     }
     lines.push("");
   }
@@ -233,22 +218,15 @@ export function renderTrendMarkdown(
 
   lines.push("## History");
   lines.push("");
-  lines.push(
-    "| At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |",
-  );
-  lines.push(
-    "|----------|--------|-----|---------|-------|-----------|------|-------|",
-  );
+  lines.push("| At (UTC) | Commit | Ver | Pkg LOC | Tests | Total LOC | Cov% | Δ pkg |");
+  lines.push("|----------|--------|-----|---------|-------|-----------|------|-------|");
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
     const prior = i > 0 ? rows[i - 1] : undefined;
     const deltaPkg = prior ? row.packagesLines - prior.packagesLines : undefined;
     const atShort = row.at.replace("T", " ").slice(0, 16);
-    const cov =
-      row.coveragePercent !== undefined
-        ? row.coveragePercent.toFixed(1)
-        : "—";
+    const cov = row.coveragePercent !== undefined ? row.coveragePercent.toFixed(1) : "—";
     lines.push(
       `| ${atShort} | \`${row.commit}\` | ${row.version} | ${fmt(row.packagesLines)} | ${fmt(row.testFunctions)} | ${fmt(row.totalLoc)} | ${cov} | ${fmtDelta(deltaPkg)} |`,
     );
@@ -282,9 +260,7 @@ async function cmdAppend(latestPath: string, historyPath: string): Promise<void>
   const snapshot = snapshotFromFullStats(full);
   const result = await appendHistory(historyPath, snapshot);
   if (result.appended) {
-    console.log(
-      `Appended ${snapshot.commit} to ${historyPath} (${result.total} entries)`,
-    );
+    console.log(`Appended ${snapshot.commit} to ${historyPath} (${result.total} entries)`);
   } else {
     console.log(`Skip append: commit ${snapshot.commit} already recorded`);
   }
@@ -320,8 +296,7 @@ async function main(): Promise<void> {
 }
 
 const isMain =
-  process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === resolve(import.meta.filename);
+  process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename);
 
 if (isMain) {
   main().catch((err) => {

@@ -2,10 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "./_expect.ts";
-import {
-  copySearchScript,
-  readSearchScript,
-} from "../packages/search/src/vendor-web.ts";
+import { copySearchScript, readSearchScript } from "../packages/search/src/vendor-web.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
@@ -29,7 +26,6 @@ describe("vendor-web", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
-
 });
 describe("offline search SW", () => {
   test("writeSearchServiceWorker が precache を埋め込む", async () => {
@@ -46,7 +42,9 @@ describe("offline search SW", () => {
       expect(body.includes("assets/search.mjs")).toBe(true);
       expect(body.includes("search-index.json")).toBe(true);
       expect(body.includes("search.html")).toBe(true);
-      expect(body.includes('const PREFIX = "sorane-offline-search:" + SCOPE.href + ":"')).toBe(true);
+      expect(body.includes('const PREFIX = "sorane-offline-search:" + SCOPE.href + ":"')).toBe(
+        true,
+      );
       expect(body.includes('const CACHE = PREFIX + "test"')).toBe(true);
       const src = buildSearchServiceWorkerSource({
         precache: ["assets/search.mjs"],

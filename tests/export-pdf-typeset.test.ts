@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 import { runPdfExport } from "../packages/core/src/export/pdf.ts";
 import { extractLocalStylesheets } from "../packages/core/src/export/typeset-cli.ts";
 
@@ -51,7 +59,9 @@ test("runPdfExport exports PDF via sorane-typeset engine", {
   const originalBin = process.env.SORANE_TYPESET_BIN;
   const mockBin = join(cwd, "sorane-typeset");
   if (!originalBin) {
-    writeFileSync(mockBin, `#!/usr/bin/env node
+    writeFileSync(
+      mockBin,
+      `#!/usr/bin/env node
 const assert = require("node:assert/strict");
 const { readFileSync, writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
@@ -76,22 +86,33 @@ const outPath = args[outIdx + 1];
 const htmlPath = args[args.length - 1];
 assert.ok(readFileSync(htmlPath, "utf8").includes("Hello typeset"));
 writeFileSync(outPath, "%PDF-1.7\\n" + "0".repeat(1024) + "\\n%%EOF\\n");
-`, { mode: 0o700 });
+`,
+      { mode: 0o700 },
+    );
   }
   try {
     mkdirSync(join(cwd, "templates", "default", "assets"), { recursive: true });
-    writeFileSync(join(cwd, "templates", "default", "assets", "main.css"), "body { font-family: sans-serif; }\n");
-    writeFileSync(join(cwd, "templates", "default", "assets", "print.css"), "@page { size: A4; margin: 18mm; }\n");
+    writeFileSync(
+      join(cwd, "templates", "default", "assets", "main.css"),
+      "body { font-family: sans-serif; }\n",
+    );
+    writeFileSync(
+      join(cwd, "templates", "default", "assets", "print.css"),
+      "@page { size: A4; margin: 18mm; }\n",
+    );
     mkdirSync(join(cwd, "content"));
-    writeFileSync(join(cwd, "content", "guide.md"), [
-      "---",
-      "type: article",
-      "title: Hello typeset",
-      "timestamp: '2026-12-19'",
-      "---",
-      "",
-      "Hello typeset body.",
-    ].join("\n"));
+    writeFileSync(
+      join(cwd, "content", "guide.md"),
+      [
+        "---",
+        "type: article",
+        "title: Hello typeset",
+        "timestamp: '2026-12-19'",
+        "---",
+        "",
+        "Hello typeset body.",
+      ].join("\n"),
+    );
     const config = mergeConfig({});
     await runBuild({ cwd, config, clean: true });
     const outPdf = join(cwd, "out", "guide.pdf");

@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { guardedFetch, readGuardedResponse } from '../fetch-url-guard.ts';
-import { resolveSafeUnderDir } from '../safe-path.ts';
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { guardedFetch, readGuardedResponse } from "../security/fetch-url-guard.ts";
+import { resolveSafeUnderDir } from "../security/safe-path.ts";
 
 const MD_IMG_RE = /!\[[^\]]*]\((https?:\/\/[^)]+)\)/g;
 const HTML_SRC_RE = /<img\b[^>]*\bsrc="(https?:\/\/[^"]+)"/gi;
@@ -37,20 +37,20 @@ export function collectExternalImageUrls(text: string): string[] {
 }
 
 function shouldSkipUrl(url: string): boolean {
-  return url.includes('google.com/analytics') || url.includes('hatena.ne.jp/keyword');
+  return url.includes("google.com/analytics") || url.includes("hatena.ne.jp/keyword");
 }
 
 const ALLOWED_IMAGE_MIME_EXT: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/gif': '.gif',
-  'image/webp': '.webp',
-  'image/avif': '.avif',
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
 };
 
 function sniffRasterExtension(buf: Buffer): string | null {
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return ".jpg";
   if (
     buf.length >= 8 &&
     buf[0] === 0x89 &&
@@ -62,23 +62,31 @@ function sniffRasterExtension(buf: Buffer): string | null {
     buf[6] === 0x1a &&
     buf[7] === 0x0a
   ) {
-    return '.png';
+    return ".png";
   }
-  if (buf.length >= 6 && (buf.subarray(0, 6).toString('ascii') === 'GIF87a' || buf.subarray(0, 6).toString('ascii') === 'GIF89a')) {
-    return '.gif';
+  if (
+    buf.length >= 6 &&
+    (buf.subarray(0, 6).toString("ascii") === "GIF87a" ||
+      buf.subarray(0, 6).toString("ascii") === "GIF89a")
+  ) {
+    return ".gif";
   }
-  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
-    return '.webp';
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return ".webp";
   }
-  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+  if (buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
     const boxSize = Math.min(buf.length, buf.readUInt32BE(0));
-    const majorBrand = buf.subarray(8, 12).toString('ascii');
-    const avifBrands = new Set(['avif', 'avis']);
-    if (avifBrands.has(majorBrand)) return '.avif';
-    if (majorBrand === 'mif1' || majorBrand === 'miaf') {
+    const majorBrand = buf.subarray(8, 12).toString("ascii");
+    const avifBrands = new Set(["avif", "avis"]);
+    if (avifBrands.has(majorBrand)) return ".avif";
+    if (majorBrand === "mif1" || majorBrand === "miaf") {
       for (let off = 16; off + 4 <= boxSize; off += 4) {
-        if (avifBrands.has(buf.subarray(off, off + 4).toString('ascii'))) {
-          return '.avif';
+        if (avifBrands.has(buf.subarray(off, off + 4).toString("ascii"))) {
+          return ".avif";
         }
       }
     }
@@ -87,7 +95,7 @@ function sniffRasterExtension(buf: Buffer): string | null {
 }
 
 function urlHashPrefix(url: string): string {
-  return createHash('sha256').update(url).digest('hex').slice(0, 16);
+  return createHash("sha256").update(url).digest("hex").slice(0, 16);
 }
 
 async function downloadImage(
@@ -98,7 +106,7 @@ async function downloadImage(
 ): Promise<{ path: string; downloaded: boolean } | null> {
   try {
     const hash = urlHashPrefix(url);
-    for (const candidateExt of ['.jpg', '.png', '.gif', '.webp', '.avif']) {
+    for (const candidateExt of [".jpg", ".png", ".gif", ".webp", ".avif"]) {
       const existing = join(destDir, `${hash}${candidateExt}`);
       if (existsSync(existing)) {
         return { path: existing, downloaded: false };
@@ -107,7 +115,7 @@ async function downloadImage(
 
     const init = {
       signal: AbortSignal.timeout(15_000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SoraneImport/1.0)' },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; SoraneImport/1.0)" },
     };
     const response = skipFetchGuard
       ? await fetchFn(url, init)
@@ -117,7 +125,11 @@ async function downloadImage(
       throw new Error(`status ${response.status}`);
     }
 
-    const contentTypeHeader = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    const contentTypeHeader = response.headers
+      .get("content-type")
+      ?.split(";")[0]
+      ?.trim()
+      .toLowerCase();
     let ext: string | null = null;
     if (contentTypeHeader && contentTypeHeader.length > 0) {
       ext = ALLOWED_IMAGE_MIME_EXT[contentTypeHeader] ?? null;
@@ -132,9 +144,9 @@ async function downloadImage(
     if (!ext) {
       ext = sniffed;
     } else if (!sniffed) {
-      throw new Error('response bytes do not match raster image magic');
+      throw new Error("response bytes do not match raster image magic");
     }
-    if (!ext) throw new Error('unrecognized image bytes');
+    if (!ext) throw new Error("unrecognized image bytes");
 
     const destPath = join(destDir, `${hash}${ext}`);
     writeFileSync(destPath, buffer);
@@ -163,9 +175,9 @@ export function rewriteExternalImagesInText(
 export async function fetchImportImages(
   opts: FetchImportImagesOptions,
 ): Promise<FetchImportImagesResult> {
-  const staticDir = opts.staticDir ?? 'static';
-  const staticRoot = resolveSafeUnderDir(opts.cwd, staticDir, 'staticDir');
-  const imagesDir = resolveSafeUnderDir(staticRoot, 'images/imported', 'images/imported');
+  const staticDir = opts.staticDir ?? "static";
+  const staticRoot = resolveSafeUnderDir(opts.cwd, staticDir, "staticDir");
+  const imagesDir = resolveSafeUnderDir(staticRoot, "images/imported", "images/imported");
   mkdirSync(imagesDir, { recursive: true });
 
   const fetchFn = opts.fetchFn ?? fetch;
@@ -174,19 +186,14 @@ export async function fetchImportImages(
   let skippedCount = 0;
 
   for (const filePath of opts.markdownPaths) {
-    let content = readFileSync(filePath, 'utf8');
+    let content = readFileSync(filePath, "utf8");
     const urlToRelative: Record<string, string> = {};
 
     for (const url of collectExternalImageUrls(content)) {
       if (shouldSkipUrl(url)) continue;
       if (urlToRelative[url] !== undefined) continue;
 
-      const result = await downloadImage(
-        url,
-        imagesDir,
-        fetchFn,
-        opts.skipFetchGuard === true,
-      );
+      const result = await downloadImage(url, imagesDir, fetchFn, opts.skipFetchGuard === true);
       if (result === null) {
         skippedCount += 1;
         continue;
@@ -200,7 +207,7 @@ export async function fetchImportImages(
 
     const next = rewriteExternalImagesInText(content, urlToRelative);
     if (next !== content) {
-      writeFileSync(filePath, next, 'utf8');
+      writeFileSync(filePath, next, "utf8");
       updatedFiles.push(filePath);
     }
   }

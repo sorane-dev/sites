@@ -1,6 +1,6 @@
 {
   "name": "@sorane/core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OKF-native static site build engine for sorane",
   "type": "module",
   "license": "MIT",
@@ -30,6 +30,18 @@
       "import": "./dist/pages-adapter.js",
       "default": "./dist/pages-adapter.js"
     },
+    "./workers": {
+      "sorane-source": "./src/workers.ts",
+      "types": "./dist/workers.d.ts",
+      "import": "./dist/workers.js",
+      "default": "./dist/workers.js"
+    },
+    "./ssg-runtime": {
+      "sorane-source": "./src/ssg-runtime.ts",
+      "types": "./dist/ssg-runtime.d.ts",
+      "import": "./dist/ssg-runtime.js",
+      "default": "./dist/ssg-runtime.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "engines": {
@@ -39,7 +51,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "1.0.0",
+    "@sorane/okf": "1.1.0",
     "iconv-lite": "^1.1.0",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-parse": "^9.0.1",
@@ -55,8 +67,9 @@
   },
   "optionalDependencies": {
     "@mermaid-js/mermaid-cli": "~12.2.0",
-    "@sorane/font": "1.0.0",
-    "@sorane/search": "1.0.0",
+    "@sorane/font": "1.1.0",
+    "@sorane/search": "1.1.0",
+    "@sorane/xml-viewer-assets": "1.1.0",
     "mermaid": "~13.0.0"
   }
 }

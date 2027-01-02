@@ -1,12 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -21,7 +14,7 @@ import {
   resolveC2paCredentials,
   signRasterWithC2pa,
   validateC2paTsaUrl,
-} from "../packages/core/src/c2pa-pass.ts";
+} from "../packages/core/src/opendata/c2pa-pass.ts";
 import {
   hasUnsafeCssUrl,
   sanitizeCssText,
@@ -29,7 +22,7 @@ import {
 } from "../packages/core/src/diagrams/compile-mermaid.ts";
 import { rehypeNativeFences } from "../packages/core/src/diagrams/rehype-native-fences.ts";
 import { prepareHtmlForPdf } from "../packages/core/src/export/pdf-html.ts";
-import { escapeXml } from "../packages/core/src/html-escape.ts";
+import { escapeXml } from "../packages/core/src/security/html-escape.ts";
 import {
   parseWebhookAllowedOrigins,
   validateWebhookEndpointUrl,
@@ -110,7 +103,7 @@ function buildZip(entries: readonly ZipEntrySpec[]): Uint8Array {
 }
 
 describe("security audit fixes regressions", () => {
-  test("1. CSS backslash-escape bypass, image-set(), and src() are blocked across core, mermaid-loader, and gov-xml-viewer", () => {
+  test("1. CSS backslash-escape bypass, image-set(), and src() are blocked across core, mermaid-loader, and gov-xml-viewer", async () => {
     // Core helpers (used by compile-mermaid & rehype-native-fences)
     assert.equal(hasUnsafeCssUrl("background: u\\72 l(https://evil.example/x)"), true);
     assert.equal(hasUnsafeCssUrl('background: image-set("https://evil.example/x" 1x)'), true);
@@ -153,28 +146,17 @@ describe("security audit fixes regressions", () => {
       /evil\.example/i,
     );
 
-    // Client-side gov-xml-viewer.mjs
-    const viewerSrc = readFileSync(
-      join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
-      "utf8",
+    // Client-side gov-xml-viewer (modular TypeScript source bundled into gov-xml-viewer.mjs)
+    const { VIEWER_SVG_URL_PRESENTATION_ATTRS, isSafeSvgPresentationValue } = await import(
+      "../packages/core/src/viewer/browser/sanitize.ts"
     );
-    const viewerBlock = viewerSrc.slice(
-      viewerSrc.indexOf("const VIEWER_SVG_URL_PRESENTATION_ATTRS"),
-      viewerSrc.indexOf("/** Belt-and-suspenders DOM sanitizer"),
-    );
-    const viewerCtx = vm.createContext({});
-    vm.runInContext(
-      `${viewerBlock}\nglobalThis.ATTRS = VIEWER_SVG_URL_PRESENTATION_ATTRS; globalThis.isSafe = isSafeSvgPresentationValue;`,
-      viewerCtx,
-    );
-    assert.equal((viewerCtx.ATTRS as Set<string>).has("marker"), true);
-    const isSafePres = viewerCtx.isSafe as (v: string) => boolean;
-    assert.equal(isSafePres("u\\72 l(https://evil.example/x)"), false);
-    assert.equal(isSafePres("u/*x*/rl(https://evil.example/x)"), false);
-    assert.equal(isSafePres('image-set("https://evil.example/x" 1x)'), false);
-    assert.equal(isSafePres('src("https://evil.example/x")'), false);
-    assert.equal(isSafePres("url(#arrow-1)"), true);
-    assert.equal(isSafePres("#123456"), true);
+    assert.equal(VIEWER_SVG_URL_PRESENTATION_ATTRS.has("marker"), true);
+    assert.equal(isSafeSvgPresentationValue("u\\72 l(https://evil.example/x)"), false);
+    assert.equal(isSafeSvgPresentationValue("u/*x*/rl(https://evil.example/x)"), false);
+    assert.equal(isSafeSvgPresentationValue('image-set("https://evil.example/x" 1x)'), false);
+    assert.equal(isSafeSvgPresentationValue('src("https://evil.example/x")'), false);
+    assert.equal(isSafeSvgPresentationValue("url(#arrow-1)"), true);
+    assert.equal(isSafeSvgPresentationValue("#123456"), true);
   });
 
   test("2. Parser-based sanitizeSvgMarkup blocks namespace-prefixed tags, entity-encoded URLs, external use/image, foreignObject, and unsafe styles", () => {
@@ -196,7 +178,7 @@ describe("security audit fixes regressions", () => {
       '<a href="&#x6a;avascript:alert(9)" xlink:href="&#106;&#97;vascript&#58;alert(10)">bad</a>',
       '<a href="https://safe.example/doc">ok</a>',
       '<rect width="10" height="10" style="background: u\\72 l(https://evil.example/css)" marker="url(https://evil.example/m)"/>',
-      '<style>.x { background: u\\72 l(https://evil.example/s); fill: url(#grad); }</style>',
+      "<style>.x { background: u\\72 l(https://evil.example/s); fill: url(#grad); }</style>",
       "<title><script>alert(11)</script>Diagram</title>",
       "</svg>",
     ].join("");
@@ -240,7 +222,10 @@ describe("security audit fixes regressions", () => {
         externalAttrs: (0o010644 << 16) >>> 0,
       },
     ]);
-    assert.throws(() => decodeOfficeBase64(Buffer.from(fifoZip).toString("base64")), /invalid_content_draft/);
+    assert.throws(
+      () => decodeOfficeBase64(Buffer.from(fifoZip).toString("base64")),
+      /invalid_content_draft/,
+    );
 
     // 3c. Regular Unix file + safe binary PNG is allowed
     const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
@@ -291,7 +276,9 @@ describe("security audit fixes regressions", () => {
       { name: "[Content_Types].xml", data: okTypes, method: 8 },
       {
         name: "word/media/payload.dat",
-        data: new TextEncoder().encode('  \n<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>'),
+        data: new TextEncoder().encode(
+          '  \n<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>',
+        ),
         method: 8,
       },
     ]);
@@ -302,12 +289,14 @@ describe("security audit fixes regressions", () => {
       {
         label: "XInclude 2001",
         name: "word/document.xml",
-        payload: '<w:document xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="file:///etc/passwd"/></w:document>',
+        payload:
+          '<w:document xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="file:///etc/passwd"/></w:document>',
       },
       {
         label: "XInclude 2003 custom prefix",
         name: "word/document.xml",
-        payload: '<w:document xmlns:x="http://www.w3.org/2003/XInclude"><x:include href="file:///etc/passwd"/></w:document>',
+        payload:
+          '<w:document xmlns:x="http://www.w3.org/2003/XInclude"><x:include href="file:///etc/passwd"/></w:document>',
       },
       {
         label: "undeclared UTF-7 BOM in XML",
@@ -322,7 +311,8 @@ describe("security audit fixes regressions", () => {
       {
         label: "xml-stylesheet PI",
         name: "word/document.xml",
-        payload: '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="http://evil.invalid/a.xsl"?><w:document/>',
+        payload:
+          '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="http://evil.invalid/a.xsl"?><w:document/>',
       },
       {
         label: "external xml:base",
@@ -332,12 +322,14 @@ describe("security audit fixes regressions", () => {
       {
         label: "active XLink onLoad",
         name: "word/document.xml",
-        payload: '<w:document xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="http://evil.invalid/" xlink:actuate="onLoad"/>',
+        payload:
+          '<w:document xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="http://evil.invalid/" xlink:actuate="onLoad"/>',
       },
       {
         label: "external xsi:schemaLocation",
         name: "word/document.xml",
-        payload: '<w:document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:example https://evil.invalid/a.xsd"/>',
+        payload:
+          '<w:document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:example https://evil.invalid/a.xsd"/>',
       },
     ];
     for (const tc of hostileXmlPayloads) {
@@ -417,7 +409,10 @@ describe("security audit fixes regressions", () => {
           { t: "RawBlock", c: ["html", '<div background="https://evil.example/bg">x</div>'] },
           { t: "RawBlock", c: ["html", '<div><a ping="https://evil.example/p">x</a></div>'] },
           { t: "RawBlock", c: ["html", '<div poster="https://evil.example/p">x</div>'] },
-          { t: "RawBlock", c: ["html", '<div><fencedframe src="https://evil.example"></fencedframe></div>'] },
+          {
+            t: "RawBlock",
+            c: ["html", '<div><fencedframe src="https://evil.example"></fencedframe></div>'],
+          },
           { t: "RawBlock", c: ["html", '<div><body onload="alert(1)">x</body></div>'] },
           // Safe RawBlock still works
           { t: "RawBlock", c: ["html", '<div class="note"><p>Safe raw block</p></div>'] },
@@ -426,7 +421,10 @@ describe("security audit fixes regressions", () => {
       { sanitize: "strict" },
     );
 
-    assert.doesNotMatch(html, /table-xss|onclick|<script|srcset|background=|ping=|poster=|fencedframe|<body/i);
+    assert.doesNotMatch(
+      html,
+      /table-xss|onclick|<script|srcset|background=|ping=|poster=|fencedframe|<body/i,
+    );
     assert.match(html, /Safe raw block/);
   });
 
@@ -486,11 +484,7 @@ describe("security audit fixes regressions", () => {
       /escapes project root/i,
     );
     assert.throws(
-      () =>
-        resolveC2paCredentials(
-          { enabled: true, settings_path: outSettings },
-          root,
-        ),
+      () => resolveC2paCredentials({ enabled: true, settings_path: outSettings }, root),
       /escapes project root/i,
     );
 
@@ -615,7 +609,10 @@ describe("security audit fixes regressions", () => {
     assert.equal(safeUrl("data:text/html,<script>alert(1)</script>"), null);
     assert.equal(safeUrl("//evil.example/x"), null);
     assert.equal(safeUrl("https://evil.example/x"), null);
-    assert.equal(safeUrl("https://site.example/page.html#sec"), "https://site.example/page.html#sec");
+    assert.equal(
+      safeUrl("https://site.example/page.html#sec"),
+      "https://site.example/page.html#sec",
+    );
     assert.equal(safeUrl("/page.html"), "https://site.example/page.html");
   });
 
@@ -625,11 +622,14 @@ describe("security audit fixes regressions", () => {
       '<meta http-equiv="Content-Security-Policy" content="script-src \'unsafe-inline\'">',
       '<link rel="stylesheet" href="./assets/main.css">',
       '<script src="./evil.js" />',
-      "</head><body><p>Mentions http-equiv=\"Content-Security-Policy\" in text</p></body></html>",
+      '</head><body><p>Mentions http-equiv="Content-Security-Policy" in text</p></body></html>',
     ].join("\n");
     const out = prepareHtmlForPdf(html);
     assert.doesNotMatch(out, /<script/i);
-    assert.match(out, /<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none';/);
+    assert.match(
+      out,
+      /<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'none';/,
+    );
 
     assert.equal(escapeXml(`a'b"c<d>e&f`), "a&#39;b&quot;c&lt;d&gt;e&amp;f");
   });
@@ -688,7 +688,10 @@ describe("security audit fixes regressions", () => {
       "*",
     ]) {
       const parsed = parseWebhookAllowedOrigins(badAllowlist);
-      assert.ok(parsed !== null && parsed.size === 0, `expected empty fail-closed set for ${badAllowlist}`);
+      assert.ok(
+        parsed !== null && parsed.size === 0,
+        `expected empty fail-closed set for ${badAllowlist}`,
+      );
       assert.throws(
         () => validateWebhookEndpointUrl("https://hooks.example.org/ingest", badAllowlist),
         /webhook_origin_not_allowed/,
@@ -706,7 +709,7 @@ describe("security audit fixes regressions", () => {
     );
   });
 
-  test("10. gov-xml-viewer.mjs and sorane-mermaid-loader.mjs reject DTD/XInclude before DOMParser and strip xml:base and active XLink attributes", () => {
+  test("10. gov-xml-viewer.mjs and sorane-mermaid-loader.mjs reject DTD/XInclude before DOMParser and strip xml:base and active XLink attributes", async () => {
     const viewerSrc = readFileSync(
       join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
       "utf8",
@@ -716,15 +719,9 @@ describe("security audit fixes regressions", () => {
       "utf8",
     );
 
-    const viewerFnStart = viewerSrc.indexOf("const VIEWER_XML_NS");
-    const viewerFnEnd = viewerSrc.indexOf("function toSafeFragment");
-    assert.ok(viewerFnStart > 0 && viewerFnEnd > viewerFnStart);
-    const viewerCtx = vm.createContext({});
-    vm.runInContext(
-      `${viewerSrc.slice(viewerFnStart, viewerFnEnd)}\nglobalThis.check = hasUnsafeSvgXmlConstruct;`,
-      viewerCtx,
+    const { hasUnsafeSvgXmlConstruct: viewerCheck } = await import(
+      "../packages/core/src/viewer/browser/sanitize.ts"
     );
-    const viewerCheck = viewerCtx.check as (raw: string) => boolean;
 
     const mermaidFnStart = mermaidSrc.indexOf("const XML_NS");
     const mermaidFnEnd = mermaidSrc.indexOf("function sanitizeSvgElement");
@@ -738,11 +735,27 @@ describe("security audit fixes regressions", () => {
 
     for (const check of [viewerCheck, mermaidCheck]) {
       assert.equal(check('<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg/>'), true);
-      assert.equal(check('<?xml-stylesheet type="text/xsl" href="http://evil.invalid/a.xsl"?><svg/>'), true);
-      assert.equal(check('<svg xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="file:///etc/passwd"/></svg>'), true);
-      assert.equal(check('<svg xmlns:inc="http://www.w3.org/2003/XInclude"><inc:include href="http://evil.invalid/"/></svg>'), true);
+      assert.equal(
+        check('<?xml-stylesheet type="text/xsl" href="http://evil.invalid/a.xsl"?><svg/>'),
+        true,
+      );
+      assert.equal(
+        check(
+          '<svg xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="file:///etc/passwd"/></svg>',
+        ),
+        true,
+      );
+      assert.equal(
+        check(
+          '<svg xmlns:inc="http://www.w3.org/2003/XInclude"><inc:include href="http://evil.invalid/"/></svg>',
+        ),
+        true,
+      );
       assert.equal(check("+/v8 +ADw-svg/+AD4-"), true);
-      assert.equal(check('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'), false);
+      assert.equal(
+        check('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'),
+        false,
+      );
     }
 
     // Confirm both browser sanitizers check doc.doctype and strip xml:base + active XLink attrs.

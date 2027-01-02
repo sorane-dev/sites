@@ -12,9 +12,7 @@ export function loadSoraneConfig(cwd: string): SoraneConfig {
   }
   const size = statSync(path).size;
   if (size > MAX_SORANE_YAML_BYTES) {
-    throw new Error(
-      `sorane.yaml is too large (${size} bytes; max ${MAX_SORANE_YAML_BYTES})`,
-    );
+    throw new Error(`sorane.yaml is too large (${size} bytes; max ${MAX_SORANE_YAML_BYTES})`);
   }
   const raw = parseYaml(readFileSync(path, "utf8"));
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {

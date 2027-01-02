@@ -71,7 +71,9 @@ export function exportOfficeWithIbisCli(opts: IbisOfficeExportOptions): IbisOffi
     execFileSync(binary, args, { stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 });
   } catch (err) {
     const detail =
-      err instanceof Error && "stderr" in err && Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)
+      err instanceof Error &&
+      "stderr" in err &&
+      Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)
         ? (err as NodeJS.ErrnoException & { stderr: Buffer }).stderr.toString("utf8").trim()
         : "";
     throw new Error(

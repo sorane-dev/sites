@@ -4,20 +4,20 @@
  * Extended with EUC-JP heuristic for sorane blog import.
  */
 
-import iconv from 'iconv-lite';
-import type { EncodingResult, EncodingName } from './types.ts';
+import iconv from "iconv-lite";
+import type { EncodingResult, EncodingName } from "./types.ts";
 
 /** Detect encoding from raw bytes */
 export function detectEncoding(data: Uint8Array): EncodingResult {
   if (data.length === 0) {
-    return { encoding: 'unknown', confidence: 0, bomBytes: 0 };
+    return { encoding: "unknown", confidence: 0, bomBytes: 0 };
   }
 
   const bom = detectBOM(data);
   if (bom) return bom;
 
   if (isAscii(data)) {
-    return { encoding: 'ASCII', confidence: 1.0, bomBytes: 0 };
+    return { encoding: "ASCII", confidence: 1.0, bomBytes: 0 };
   }
 
   const utf8Score = scoreUtf8(data);
@@ -25,9 +25,9 @@ export function detectEncoding(data: Uint8Array): EncodingResult {
   const eucScore = scoreEucJp(data);
 
   const best = [
-    { encoding: 'UTF-8' as const, score: utf8Score },
-    { encoding: 'Shift_JIS' as const, score: sjisScore },
-    { encoding: 'EUC-JP' as const, score: eucScore },
+    { encoding: "UTF-8" as const, score: utf8Score },
+    { encoding: "Shift_JIS" as const, score: sjisScore },
+    { encoding: "EUC-JP" as const, score: eucScore },
   ].sort((a, b) => b.score - a.score)[0]!;
 
   if (best.score >= 0.6) {
@@ -35,10 +35,10 @@ export function detectEncoding(data: Uint8Array): EncodingResult {
   }
 
   if (utf8Score > 0) {
-    return { encoding: 'UTF-8', confidence: utf8Score, bomBytes: 0 };
+    return { encoding: "UTF-8", confidence: utf8Score, bomBytes: 0 };
   }
 
-  return { encoding: 'unknown', confidence: 0, bomBytes: 0 };
+  return { encoding: "unknown", confidence: 0, bomBytes: 0 };
 }
 
 function detectBOM(data: Uint8Array): EncodingResult | null {
@@ -46,22 +46,22 @@ function detectBOM(data: Uint8Array): EncodingResult | null {
 
   if (data.length >= 4) {
     if (data[0] === 0x00 && data[1] === 0x00 && data[2] === 0xfe && data[3] === 0xff) {
-      return { encoding: 'UTF-32BE', confidence: 1.0, bomBytes: 4, bom: 'UTF-32BE BOM' };
+      return { encoding: "UTF-32BE", confidence: 1.0, bomBytes: 4, bom: "UTF-32BE BOM" };
     }
     if (data[0] === 0xff && data[1] === 0xfe && data[2] === 0x00 && data[3] === 0x00) {
-      return { encoding: 'UTF-32LE', confidence: 1.0, bomBytes: 4, bom: 'UTF-32LE BOM' };
+      return { encoding: "UTF-32LE", confidence: 1.0, bomBytes: 4, bom: "UTF-32LE BOM" };
     }
   }
 
   if (data.length >= 3 && data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) {
-    return { encoding: 'UTF-8', confidence: 1.0, bomBytes: 3, bom: 'UTF-8 BOM' };
+    return { encoding: "UTF-8", confidence: 1.0, bomBytes: 3, bom: "UTF-8 BOM" };
   }
 
   if (data[0] === 0xfe && data[1] === 0xff) {
-    return { encoding: 'UTF-16BE', confidence: 1.0, bomBytes: 2, bom: 'UTF-16BE BOM' };
+    return { encoding: "UTF-16BE", confidence: 1.0, bomBytes: 2, bom: "UTF-16BE BOM" };
   }
   if (data[0] === 0xff && data[1] === 0xfe) {
-    return { encoding: 'UTF-16LE', confidence: 1.0, bomBytes: 2, bom: 'UTF-16LE BOM' };
+    return { encoding: "UTF-16LE", confidence: 1.0, bomBytes: 2, bom: "UTF-16LE BOM" };
   }
 
   return null;
@@ -212,7 +212,7 @@ export function scoreShiftJIS(data: Uint8Array): number {
 
   if (totalNonAscii === 0) return 0;
   if (invalidSequences === 0 && validDouble > 0) return 0.9;
-  return Math.max(0, validDouble / totalNonAscii - 0.1 * invalidSequences / totalNonAscii);
+  return Math.max(0, validDouble / totalNonAscii - (0.1 * invalidSequences) / totalNonAscii);
 }
 
 /** Score how likely the data is valid EUC-JP (0.0–1.0) */
@@ -283,41 +283,45 @@ export function scoreEucJp(data: Uint8Array): number {
 
   if (totalNonAscii === 0) return 0;
   if (invalid === 0 && valid > 0) return 0.9;
-  return Math.max(0, valid / totalNonAscii - 0.1 * invalid / totalNonAscii);
+  return Math.max(0, valid / totalNonAscii - (0.1 * invalid) / totalNonAscii);
 }
 
 /** Decode bytes according to encoding, returning UTF-16 string */
-export function decodeBytes(data: Uint8Array, encoding: EncodingName, bomBytes: number = 0): string {
+export function decodeBytes(
+  data: Uint8Array,
+  encoding: EncodingName,
+  bomBytes: number = 0,
+): string {
   const payload = bomBytes > 0 ? data.slice(bomBytes) : data;
 
   switch (encoding) {
-    case 'UTF-8':
-    case 'ASCII':
-      return new TextDecoder('utf-8', { fatal: false }).decode(payload);
+    case "UTF-8":
+    case "ASCII":
+      return new TextDecoder("utf-8", { fatal: false }).decode(payload);
 
-    case 'UTF-16LE':
-      return new TextDecoder('utf-16le', { fatal: false }).decode(payload);
+    case "UTF-16LE":
+      return new TextDecoder("utf-16le", { fatal: false }).decode(payload);
 
-    case 'UTF-16BE':
-      return new TextDecoder('utf-16be', { fatal: false }).decode(payload);
+    case "UTF-16BE":
+      return new TextDecoder("utf-16be", { fatal: false }).decode(payload);
 
-    case 'UTF-32LE':
+    case "UTF-32LE":
       return decodeUtf32(payload, true);
 
-    case 'UTF-32BE':
+    case "UTF-32BE":
       return decodeUtf32(payload, false);
 
-    case 'Shift_JIS':
-    case 'EUC-JP':
+    case "Shift_JIS":
+    case "EUC-JP":
       return decodeLegacyJapanese(payload, encoding);
 
     default:
-      return new TextDecoder('utf-8', { fatal: false }).decode(payload);
+      return new TextDecoder("utf-8", { fatal: false }).decode(payload);
   }
 }
 
-function decodeLegacyJapanese(data: Uint8Array, encoding: 'Shift_JIS' | 'EUC-JP'): string {
-  const label = encoding === 'Shift_JIS' ? 'Shift_JIS' : 'EUC-JP';
+function decodeLegacyJapanese(data: Uint8Array, encoding: "Shift_JIS" | "EUC-JP"): string {
+  const label = encoding === "Shift_JIS" ? "Shift_JIS" : "EUC-JP";
   return iconv.decode(Buffer.from(data), label);
 }
 
@@ -330,9 +334,9 @@ function decodeUtf32(data: Uint8Array, littleEndian: boolean): string {
     if (cp <= 0x10ffff) {
       chars.push(String.fromCodePoint(cp));
     } else {
-      chars.push('\uFFFD');
+      chars.push("\uFFFD");
     }
   }
 
-  return chars.join('');
+  return chars.join("");
 }

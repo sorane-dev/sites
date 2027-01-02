@@ -1,13 +1,9 @@
-import {
-  isBuildableContentType,
-  resolveEffectiveType,
-  type ParsedConcept,
-} from "@sorane/okf";
-import type { SoraneConfig } from "../config.ts";
-import { resolveGlossaryTerms } from "../glossary-page.ts";
-import { resolveGlossaryTermMeta } from "../glossary-term-page.ts";
-import { resolveI18nContext, resolvePageLocaleInfo, type I18nContext } from "../i18n.ts";
-import { extractDescription } from "../ssg.ts";
+import { isBuildableContentType, resolveEffectiveType, type ParsedConcept } from "@sorane/okf";
+import type { SoraneConfig } from "../config/config.ts";
+import { resolveGlossaryTerms } from "../render/glossary-page.ts";
+import { resolveGlossaryTermMeta } from "../render/glossary-term-page.ts";
+import { resolveI18nContext, resolvePageLocaleInfo, type I18nContext } from "../config/i18n.ts";
+import { extractDescription } from "../render/ssg.ts";
 
 export interface GlossaryLinkEntry {
   readonly termId: string;
@@ -26,7 +22,10 @@ export function truncateTermDescription(text: string, maxLen = 120): string {
 function snippetFromMarkdown(md: string): string | undefined {
   const line = md.split(/\r?\n/).find((l) => l.trim().length > 0);
   if (!line) return undefined;
-  const plain = line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#*_`]/g, "").trim();
+  const plain = line
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_`]/g, "")
+    .trim();
   return plain.length > 0 ? truncateTermDescription(plain) : undefined;
 }
 
@@ -74,14 +73,10 @@ export function buildGlossaryLinkIndex(
     const resolved = resolveGlossaryTerms(p.concept.body, p.concept.frontmatter);
     for (const item of resolved.items) {
       const termId =
-        item.anchorId && item.anchorId.length > 0
-          ? item.anchorId
-          : termIdFromLabel(item.label);
+        item.anchorId && item.anchorId.length > 0 ? item.anchorId : termIdFromLabel(item.label);
       if (termId.length === 0) continue;
       const href =
-        item.anchorId && item.anchorId.length > 0
-          ? `${outRel}#${item.anchorId}`
-          : outRel;
+        item.anchorId && item.anchorId.length > 0 ? `${outRel}#${item.anchorId}` : outRel;
       setEntry(termId, {
         termId,
         href,

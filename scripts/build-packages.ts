@@ -55,8 +55,27 @@ function buildPackage(name: (typeof PACKAGES)[number]): void {
     rmSync(tsconfigPath, { force: true });
   }
 
-  // Copy non-TS runtime assets inside src/ into dist/ so relative URLs resolve identically.
+  // Bundle modular browser viewer TypeScript source into a single Strict-CSP/SRI asset.
   if (name === "core") {
+    const viewerEntry = join(pkgDir, "src", "viewer", "browser", "index.ts");
+    const viewerOut = join(pkgDir, "assets", "gov-xml-viewer", "gov-xml-viewer.mjs");
+    if (existsSync(viewerEntry)) {
+      const esbuildBin = join(ROOT, "node_modules", ".bin", "esbuild");
+      execFileSync(
+        esbuildBin,
+        [
+          viewerEntry,
+          "--bundle",
+          "--format=esm",
+          "--target=es2022",
+          "--legal-comments=inline",
+          "--banner:js=// SPDX-License-Identifier: MIT\n// Generated from packages/core/src/viewer/browser/ via scripts/build-packages.ts",
+          `--outfile=${viewerOut}`,
+        ],
+        { cwd: pkgDir, stdio: "inherit" },
+      );
+    }
+    // Copy non-TS runtime assets inside src/ into dist/ so relative URLs resolve identically.
     const markCssSrc = join(pkgDir, "src", "diagrams", "sorane-mark.css");
     const markCssDest = join(distDir, "diagrams", "sorane-mark.css");
     if (existsSync(markCssSrc)) {

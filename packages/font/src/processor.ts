@@ -63,7 +63,10 @@ function textHash(text: string): string {
 }
 
 function familySlug(family: string): string {
-  const ascii = family.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const ascii = family
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   return ascii.length > 0 ? ascii : `font-${textHash(family).slice(0, 8)}`;
 }
 
@@ -101,7 +104,9 @@ function resolveSafeCacheDir(cwd: string, rawCacheDir: string): string {
   const insideCwd = isConfinedWithin(cwdReal, canonical, false);
   const insideTmp = isAbsolute(rawCacheDir) && isConfinedWithin(tmpReal, canonical, false);
   if (!insideCwd && !insideTmp) {
-    throw new Error(`font cache_dir must stay within project root (or a temp subdirectory): ${rawCacheDir}`);
+    throw new Error(
+      `font cache_dir must stay within project root (or a temp subdirectory): ${rawCacheDir}`,
+    );
   }
   return canonical;
 }
@@ -128,7 +133,9 @@ function loadFonts(cwd: string, config: FontConfig): LoadedFont[] | null {
       }
       const sourcePath = resolve(cwdReal, spec.source);
       if (!existsSync(sourcePath)) {
-        process.stderr.write(`[sorane] font source not found: ${sourcePath} (skipping ${family})\n`);
+        process.stderr.write(
+          `[sorane] font source not found: ${sourcePath} (skipping ${family})\n`,
+        );
         continue;
       }
       const sourceReal = realpathSync(sourcePath);
@@ -175,7 +182,12 @@ export async function createFontProcessor(
   }
 
   const written = new Map<string, string>();
-  const staticFaces: Array<{ family: string; url: string; weight: string; format: "woff2" | "truetype" | "opentype" }> = [];
+  const staticFaces: Array<{
+    family: string;
+    url: string;
+    weight: string;
+    format: "woff2" | "truetype" | "opentype";
+  }> = [];
 
   for (const font of fonts) {
     if (font.embed !== "static") continue;
@@ -202,7 +214,12 @@ export async function createFontProcessor(
 
       const text = extractCharset(opts.body, opts.title, undefined, opts.extraText ?? "");
       const key = textHash(text);
-      const faces: Array<{ family: string; url: string; weight: string; format?: "woff2" | "truetype" | "opentype" }> = [
+      const faces: Array<{
+        family: string;
+        url: string;
+        weight: string;
+        format?: "woff2" | "truetype" | "opentype";
+      }> = [
         ...staticFaces.map((f) => ({
           ...f,
           url: `${opts.rootPrefix}${f.url}`,

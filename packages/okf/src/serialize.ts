@@ -109,10 +109,7 @@ const SOURCE_KNOWN_KEYS = new Set([
   "usage_window",
 ]);
 
-function appendSources(
-  lines: string[],
-  sources: readonly OkfSourceEntry[],
-): void {
+function appendSources(lines: string[], sources: readonly OkfSourceEntry[]): void {
   lines.push("sources:");
   for (const s of sources) {
     lines.push(`  - resource: ${formatScalar(s.resource)}`);
@@ -141,9 +138,7 @@ function appendYamlEntry(lines: string[], key: string, value: unknown): void {
       lines.push(`${safeKey}: []`);
       return;
     }
-    const allScalar = value.every(
-      (item) => item === null || typeof item !== "object",
-    );
+    const allScalar = value.every((item) => item === null || typeof item !== "object");
     if (allScalar) {
       lines.push(`${safeKey}:`);
       for (const item of value) {

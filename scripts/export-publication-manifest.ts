@@ -11,8 +11,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseYaml } from "@sorane/okf";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
-import { buildCmsPublicationManifest } from "../packages/core/src/publication-manifest.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
+import { buildCmsPublicationManifest } from "../packages/core/src/publications/publication-manifest.ts";
 
 function parseArgs(argv: readonly string[]): { site: string; out: string; dist?: string } {
   let site = process.cwd();

@@ -42,9 +42,7 @@ function filterClauses(opts?: QueryOkfcFtsOptions): {
   statusClause: string;
   binds: unknown[];
 } {
-  const types = opts?.type
-    ? Array.isArray(opts.type) ? [...opts.type] : [opts.type]
-    : [];
+  const types = opts?.type ? (Array.isArray(opts.type) ? [...opts.type] : [opts.type]) : [];
   const binds: unknown[] = [];
   const typeClause = types.length ? ` AND c.type IN (${types.map(() => "?").join(",")})` : "";
   binds.push(...types);
@@ -93,8 +91,13 @@ export function queryOkfcFtsOnDb(
     WHERE concepts_fts MATCH ? ${statusClause} ${typeClause} ${tagClause}
     ORDER BY score LIMIT ?`;
   const rows = db.prepare(sql).all(ftsMatch, ...binds, limit) as {
-    id: string; type: string; title: string | null; description: string | null;
-    status: string; score: number; snippet: string | null;
+    id: string;
+    type: string;
+    title: string | null;
+    description: string | null;
+    status: string;
+    score: number;
+    snippet: string | null;
   }[];
   return rows.map((row) => ({ ...row, snippet: row.snippet ?? undefined }));
 }

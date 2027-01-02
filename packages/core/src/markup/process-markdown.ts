@@ -2,8 +2,8 @@ import type { Root as MdastRoot } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import type { DiagramsConfig } from "../config.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../config/config.ts";
 import { remarkDiagramFences } from "../diagrams/parse-diagram-fence.ts";
 import { parseRubyPlugin } from "../ruby/parse-ruby.ts";
 import type { GlossaryLinkIndex } from "./glossary-link-index.ts";
@@ -16,10 +16,7 @@ export interface ProcessMarkdownOptions {
 }
 
 /** Markdown 本文を mdast にパースする（diagram フェンス注釈込み）。 */
-export function processMarkdownToMdast(
-  markdown: string,
-  opts?: ProcessMarkdownOptions,
-): MdastRoot {
+export function processMarkdownToMdast(markdown: string, opts?: ProcessMarkdownOptions): MdastRoot {
   const diagramConfig = opts?.diagrams ?? DEFAULT_DIAGRAMS_CONFIG;
   const processor = unified()
     .use(remarkParse)

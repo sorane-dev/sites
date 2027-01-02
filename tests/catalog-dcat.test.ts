@@ -2,12 +2,9 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   buildCatalogDcatJsonLd,
   buildCatalogDcatTurtle,
-} from "../packages/core/src/catalog-dcat.ts";
-import {
-  parseChecksum,
-  validateHvdWarnings,
-} from "../packages/core/src/open-data.ts";
-import { validateDatasetWarnings } from "../packages/core/src/dataset-page.ts";
+} from "../packages/core/src/opendata/catalog-dcat.ts";
+import { parseChecksum, validateHvdWarnings } from "../packages/core/src/opendata/open-data.ts";
+import { validateDatasetWarnings } from "../packages/core/src/render/dataset-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 function datasetConcept() {
@@ -66,7 +63,11 @@ describe("buildCatalogDcatJsonLd", () => {
       {
         siteDescription: "Demo catalogue",
         publisher: { name: "Gov", url: "https://ex.dev", type: "GovernmentOrganization" },
-        contactPoint: { name: "Data Desk", email: "desk@ex.dev", url: "https://ex.dev/contact.html" },
+        contactPoint: {
+          name: "Data Desk",
+          email: "desk@ex.dev",
+          url: "https://ex.dev/contact.html",
+        },
         catalogPolicyUri: "https://ex.dev/policy.odrl.jsonld#site-policy",
         datasetPolicyUri: () => "https://ex.dev/policy.odrl.jsonld#page-transit",
       },
@@ -85,7 +86,9 @@ describe("buildCatalogDcatJsonLd", () => {
     const ds = datasets[0]!;
     expect(ds["@type"]).toBe("dcat:Dataset");
     expect(ds["dct:title"]).toBe("Transit CSV");
-    expect((ds["dcat:landingPage"] as { "@id": string })["@id"]).toBe("https://ex.dev/transit.html");
+    expect((ds["dcat:landingPage"] as { "@id": string })["@id"]).toBe(
+      "https://ex.dev/transit.html",
+    );
     expect((ds["dcat:theme"] as { "@id": string })["@id"]).toBe(
       "http://publications.europa.eu/resource/authority/data-theme/TRAN",
     );
@@ -262,8 +265,24 @@ describe("DCAT 3 extensions (Series, DataService, CatalogRecord, i18n)", () => {
       [
         "ridership-2025",
         new Map([
-          ["default", { localeId: "default", outRel: "ridership-2025.html", lang: "ja", parsed: { concept: ds2025Ja } as never }],
-          ["en", { localeId: "en", outRel: "en/ridership-2025.html", lang: "en", parsed: { concept: ds2025En } as never }],
+          [
+            "default",
+            {
+              localeId: "default",
+              outRel: "ridership-2025.html",
+              lang: "ja",
+              parsed: { concept: ds2025Ja } as never,
+            },
+          ],
+          [
+            "en",
+            {
+              localeId: "en",
+              outRel: "en/ridership-2025.html",
+              lang: "en",
+              parsed: { concept: ds2025En } as never,
+            },
+          ],
         ]),
       ],
     ]);
@@ -358,7 +377,9 @@ describe("DCAT 3 extensions (Series, DataService, CatalogRecord, i18n)", () => {
     expect(ttl).toContain("a dcat:DatasetSeries");
     expect(ttl).toContain("a dcat:DataService");
     expect(ttl).toContain("a dcat:CatalogRecord");
-    expect(ttl).toContain("dcat:accessService <https://ex.dev/catalog-dcat.jsonld#service-transit-api>");
+    expect(ttl).toContain(
+      "dcat:accessService <https://ex.dev/catalog-dcat.jsonld#service-transit-api>",
+    );
   });
 
   test("emits DCAT-AP 3.0.1 HVD legislation/category and validates HVD & series/service refs (5B/5D)", () => {
@@ -434,9 +455,9 @@ describe("DCAT 3 extensions (Series, DataService, CatalogRecord, i18n)", () => {
       "dcatap:hvdCategory <http://data.europa.eu/bna/c_b79e35eb>, <http://data.europa.eu/bna/c_ac64a52d>",
     );
 
-    expect(
-      validateHvdWarnings({ applicableLegislation: "EU-HVD" }),
-    ).toEqual(["dataset: applicableLegislation references EU-HVD without hvdCategory"]);
+    expect(validateHvdWarnings({ applicableLegislation: "EU-HVD" })).toEqual([
+      "dataset: applicableLegislation references EU-HVD without hvdCategory",
+    ]);
 
     const refWarnings = validateDatasetWarnings(
       {

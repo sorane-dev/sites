@@ -1,6 +1,6 @@
 import type { Root as HastRoot, Element } from "hast";
 import { SKIP, visit } from "unist-util-visit";
-import { isSafeEmbedSrc } from "../safe-url.ts";
+import { isSafeEmbedSrc } from "../security/safe-url.ts";
 
 const EMBED_TAGS = new Set(["iframe", "embed", "object"]);
 

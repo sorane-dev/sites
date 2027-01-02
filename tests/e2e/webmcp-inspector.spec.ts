@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.use({ launchOptions: { args: ["--enable-features=WebMCP"] }, serviceWorkers: "block" });
 
-test("shows floating badge, inspects tools, executes via modelContext, and logs external calls", async ({ page }) => {
+test("shows floating badge, inspects tools, executes via modelContext, and logs external calls", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -26,7 +28,9 @@ test("shows floating badge, inspects tools, executes via modelContext, and logs 
   await ui.locator('button[type="submit"]').click();
 
   await expect(ui.locator(".wmcp-pre").last()).toContainText("contractneedle");
-  await expect(ui.locator(".wmcp-form .wmcp-empty")).toContainText("document.modelContext.executeTool");
+  await expect(ui.locator(".wmcp-form .wmcp-empty")).toContainText(
+    "document.modelContext.executeTool",
+  );
 
   // Switch to Log tab and confirm the debug execution is recorded
   await ui.locator('[role="tab"]').nth(2).click();
@@ -35,16 +39,19 @@ test("shows floating badge, inspects tools, executes via modelContext, and logs 
 
   // Invoke externally via document.modelContext.executeTool and confirm Agent log entry appears
   await page.evaluate(async () => {
-    const ctx = (document as Document & {
-      modelContext: {
-        getTools(): Promise<{ name: string; inputSchema: string | object }[]>;
-        executeTool(tool: object, args: unknown): Promise<unknown>;
-      };
-    }).modelContext;
+    const ctx = (
+      document as Document & {
+        modelContext: {
+          getTools(): Promise<{ name: string; inputSchema: string | object }[]>;
+          executeTool(tool: object, args: unknown): Promise<unknown>;
+        };
+      }
+    ).modelContext;
     const tool = (await ctx.getTools()).find((t) => t.name === "find_passages")!;
-    const arg = typeof tool.inputSchema === "string"
-      ? JSON.stringify({ query: "contractneedle", limit: 1 })
-      : { query: "contractneedle", limit: 1 };
+    const arg =
+      typeof tool.inputSchema === "string"
+        ? JSON.stringify({ query: "contractneedle", limit: 1 })
+        : { query: "contractneedle", limit: 1 };
     await ctx.executeTool(tool, arg);
   });
 

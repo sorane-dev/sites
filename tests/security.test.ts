@@ -12,33 +12,36 @@ import {
   isSafeEmbedSrc,
   validateRedirectTarget,
   validateLinkHref,
-} from "../packages/core/src/safe-url.ts";
+} from "../packages/core/src/security/safe-url.ts";
 import {
   isBlockedIpAddress,
   isBlockedHostname,
   guardedFetch,
-} from "../packages/core/src/fetch-url-guard.ts";
+} from "../packages/core/src/security/fetch-url-guard.ts";
 import { buildSanitizeSchema } from "../packages/core/src/markup/sanitize-schema.ts";
 import { rehypeFilterEmbeds } from "../packages/core/src/markup/rehype-filter-embeds.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
-import { resolveSecurityConfig } from "../packages/core/src/config.ts";
-import { serializeJsonLdScript } from "../packages/core/src/render.ts";
-import { validateHtmlUnsafeEmbeds } from "../packages/core/src/validate-unsafe-links.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
+import { resolveSecurityConfig } from "../packages/core/src/config/config.ts";
+import { serializeJsonLdScript } from "../packages/core/src/render/render.ts";
+import { validateHtmlUnsafeEmbeds } from "../packages/core/src/validate/validate-unsafe-links.ts";
 import {
   normalizeRedirectFrom,
   normalizeRedirectTo,
-} from "../packages/core/src/redirects.ts";
-import { assertBinaryAllowed } from "../packages/core/src/validate-config-security.ts";
-import { isPathInside, resolveSafeUnderDir } from "../packages/core/src/safe-path.ts";
+} from "../packages/core/src/security/redirects.ts";
+import { assertBinaryAllowed } from "../packages/core/src/validate/validate-config-security.ts";
+import { isPathInside, resolveSafeUnderDir } from "../packages/core/src/security/safe-path.ts";
 import { fetchImportImages } from "../packages/core/src/import/fetch-images.ts";
-import { validateDatasetWarnings } from "../packages/core/src/dataset-page.ts";
+import { validateDatasetWarnings } from "../packages/core/src/render/dataset-page.ts";
 import { formatScalar } from "../packages/okf/src/serialize.ts";
 import { buildFtsWebIndex } from "../packages/search/src/web-export.ts";
 import { stripUnsafeHtmlEmbeds } from "../packages/core/src/import/strip-unsafe-html.ts";
-import { emergencyBannerHtml } from "../packages/core/src/emergency-banner.ts";
-import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
-import { buildSecurityTxt } from "../packages/core/src/security-txt.ts";
-import { computeSha384Integrity, injectHtmlSubresourceIntegrity } from "../packages/core/src/sri.ts";
+import { emergencyBannerHtml } from "../packages/core/src/render/emergency-banner.ts";
+import { buildSecurityHeadersFile } from "../packages/core/src/security/security-headers.ts";
+import { buildSecurityTxt } from "../packages/core/src/security/security-txt.ts";
+import {
+  computeSha384Integrity,
+  injectHtmlSubresourceIntegrity,
+} from "../packages/core/src/security/sri.ts";
 import type { ChunkRow } from "../packages/search/src/store.ts";
 
 describe("safe-url", () => {
@@ -161,7 +164,9 @@ describe("security headers", () => {
     expect(defaultFile).not.toContain("cloudflareinsights");
     expect(defaultFile).toContain("connect-src 'self'");
     expect(defaultFile).toContain("frame-ancestors 'none'");
-    expect(defaultFile).toContain("Strict-Transport-Security: max-age=63072000; includeSubDomains; preload");
+    expect(defaultFile).toContain(
+      "Strict-Transport-Security: max-age=63072000; includeSubDomains; preload",
+    );
     expect(defaultFile).toContain("Cross-Origin-Opener-Policy: same-origin");
     expect(defaultFile).toContain("Cross-Origin-Resource-Policy: same-origin");
     expect(defaultFile).toContain("X-Frame-Options: DENY");
@@ -176,16 +181,20 @@ describe("security headers", () => {
       writeFileSync(join(dir, "assets/main.css"), cssBytes);
       writeFileSync(join(dir, "assets/app.js"), jsBytes);
       const html =
-        '<!doctype html><html><head>' +
+        "<!doctype html><html><head>" +
         '<link rel="stylesheet" href="./assets/main.css">' +
         '<link rel="stylesheet" href="https://cdn.example/ext.css">' +
         '<script type="module" src="./assets/app.js"></script>' +
         '<script src="./assets/pinned.js" integrity="sha384-existing" crossorigin="anonymous"></script>' +
-        '</head></html>';
+        "</head></html>";
       const result = injectHtmlSubresourceIntegrity(html, "index.html", dir);
       expect(result.injected).toBe(2);
-      expect(result.html).toContain(`integrity="${computeSha384Integrity(cssBytes)}" crossorigin="anonymous"`);
-      expect(result.html).toContain(`integrity="${computeSha384Integrity(jsBytes)}" crossorigin="anonymous"`);
+      expect(result.html).toContain(
+        `integrity="${computeSha384Integrity(cssBytes)}" crossorigin="anonymous"`,
+      );
+      expect(result.html).toContain(
+        `integrity="${computeSha384Integrity(jsBytes)}" crossorigin="anonymous"`,
+      );
       expect(result.html).toContain('integrity="sha384-existing"');
       expect(result.html).toContain('href="https://cdn.example/ext.css"');
     } finally {
@@ -196,9 +205,16 @@ describe("security headers", () => {
   test("buildSecurityTxt generates RFC 9116 output and rejects unsafe schemes or CRLF injection", () => {
     const txt = buildSecurityTxt({
       securityTxt: {
-        contact: ["mailto:security@example.jp", "mailto:bad@example.jp\r\nInjected: bad", "javascript:alert(1)"],
+        contact: [
+          "mailto:security@example.jp",
+          "mailto:bad@example.jp\r\nInjected: bad",
+          "javascript:alert(1)",
+        ],
         policy: "https://example.jp/security-policy",
-        encryption: ["openpgp4fpr:0123456789ABCDEF0123456789ABCDEF01234567", "http://insecure.example/key"],
+        encryption: [
+          "openpgp4fpr:0123456789ABCDEF0123456789ABCDEF01234567",
+          "http://insecure.example/key",
+        ],
       },
       baseUrl: "https://example.jp",
       preferredLanguages: ["ja", "en"],
@@ -219,8 +235,10 @@ describe("security headers", () => {
       join(process.cwd(), "packages/admin-worker/src/worker.ts"),
       "utf8",
     );
-    expect(workerSource).toContain('headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");');
-    expect(workerSource).toContain('if (csp?.includes("\'unsafe-inline\'"))');
+    expect(workerSource).toContain(
+      'headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");',
+    );
+    expect(workerSource).toContain("if (csp?.includes(\"'unsafe-inline'\"))");
     expect(workerSource).toContain("max-age=63072000; includeSubDomains; preload");
     expect(workerSource).toContain('headers.set("X-Frame-Options", "DENY");');
   });
@@ -329,17 +347,13 @@ describe("hardening regressions", () => {
   });
 
   test("rehypeFilterEmbeds strips adjacent consecutive unsafe embeds", () => {
-    const processor = unified()
-      .use(rehypeParse, { fragment: true })
-      .use(rehypeFilterEmbeds);
+    const processor = unified().use(rehypeParse, { fragment: true }).use(rehypeFilterEmbeds);
     const tree = processor.runSync(
       processor.parse(
         '<iframe src="http://bad.example/1"></iframe><embed src="javascript:alert(1)"><iframe src="https://good.example/ok"></iframe>',
       ),
     ) as HastRoot;
-    const elements = tree.children.filter(
-      (c): c is Element => c.type === "element",
-    );
+    const elements = tree.children.filter((c): c is Element => c.type === "element");
     assert.equal(elements.length, 1);
     assert.equal(elements[0]!.tagName, "iframe");
     assert.equal(elements[0]!.properties?.src, "https://good.example/ok");
@@ -376,8 +390,18 @@ describe("hardening regressions", () => {
             license: "CC-BY-4.0",
             publisher: { name: "Example Org" },
             distributions: [
-              { title: "s384", format: "CSV", accessURL: "/static/data.csv", checksum: `sha384:${h384}` },
-              { title: "s512", format: "CSV", accessURL: "/static/data.csv", checksum: `sha512:${h512}` },
+              {
+                title: "s384",
+                format: "CSV",
+                accessURL: "/static/data.csv",
+                checksum: `sha384:${h384}`,
+              },
+              {
+                title: "s512",
+                format: "CSV",
+                accessURL: "/static/data.csv",
+                checksum: `sha512:${h512}`,
+              },
             ],
           },
           { staticDir: dir },
@@ -389,7 +413,12 @@ describe("hardening regressions", () => {
           license: "CC-BY-4.0",
           publisher: { name: "Example Org" },
           distributions: [
-            { title: "bad", format: "CSV", accessURL: "/static/data.csv", checksum: `sha384:${"0".repeat(96)}` },
+            {
+              title: "bad",
+              format: "CSV",
+              accessURL: "/static/data.csv",
+              checksum: `sha384:${"0".repeat(96)}`,
+            },
           ],
         },
         { staticDir: dir },

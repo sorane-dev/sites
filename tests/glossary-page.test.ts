@@ -5,7 +5,7 @@ import {
   renderGlossaryPageBody,
   resolveGlossaryTerms,
   validateGlossaryWarnings,
-} from "../packages/core/src/glossary-page.ts";
+} from "../packages/core/src/render/glossary-page.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("parseGlossaryBody", () => {
@@ -45,7 +45,7 @@ describe("validateGlossaryWarnings", () => {
 
   test("アンカー欠落と空定義を警告", () => {
     const warnings = validateGlossaryWarnings("## Term\n\n## Other {#id}\nDef.\n", {});
-    expect(warnings.some((w) => w.includes('no {#id} anchor'))).toBe(true);
+    expect(warnings.some((w) => w.includes("no {#id} anchor"))).toBe(true);
     expect(warnings.some((w) => w.includes('empty definition for "Term"'))).toBe(true);
   });
 });

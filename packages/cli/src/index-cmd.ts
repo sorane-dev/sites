@@ -6,9 +6,10 @@ export async function runIndexCmd(argv: string[]): Promise<void> {
   const cwd = parseCwdFlag(argv);
   const config = loadSoraneConfig(cwd);
   const indexFlag = argv.indexOf("--index");
-  const indexPath = indexFlag >= 0 && argv[indexFlag + 1]
-    ? resolve(cwd, argv[indexFlag + 1]!)
-    : resolve(cwd, config.search.index);
+  const indexPath =
+    indexFlag >= 0 && argv[indexFlag + 1]
+      ? resolve(cwd, argv[indexFlag + 1]!)
+      : resolve(cwd, config.search.index);
   const { buildSearchIndex } = await loadSearchModule(cwd, "index", argv);
   const result = await buildSearchIndex({
     contentDir: resolve(cwd, config.build.content_dir),

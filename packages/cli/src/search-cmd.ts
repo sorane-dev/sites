@@ -8,14 +8,7 @@ import { loadSoraneConfig, parseCwdFlag } from "./config-load.ts";
 import { loadSearchModule } from "./load-search.ts";
 import { mergeConfig } from "@sorane/core";
 
-const SEARCH_FLAGS_WITH_VALUE = new Set([
-  "--cwd",
-  "--index",
-  "--okfc",
-  "--k",
-  "--type",
-  "--tag",
-]);
+const SEARCH_FLAGS_WITH_VALUE = new Set(["--cwd", "--index", "--okfc", "--k", "--type", "--tag"]);
 
 /** @internal Exported for unit tests (positional query vs flag values). */
 export function parseSearchQuery(argv: readonly string[]): string {
@@ -70,9 +63,7 @@ export function resolveSearchBackend(
 
   const preferIndex = argv.includes("--prefer-index");
   const indexFlag = get("--index");
-  const indexPath = indexFlag
-    ? resolve(cwd, indexFlag)
-    : resolve(cwd, opts.defaultIndex);
+  const indexPath = indexFlag ? resolve(cwd, indexFlag) : resolve(cwd, opts.defaultIndex);
 
   if (preferIndex) {
     return { kind: "index", path: indexPath };
@@ -184,8 +175,7 @@ async function searchViaIndex(
   args: ReturnType<typeof parseSearchArgs>,
   argv: string[],
 ): Promise<SearchCliHit[]> {
-  const { IndexStore, search } =
-    await loadSearchModule(args.cwd, "search", argv);
+  const { IndexStore, search } = await loadSearchModule(args.cwd, "search", argv);
 
   if (!existsSync(args.backend.path)) {
     throw new Error(

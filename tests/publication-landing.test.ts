@@ -6,11 +6,11 @@ import {
   parsePublicationMeta,
   renderPublicationHeroHtml,
   renderPublicationSectionsHtml,
-} from "../packages/core/src/publication-landing.ts";
-import { renderDocsArticleFromConcept } from "../packages/core/src/docs.ts";
-import { renderArticleBody } from "../packages/core/src/ssg.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/publications/publication-landing.ts";
+import { renderDocsArticleFromConcept } from "../packages/core/src/render/docs.ts";
+import { renderArticleBody } from "../packages/core/src/render/ssg.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("parsePublicationMeta", () => {
@@ -126,7 +126,14 @@ describe("renderPublicationHeroHtml & renderPublicationSectionsHtml", () => {
           primary_cta: { label: "Read Online", href: "/security/toc.html", format: "HTML" },
           secondary_ctas: [{ label: "PDF", href: "/security/standard.pdf", format: "PDF" }],
           editions: [
-            { group: "Deck", title: "Slides", href: "/security/slides/", format: "HTML", badge: "New", description: "Deck desc" },
+            {
+              group: "Deck",
+              title: "Slides",
+              href: "/security/slides/",
+              format: "HTML",
+              badge: "New",
+              description: "Deck desc",
+            },
           ],
           chapters: [
             {
@@ -139,7 +146,12 @@ describe("renderPublicationHeroHtml & renderPublicationSectionsHtml", () => {
             },
           ],
           artifacts: [
-            { label: "SARIF", href: "/security/lint.sarif", format: "SARIF 2.1.0", description: "Lint report" },
+            {
+              label: "SARIF",
+              href: "/security/lint.sarif",
+              format: "SARIF 2.1.0",
+              description: "Lint report",
+            },
           ],
         },
       },

@@ -94,11 +94,7 @@ function resolveSegmentsInsideBundle(
       parts.pop();
       continue;
     }
-    if (
-      decoded.length === 0 ||
-      decoded.startsWith(".") ||
-      /[/\\\0:]/.test(decoded)
-    ) {
+    if (decoded.length === 0 || decoded.startsWith(".") || /[/\\\0:]/.test(decoded)) {
       return null;
     }
     parts.push(decoded);
@@ -155,11 +151,7 @@ export function resolveOkfPath(
     return { kind: "external", resolved: rawPath, fragment };
   }
 
-  if (
-    opts?.existingPaths &&
-    !opts.existingPaths.has(rel) &&
-    isLegacyVersion(opts.okfVersion)
-  ) {
+  if (opts?.existingPaths && !opts.existingPaths.has(rel) && isLegacyVersion(opts.okfVersion)) {
     const rootFallback = resolveSegmentsInsideBundle([], rawPath);
     if (rootFallback !== null && opts.existingPaths.has(rootFallback)) {
       return { kind: "bundle", resolved: rootFallback, fragment };

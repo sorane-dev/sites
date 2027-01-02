@@ -109,10 +109,7 @@ export function buildKnowledgeIr(
 }
 
 /** Subset IR to selected concept ids (for unit packs). */
-export function sliceKnowledgeIr(
-  ir: KnowledgeIr,
-  conceptIds: ReadonlySet<string>,
-): KnowledgeIr {
+export function sliceKnowledgeIr(ir: KnowledgeIr, conceptIds: ReadonlySet<string>): KnowledgeIr {
   const concepts = ir.concepts.filter((c) => conceptIds.has(c.id));
   const idSet = new Set(concepts.map((c) => c.id));
   const chunks = ir.chunks.filter((c) => idSet.has(c.concept_id));

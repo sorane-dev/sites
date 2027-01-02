@@ -4,7 +4,7 @@ import {
   buildLlmsTxt,
   buildRobotsTxt,
   buildSitemapXml,
-} from "../packages/core/src/site-meta.ts";
+} from "../packages/core/src/build/site-meta.ts";
 
 describe("buildRobotsTxt", () => {
   test("base_url ありで Sitemap 行を出す", () => {
@@ -134,9 +134,7 @@ describe("buildLlmsTxt", () => {
       siteDescription: "D",
       baseUrl: "https://ex.dev",
       okfc: true,
-      okfcBundles: [
-        { path: "okf/units/topics.okfc", id: "topics", title: "Topics" },
-      ],
+      okfcBundles: [{ path: "okf/units/topics.okfc", id: "topics", title: "Topics" }],
     });
     expect(txt).toContain("okf/site.okfc");
     expect(txt).toContain("okf/registry.json");

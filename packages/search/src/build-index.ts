@@ -5,10 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import {
-  extract,
-  parseYaml,
-} from "@sorane/okf";
+import { extract, parseYaml } from "@sorane/okf";
 import { chunkDocument } from "./chunker.ts";
 import { hashContent, planIncremental } from "./incremental.ts";
 import { IndexStore } from "./store.ts";

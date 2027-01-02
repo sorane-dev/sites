@@ -105,8 +105,7 @@ export function chunkProseMarkdown(
       .join("\n\n")
       .trim();
     if (flat.length > 0) {
-      const parts =
-        flat.length < minChars ? [flat] : splitOversized(flat, maxChars);
+      const parts = flat.length < minChars ? [flat] : splitOversized(flat, maxChars);
       for (const part of parts) {
         const t = part.trim();
         if (t.length === 0) continue;

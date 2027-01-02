@@ -5,9 +5,9 @@
 //
 // 副作用なし、決定論的、Tree を変更しない。
 
-import type { Root } from 'mdast';
-import { visit } from 'unist-util-visit';
-import type { RubyAnnotationNode } from './parse-ruby.ts';
+import type { Root } from "mdast";
+import { visit } from "unist-util-visit";
+import type { RubyAnnotationNode } from "./parse-ruby.ts";
 
 export interface RubyCharsetContribution {
   readonly base: ReadonlySet<number>;
@@ -28,7 +28,7 @@ export function extractRubyCharset(tree: Root): RubyCharsetContribution {
   const baseSet = new Set<number>();
   const rubySet = new Set<number>();
 
-  visit(tree, 'ruby', (node: RubyAnnotationNode) => {
+  visit(tree, "ruby", (node: RubyAnnotationNode) => {
     for (const ch of node.base) {
       baseSet.add(ch.codePointAt(0)!);
     }

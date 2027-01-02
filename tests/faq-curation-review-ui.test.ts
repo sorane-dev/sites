@@ -64,31 +64,57 @@ test("reviewPage renders AI FAQ curation badges, diffs, warnings, and escapes XS
   const ts = now();
   await f.db.batch([
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',1,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',1,?)",
+      )
       .bind(pubProposal, ts - 60),
     f.db
-      .prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'Published baseline','owner',?,'immutable-repository-id','approved')")
+      .prepare(
+        "INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'Published baseline','owner',?,'immutable-repository-id','approved')",
+      )
       .bind(pubProposal, COMMIT, ts - 60),
     f.db
-      .prepare("INSERT INTO build_job(proposal_id,attempt,status,candidate_digest,engine_id,file_count,total_bytes,governance_summary,completed_at) VALUES(?,1,'ready',?,?,10,1024,?,?)")
+      .prepare(
+        "INSERT INTO build_job(proposal_id,attempt,status,candidate_digest,engine_id,file_count,total_bytes,governance_summary,completed_at) VALUES(?,1,'ready',?,?,10,1024,?,?)",
+      )
       .bind(pubProposal, "a".repeat(64), "e".repeat(64), publishedGov, ts - 55),
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',2,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','publisher','proposal.approve','{}',2,?)",
+      )
       .bind(pubApproval, ts - 50),
     f.db
-      .prepare("INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest,tree_hash,engine_id) VALUES(?,?,'alpha',?,'publisher',?,?,?,?)")
-      .bind(pubApproval, pubProposal, COMMIT, ts - 50, "a".repeat(64), "c".repeat(40), "e".repeat(64)),
+      .prepare(
+        "INSERT INTO publication_approval(id,proposal_id,site_id,commit_id,approved_by,approved_at,candidate_digest,tree_hash,engine_id) VALUES(?,?,'alpha',?,'publisher',?,?,?,?)",
+      )
+      .bind(
+        pubApproval,
+        pubProposal,
+        COMMIT,
+        ts - 50,
+        "a".repeat(64),
+        "c".repeat(40),
+        "e".repeat(64),
+      ),
     f.db
-      .prepare("INSERT INTO site_publication(site_id,approval_id,proposal_id,candidate_digest,published_at) VALUES('alpha',?,?,?,?)")
+      .prepare(
+        "INSERT INTO site_publication(site_id,approval_id,proposal_id,candidate_digest,published_at) VALUES('alpha',?,?,?,?)",
+      )
       .bind(pubApproval, pubProposal, "a".repeat(64), ts - 50),
     f.db
-      .prepare("INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',3,?)")
+      .prepare(
+        "INSERT INTO admin_operation(id,site_id,actor_sub,action,payload,site_revision,created_at) VALUES(?,'alpha','owner','proposal.submit','{}',3,?)",
+      )
       .bind(subProposal, ts),
     f.db
-      .prepare("INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'AI FAQ proposal','owner',?,'immutable-repository-id','submitted')")
+      .prepare(
+        "INSERT INTO proposal(id,site_id,commit_id,message,submitted_by,created_at,expected_repository_id,state) VALUES(?,'alpha',?,'AI FAQ proposal','owner',?,'immutable-repository-id','submitted')",
+      )
       .bind(subProposal, COMMIT, ts),
     f.db
-      .prepare("INSERT INTO build_job(proposal_id,attempt,status,candidate_digest,engine_id,file_count,total_bytes,governance_summary,completed_at) VALUES(?,1,'ready',?,?,12,2048,?,?)")
+      .prepare(
+        "INSERT INTO build_job(proposal_id,attempt,status,candidate_digest,engine_id,file_count,total_bytes,governance_summary,completed_at) VALUES(?,1,'ready',?,?,12,2048,?,?)",
+      )
       .bind(subProposal, "b".repeat(64), "e".repeat(64), candidateGov, ts),
   ]);
 

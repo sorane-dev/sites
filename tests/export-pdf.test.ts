@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
 import { loadSoraneConfig } from "../packages/cli/src/config-load.ts";
-import { runBuild } from "../packages/core/src/build.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
 import { runPdfExport } from "../packages/core/src/export/pdf.ts";
 import { vivliostyleCliAvailable } from "../packages/core/src/export/vivliostyle-cli.ts";
 

@@ -46,7 +46,7 @@ describe("buildOkfBundle", () => {
     expect(tar.subarray(0, 100).toString("utf8")).toContain("article/t.md");
   });
 
-  test("OKF v0.3 §8.1: meta 指定時にルート index.md (okf_version: \"0.3\") を含める", async () => {
+  test('OKF v0.3 §8.1: meta 指定時にルート index.md (okf_version: "0.3") を含める', async () => {
     const concept = normalizeConcept(
       { type: "article", title: "Orders", description: "Order metrics." },
       "body",

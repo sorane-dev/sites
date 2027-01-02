@@ -12,8 +12,8 @@
 // - Zero trust in proxy: all returned DER blobs are cryptographically verified inside
 //   the browser's Rust/Wasm engine against pinned trust anchors.
 
-import { isBlockedHostname, isBlockedIpAddress } from "../../core/src/ip-guard.ts";
-import { readBoundedBytes, readBoundedUtf8Body } from "../../core/src/mcp-protocol.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "@sorane/core/workers";
+import { readBoundedBytes, readBoundedUtf8Body } from "@sorane/core/workers";
 
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const MAX_CERT_HASHES = 32;
@@ -68,7 +68,11 @@ const BASE_SECURITY_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
 };
 
-function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -116,7 +120,11 @@ export function validateUpstreamUrl(url: string): string {
   if (parsed.port !== "" && parsed.port !== "80" && parsed.port !== "443") {
     throw new Error(`Disallowed upstream port: ${parsed.port}`);
   }
-  if (!parsed.hostname || isBlockedHostname(parsed.hostname) || isBlockedIpAddress(parsed.hostname)) {
+  if (
+    !parsed.hostname ||
+    isBlockedHostname(parsed.hostname) ||
+    isBlockedIpAddress(parsed.hostname)
+  ) {
     throw new Error(`Blocked upstream host: ${parsed.hostname}`);
   }
   return parsed.href;
@@ -125,7 +133,9 @@ export function validateUpstreamUrl(url: string): string {
 function checkSameOriginRequest(request: Request): Response | null {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite !== null && fetchSite !== "same-origin" && fetchSite !== "none") {
-    return jsonResponse({ error: "Cross-site requests are not allowed" }, 403, { "Cache-Control": "no-store" });
+    return jsonResponse({ error: "Cross-site requests are not allowed" }, 403, {
+      "Cache-Control": "no-store",
+    });
   }
   const origin = request.headers.get("Origin");
   if (origin !== null) {
@@ -136,11 +146,15 @@ function checkSameOriginRequest(request: Request): Response | null {
       return jsonResponse({ error: "Invalid request URL" }, 400, { "Cache-Control": "no-store" });
     }
     if (origin !== expectedOrigin) {
-      return jsonResponse({ error: "Cross-origin requests are not allowed" }, 403, { "Cache-Control": "no-store" });
+      return jsonResponse({ error: "Cross-origin requests are not allowed" }, 403, {
+        "Cache-Control": "no-store",
+      });
     }
     const contentType = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
     if (contentType !== "application/json") {
-      return jsonResponse({ error: "Content-Type must be application/json" }, 415, { "Cache-Control": "no-store" });
+      return jsonResponse({ error: "Content-Type must be application/json" }, 415, {
+        "Cache-Control": "no-store",
+      });
     }
   }
   return null;
@@ -175,7 +189,10 @@ async function fetchAllowlistedBinary(
   deadlineMs?: number,
 ): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
-  const timeoutMs = deadlineMs !== undefined ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now())) : UPSTREAM_TIMEOUT_MS;
+  const timeoutMs =
+    deadlineMs !== undefined
+      ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now()))
+      : UPSTREAM_TIMEOUT_MS;
   const init: RequestInit & { cf?: { cacheTtl: number; cacheEverything: boolean } } = {
     method: "GET",
     redirect: "error",
@@ -204,7 +221,10 @@ async function postAllowlistedDer(
   deadlineMs?: number,
 ): Promise<{ readonly base64: string; readonly byteLength: number }> {
   const href = validateUpstreamUrl(url);
-  const timeoutMs = deadlineMs !== undefined ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now())) : UPSTREAM_TIMEOUT_MS;
+  const timeoutMs =
+    deadlineMs !== undefined
+      ? Math.min(UPSTREAM_TIMEOUT_MS, Math.max(1, deadlineMs - Date.now()))
+      : UPSTREAM_TIMEOUT_MS;
   const response = await fetcher(href, {
     method: "POST",
     redirect: "error",
@@ -213,7 +233,10 @@ async function postAllowlistedDer(
       "Content-Type": contentType,
       Accept: acceptType,
     },
-    body: bodyBytes.buffer.slice(bodyBytes.byteOffset, bodyBytes.byteOffset + bodyBytes.byteLength) as ArrayBuffer,
+    body: bodyBytes.buffer.slice(
+      bodyBytes.byteOffset,
+      bodyBytes.byteOffset + bodyBytes.byteLength,
+    ) as ArrayBuffer,
   });
   if (!response.ok) {
     await response.body?.cancel();
@@ -226,13 +249,17 @@ async function postAllowlistedDer(
   return { base64: bytesToBase64(bounded.bytes), byteLength: bounded.bytes.byteLength };
 }
 
-function lookupAllowlistId(mapOrObj: AllowlistMap<string> | undefined, key: unknown): string | undefined {
+function lookupAllowlistId(
+  mapOrObj: AllowlistMap<string> | undefined,
+  key: unknown,
+): string | undefined {
   if (!mapOrObj || typeof key !== "string" || !ALLOWLIST_ID_RE.test(key)) return undefined;
-  const val = mapOrObj instanceof Map
-    ? mapOrObj.get(key)
-    : Object.prototype.hasOwnProperty.call(mapOrObj, key)
-      ? (mapOrObj as Record<string, string>)[key]
-      : undefined;
+  const val =
+    mapOrObj instanceof Map
+      ? mapOrObj.get(key)
+      : Object.prototype.hasOwnProperty.call(mapOrObj, key)
+        ? (mapOrObj as Record<string, string>)[key]
+        : undefined;
   return typeof val === "string" && val.trim().length > 0 ? val.trim() : undefined;
 }
 
@@ -278,7 +305,9 @@ function parseCrlHashMap(raw: unknown): Record<string, string | string[]> {
     if (typeof v === "string" && v.trim()) {
       out[k] = v.trim();
     } else if (Array.isArray(v)) {
-      const urls = v.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((s) => s.trim());
+      const urls = v
+        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        .map((s) => s.trim());
       if (urls.length > 0) out[k] = urls;
     }
   }
@@ -322,14 +351,19 @@ export function createRevocationProxyHandler({
 }: RevocationProxyOptions = {}): (request: Request) => Promise<Response> {
   return async function handleRevocationRequest(request: Request): Promise<Response> {
     if (request.method !== "POST") {
-      return jsonResponse({ error: "Method Not Allowed" }, 405, { Allow: "POST", "Cache-Control": "no-store" });
+      return jsonResponse({ error: "Method Not Allowed" }, 405, {
+        Allow: "POST",
+        "Cache-Control": "no-store",
+      });
     }
     const originErr = checkSameOriginRequest(request);
     if (originErr) return originErr;
 
     const bodyResult = await readBoundedJson(request);
     if (!bodyResult.ok) {
-      return jsonResponse({ error: bodyResult.error }, bodyResult.status, { "Cache-Control": "no-store" });
+      return jsonResponse({ error: bodyResult.error }, bodyResult.status, {
+        "Cache-Control": "no-store",
+      });
     }
     const payload = bodyResult.payload;
 
@@ -382,7 +416,12 @@ export function createRevocationProxyHandler({
       if (remainingBytes <= 0 || remainingFetches <= 0 || Date.now() >= deadlineMs) break;
       remainingFetches -= 1;
       try {
-        const fetched = await fetchAllowlistedBinary(url, Math.min(MAX_CRL_BYTES, remainingBytes), fetcher, deadlineMs);
+        const fetched = await fetchAllowlistedBinary(
+          url,
+          Math.min(MAX_CRL_BYTES, remainingBytes),
+          fetcher,
+          deadlineMs,
+        );
         crls.push(fetched.base64);
         remainingBytes -= fetched.byteLength;
       } catch {
@@ -397,11 +436,24 @@ export function createRevocationProxyHandler({
       if (!rawItem || typeof rawItem !== "object") continue;
       const item = rawItem as Record<string, unknown>;
       const responderUrl = lookupAllowlistId(ocspResponders, item.responder_id);
-      if (!responderUrl || typeof item.responder_id !== "string" || typeof item.request_der_base64 !== "string") continue;
+      if (
+        !responderUrl ||
+        typeof item.responder_id !== "string" ||
+        typeof item.request_der_base64 !== "string"
+      )
+        continue;
       try {
         const reqDer = base64ToBytes(item.request_der_base64, MAX_OCSP_REQ_BYTES);
-        const digestBuf = await crypto.subtle.digest("SHA-256", reqDer.buffer.slice(reqDer.byteOffset, reqDer.byteOffset + reqDer.byteLength) as ArrayBuffer);
-        const reqHash = Array.from(new Uint8Array(digestBuf), (b) => b.toString(16).padStart(2, "0")).join("");
+        const digestBuf = await crypto.subtle.digest(
+          "SHA-256",
+          reqDer.buffer.slice(
+            reqDer.byteOffset,
+            reqDer.byteOffset + reqDer.byteLength,
+          ) as ArrayBuffer,
+        );
+        const reqHash = Array.from(new Uint8Array(digestBuf), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
         const dedupeKey = `${item.responder_id}:${reqHash}`;
         if (seenOcsp.has(dedupeKey)) continue;
         seenOcsp.add(dedupeKey);
@@ -429,7 +481,12 @@ export function createRevocationProxyHandler({
       if (!issuerUrl) continue;
       remainingFetches -= 1;
       try {
-        const fetched = await fetchAllowlistedBinary(issuerUrl, Math.min(MAX_AIA_CERT_BYTES, remainingBytes), fetcher, deadlineMs);
+        const fetched = await fetchAllowlistedBinary(
+          issuerUrl,
+          Math.min(MAX_AIA_CERT_BYTES, remainingBytes),
+          fetcher,
+          deadlineMs,
+        );
         intermediates.push(fetched.base64);
         remainingBytes -= fetched.byteLength;
       } catch {
@@ -459,28 +516,39 @@ export function createTsaProxyHandler({
 }: TsaProxyOptions = {}): (request: Request) => Promise<Response> {
   return async function handleTsaRequest(request: Request): Promise<Response> {
     if (request.method !== "POST") {
-      return jsonResponse({ error: "Method Not Allowed" }, 405, { Allow: "POST", "Cache-Control": "no-store" });
+      return jsonResponse({ error: "Method Not Allowed" }, 405, {
+        Allow: "POST",
+        "Cache-Control": "no-store",
+      });
     }
     const originErr = checkSameOriginRequest(request);
     if (originErr) return originErr;
 
     const bodyResult = await readBoundedJson(request);
     if (!bodyResult.ok) {
-      return jsonResponse({ error: bodyResult.error }, bodyResult.status, { "Cache-Control": "no-store" });
+      return jsonResponse({ error: bodyResult.error }, bodyResult.status, {
+        "Cache-Control": "no-store",
+      });
     }
     const payload = bodyResult.payload;
     const tsaId = payload.tsa_id;
     const tsaUrl = lookupAllowlistId(tsaResponders, tsaId);
     if (!tsaUrl || typeof tsaId !== "string") {
-      return jsonResponse({ error: "Unknown or unallowlisted TSA responder ID" }, 400, { "Cache-Control": "no-store" });
+      return jsonResponse({ error: "Unknown or unallowlisted TSA responder ID" }, 400, {
+        "Cache-Control": "no-store",
+      });
     }
     let reqDer: Uint8Array;
     try {
       reqDer = base64ToBytes(payload.tsq_der_base64, MAX_TSA_REQ_BYTES);
     } catch (error) {
-      return jsonResponse({ error: error instanceof Error ? error.message : "Invalid TSQ payload" }, 400, {
-        "Cache-Control": "no-store",
-      });
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Invalid TSQ payload" },
+        400,
+        {
+          "Cache-Control": "no-store",
+        },
+      );
     }
     try {
       const fetched = await postAllowlistedDer(

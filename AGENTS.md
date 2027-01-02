@@ -3,7 +3,7 @@
 This repository provides `sorane-sites` (OKF-native static site generator, Cloudflare Workers `admin-worker`/`ssg-worker`/`public-worker`, OKFC pack generation, and SHA-384 / Ed25519 / ML-DSA viewer authenticity verification).
 
 - **Conformance Tier**: Tier 2 (`@sorane/*` packages & attestation) / Tier 3 (static site output)
-- **License**: `MIT OR Apache-2.0` (clean-room only; never copy code from `AGPL-3.0-only` or CLA-restricted repositories)
+- **License**: `MIT` (clean-room only; never copy code from `AGPL-3.0-only` or CLA-restricted repositories)
 
 ## Normative Hierarchy
 

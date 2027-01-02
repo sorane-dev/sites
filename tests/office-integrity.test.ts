@@ -96,7 +96,13 @@ const mockSource = {
 };
 
 test("SORANE_DOCS_* and IBIS_OFFICE_* env pins validate origin, version, handoff mode, manifest SHA-384, and WASM SHA-256", () => {
-  assert.equal(ibisOfficeOrigin({ RP_ORIGIN: "https://admin.example", SORANE_DOCS_ORIGIN: "https://docs.sorane.dev" }), "https://docs.sorane.dev");
+  assert.equal(
+    ibisOfficeOrigin({
+      RP_ORIGIN: "https://admin.example",
+      SORANE_DOCS_ORIGIN: "https://docs.sorane.dev",
+    }),
+    "https://docs.sorane.dev",
+  );
   assert.equal(
     ibisOfficeOrigin({
       RP_ORIGIN: "https://admin.example",
@@ -111,16 +117,34 @@ test("SORANE_DOCS_* and IBIS_OFFICE_* env pins validate origin, version, handoff
   assert.equal(ibisOfficeHandoffMode({ IBIS_OFFICE_HANDOFF_MODE: "other" }), "url");
 
   assert.equal(ibisOfficeExpectedVersion({}), null);
-  assert.equal(ibisOfficeExpectedVersion({ IBIS_OFFICE_EXPECTED_VERSION: "1.4.2+build.9" }), "1.4.2+build.9");
-  assert.equal(ibisOfficeExpectedVersion({ SORANE_DOCS_EXPECTED_VERSION: "0.8.14-sorane.1" }), "0.8.14-sorane.1");
-  assert.equal(ibisOfficeExpectedVersion({ IBIS_OFFICE_EXPECTED_VERSION: "bad version <script>" }), null);
+  assert.equal(
+    ibisOfficeExpectedVersion({ IBIS_OFFICE_EXPECTED_VERSION: "1.4.2+build.9" }),
+    "1.4.2+build.9",
+  );
+  assert.equal(
+    ibisOfficeExpectedVersion({ SORANE_DOCS_EXPECTED_VERSION: "0.8.14-sorane.1" }),
+    "0.8.14-sorane.1",
+  );
+  assert.equal(
+    ibisOfficeExpectedVersion({ IBIS_OFFICE_EXPECTED_VERSION: "bad version <script>" }),
+    null,
+  );
 
   const validSri = `sha384-${"A".repeat(64)}`;
-  assert.equal(soraneDocsExpectedManifestSha384({ SORANE_DOCS_EXPECTED_MANIFEST_SHA384: validSri }), validSri);
-  assert.equal(soraneDocsExpectedManifestSha384({ SORANE_DOCS_EXPECTED_MANIFEST_SHA384: "sha256-bad" }), null);
+  assert.equal(
+    soraneDocsExpectedManifestSha384({ SORANE_DOCS_EXPECTED_MANIFEST_SHA384: validSri }),
+    validSri,
+  );
+  assert.equal(
+    soraneDocsExpectedManifestSha384({ SORANE_DOCS_EXPECTED_MANIFEST_SHA384: "sha256-bad" }),
+    null,
+  );
 
   const validHex = "AB".repeat(32);
-  assert.equal(soraneDocsExpectedWasmSha256({ SORANE_DOCS_EXPECTED_WASM_SHA256: validHex }), validHex.toLowerCase());
+  assert.equal(
+    soraneDocsExpectedWasmSha256({ SORANE_DOCS_EXPECTED_WASM_SHA256: validHex }),
+    validHex.toLowerCase(),
+  );
   assert.equal(soraneDocsExpectedWasmSha256({ SORANE_DOCS_EXPECTED_WASM_SHA256: "not-hex" }), null);
 });
 
@@ -191,7 +215,10 @@ test("officeDraft verifies optional outputSha384 digest and fails closed on mism
         operationId: "op-4",
       }),
     (err: unknown) =>
-      typeof err === "object" && err !== null && "status" in err && (err as { status: number }).status === 400,
+      typeof err === "object" &&
+      err !== null &&
+      "status" in err &&
+      (err as { status: number }).status === 400,
   );
 
   await assert.rejects(
@@ -203,7 +230,10 @@ test("officeDraft verifies optional outputSha384 digest and fails closed on mism
         operationId: "op-5",
       }),
     (err: unknown) =>
-      typeof err === "object" && err !== null && "status" in err && (err as { status: number }).status === 400,
+      typeof err === "object" &&
+      err !== null &&
+      "status" in err &&
+      (err as { status: number }).status === 400,
   );
 });
 
@@ -213,7 +243,12 @@ test("admin-worker UI channel bridge enforces soraneDocs attestation Pre-handoff
   const blobBytes = new TextEncoder().encode("PK\x03\x04sample-docx");
   const blobSri = await sha384Sri(blobBytes);
 
-  async function runBridge(actualAttestation: { product: string; version: string; manifestSha384?: string; wasmSha256?: string }) {
+  async function runBridge(actualAttestation: {
+    product: string;
+    version: string;
+    manifestSha384?: string;
+    wasmSha256?: string;
+  }) {
     const statusEl = { textContent: "" };
     const postedToIframe: { data: unknown; origin: string; transfer: Transferable[] }[] = [];
     const fetchedUrls: string[] = [];
@@ -284,11 +319,20 @@ test("admin-worker UI channel bridge enforces soraneDocs attestation Pre-handoff
       await fn({
         origin: "https://docs.sorane.dev",
         source: frameWindow,
-        data: { source: "ibisoffice", type: "hello", protocol: 1, version: actualAttestation.version, attestation: { product: actualAttestation.product, version: actualAttestation.version } },
+        data: {
+          source: "ibisoffice",
+          type: "hello",
+          protocol: 1,
+          version: actualAttestation.version,
+          attestation: { product: actualAttestation.product, version: actualAttestation.version },
+        },
       });
     }
     assert.equal(postedToIframe.length, 1);
-    const connectMsg = postedToIframe[0]!.data as { type: string; attestationPin?: Record<string, string> };
+    const connectMsg = postedToIframe[0]!.data as {
+      type: string;
+      attestationPin?: Record<string, string>;
+    };
     assert.equal(connectMsg.type, "connect");
     assert.equal(connectMsg.attestationPin?.expectedManifestSha384, manifestSri);
     const port2 = postedToIframe[0]!.transfer[0] as MessagePort;
@@ -296,9 +340,17 @@ test("admin-worker UI channel bridge enforces soraneDocs attestation Pre-handoff
     port2.onmessage = (ev) => receivedOnPort2.push(ev.data);
     port2.start?.();
     // Port handshake ready carries only initial product/version -> host must wait (Pre-handoff Gate).
-    port2.postMessage({ type: "ready", version: actualAttestation.version, attestation: { product: actualAttestation.product, version: actualAttestation.version } });
+    port2.postMessage({
+      type: "ready",
+      version: actualAttestation.version,
+      attestation: { product: actualAttestation.product, version: actualAttestation.version },
+    });
     await new Promise((r) => setTimeout(r, 15));
-    assert.equal(fetchedUrls.length, 0, "must not fetch or hand off blob before manifest/WASM attestation arrives");
+    assert.equal(
+      fetchedUrls.length,
+      0,
+      "must not fetch or hand off blob before manifest/WASM attestation arrives",
+    );
     // Editor ready event delivers full attestation.
     port2.postMessage({ event: { type: "ready", attestation: actualAttestation } });
     await new Promise((r) => setTimeout(r, 30));
@@ -307,18 +359,30 @@ test("admin-worker UI channel bridge enforces soraneDocs attestation Pre-handoff
   }
 
   // Matching attestation opens gate and transfers bytes with inputSha384.
-  const ok = await runBridge({ product: "soraneDocs", version: "0.8.14-sorane.1", manifestSha384: manifestSri, wasmSha256: wasmSha });
+  const ok = await runBridge({
+    product: "soraneDocs",
+    version: "0.8.14-sorane.1",
+    manifestSha384: manifestSri,
+    wasmSha256: wasmSha,
+  });
   assert.equal(ok.fetchedUrls.length, 1);
   assert.equal(ok.receivedOnPort2.length, 1);
-  const loadMsg = ok.receivedOnPort2[0] as { method: string; params: { inputSha384?: string; name: string } };
+  const loadMsg = ok.receivedOnPort2[0] as {
+    method: string;
+    params: { inputSha384?: string; name: string };
+  };
   assert.equal(loadMsg.method, "load");
   assert.equal(loadMsg.params.name, "report.docx");
   assert.equal(loadMsg.params.inputSha384, blobSri);
 
   // Mismatched manifest SHA-384 keeps Pre-handoff Gate closed.
-  const blocked = await runBridge({ product: "soraneDocs", version: "0.8.14-sorane.1", manifestSha384: `sha384-${"E".repeat(64)}`, wasmSha256: wasmSha });
+  const blocked = await runBridge({
+    product: "soraneDocs",
+    version: "0.8.14-sorane.1",
+    manifestSha384: `sha384-${"E".repeat(64)}`,
+    wasmSha256: wasmSha,
+  });
   assert.equal(blocked.fetchedUrls.length, 0);
   assert.equal(blocked.receivedOnPort2.length, 0);
   assert.match(blocked.statusText, /遮断/);
 });
-

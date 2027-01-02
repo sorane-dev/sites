@@ -3,15 +3,15 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { DEFAULT_CONFIG, mergeConfig } from "../packages/core/src/config/config.ts";
 import {
   buildSecurityHeadersFile,
   buildStandaloneOfflineViewerContentSecurityPolicy,
   buildViewerContentSecurityPolicy,
   isStandaloneOfflineViewerHtmlHead,
-} from "../packages/core/src/security-headers.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/security/security-headers.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 import {
   buildGovXmlViewerHead,
   buildGovXmlViewerMount,
@@ -32,7 +32,13 @@ const SAMPLE_ALLOWANCE_VIEW = {
   },
   entries: [
     { kind: "field", path: ["Header", "Recipient"], label: "支給対象者", metadata: true },
-    { kind: "field", path: ["Summary", "TotalAmount"], label: "支給合計額", format: "jpy", metadata: true },
+    {
+      kind: "field",
+      path: ["Summary", "TotalAmount"],
+      label: "支給合計額",
+      format: "jpy",
+      metadata: true,
+    },
   ],
 };
 
@@ -120,16 +126,22 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
 
   // Viewer path blocks detach and override CSP for both .html and Cloudflare Pretty URL.
   const restText = restBlocks.join("\n\n");
-  assert.match(restText, /\/xml-viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
-  assert.match(restText, /\/xml-viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: .*'wasm-unsafe-eval'/);
   assert.match(
     restText,
-    /\/static\/viewer\.html\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; style-src 'self' blob:;.*\n  ! Referrer-Policy\n  Referrer-Policy: no-referrer\n  Cache-Control: no-transform/,
+    /\/xml-viewer\.html\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: .*'wasm-unsafe-eval'/,
+  );
+  assert.match(
+    restText,
+    /\/xml-viewer\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: .*'wasm-unsafe-eval'/,
+  );
+  assert.match(
+    restText,
+    /\/static\/viewer\.html\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; style-src 'self' blob:;.*\n {2}! Referrer-Policy\n {2}Referrer-Policy: no-referrer\n {2}Cache-Control: no-transform/,
   );
   assert.doesNotMatch(restText, /'unsafe-inline'/);
   assert.match(
     restText,
-    /\/static\/viewer\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none';/,
+    /\/static\/viewer\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: default-src 'none';/,
   );
 
   const offlineCsp = buildStandaloneOfflineViewerContentSecurityPolicy();
@@ -141,11 +153,14 @@ test("viewer helpers detect frontmatter, build bilingual mounts, and scope viewe
   assert.doesNotMatch(offlineCsp, /'unsafe-inline'/);
   assert.equal(
     isStandaloneOfflineViewerHtmlHead(
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\'; worker-src blob:; connect-src \'none\'">',
+      "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'\">",
     ),
     true,
   );
-  assert.equal(isStandaloneOfflineViewerHtmlHead("<html><head><title>Plain</title></head></html>"), false);
+  assert.equal(
+    isStandaloneOfflineViewerHtmlHead("<html><head><title>Plain</title></head></html>"),
+    false,
+  );
 });
 
 test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json, and scoped _headers", async () => {
@@ -156,7 +171,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     mkdirSync(join(cwd, "static"), { recursive: true });
     writeFileSync(
       join(cwd, "static", "viewer.html"),
-      '<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\'; worker-src blob:; connect-src \'none\'"></head><body></body></html>',
+      "<!DOCTYPE html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'\"></head><body></body></html>",
     );
     writeFileSync(
       join(cwd, "views", "allowance.json"),
@@ -247,8 +262,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
 
     // Scoped CSP only for /xml-viewer.html & /xml-viewer.
     const headers = readFileSync(join(cwd, "dist", "_headers"), "utf8");
-    assert.match(headers, /\/xml-viewer\.html\n  ! Content-Security-Policy/);
-    assert.match(headers, /\/xml-viewer\n  ! Content-Security-Policy/);
+    assert.match(headers, /\/xml-viewer\.html\n {2}! Content-Security-Policy/);
+    assert.match(headers, /\/xml-viewer\n {2}! Content-Security-Policy/);
 
     // Verify the actual emitted @sorane/xml v1.4.1 Wasm bundle executes cleanly end-to-end!
     const wasmBytes = readFileSync(
@@ -257,10 +272,8 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     const emittedViewerManifest = JSON.parse(
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json"), "utf8"),
     ) as { wasm_sha384: string };
-    const loaderHref = new URL(
-      "../packages/core/assets/gov-xml-viewer/wasm/loader.mjs",
-      import.meta.url,
-    ).href;
+    const loaderHref = new URL("../packages/xml-viewer-assets/wasm/loader.mjs", import.meta.url)
+      .href;
     const wasmApi = await import(loaderHref);
     assert.equal(typeof wasmApi.initXml, "function");
     const wasmOpts = { wasmBytes, wasmIntegrity: emittedViewerManifest.wasm_sha384 };
@@ -525,7 +538,9 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     assert.equal(typeof wasmApi.auditPdfSecurityJson, "function");
     assert.equal(typeof wasmApi.renderPdfPagesSvgJson, "function");
     assert.equal(typeof wasmApi.verifyPdfSignaturesJson, "function");
-    const fontCov = JSON.parse(await wasmApi.extractFontCoverageXmlJson(SAMPLE_ALLOWANCE_XML, wasmOpts));
+    const fontCov = JSON.parse(
+      await wasmApi.extractFontCoverageXmlJson(SAMPLE_ALLOWANCE_XML, wasmOpts),
+    );
     assert.equal(typeof fontCov.total_chars, "number");
     assert.equal(fontCov.total_chars > 0, true);
     assert.equal(Array.isArray(fontCov.unique_codepoints_hex), true);
@@ -573,9 +588,7 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
       true,
     );
 
-    const formats = JSON.parse(
-      await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }),
-    );
+    const formats = JSON.parse(await wasmApi.listFormatsJson({ views: bundledViews, ...wasmOpts }));
     assert.equal(Array.isArray(formats), true);
     for (const expectedId of [
       "site-allowance-view",
@@ -612,7 +625,11 @@ test("static build emits gov-xml-viewer page, bundled Wasm/UI assets, views.json
     // Sites without any viewer page emit zero viewer assets and untouched _headers.
     rmSync(join(cwd, "content", "xml-viewer.md"));
     rmSync(join(cwd, "static", "viewer.html"));
-    await runBuild({ cwd, clean: true, config: mergeConfig({ build: { ...DEFAULT_CONFIG.build } }) });
+    await runBuild({
+      cwd,
+      clean: true,
+      config: mergeConfig({ build: { ...DEFAULT_CONFIG.build } }),
+    });
     assert.equal(existsSync(join(cwd, "dist", "assets", "gov-xml-viewer")), false);
     const plainHeaders = readFileSync(join(cwd, "dist", "_headers"), "utf8");
     assert.doesNotMatch(plainHeaders, /wasm-unsafe-eval/);
@@ -639,7 +656,9 @@ test("validateSiteContent validates build.viewer.gov_xml docs_url and path confi
     const r1 = validateSiteContent(cwd, badDocsUrl);
     assert.equal(r1.ok, false);
     assert.ok(
-      r1.files.flatMap((f) => f.findings).some((f) => /docs_url must be a valid https/.test(f.message)),
+      r1.files
+        .flatMap((f) => f.findings)
+        .some((f) => /docs_url must be a valid https/.test(f.message)),
     );
 
     const badWasmDir = mergeConfig({
@@ -735,8 +754,16 @@ test("gov-xml-viewer emits SHA-384 viewer-manifest.json, SRI head tags, fail-clo
     const html = readFileSync(join(cwd, "dist", "xml-viewer.html"), "utf8");
     const { computeSha384Sri } = await import("../packages/core/src/viewer/viewer-integrity.ts");
     const expectedManifestSri = computeSha384Sri(manifestBytes);
-    assert.ok(html.includes(`integrity="${manifest.files["gov-xml-viewer.css"]!.sha384}" crossorigin="anonymous"`));
-    assert.ok(html.includes(`integrity="${manifest.files["gov-xml-viewer.mjs"]!.sha384}" crossorigin="anonymous"`));
+    assert.ok(
+      html.includes(
+        `integrity="${manifest.files["gov-xml-viewer.css"]!.sha384}" crossorigin="anonymous"`,
+      ),
+    );
+    assert.ok(
+      html.includes(
+        `integrity="${manifest.files["gov-xml-viewer.mjs"]!.sha384}" crossorigin="anonymous"`,
+      ),
+    );
     assert.ok(html.includes(`data-manifest-url="./assets/gov-xml-viewer/viewer-manifest.json"`));
     assert.ok(html.includes(`data-manifest-integrity="${expectedManifestSri}"`));
     assert.ok(html.includes(`data-authenticity-help-url="./viewer-authenticity.html"`));
@@ -765,7 +792,10 @@ test("gov-xml-viewer emits SHA-384 viewer-manifest.json, SRI head tags, fail-clo
       join(process.cwd(), "website/static/samples/sorane-viewer-authenticity-guide.xml"),
     );
     const guideView = JSON.parse(
-      readFileSync(join(process.cwd(), "website/xml-catalog/sorane-viewer-authenticity-guide.json"), "utf8"),
+      readFileSync(
+        join(process.cwd(), "website/xml-catalog/sorane-viewer-authenticity-guide.json"),
+        "utf8",
+      ),
     );
     const guideXsl = readFileSync(
       join(process.cwd(), "website/xml-catalog/sorane-viewer-authenticity-guide.xsl"),
@@ -798,10 +828,23 @@ test("emitGovXmlViewerAssets forwards @sorane/xml wasm/manifest.json when presen
   try {
     mkdirSync(join(cwd, "content"), { recursive: true });
     mkdirSync(join(cwd, "custom-wasm", "full"), { recursive: true });
-    writeFileSync(join(cwd, "custom-wasm", "loader.mjs"), "export async function initXml() { return {}; }\n");
-    writeFileSync(join(cwd, "custom-wasm", "full", "sorane_xml.js"), "export default async function() {}\n");
-    writeFileSync(join(cwd, "custom-wasm", "full", "sorane_xml_bg.wasm"), new Uint8Array([0x00, 0x61, 0x73, 0x6d]));
-    const upstreamManifest = JSON.stringify({ schema: "sorane-wasm-manifest/1", files: {} }, null, 2);
+    writeFileSync(
+      join(cwd, "custom-wasm", "loader.mjs"),
+      "export async function initXml() { return {}; }\n",
+    );
+    writeFileSync(
+      join(cwd, "custom-wasm", "full", "sorane_xml.js"),
+      "export default async function() {}\n",
+    );
+    writeFileSync(
+      join(cwd, "custom-wasm", "full", "sorane_xml_bg.wasm"),
+      new Uint8Array([0x00, 0x61, 0x73, 0x6d]),
+    );
+    const upstreamManifest = JSON.stringify(
+      { schema: "sorane-wasm-manifest/1", files: {} },
+      null,
+      2,
+    );
     writeFileSync(join(cwd, "custom-wasm", "manifest.json"), upstreamManifest);
 
     writeFileSync(
@@ -825,16 +868,145 @@ test("emitGovXmlViewerAssets forwards @sorane/xml wasm/manifest.json when presen
     });
     await runBuild({ cwd, config: cfg });
 
-    const emittedManifestPath = join(cwd, "dist", "assets", "gov-xml-viewer", "wasm", "manifest.json");
+    const emittedManifestPath = join(
+      cwd,
+      "dist",
+      "assets",
+      "gov-xml-viewer",
+      "wasm",
+      "manifest.json",
+    );
     assert.equal(existsSync(emittedManifestPath), true);
     assert.equal(readFileSync(emittedManifestPath, "utf8"), upstreamManifest);
     const viewerManifest = JSON.parse(
       readFileSync(join(cwd, "dist", "assets", "gov-xml-viewer", "viewer-manifest.json"), "utf8"),
     ) as { files: Record<string, { sha384: string }> };
-    assert.match(viewerManifest.files["wasm/manifest.json"]?.sha384 ?? "", /^sha384-[A-Za-z0-9+/]{64}$/);
+    assert.match(
+      viewerManifest.files["wasm/manifest.json"]?.sha384 ?? "",
+      /^sha384-[A-Za-z0-9+/]{64}$/,
+    );
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
+test("gov-xml-viewer omits inline samples, supports help_url, and modular browser helpers work", async () => {
+  const mountJa = buildGovXmlViewerMount("./", {
+    lang: "ja",
+    helpUrl: "xml-viewer-help.html",
+  });
+  assert.doesNotMatch(mountJa, /data-gxv-samples/);
+  assert.match(mountJa, /data-help-url="\.\/xml-viewer-help\.html"/);
+  assert.match(mountJa, /href="\.\/xml-viewer-help\.html"/);
+  assert.match(mountJa, /使い方・サンプル案内/);
 
+  const mountEn = buildGovXmlViewerMount("../", {
+    lang: "en",
+    helpUrl: "https://sorane.dev/xml-viewer-help.html",
+  });
+  assert.match(mountEn, /data-help-url="https:\/\/sorane\.dev\/xml-viewer-help\.html"/);
+  assert.match(mountEn, /Help &amp; sample guide/);
+
+  const unsafeMount = buildGovXmlViewerMount("./", {
+    lang: "en",
+    helpUrl: "javascript:alert(1)",
+  });
+  assert.doesNotMatch(unsafeMount, /data-help-url=/);
+
+  const cwd = mkdtempSync(join(tmpdir(), "sorane-viewer-help-url-"));
+  try {
+    mkdirSync(join(cwd, "content"), { recursive: true });
+    writeFileSync(
+      join(cwd, "content", "index.md"),
+      "---\ntype: article\ntitle: Home\ntimestamp: '2026-12-29'\n---\n\nHi.\n",
+    );
+    const badCfg = mergeConfig({
+      build: {
+        ...DEFAULT_CONFIG.build,
+        viewer: { gov_xml: { help_url: "javascript:alert(1)" } },
+      },
+    });
+    const res = validateSiteContent(cwd, badCfg);
+    assert.equal(res.ok, false);
+    assert.ok(
+      res.files
+        .flatMap((f) => f.findings)
+        .some((f) => /build\.viewer\.gov_xml\.help_url/.test(f.message)),
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+
+  const viewerBundle = readFileSync(
+    join(process.cwd(), "packages/core/assets/gov-xml-viewer/gov-xml-viewer.mjs"),
+    "utf8",
+  );
+  assert.doesNotMatch(viewerBundle, /const SAMPLES\s*=/);
+  assert.doesNotMatch(viewerBundle, /data-gxv-sample/);
+
+  const integrity = await import("../packages/core/src/viewer/browser/integrity.ts");
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04])), true);
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x3c, 0x3f]), "archive.zip"), true);
+  assert.equal(integrity.isZipBytes(new Uint8Array([0x3c, 0x3f]), "doc.xml"), false);
+  assert.equal(integrity.formatBytes(512), "512 B");
+  assert.equal(integrity.formatBytes(2048), "2.0 KiB");
+  assert.equal(integrity.formatBytes(2 * 1024 * 1024), "2.00 MiB");
+  assert.equal(integrity.baseStem("notice.xml"), "notice");
+  assert.equal(integrity.baseStem(""), "document");
+  const sampleBytes = new TextEncoder().encode("sorane-viewer");
+  const b64 = integrity.bytesToBase64Local(sampleBytes);
+  assert.deepEqual(integrity.decodeBase64Bytes(b64), sampleBytes);
+  const sri = await integrity.computeSha384SriBrowser(sampleBytes);
+  assert.match(sri, integrity.SHA384_SRI_RE);
+  assert.match(integrity.formatShortSri(sri), /^sha384-.+….+$/);
+  assert.equal(integrity.formatShortSri("short"), "short");
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(sampleBytes, { status: 200 })) as unknown as typeof fetch;
+    const fetched = await integrity.fetchVerifiedBytes("https://example.test/a.wasm", sri, "wasm");
+    assert.deepEqual(fetched, sampleBytes);
+
+    await assert.rejects(
+      integrity.fetchVerifiedBytes("https://example.test/a.wasm", "sha256-bad", "wasm"),
+      /Invalid expected SHA-384 SRI/,
+    );
+    await assert.rejects(
+      integrity.fetchVerifiedBytes(
+        "https://example.test/a.wasm",
+        `sha384-${"A".repeat(64)}`,
+        "wasm",
+      ),
+      /SHA-384 mismatch/,
+    );
+    globalThis.fetch = (async () =>
+      new Response("missing", { status: 404 })) as unknown as typeof fetch;
+    await assert.rejects(
+      integrity.fetchVerifiedBytes("https://example.test/a.wasm", sri, "wasm"),
+      /HTTP 404/,
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const sanitize = await import("../packages/core/src/viewer/browser/sanitize.ts");
+  assert.equal(sanitize.isSafeViewerUrl("#section", false), true);
+  assert.equal(sanitize.isSafeViewerUrl("https://sorane.dev/", false), false);
+  assert.equal(sanitize.isSafeViewerUrl("https://sorane.dev/", true), true);
+  assert.equal(sanitize.isSafeViewerUrl("//evil.example/x", true), false);
+  assert.equal(sanitize.isSafeViewerUrl("javascript:alert(1)", true), false);
+  assert.equal(sanitize.isSafeViewerUrl("/relative/path", true), true);
+  assert.equal(sanitize.isSameOriginViewerUrl("https://example.test/a"), true);
+
+  const { STRINGS } = await import("../packages/core/src/viewer/browser/strings.ts");
+  assert.match(STRINGS.ja.loadedSummary("a.xml", "xml", ""), /a\.xml/);
+  assert.match(STRINGS.en.loadedSummary("a.xml", "xml", "ok"), /ok/);
+  assert.match(STRINGS.ja.sigVerified(1, 1), /タイムスタンプ/);
+  assert.match(STRINGS.en.sigVerified(1, 0), /integrity OK/);
+  assert.match(STRINGS.ja.cdrActions(1, 2, true), /署名無効化/);
+  assert.match(STRINGS.en.cdrActions(1, 0, false), /stripped 1/);
+  assert.match(STRINGS.ja.viewMatched({ status: "unique", id: "v1" }), /v1/);
+  assert.match(STRINGS.en.viewMatched({ status: "multiple", ids: ["v1", "v2"] }), /v1, v2/);
+  assert.equal(STRINGS.en.viewMatched({ status: "none" }), "");
+});

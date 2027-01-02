@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test, describe } from "node:test";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 describe("validateSiteContent", () => {
   test("valid minimal site has ok report", () => {
@@ -23,11 +23,7 @@ describe("validateSiteContent", () => {
     const root = mkdtempSync(join(tmpdir(), "sorane-validate-"));
     const contentDir = join(root, "content");
     mkdirSync(contentDir, { recursive: true });
-    writeFileSync(
-      join(contentDir, "bad.md"),
-      "---\ntype: playbook\n---\n\nBody\n",
-      "utf8",
-    );
+    writeFileSync(join(contentDir, "bad.md"), "---\ntype: playbook\n---\n\nBody\n", "utf8");
     const report = validateSiteContent(
       root,
       mergeConfig({ build: { content_dir: "content" } } as Partial<SoraneConfig>),
@@ -95,7 +91,10 @@ describe("validateSiteContent", () => {
     assert.equal(report.files.find((f) => f.file === "log.md")?.ok, true);
     assert.equal(report.files.find((f) => f.file === "metrics/index.md")?.ok, true);
     // Author frontmatter-less metrics/index.md suppresses auto-directory-index warning
-    assert.equal(report.files.some((f) => f.file === "metrics/"), false);
+    assert.equal(
+      report.files.some((f) => f.file === "metrics/"),
+      false,
+    );
   });
 
   test("heading warnings are categorized", () => {
@@ -219,10 +218,14 @@ describe("validate CLI --json", () => {
   test("prints JSON to stdout", async () => {
     const { spawnSync } = await import("node:child_process");
     const cli = new URL("../packages/cli/bin/sorane.mjs", import.meta.url).pathname;
-    const r = spawnSync(process.execPath, [cli, "validate", "--cwd", "examples/minimal", "--json"], {
-      encoding: "utf8",
-      cwd: new URL("..", import.meta.url).pathname,
-    });
+    const r = spawnSync(
+      process.execPath,
+      [cli, "validate", "--cwd", "examples/minimal", "--json"],
+      {
+        encoding: "utf8",
+        cwd: new URL("..", import.meta.url).pathname,
+      },
+    );
     assert.equal(r.status, 0, r.stderr);
     const parsed = JSON.parse(r.stdout) as { ok: boolean; schema_version: number };
     assert.equal(parsed.schema_version, 1);

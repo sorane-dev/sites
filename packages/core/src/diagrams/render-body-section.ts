@@ -1,12 +1,9 @@
-import type { TocEntry, RenderOptions } from "../render.ts";
-import { renderMarkdownDocument } from "../render.ts";
+import type { TocEntry, RenderOptions } from "../render/render.ts";
+import { renderMarkdownDocument } from "../render/render.ts";
 import type { DiagramRenderMeta } from "./diagram-meta.ts";
 import { emptyDiagramMeta } from "./diagram-meta.ts";
 import { needsAsyncDiagramCompile } from "./needs-async-compile.ts";
-import {
-  renderMarkdownDocumentAsync,
-  type AsyncRenderOptions,
-} from "./render-async.ts";
+import { renderMarkdownDocumentAsync, type AsyncRenderOptions } from "./render-async.ts";
 
 export interface BodySectionResult {
   readonly html: string;
@@ -16,10 +13,7 @@ export interface BodySectionResult {
 
 export type BodySectionOptions = RenderOptions & AsyncRenderOptions;
 
-export function renderBodySection(
-  markdown: string,
-  opts?: BodySectionOptions,
-): BodySectionResult {
+export function renderBodySection(markdown: string, opts?: BodySectionOptions): BodySectionResult {
   const rendered = renderMarkdownDocument(markdown, opts);
   return {
     html: rendered.html,

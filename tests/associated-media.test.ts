@@ -2,8 +2,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   associatedMediaJsonLdFields,
   buildAssociatedMediaForArticle,
-} from "../packages/core/src/associated-media.ts";
-import type { MarkdownImageRef } from "../packages/core/src/markdown-image-refs.ts";
+} from "../packages/core/src/opendata/associated-media.ts";
+import type { MarkdownImageRef } from "../packages/core/src/render/markdown-image-refs.ts";
 
 describe("buildAssociatedMediaForArticle", () => {
   test("provenance がある画像だけ associatedMedia に含める", () => {

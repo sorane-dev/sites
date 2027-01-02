@@ -13,7 +13,8 @@ const LABELS = {
     downloadBtn: "このブラウザの AI で要点をまとめる（初回モデル取得）",
     downloadPrompt: "初回のみブラウザ内蔵モデル（Gemini Nano 等）の取得が必要です。",
     expandedPrefix: "補足検索語: ",
-    disclaimer: "ブラウザ内蔵 AI による検索結果の要約です。正確な内容は下の出典リンクからご確認ください。",
+    disclaimer:
+      "ブラウザ内蔵 AI による検索結果の要約です。正確な内容は下の出典リンクからご確認ください。",
     error: (msg) => `要約を生成できませんでした (${msg})`,
   },
   en: {
@@ -27,7 +28,8 @@ const LABELS = {
     downloadBtn: "Summarize with on-device AI (downloads model)",
     downloadPrompt: "First run downloads the browser's built-in language model.",
     expandedPrefix: "Expanded keywords: ",
-    disclaimer: "Generated on-device from search results. Verify details in the cited sources below.",
+    disclaimer:
+      "Generated on-device from search results. Verify details in the cited sources below.",
     error: (msg) => `Could not generate summary (${msg})`,
   },
 };
@@ -43,14 +45,24 @@ function isAbortError(err) {
 function safeUrl(raw) {
   try {
     const str = String(raw || "").trim();
-    if (!str || /[\x00-\x1f\x7f]/.test(str) || str.startsWith("//") || str.startsWith("/\\") || str.startsWith("\\")) {
+    if (
+      !str ||
+      /[\x00-\x1f\x7f]/.test(str) ||
+      str.startsWith("//") ||
+      str.startsWith("/\\") ||
+      str.startsWith("\\")
+    ) {
       return null;
     }
     const base = typeof document !== "undefined" ? document.baseURI : "https://example.invalid/";
     const baseUrl = new URL(base);
     const parsed = new URL(str, baseUrl);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (typeof document !== "undefined" && baseUrl.origin !== "null" && parsed.origin !== baseUrl.origin) {
+    if (
+      typeof document !== "undefined" &&
+      baseUrl.origin !== "null" &&
+      parsed.origin !== baseUrl.origin
+    ) {
       return null;
     }
     return parsed.href;
@@ -102,7 +114,11 @@ export function shouldExpandQuery(query, results) {
   const trimmed = String(query || "").trim();
   if (trimmed.length < 6) return false;
   if (/\s/.test(trimmed)) return true;
-  if (/[?？]|どう|どこ|なに|何|方法|手続き|について|教えて|how\b|what\b|where\b|when\b|why\b/i.test(trimmed)) {
+  if (
+    /[?？]|どう|どこ|なに|何|方法|手続き|について|教えて|how\b|what\b|where\b|when\b|why\b/i.test(
+      trimmed,
+    )
+  ) {
     return true;
   }
   return /[\u3040-\u30ff\u4e00-\u9faf]{6,}/.test(trimmed);
@@ -179,12 +195,19 @@ export function buildGroundedPrompt(query, sources, lang, maxChars = 3600) {
 
   for (let i = 0; i < list.length; i++) {
     const item = list[i] || {};
-    const title = escapePromptDelimiters(String(item.title || item.heading || `Source ${i + 1}`).trim());
-    const heading = item.heading && item.heading !== item.title
-      ? ` (${escapePromptDelimiters(String(item.heading).trim())})`
-      : "";
+    const title = escapePromptDelimiters(
+      String(item.title || item.heading || `Source ${i + 1}`).trim(),
+    );
+    const heading =
+      item.heading && item.heading !== item.title
+        ? ` (${escapePromptDelimiters(String(item.heading).trim())})`
+        : "";
     const url = escapePromptDelimiters(String(item.url || "").trim());
-    const rawBody = escapePromptDelimiters(String(item.text || item.snippet || "").replace(/\s+/g, " ").trim());
+    const rawBody = escapePromptDelimiters(
+      String(item.text || item.snippet || "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
     const meta = `[${i + 1}] ${title}${heading}\n${url ? `URL: ${url}\n` : ""}Content: `;
     const remaining = Math.min(perSource, budget - used);
     if (remaining <= meta.length + 20) break;
@@ -218,7 +241,11 @@ async function createLanguageModelSession(lang, { systemPrompt, signal, onDownlo
 async function fitPromptToQuota(session, query, sources, lang, initialMaxChars = 3600) {
   let maxChars = initialMaxChars;
   let prompt = buildGroundedPrompt(query, sources, lang, maxChars);
-  if (typeof session?.measureInputUsage === "function" && typeof session?.inputQuota === "number" && session.inputQuota > 0) {
+  if (
+    typeof session?.measureInputUsage === "function" &&
+    typeof session?.inputQuota === "number" &&
+    session.inputQuota > 0
+  ) {
     try {
       const usage = await session.measureInputUsage(prompt);
       const limit = session.inputQuota * 0.8;
@@ -233,7 +260,15 @@ async function fitPromptToQuota(session, query, sources, lang, initialMaxChars =
   return prompt;
 }
 
-export async function answerFromSources({ query, sources, lang = "ja", signal, onChunk, onDownloadProgress, session: providedSession }) {
+export async function answerFromSources({
+  query,
+  sources,
+  lang = "ja",
+  signal,
+  onChunk,
+  onDownloadProgress,
+  session: providedSession,
+}) {
   signal?.throwIfAborted();
   const list = Array.isArray(sources) ? sources : [];
   if (!list.length) return { text: "", sources: [] };
@@ -276,7 +311,10 @@ export async function answerFromSources({ query, sources, lang = "ja", signal, o
   }
 }
 
-export function setupAiAnswer(root, { lang = "ja", maxSources = 5, queryExpansion = true, enrichSources } = {}) {
+export function setupAiAnswer(
+  root,
+  { lang = "ja", maxSources = 5, queryExpansion = true, enrichSources } = {},
+) {
   const container = root?.querySelector?.("[data-search-ai]");
   if (!container || typeof document === "undefined") {
     return {
@@ -345,9 +383,10 @@ export function setupAiAnswer(root, { lang = "ja", maxSources = 5, queryExpansio
     for (const item of sources) {
       const li = document.createElement("li");
       const href = safeUrl(item.url);
-      const label = item.heading && item.heading !== item.title
-        ? `${item.title} — ${item.heading}`
-        : (item.title || item.heading || item.url);
+      const label =
+        item.heading && item.heading !== item.title
+          ? `${item.title} — ${item.heading}`
+          : item.title || item.heading || item.url;
       if (href) {
         const a = document.createElement("a");
         a.href = href;

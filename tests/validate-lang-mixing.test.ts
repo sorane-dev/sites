@@ -1,12 +1,9 @@
 import { describe, expect, test } from "./_expect.ts";
-import { validateLangMixingWarnings } from "../packages/core/src/validate-lang-mixing.ts";
+import { validateLangMixingWarnings } from "../packages/core/src/validate/validate-lang-mixing.ts";
 
 describe("validateLangMixingWarnings", () => {
   test("warns on mixed JA/Latin without lang markup", () => {
-    const warnings = validateLangMixingWarnings(
-      "database サーバーの説明です。\n",
-      "ja",
-    );
+    const warnings = validateLangMixingWarnings("database サーバーの説明です。\n", "ja");
     expect(warnings.some((w) => w.includes("mixed Japanese and Latin"))).toBe(true);
   });
 
@@ -23,8 +20,6 @@ describe("validateLangMixingWarnings", () => {
   });
 
   test("respects lang_mixing: false", () => {
-    expect(
-      validateLangMixingWarnings("API テスト\n", "ja", { lang_mixing: false }),
-    ).toEqual([]);
+    expect(validateLangMixingWarnings("API テスト\n", "ja", { lang_mixing: false })).toEqual([]);
   });
 });

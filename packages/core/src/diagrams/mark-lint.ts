@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { MarkLintConfig, MarkLintProfile, QualityGateConfig } from "../config.ts";
-import type { ValidateFinding, ValidateFindingSeverity } from "../validate-site.ts";
+import type { MarkLintConfig, MarkLintProfile, QualityGateConfig } from "../config/config.ts";
+import type { ValidateFinding, ValidateFindingSeverity } from "../validate/validate-site.ts";
 import { resolveConfinedProjectFile } from "./compile-native-fences.ts";
 
 export interface ResolvedMarkLintConfig {
@@ -13,9 +13,7 @@ export interface ResolvedMarkLintConfig {
   readonly verify_decisions: boolean;
 }
 
-export function resolveMarkLintConfig(
-  raw: QualityGateConfig["mark_lint"],
-): ResolvedMarkLintConfig {
+export function resolveMarkLintConfig(raw: QualityGateConfig["mark_lint"]): ResolvedMarkLintConfig {
   if (raw === true) {
     return { enabled: true, fail_on_errors: false, verify_decisions: false };
   }
@@ -53,10 +51,7 @@ interface MarkBatchLintOutput {
 
 const DECISION_FENCE_RE = /^(?:`{3,}|~{3,})(?:decision-table|feel|dmn)\b/m;
 
-function mapIssue(
-  issue: MarkLintIssue,
-  failOnErrors: boolean,
-): ValidateFinding | undefined {
+function mapIssue(issue: MarkLintIssue, failOnErrors: boolean): ValidateFinding | undefined {
   if (issue.severity === "info") return undefined;
   const severity: ValidateFindingSeverity =
     issue.severity === "error" && failOnErrors ? "error" : "warning";
@@ -147,10 +142,7 @@ export function runMarkLint(opts: {
   if (Array.isArray(parsed.files)) {
     for (const entry of parsed.files as readonly MarkBatchLintFile[]) {
       const normalized = entry.path.replace(/\\/g, "/");
-      const rel =
-        byAbs.get(normalizePathKey(entry.path)) ??
-        byRel.get(normalized) ??
-        entry.path;
+      const rel = byAbs.get(normalizePathKey(entry.path)) ?? byRel.get(normalized) ?? entry.path;
       const issues: readonly MarkLintIssue[] = entry.issues ?? [];
       const mapped = issues
         .map((issue) => mapIssue(issue, opts.config.fail_on_errors))

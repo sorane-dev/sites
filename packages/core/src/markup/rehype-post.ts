@@ -3,21 +3,31 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeParse from "rehype-parse";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
-import { SlugLedger } from "../heading-slug.ts";
+import { SlugLedger } from "../render/heading-slug.ts";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { rehypeDiagramPre } from "../diagrams/rehype-diagram-pre.ts";
 import { rehypeNativeFences } from "../diagrams/rehype-native-fences.ts";
 import { rehypeFilterEmbeds } from "./rehype-filter-embeds.ts";
-import { buildSanitizeSchema, type TocEntry, type SanitizeSchemaOptions } from "./sanitize-schema.ts";
+import {
+  buildSanitizeSchema,
+  type TocEntry,
+  type SanitizeSchemaOptions,
+} from "./sanitize-schema.ts";
 
 import type { Processor } from "unified";
 
-export function hastToPlainText(node: { type?: string; value?: string; children?: unknown[] }): string {
+export function hastToPlainText(node: {
+  type?: string;
+  value?: string;
+  children?: unknown[];
+}): string {
   if (node.type === "text" && typeof node.value === "string") return node.value;
   if (!node.children) return "";
   return node.children
-    .map((child) => hastToPlainText(child as { type?: string; value?: string; children?: unknown[] }))
+    .map((child) =>
+      hastToPlainText(child as { type?: string; value?: string; children?: unknown[] }),
+    )
     .join("");
 }
 

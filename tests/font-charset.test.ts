@@ -1,11 +1,18 @@
 import { describe, expect, test } from "./_expect.ts";
 import { extractCharset, plainTextFromHtml } from "../packages/font/src/extract-charset.ts";
-import { siteChromeText } from "../packages/core/src/site-labels.ts";
+import { siteChromeText } from "../packages/core/src/config/site-labels.ts";
 
 describe("plainTextFromHtml", () => {
   test("タグを除去する", () => {
     const t = plainTextFromHtml("<p>今日<strong>開発</strong></p>");
     expect(t).toBe("今日開発");
+  });
+
+  test("script/style と属性付き終了タグを除去する", () => {
+    const t = plainTextFromHtml(
+      "<p>前</p><SCRIPT>var x = '</scriptx>';</SCRIPT\t\n bar><style>.a{color:red}</style><p>後</p>末尾<unclosed",
+    );
+    expect(t).toBe("前後末尾<unclosed");
   });
 });
 

@@ -66,10 +66,9 @@ describe("knowledge chunk parity (U0)", () => {
       "title",
     );
     const id = conceptIdFor("article", "title");
-    const ir = buildKnowledgeIr(
-      [{ concept, slug: "title" }],
-      { sourcePathByConceptId: new Map([[id, "article/title.md"]]) },
-    );
+    const ir = buildKnowledgeIr([{ concept, slug: "title" }], {
+      sourcePathByConceptId: new Map([[id, "article/title.md"]]),
+    });
     const dir = mkdtempSync(join(tmpdir(), "sorane-ir-pack-"));
     try {
       const dbPath = join(dir, "site.okfc");
@@ -84,9 +83,7 @@ describe("knowledge chunk parity (U0)", () => {
       const db = new Database(dbPath, { readonly: true });
       try {
         const rows = db
-          .prepare(
-            "SELECT text FROM chunks WHERE concept_id = ? ORDER BY chunk_index",
-          )
+          .prepare("SELECT text FROM chunks WHERE concept_id = ? ORDER BY chunk_index")
           .all(id) as { text: string }[];
         expect(rows.map((r) => r.text)).toEqual(ir.chunks.map((c) => c.text));
       } finally {
@@ -140,10 +137,9 @@ See the dataset page.
       "See the dataset page.",
     ].join("\n");
     const concept = normalizeConcept({ type: "faq", title: "FAQ" }, bodyOnly, "faq");
-    const ir = buildKnowledgeIr(
-      [{ concept, slug: "faq" }],
-      { sourcePathByConceptId: new Map([["faq/faq", "faq.md"]]) },
-    );
+    const ir = buildKnowledgeIr([{ concept, slug: "faq" }], {
+      sourcePathByConceptId: new Map([["faq/faq", "faq.md"]]),
+    });
     const projected = searchChunksFromKnowledgeIr(ir);
     expect(projected.map((x) => x.text)).toEqual(search.map((x) => x.text));
   });

@@ -13,9 +13,18 @@ export type ManifestUsagePolicy = {
   odrlPath?: string;
   pathPolicies?: ManifestPathPolicy[];
 };
-export type Manifest = { schema: 1; policy: string; engine: string; repository: string;
-  commit: string; tree: string; baseUrl: string; draft?: {schema:1; digest:string}; contact?: {schema:1;page:string};
+export type Manifest = {
+  schema: 1;
+  policy: string;
+  engine: string;
+  repository: string;
+  commit: string;
+  tree: string;
+  baseUrl: string;
+  draft?: { schema: 1; digest: string };
+  contact?: { schema: 1; page: string };
   usagePolicy?: ManifestUsagePolicy;
   mcp?: { schema: 1; enabled: true };
   websubHub?: string;
-  files: { path: string; digest: string; bytes: number; type: string }[] };
+  files: { path: string; digest: string; bytes: number; type: string }[];
+};

@@ -3,13 +3,20 @@ import http from "node:http";
 import test from "node:test";
 import { runPostDeploySmoke, validateStrictCspHeader } from "../scripts/post-deploy-smoke.mjs";
 
-const STRICT_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'";
+const STRICT_CSP =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'";
 
 test("validateStrictCspHeader enforces Strict-CSP invariants", () => {
   assert.equal(validateStrictCspHeader(STRICT_CSP).ok, true);
   assert.equal(validateStrictCspHeader(null).ok, false);
-  assert.equal(validateStrictCspHeader("default-src 'self'; script-src 'self' 'unsafe-inline'").ok, false);
-  assert.equal(validateStrictCspHeader("default-src 'self'; script-src 'self' 'unsafe-eval'").ok, false);
+  assert.equal(
+    validateStrictCspHeader("default-src 'self'; script-src 'self' 'unsafe-inline'").ok,
+    false,
+  );
+  assert.equal(
+    validateStrictCspHeader("default-src 'self'; script-src 'self' 'unsafe-eval'").ok,
+    false,
+  );
 });
 
 test("runPostDeploySmoke passes against a synthetic local HTTP server with retries", async () => {
@@ -81,7 +88,9 @@ test("runPostDeploySmoke fails on unsafe CSP or missing CORS header", async () =
       if (url.endsWith("/security.html")) {
         return new Response("<!doctype html><html></html>", {
           status: 200,
-          headers: { "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'" },
+          headers: {
+            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'",
+          },
         });
       }
       return new Response(JSON.stringify({ schemas: [] }), { status: 200 });

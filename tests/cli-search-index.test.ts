@@ -26,14 +26,7 @@ describe("sorane index + search", () => {
     expect(index.status).toBe(0);
     expect(index.stdout).toContain("indexed");
 
-    const search = runCli([
-      "search",
-      "OKF",
-      "--cwd",
-      MINIMAL,
-      "--prefer-index",
-      "--json",
-    ]);
+    const search = runCli(["search", "OKF", "--cwd", MINIMAL, "--prefer-index", "--json"]);
     expect(search.status).toBe(0);
     const results = JSON.parse(search.stdout) as unknown[];
     expect(Array.isArray(results)).toBe(true);
@@ -74,15 +67,7 @@ describe("sorane search via site.okfc (U4)", () => {
         meta: { bundle_id: "test", title: "T", bundle_type: "site" },
       });
 
-      const search = runCli([
-        "search",
-        "OKFC",
-        "--okfc",
-        dbPath,
-        "--json",
-        "--k",
-        "5",
-      ]);
+      const search = runCli(["search", "OKFC", "--okfc", dbPath, "--json", "--k", "5"]);
       expect(search.status).toBe(0);
       const results = JSON.parse(search.stdout) as {
         backend: string;
@@ -119,13 +104,7 @@ describe("sorane search via site.okfc (U4)", () => {
         meta: { bundle_id: "auto", title: "T", bundle_type: "site" },
       });
 
-      const search = runCli([
-        "search",
-        "unique-token-xyzzy",
-        "--cwd",
-        dir,
-        "--json",
-      ]);
+      const search = runCli(["search", "unique-token-xyzzy", "--cwd", dir, "--json"]);
       expect(search.status).toBe(0);
       expect(search.stderr).toContain("okfc");
       const results = JSON.parse(search.stdout) as { backend: string }[];
@@ -141,17 +120,19 @@ describe("sorane search via site.okfc (U4)", () => {
       const repoRoot = join(import.meta.dirname, "..");
       const copied = emitSearchAssets({
         outDir: join(dir, "copied"),
-        chunks: [{
-          source: "guide.md",
-          chunkIndex: 0,
-          text: "Search asset emission check",
-          headingPath: "Intro",
-          headingSlug: "intro",
-          docType: "article",
-          title: "Guide",
-          timestamp: "2026-10-01T00:00:00Z",
-          tags: "test",
-        }],
+        chunks: [
+          {
+            source: "guide.md",
+            chunkIndex: 0,
+            text: "Search asset emission check",
+            headingPath: "Intro",
+            headingSlug: "intro",
+            docType: "article",
+            title: "Guide",
+            timestamp: "2026-10-01T00:00:00Z",
+            tags: "test",
+          },
+        ],
         sourceToUrl: (source) => source.replace(/\.md$/, ".html"),
         repoRoot,
       });
@@ -165,21 +146,28 @@ describe("sorane search via site.okfc (U4)", () => {
       writeFileSync(join(dir, "bundled/search.html"), "<!doctype html>", "utf8");
       const bundled = emitSearchAssets({
         outDir: join(dir, "bundled"),
-        chunks: [{
-          source: "guide.md",
-          chunkIndex: 0,
-          text: "Bundled asset emission check",
-          headingPath: "Intro",
-          headingSlug: "intro",
-          docType: "article",
-          title: "Guide",
-          timestamp: "2026-10-01T00:00:00Z",
-          tags: "test",
-        }],
+        chunks: [
+          {
+            source: "guide.md",
+            chunkIndex: 0,
+            text: "Bundled asset emission check",
+            headingPath: "Intro",
+            headingSlug: "intro",
+            docType: "article",
+            title: "Guide",
+            timestamp: "2026-10-01T00:00:00Z",
+            tags: "test",
+          },
+        ],
         sourceToUrl: (source) => source.replace(/\.md$/, ".html"),
         webmcpContent: { schema_version: 1, features: { read_page: true }, pages: [], packs: [] },
         searchPageRel: "/search.html",
-        bundledScripts: { search: "/* s */", webmcp: "/* w */", webmcpCss: "/* css */", aiAnswer: "/* ai */" },
+        bundledScripts: {
+          search: "/* s */",
+          webmcp: "/* w */",
+          webmcpCss: "/* css */",
+          aiAnswer: "/* ai */",
+        },
       });
       expect(bundled.serviceWorker).toBe(true);
       expect(readFileSync(join(dir, "bundled/assets/webmcp.css"), "utf8")).toBe("/* css */");

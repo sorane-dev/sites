@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./_expect.ts";
-import { parseAiDisclosure } from "../packages/core/src/ai-disclosure.ts";
+import { parseAiDisclosure } from "../packages/core/src/opendata/ai-disclosure.ts";
 import {
   buildCreativeWorkJsonLd,
   buildSearchHead,
@@ -7,7 +7,7 @@ import {
   renderArticleBodyWithMeta,
   renderArticleBodyWithMetaForConfig,
   renderIndexBody,
-} from "../packages/core/src/ssg.ts";
+} from "../packages/core/src/render/ssg.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("buildCreativeWorkJsonLd", () => {

@@ -2,6 +2,31 @@
 
 All notable changes to sorane are documented here. Versioning follows [SemVer](https://semver.org/).
 
+## [1.1.0] - 2027-01-02
+
+Feature, security-hardening, and architectural-health release across all 6 lockstep npm workspaces (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, and the new optional `@sorane/xml-viewer-assets`).
+
+### Added
+
+- **Native 3-column WebPub Book / Standard Reader (`build.publications`) & 16:9 Strict-CSP Slide Deck Viewer** — Added built-in 3-column publication reader with chapter full-text search & WebMCP integration (`PR #120`), DADS v2.1 web reading typography & publication landing pages, and a zero-`unsafe-inline` 16:9 slide deck viewer (`PR #127`).
+- **Cryptographic Viewer Authenticity (`sorane verify-viewer`, SHA-384 / Ed25519 / ML-DSA)** — Added SHA-384 `viewer-manifest.json` verification, detached Ed25519 & FIPS 204 ML-DSA-65/87 manifest signing/verification, Strict-CSP HTML/worker header split, `@sorane/xml` v1.4.1 runtime & fail-closed `wasm/manifest.json` forwarding (`PR #140`, `PR #143`), and Pre-handoff Gate attestation for `soraneDocs`.
+- **Signed `.well-known/sorane-portal.json`, CMS Publication Bundles & Procedure Portal OKFC** — Added portal pointer validation/emission with CORS/CORP parity in `public-worker` (`PR #126`, `PR #130`), atomic publication bundle management with side-by-side Web/PDF/Slide preview in `admin-worker` (`PR #123`), optional `answer_markdown` in `data/faq.json` (`PR #131`), and procedure/portal OKFC packing.
+- **Dedicated Viewer Help Page & `build.viewer.gov_xml.help_url`** — Added configurable `help_url` (site-relative or `https://`, also overridable per-page via frontmatter) and a dedicated help & sample guide page (`website/content/xml-viewer-help.md`) replacing inline sample payloads inside the embedded viewer.
+- **Optional `@sorane/xml-viewer-assets` Workspace Package & Zero-`node:*` Worker Subpaths** — Extracted the 8.0 MiB `@sorane/xml` Wasm runtime out of `@sorane/core` into optional `@sorane/xml-viewer-assets` (cutting `packages/core/assets` from 9.5 MiB to 780 KiB), and added formal `@sorane/core/workers`, `@sorane/core/ssg-runtime`, and `@sorane/okf/frontmatter` subpaths.
+- **C2PA 2.1 + PQC Co-signed Provenance Manifest & 9 Official XML Schemas** — Upgraded C2PA 2.1 assertions with PQC co-signing, synced all 9 official `@sorane/xml` Draft 2020-12 JSON Schemas including `external_xml_base` and `external_xlink_reference` (`PR #135`), and added Biome 2 formatting/linting (`npm run lint` / `npm run format`) in CI.
+
+### Changed
+
+- **Modularized `gov-xml-viewer` in TypeScript & Removed Inline `SAMPLES`** — Rebuilt `gov-xml-viewer.mjs` from modular typed sources under `packages/core/src/viewer/browser/` without the 4,258-line inline `SAMPLES` array, shrinking `gov-xml-viewer.mjs` by ~89% (810 KB → 86 KB).
+- **Reorganized `@sorane/core` into Domain Subdirectories & Cleaned Worker Boundaries** — Grouped 95 flat `packages/core/src/` modules into cohesive domain directories (`build/`, `config/`, `opendata/`, `publications/`, `render/`, `security/`, `validate/`, `web/`), replaced all cross-package `../../` relative imports across `admin-worker`/`ssg-worker`/`public-worker` with formal workspace exports, and extracted `admin-worker/src/ui.ts` CSS/JS into `packages/admin-worker/assets/admin.{css,js}`.
+- **Performance & Build Pipeline Deduplication** — Eliminated redundant Markdown/YAML parsing and file reads, fixed HTML entity decoding, and optimized search & worker hot paths (`PR #150`).
+- **Expanded Typecheck, CBOM & Coverage Gates** — Included `scripts/**/*.ts` and `supply-chain/**/*.ts` in `npm run typecheck`, extended `scripts/cbom-check.ts` to scan browser asset scripts (`packages/*/assets`, `packages/xml-viewer-assets/wasm`), unified repository license metadata to `MIT`, and raised `.c8rc.json` thresholds (`branches: 75`, `functions: 85`).
+- **Dependencies & Container Runtime** — Upgraded `mermaid` to `13.0.0`, `iconv-lite` to `1.1.0`, `ws` override to `^8.23.4`, and bumped Docker base image to `node:26-bookworm-slim` (`PR #139`, `PR #141`).
+
+### Security
+
+- **SORANE-SEC-GL Hardening (Wave 0–4.4) & Security CI Triad (`CODE-CI-02`)** — Applied comprehensive security audit remediations, OOXML ZIP/symlink/XML checks, browser `DOMParser` SVG/HTML DTD/XInclude/`xml:base`/XLink hardening (`PR #121`, `PR #138`, `PR #149`), `WEBHOOK_ALLOWED_ORIGINS` allowlist (`PR #124`), CodeQL + Gitleaks + zizmor + OSV CI gates (`PR #134`), and real-browser OIDC PKCE/`private_key_jwt`/backchannel-logout E2E verification (`PR #136`).
+
 ## [1.0.0] - 2026-12-28
 
 First stable `1.x` release of **sorane** (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`), establishing the SemVer stability contract in [`docs/v1-stability-policy.md`](docs/v1-stability-policy.md) and bundling all improvements since `1.0.0-rc.2`.

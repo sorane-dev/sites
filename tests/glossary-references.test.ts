@@ -11,7 +11,10 @@ test("published links reach individual definitions and return to the matching FA
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, "content", "terms"), { recursive: true });
   const add = (file: string, frontmatter: string, body: string) =>
-    writeFileSync(join(cwd, "content", file), `---\nprofile: sorane-okf/0.3\n${frontmatter}\n---\n\n${body}\n`);
+    writeFileSync(
+      join(cwd, "content", file),
+      `---\nprofile: sorane-okf/0.3\n${frontmatter}\n---\n\n${body}\n`,
+    );
   const term = (id: string) => `type: glossary-term
 title: ${id}
 term_id: ${id}
@@ -24,15 +27,26 @@ sources:
   add("ml-kem.md", term("ml-kem"), "A [KEM](/terms/kem.md#kem).");
   add("terms/暗号.md", term("crypto"), "A [KEM](kem.md).");
   add("secret.md", term("secret") + "\ndraft: true", "[KEM](terms/kem.md)");
-  add("faq.md", "type: faq\ntitle: FAQ", [
-    "## What & why? {#purpose}", "[KEM](terms/kem.md) and [again](terms/kem.md).",
-    "## How? {#how}", "[[term:kem]]",
-    "## Code? {#code}", "`[[term:kem]]` and `[KEM](terms/kem.md)`",
-  ].join("\n\n"));
+  add(
+    "faq.md",
+    "type: faq\ntitle: FAQ",
+    [
+      "## What & why? {#purpose}",
+      "[KEM](terms/kem.md) and [again](terms/kem.md).",
+      "## How? {#how}",
+      "[[term:kem]]",
+      "## Code? {#code}",
+      "`[[term:kem]]` and `[KEM](terms/kem.md)`",
+    ].join("\n\n"),
+  );
   const base = mergeConfig();
   const config = mergeConfig({
     site: { ...base.site, base_url: "https://example.org/docs", lang: "en" },
-    build: { ...base.build, permalink: "pages/{{slug}}.html", outputs: { glossary_bundle: true, okf_bundle: true } },
+    build: {
+      ...base.build,
+      permalink: "pages/{{slug}}.html",
+      outputs: { glossary_bundle: true, okf_bundle: true },
+    },
   });
   const read = (file: string) => readFileSync(join(cwd, "dist", file), "utf8");
   const bundle = join(cwd, "dist", "okf", "glossary.tar.gz");
@@ -46,7 +60,10 @@ sources:
   assert.match(page, /href="https:\/\/example.org\/standard"[^>]*>A &amp; B/);
   assert.match(page, /class="ai-disclosure /);
   assert.match(page, /href="\.\.\/glossary\/terms\/index.html">Glossary/);
-  assert.match(page, /"inDefinedTermSet":\{"@type":"DefinedTermSet","url":"https:\/\/example.org\/docs\/glossary\/terms\/index.html"/);
+  assert.match(
+    page,
+    /"inDefinedTermSet":\{"@type":"DefinedTermSet","url":"https:\/\/example.org\/docs\/glossary\/terms\/index.html"/,
+  );
   assert.match(read("pages/ml-kem.html"), /href="kem.html#kem"/);
   const faq = read("pages/faq.html");
   assert.match(faq, /href="kem.html">KEM/);

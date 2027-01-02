@@ -6,7 +6,7 @@ import {
   probeC2paManifest,
   resolveC2paCredentials,
   signRasterWithC2pa,
-} from "../packages/core/src/c2pa-pass.ts";
+} from "../packages/core/src/opendata/c2pa-pass.ts";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -30,11 +30,15 @@ describe("buildC2paManifestConfig", () => {
         tdm: "deny",
         ai_input: "allow",
       }),
-    ) as { assertions: Array<{ label: string; data: { entries: Record<string, { use: string }> } }> };
+    ) as {
+      assertions: Array<{ label: string; data: { entries: Record<string, { use: string }> } }>;
+    };
     expect(parsed.assertions.length).toBe(1);
     expect(parsed.assertions[0]!.label).toBe("c2pa.training-mining");
     expect(parsed.assertions[0]!.data.entries["c2pa.ai_training"]!.use).toBe("notAllowed");
-    expect(parsed.assertions[0]!.data.entries["c2pa.ai_generative_training"]!.use).toBe("notAllowed");
+    expect(parsed.assertions[0]!.data.entries["c2pa.ai_generative_training"]!.use).toBe(
+      "notAllowed",
+    );
     expect(parsed.assertions[0]!.data.entries["c2pa.data_mining"]!.use).toBe("notAllowed");
     expect(parsed.assertions[0]!.data.entries["c2pa.ai_inference"]!.use).toBe("allowed");
   });

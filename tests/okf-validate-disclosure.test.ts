@@ -8,18 +8,12 @@ describe("validateDisclosureFields", () => {
   });
 
   test("aiSystems のみは digitalSourceType 必須", () => {
-    const { issues } = validateDisclosureFields(
-      { aiSystems: [{ name: "Claude" }] },
-      true,
-    );
+    const { issues } = validateDisclosureFields({ aiSystems: [{ name: "Claude" }] }, true);
     expect(issues.some((i) => i.path === "digitalSourceType")).toBe(true);
   });
 
   test("未知コードは strict で error", () => {
-    const { issues } = validateDisclosureFields(
-      { digitalSourceType: "notARealCode" },
-      true,
-    );
+    const { issues } = validateDisclosureFields({ digitalSourceType: "notARealCode" }, true);
     expect(issues.some((i) => i.message.includes("unknown"))).toBe(true);
   });
 

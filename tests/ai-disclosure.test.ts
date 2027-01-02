@@ -5,7 +5,7 @@ import {
   buildCompactAiBadgeHtml,
   parseAiDisclosure,
   resolveAiDisclosureFlags,
-} from "../packages/core/src/ai-disclosure.ts";
+} from "../packages/core/src/opendata/ai-disclosure.ts";
 
 describe("parseAiDisclosure", () => {
   test("compositeWithTrainedAlgorithmicMedia を解決する", () => {

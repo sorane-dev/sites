@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 describe("build outputs.okfc", () => {
   test("okf/site.okfc を出力し FTS 検索できる", async () => {
@@ -83,9 +83,7 @@ describe("build outputs.okfc", () => {
         db.close();
       }
 
-      const llms = (
-        await import("node:fs")
-      ).readFileSync(join(root, "dist", "llms.txt"), "utf8");
+      const llms = (await import("node:fs")).readFileSync(join(root, "dist", "llms.txt"), "utf8");
       expect(llms).toContain("okf/site.okfc");
       expect(llms).toContain("okf/registry.json");
       expect(existsSync(join(root, "dist", "okf", "registry.json"))).toBe(true);

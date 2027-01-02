@@ -5,7 +5,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { REQUIRED_MOUNTS, checkEpub, checkPdfBatch, collectBooks, verifyDownloads } from "../scripts/verify-publications.mjs";
+import {
+  REQUIRED_MOUNTS,
+  checkEpub,
+  checkPdfBatch,
+  collectBooks,
+  verifyDownloads,
+} from "../scripts/verify-publications.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "sorane-books-"));
@@ -17,7 +23,12 @@ function fixture(t) {
       const href = `/${mount_path}/book.${kind}`;
       const data = Buffer.from(href);
       writeFileSync(join(dir, href), data);
-      return { kind, href, bytes: data.length, sha256: createHash("sha256").update(data).digest("hex") };
+      return {
+        kind,
+        href,
+        bytes: data.length,
+        sha256: createHash("sha256").update(data).digest("hex"),
+      };
     });
     return { mount_path, artifacts };
   });
@@ -48,7 +59,11 @@ test("missing editions, wrong pairs, repeated files and non-local paths fail clo
   book.artifacts.push(pdf, pdf);
   assert.throws(read, /repeated/);
   book.artifacts.pop();
-  for (const invalid of ["/architecture/../a.pdf", "https://example.org/a.pdf", "/architecture/a.epub"]) {
+  for (const invalid of [
+    "/architecture/../a.pdf",
+    "https://example.org/a.pdf",
+    "/architecture/a.epub",
+  ]) {
     pdf.href = invalid;
     assert.throws(read, /Invalid/);
   }
@@ -57,13 +72,31 @@ test("missing editions, wrong pairs, repeated files and non-local paths fail clo
 test("a successful process status alone cannot pass either standards check", () => {
   const valid = {
     itemDetails: { name: "one.pdf" },
-    validationResult: [{ jobEndStatus: "normal", profileName: "PDF/UA-1 validation profile",
-      compliant: true, details: { failedRules: 0, failedChecks: 0 } }],
+    validationResult: [
+      {
+        jobEndStatus: "normal",
+        profileName: "PDF/UA-1 validation profile",
+        compliant: true,
+        details: { failedRules: 0, failedChecks: 0 },
+      },
+    ],
   };
-  const report = { jobs: [valid], batchSummary: {
-    totalJobs: 1, failedEncryptedJobs: 0, failedParsingJobs: 0, veraExceptions: 0, outOfMemory: 0,
-    validationSummary: { successfulJobCount: 1, totalJobCount: 1, failedJobCount: 0, nonCompliantPdfaCount: 0 },
-  } };
+  const report = {
+    jobs: [valid],
+    batchSummary: {
+      totalJobs: 1,
+      failedEncryptedJobs: 0,
+      failedParsingJobs: 0,
+      veraExceptions: 0,
+      outOfMemory: 0,
+      validationSummary: {
+        successfulJobCount: 1,
+        totalJobCount: 1,
+        failedJobCount: 0,
+        nonCompliantPdfaCount: 0,
+      },
+    },
+  };
   checkPdfBatch(report, ["one.pdf"], "PDF/UA-1");
   assert.throws(() => checkPdfBatch(report, ["one.pdf", "two.pdf"], "PDF/UA-1"), /Incomplete/);
   assert.throws(() => checkPdfBatch(report, ["one.pdf"], "PDF/A-3b"), /failed/);
@@ -74,8 +107,18 @@ test("a successful process status alone cannot pass either standards check", () 
   assert.throws(() => checkPdfBatch(report, ["one.pdf"], "PDF/UA-1"), /failed/);
   const checker = { path: "one.epub", nFatal: 0, nError: 0, nWarning: 0 };
   checkEpub({ checker }, "one.epub");
-  const messages = [{ severity: "ERROR", ID: "RSC-005", message: "Duplicate ID", locations: [{ path: "chapter.xhtml", line: 27 }] }];
-  assert.throws(() => checkEpub({ checker, messages }, "one.epub"), /RSC-005 chapter.xhtml:27 Duplicate ID/);
+  const messages = [
+    {
+      severity: "ERROR",
+      ID: "RSC-005",
+      message: "Duplicate ID",
+      locations: [{ path: "chapter.xhtml", line: 27 }],
+    },
+  ];
+  assert.throws(
+    () => checkEpub({ checker, messages }, "one.epub"),
+    /RSC-005 chapter.xhtml:27 Duplicate ID/,
+  );
   assert.throws(() => checkEpub({ checker }, "wrong.epub"), /failed/);
   for (const field of ["nWarning", "nFatal", "nError"]) {
     assert.throws(() => checkEpub({ checker: { ...checker, [field]: 1 } }, "one.epub"), /failed/);
@@ -84,11 +127,19 @@ test("a successful process status alone cannot pass either standards check", () 
 
 test("EPUBCheck identifies the exact file for both in-tree and out-of-tree builds", () => {
   const path = join(process.cwd(), "portfolio/dist/manual/ja/book.epub");
-  const checker = { path: "././portfolio/dist/manual/ja/book.epub", nFatal: 0, nError: 0, nWarning: 0 };
+  const checker = {
+    path: "././portfolio/dist/manual/ja/book.epub",
+    nFatal: 0,
+    nError: 0,
+    nWarning: 0,
+  };
   checkEpub({ checker }, path);
   checkEpub({ checker: { ...checker, path } }, path);
   for (const wrong of ["portfolio/dist/manual/book.epub", "book.epub", "", undefined]) {
-    assert.throws(() => checkEpub({ checker: { ...checker, path: wrong } }, path), /unexpected report path/);
+    assert.throws(
+      () => checkEpub({ checker: { ...checker, path: wrong } }, path),
+      /unexpected report path/,
+    );
   }
 });
 
@@ -112,13 +163,25 @@ test("downloads must match the local manifest, with bounded retries and no redir
   assert.equal(urls[0], urls[1]);
   assert.ok(urls[2].endsWith(".epub"));
   await assert.rejects(verifyDownloads(books, "example.com", options), /Unexpected/);
-  await assert.rejects(verifyDownloads(books, "ssg.sorane.dev", {
-    ...options, fetchImpl: async () => new Response("x".repeat(1024)),
-  }), /oversized download/);
-  await assert.rejects(verifyDownloads(books, "ssg.sorane.dev", {
-    ...options, fetchImpl: async () => new Response(null, { status: 404 }),
-  }), /HTTP 404/);
-  await assert.rejects(verifyDownloads(books, "ssg.sorane.dev", {
-    ...options, fetchImpl: async () => new Response("wrong bytes"),
-  }), /digest mismatch/);
+  await assert.rejects(
+    verifyDownloads(books, "ssg.sorane.dev", {
+      ...options,
+      fetchImpl: async () => new Response("x".repeat(1024)),
+    }),
+    /oversized download/,
+  );
+  await assert.rejects(
+    verifyDownloads(books, "ssg.sorane.dev", {
+      ...options,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+    }),
+    /HTTP 404/,
+  );
+  await assert.rejects(
+    verifyDownloads(books, "ssg.sorane.dev", {
+      ...options,
+      fetchImpl: async () => new Response("wrong bytes"),
+    }),
+    /digest mismatch/,
+  );
 });

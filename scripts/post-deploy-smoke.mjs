@@ -29,7 +29,8 @@ export const DEFAULT_HTML_ROUTES = [
 export const DEFAULT_JSON_CHECKS = [
   {
     path: "/build-evidence/site-manifest.json",
-    validate: (data) => Array.isArray(data?.files) && data.files.length > 0 && Array.isArray(data?.sources),
+    validate: (data) =>
+      Array.isArray(data?.files) && data.files.length > 0 && Array.isArray(data?.sources),
   },
   {
     path: "/data/publications-manifest.json",
@@ -176,7 +177,10 @@ export async function runPostDeploySmoke({
           if (spec.requireCors) {
             const acao = res.headers.get("access-control-allow-origin");
             if (acao !== "*") {
-              return { ok: false, reason: `missing Access-Control-Allow-Origin: * (got ${acao ?? "none"})` };
+              return {
+                ok: false,
+                reason: `missing Access-Control-Allow-Origin: * (got ${acao ?? "none"})`,
+              };
             }
           }
           let parsed;

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync } from "node:fs";
 
 /** gjs `substitute_jisx0213_mj_1.0.txt` row → target codepoint string. */
 export type GlyphSubstitutionMap = ReadonlyMap<number, string>;
@@ -20,18 +20,18 @@ export function parseGjsSubstituteMap(text: string): GlyphSubstitutionMap {
   const map = new Map<number, string>();
 
   for (const line of text.split(/\r?\n/)) {
-    if (!line || line.startsWith('代替')) continue;
+    if (!line || line.startsWith("代替")) continue;
 
-    const parts = line.split('\t');
+    const parts = line.split("\t");
     if (parts.length < 3) continue;
 
     const src = parts[0]!.trim();
     const tgt = parts[1]!.trim();
     const typ = parts[2]!.trim();
 
-    if (typ === '0' || typ === '3') continue;
-    if (src.includes('<') || tgt.includes('<')) continue;
-    if (src.startsWith('G') || tgt.startsWith('G')) continue;
+    if (typ === "0" || typ === "3") continue;
+    if (src.includes("<") || tgt.includes("<")) continue;
+    if (src.startsWith("G") || tgt.startsWith("G")) continue;
 
     const srcCp = parseUPlusCodepoint(src);
     const tgtCp = parseUPlusCodepoint(tgt);
@@ -46,14 +46,14 @@ export function parseGjsSubstituteMap(text: string): GlyphSubstitutionMap {
 
 /** Load substitute map from a gjs-format TSV file. */
 export function loadGlyphSubstitutionMap(path: string): GlyphSubstitutionMap {
-  return parseGjsSubstituteMap(readFileSync(path, 'utf8'));
+  return parseGjsSubstituteMap(readFileSync(path, "utf8"));
 }
 
 /** Apply codepoint substitutions to UTF-16 text (astral-safe). */
 export function applyGlyphSubstitution(text: string, map: GlyphSubstitutionMap): string {
   if (map.size === 0) return text;
 
-  let out = '';
+  let out = "";
   for (const char of text) {
     const cp = char.codePointAt(0)!;
     const repl = map.get(cp);

@@ -1,13 +1,25 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
-import { CONTACT_SCRIPT_FILE, loadContactSendScript, resolveContact } from "../packages/core/src/contact.ts";
-import { buildSecurityHeadersFile } from "../packages/core/src/security-headers.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
+import {
+  CONTACT_SCRIPT_FILE,
+  loadContactSendScript,
+  resolveContact,
+} from "../packages/core/src/web/contact.ts";
+import { buildSecurityHeadersFile } from "../packages/core/src/security/security-headers.ts";
 import {
   SORANE_SEND_WEBFINGER_REL,
   SORANE_SEND_WELL_KNOWN_PATH,
@@ -19,8 +31,8 @@ import {
   resolveSiteSendConfig,
   validateSoraneSendDescriptor,
   type SoraneSendWellKnownDescriptor,
-} from "../packages/core/src/sorane-send.ts";
-import { validateSiteContent } from "../packages/core/src/validate-site.ts";
+} from "../packages/core/src/web/sorane-send.ts";
+import { validateSiteContent } from "../packages/core/src/validate/validate-site.ts";
 
 function encodeCborUint(major: number, value: number): Uint8Array {
   const mt = major << 5;
@@ -93,7 +105,11 @@ function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } 
   descriptor: SoraneSendWellKnownDescriptor;
 } {
   const orgPair = generateKeyPairSync("ml-dsa-65");
-  const orgPubJwk = orgPair.publicKey.export({ format: "jwk" }) as { alg: string; kty: string; pub: string };
+  const orgPubJwk = orgPair.publicKey.export({ format: "jwk" }) as {
+    alg: string;
+    kty: string;
+    pub: string;
+  };
   const orgDid = makeDidJwk({
     alg: orgPubJwk.alg,
     kty: orgPubJwk.kty,
@@ -101,7 +117,11 @@ function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } 
   });
   const orgKeyHash = computeDidJwkKeyHash(orgDid);
   const deptPair = generateKeyPairSync("ml-dsa-65");
-  const deptPubJwk = deptPair.publicKey.export({ format: "jwk" }) as { alg: string; kty: string; pub: string };
+  const deptPubJwk = deptPair.publicKey.export({ format: "jwk" }) as {
+    alg: string;
+    kty: string;
+    pub: string;
+  };
   const deptDid = makeDidJwk({
     alg: deptPubJwk.alg,
     kty: deptPubJwk.kty,
@@ -113,7 +133,13 @@ function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } 
     schema: SORANE_SEND_WELL_KNOWN_SCHEMA as typeof SORANE_SEND_WELL_KNOWN_SCHEMA,
     did: orgDid,
     key_hash: orgKeyHash,
-    relays: [{ priority: 1, url: "https://relay.org-b.example.jp/api/delivery/v1", provider: "cloudflare" }],
+    relays: [
+      {
+        priority: 1,
+        url: "https://relay.org-b.example.jp/api/delivery/v1",
+        provider: "cloudflare",
+      },
+    ],
     ...(opts.includeDept
       ? {
           departments: [
@@ -122,7 +148,13 @@ function makeSampleDescriptor(opts: { tagged?: boolean; includeDept?: boolean } 
               display_name: "総務受付",
               key_hash: deptKeyHash,
               did: deptDid,
-              relays: [{ priority: 1, url: "https://intake.org-b.example.jp/api/delivery/v1", provider: "custom" }],
+              relays: [
+                {
+                  priority: 1,
+                  url: "https://intake.org-b.example.jp/api/delivery/v1",
+                  provider: "custom",
+                },
+              ],
             },
           ],
         }
@@ -174,7 +206,8 @@ describe("soraneSend .well-known publication & validation", () => {
     const forgedProof = Buffer.from(rawProof);
     forgedProof[forgedProof.length - 1] ^= 0xff;
     assert.throws(
-      () => validateSoraneSendDescriptor({ ...descriptor, proof: forgedProof.toString("base64url") }),
+      () =>
+        validateSoraneSendDescriptor({ ...descriptor, proof: forgedProof.toString("base64url") }),
       /ML-DSA-65 cryptographic signature verification failed/,
     );
 
@@ -185,7 +218,9 @@ describe("soraneSend .well-known publication & validation", () => {
     // Tampered relay URL after signing fails proof payload check
     const tampered = {
       ...descriptor,
-      relays: [{ priority: 1, url: "https://evil.example.net/api/delivery/v1", provider: "cloudflare" }],
+      relays: [
+        { priority: 1, url: "https://evil.example.net/api/delivery/v1", provider: "cloudflare" },
+      ],
     };
     assert.throws(() => validateSoraneSendDescriptor(tampered), /proof payload does not match/);
 
@@ -235,9 +270,17 @@ describe("soraneSend .well-known publication & validation", () => {
     });
     assert.equal(customWf.subject, "acct:intake@org-b.example.jp");
 
-    assert.throws(() => buildSoraneSendWebFinger({ baseUrl: "http://org-b.example.jp", did: orgDid }), /https:\/\//);
     assert.throws(
-      () => buildSoraneSendWebFinger({ baseUrl: "https://org-b.example.jp", acct: "bad acct", did: orgDid }),
+      () => buildSoraneSendWebFinger({ baseUrl: "http://org-b.example.jp", did: orgDid }),
+      /https:\/\//,
+    );
+    assert.throws(
+      () =>
+        buildSoraneSendWebFinger({
+          baseUrl: "https://org-b.example.jp",
+          acct: "bad acct",
+          did: orgDid,
+        }),
       /invalid site\.send\.acct/,
     );
   });
@@ -269,7 +312,11 @@ describe("soraneSend .well-known publication & validation", () => {
         "utf8",
       );
       const { descriptor, orgDid } = makeSampleDescriptor({ includeDept: true });
-      writeFileSync(join(root, "send", "sorane-send.json"), JSON.stringify(descriptor, null, 2), "utf8");
+      writeFileSync(
+        join(root, "send", "sorane-send.json"),
+        JSON.stringify(descriptor, null, 2),
+        "utf8",
+      );
 
       const config = mergeConfig({
         preset: "gov",
@@ -295,7 +342,9 @@ describe("soraneSend .well-known publication & validation", () => {
 
       await runBuild({ cwd: root, config });
 
-      const outDesc = JSON.parse(readFileSync(join(root, "dist", SORANE_SEND_WELL_KNOWN_PATH), "utf8"));
+      const outDesc = JSON.parse(
+        readFileSync(join(root, "dist", SORANE_SEND_WELL_KNOWN_PATH), "utf8"),
+      );
       const outWf = JSON.parse(readFileSync(join(root, "dist", WEBFINGER_WELL_KNOWN_PATH), "utf8"));
       const outHeaders = readFileSync(join(root, "dist", "_headers"), "utf8");
 
@@ -317,7 +366,10 @@ describe("soraneSend .well-known publication & validation", () => {
         },
       } as MergeConfigInput);
       const escapedRes = loadAndValidateSiteSend(root, escapedCfg);
-      assert.equal(escapedRes.findings.some((f) => f.severity === "error"), true);
+      assert.equal(
+        escapedRes.findings.some((f) => f.severity === "error"),
+        true,
+      );
 
       const outsideFile = join(tmpdir(), `sorane-outside-${process.pid}.json`);
       writeFileSync(outsideFile, JSON.stringify(descriptor), "utf8");
@@ -340,7 +392,10 @@ describe("soraneSend .well-known publication & validation", () => {
 
       // Disabled config is a no-op
       assert.equal(resolveSiteSendConfig(undefined).enabled, false);
-      assert.equal(resolveSiteSendConfig({ enabled: false, descriptor: "send/sorane-send.json" }).enabled, false);
+      assert.equal(
+        resolveSiteSendConfig({ enabled: false, descriptor: "send/sorane-send.json" }).enabled,
+        false,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -361,8 +416,14 @@ describe("soraneSend .well-known publication & validation", () => {
         "---\ntype: article\ntitle: お問い合わせ\ndescription: 暗号化お問い合わせ窓口\ntimestamp: 2026-12-23T00:00:00Z\n---\n\n## お問い合わせ\n\n以下のフォームから暗号化して送信できます。\n",
         "utf8",
       );
-      const { descriptor, orgDid, orgKeyHash, deptDid, deptKeyHash } = makeSampleDescriptor({ includeDept: true });
-      writeFileSync(join(root, "send", "sorane-send.json"), JSON.stringify(descriptor, null, 2), "utf8");
+      const { descriptor, orgDid, orgKeyHash, deptDid, deptKeyHash } = makeSampleDescriptor({
+        includeDept: true,
+      });
+      writeFileSync(
+        join(root, "send", "sorane-send.json"),
+        JSON.stringify(descriptor, null, 2),
+        "utf8",
+      );
 
       const deptConfig = mergeConfig({
         preset: "gov",
@@ -402,7 +463,9 @@ describe("soraneSend .well-known publication & validation", () => {
       assert.match(contactHtml, /data-send-domain="org-b\.example\.jp"/);
       assert.ok(contactHtml.includes(`data-send-key-hash="${deptKeyHash}"`));
       assert.ok(contactHtml.includes(`data-send-did="${deptDid}"`));
-      assert.ok(contactHtml.includes('data-send-relay="https://intake.org-b.example.jp/api/delivery/v1"'));
+      assert.ok(
+        contactHtml.includes('data-send-relay="https://intake.org-b.example.jp/api/delivery/v1"'),
+      );
       assert.match(contactHtml, /data-send-department="intake"/);
       assert.match(contactHtml, /総務受付/);
       assert.match(contactHtml, /<input name="attachment" type="file"/);
@@ -456,7 +519,9 @@ describe("soraneSend .well-known publication & validation", () => {
       const orgHtml = readFileSync(join(root, "dist-org", "contact.html"), "utf8");
       assert.ok(orgHtml.includes(`data-send-key-hash="${orgKeyHash}"`));
       assert.ok(orgHtml.includes(`data-send-did="${orgDid}"`));
-      assert.ok(orgHtml.includes('data-send-relay="https://relay.org-b.example.jp/api/delivery/v1"'));
+      assert.ok(
+        orgHtml.includes('data-send-relay="https://relay.org-b.example.jp/api/delivery/v1"'),
+      );
       assert.doesNotMatch(orgHtml, /data-send-department=/);
       assert.doesNotMatch(orgHtml, /name="attachment"/);
 

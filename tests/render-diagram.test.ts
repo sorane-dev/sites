@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { renderMarkdownDocument } from "../packages/core/src/render.ts";
+import { renderMarkdownDocument } from "../packages/core/src/render/render.ts";
 import { renderBodySection } from "../packages/core/src/diagrams/render-body-section.ts";
 import { renderMarkdownDocumentAsync } from "../packages/core/src/diagrams/render-async.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 
 const DIAGRAMS_ON = { ...DEFAULT_DIAGRAMS_CONFIG, enabled: true };
 const MERMAID_MD = '```mermaid alt="Test diagram"\nflowchart LR\n  A --> B\n```\n';

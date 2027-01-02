@@ -4,8 +4,8 @@ import {
   renderMarkdown,
   rewriteLinks,
   stripDuplicateTitleHeading,
-} from "../packages/core/src/render.ts";
-import { renderArticleBody } from "../packages/core/src/ssg.ts";
+} from "../packages/core/src/render/render.ts";
+import { renderArticleBody } from "../packages/core/src/render/ssg.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 const hatenaBody = `# 嘘をつく理由

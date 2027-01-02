@@ -7,10 +7,7 @@ export interface AiMarkdownExportOptions {
 }
 
 /** Export Markdown via `sorane-render --no-config --ai-markdown -`. */
-export function exportAiMarkdownSync(
-  markdown: string,
-  opts: AiMarkdownExportOptions = {},
-): string {
+export function exportAiMarkdownSync(markdown: string, opts: AiMarkdownExportOptions = {}): string {
   const binary = process.env.SORANE_MARKUP_BIN || "sorane-render";
   const args: string[] = ["--no-config", "--ai-markdown"];
   if (opts.keepFrontMatter) args.push("--keep-front-matter");

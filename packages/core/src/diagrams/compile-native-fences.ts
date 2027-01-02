@@ -4,7 +4,7 @@ import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Code, Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 
 interface FenceOutput {
   readonly html: string | null;
@@ -21,11 +21,7 @@ function inside(root: string, target: string): boolean {
 }
 
 /** Resolve a project-relative file path and reject escapes outside `cwd`. */
-export function resolveConfinedProjectFile(
-  cwd: string,
-  rawPath: string,
-  label: string,
-): string {
+export function resolveConfinedProjectFile(cwd: string, rawPath: string, label: string): string {
   const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed) || isAbsolute(trimmed)) {
     throw new Error(`${label} must be a project-relative file path`);
@@ -103,7 +99,11 @@ export function buildNativeFenceArgs(config: DiagramsConfig, cwd?: string): stri
     }
     args.push(
       "--theme-tokens-json",
-      resolveConfinedProjectFile(cwd, config.theme_tokens_json!, "build.diagrams.theme_tokens_json"),
+      resolveConfinedProjectFile(
+        cwd,
+        config.theme_tokens_json!,
+        "build.diagrams.theme_tokens_json",
+      ),
     );
   }
 
@@ -128,20 +128,29 @@ export async function compileNativeFences(
   const args = buildNativeFenceArgs(config, cwd);
   const binary = process.env.SORANE_MARKUP_BIN || "sorane-render";
   const output = await new Promise<string>((resolvePromise, reject) => {
-    const child = execFile(binary, args, {
-      encoding: "utf8",
-      timeout: 15_000,
-      maxBuffer: 8 * 1024 * 1024,
-      windowsHide: true,
-    }, (error, stdout) => {
-      if (error) reject(new Error(`sorane-render failed: ${error.message}`, { cause: error }));
-      else resolvePromise(stdout);
-    });
+    const child = execFile(
+      binary,
+      args,
+      {
+        encoding: "utf8",
+        timeout: 15_000,
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error) reject(new Error(`sorane-render failed: ${error.message}`, { cause: error }));
+        else resolvePromise(stdout);
+      },
+    );
     child.stdin?.on("error", reject);
-    child.stdin?.end(JSON.stringify(fences.map((node) => ({
-      info: node.meta ? `${node.lang} ${node.meta}` : node.lang,
-      source: node.value,
-    }))));
+    child.stdin?.end(
+      JSON.stringify(
+        fences.map((node) => ({
+          info: node.meta ? `${node.lang} ${node.meta}` : node.lang,
+          source: node.value,
+        })),
+      ),
+    );
   });
   const results = JSON.parse(output) as FenceOutput[];
   if (!Array.isArray(results) || results.length !== fences.length) {

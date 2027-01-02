@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
-import { emitPage } from "../packages/core/src/emit-page.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
+import { emitPage } from "../packages/core/src/build/emit-page.ts";
 import {
   extractDescription,
   sanitizeListDescription,
@@ -19,10 +19,10 @@ import {
   isSearchView,
   buildWebSiteJsonLd,
   buildCreativeWorkJsonLd,
-} from "../packages/core/src/ssg.ts";
-import { parseAiDisclosure } from "../packages/core/src/ai-disclosure.ts";
+} from "../packages/core/src/render/ssg.ts";
+import { parseAiDisclosure } from "../packages/core/src/opendata/ai-disclosure.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
-import { buildAtomFeed, buildLlmsTxt } from "../packages/core/src/site-meta.ts";
+import { buildAtomFeed, buildLlmsTxt } from "../packages/core/src/build/site-meta.ts";
 
 describe("extractDescription", () => {
   test("最初の散文段落を抽出", () => {
@@ -213,7 +213,9 @@ describe("renderBlogIndexBody", () => {
   test("showListDescriptions で description を出す", () => {
     const html = renderBlogIndexBody({
       siteTitle: "Blog",
-      articles: [{ title: "A", href: "a.html", timestamp: "2025-01-01T00:00:00Z", description: "lead" }],
+      articles: [
+        { title: "A", href: "a.html", timestamp: "2025-01-01T00:00:00Z", description: "lead" },
+      ],
       showListDescriptions: true,
     });
     expect(html).toContain("lead");
@@ -247,14 +249,14 @@ describe("renderBlogIndexBody", () => {
 
 describe("buildSearchMount", () => {
   test("header variant でコンパクト検索を出す", async () => {
-    const { buildSearchMount } = await import("../packages/core/src/ssg.ts");
+    const { buildSearchMount } = await import("../packages/core/src/render/ssg.ts");
     const html = buildSearchMount("./", { variant: "header" });
     expect(html).toContain('class="search search--header"');
     expect(html).not.toContain("search-facet");
   });
 
   test("page variant は OKF 0.3 型ファセットを出す", async () => {
-    const { buildSearchMount } = await import("../packages/core/src/ssg.ts");
+    const { buildSearchMount } = await import("../packages/core/src/render/ssg.ts");
     const html = buildSearchMount("./", { lang: "ja" });
     expect(html).toContain('value="dataset"');
     expect(html).toContain('value="glossary"');
@@ -264,7 +266,7 @@ describe("buildSearchMount", () => {
   });
 
   test("page variant は OKFC ダウンロードとオフライン案内を出せる", async () => {
-    const { buildSearchMount } = await import("../packages/core/src/ssg.ts");
+    const { buildSearchMount } = await import("../packages/core/src/render/ssg.ts");
     const html = buildSearchMount("./", {
       lang: "ja",
       okfcHref: "okf/site.okfc",
@@ -278,7 +280,7 @@ describe("buildSearchMount", () => {
   });
 
   test("header variant には tools を出さない", async () => {
-    const { buildSearchMount } = await import("../packages/core/src/ssg.ts");
+    const { buildSearchMount } = await import("../packages/core/src/render/ssg.ts");
     const html = buildSearchMount("./", {
       variant: "header",
       okfcHref: "okf/site.okfc",
@@ -289,7 +291,7 @@ describe("buildSearchMount", () => {
 
 describe("buildSearchHead offline SW", () => {
   test("Service Worker 登録スクリプトを含む", async () => {
-    const { buildSearchHead } = await import("../packages/core/src/ssg.ts");
+    const { buildSearchHead } = await import("../packages/core/src/render/ssg.ts");
     const head = buildSearchHead("./");
     expect(head.some((s) => s.includes("serviceWorker"))).toBe(true);
     expect(head.some((s) => s.includes("sw.js"))).toBe(true);
@@ -299,7 +301,14 @@ describe("buildSearchHead offline SW", () => {
 describe("buildAtomFeed", () => {
   test("Atom feed を生成", () => {
     const xml = buildAtomFeed(
-      [{ title: "T", url: "https://ex.dev/a.html", id: "https://ex.dev/a.html", updated: "2025-01-01T00:00:00Z" }],
+      [
+        {
+          title: "T",
+          url: "https://ex.dev/a.html",
+          id: "https://ex.dev/a.html",
+          updated: "2025-01-01T00:00:00Z",
+        },
+      ],
       { siteTitle: "S", siteDescription: "D", baseUrl: "https://ex.dev" },
     );
     expect(xml).toContain("<feed");
@@ -413,7 +422,7 @@ describe("buildPage", () => {
     });
     expect(html).toContain('class="skip-link"');
     expect(html).toContain('href="#main"');
-    expect(html).toContain("<main id=\"main\">");
+    expect(html).toContain('<main id="main">');
   });
 
   test("site.license でフッターにライセンス行", () => {
@@ -455,7 +464,7 @@ describe("buildPage", () => {
 
 describe("resolveThemeCss", () => {
   test("website/ からリポジトリ直下の templates を解決する", async () => {
-    const { resolveThemeCss } = await import("../packages/core/src/build.ts");
+    const { resolveThemeCss } = await import("../packages/core/src/build/build.ts");
     const websiteRoot = join(import.meta.dirname, "../website");
     const css = resolveThemeCss(websiteRoot);
     expect(css?.endsWith("templates/default/assets/main.css")).toBe(true);
@@ -500,7 +509,7 @@ describe("runBuild", () => {
       expect(html).toContain("Transit Stops");
       expect(html).toContain("dataset-meta");
       expect(html).toContain("Stops CSV");
-      expect(html).toContain('application/ld+json');
+      expect(html).toContain("application/ld+json");
       expect(html).toContain('"@type":"Dataset"');
       const catalog = readFileSync(join(tmp, "dist/catalog.jsonld"), "utf8");
       const parsed = JSON.parse(catalog) as {

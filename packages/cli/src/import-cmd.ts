@@ -42,7 +42,7 @@ export async function runImportCmd(argv: string[]): Promise<void> {
     input: parseInputFlag(argv),
     format: parseFormatFlag(argv),
     out: parseOutFlag(argv),
-    encoding: encodingRaw !== undefined ? parseEncodingHint(encodingRaw) : 'auto',
+    encoding: encodingRaw !== undefined ? parseEncodingHint(encodingRaw) : "auto",
     dryRun,
     skipDrafts: !argv.includes("--include-drafts"),
     normalizeHtml: !argv.includes("--no-normalize-html"),

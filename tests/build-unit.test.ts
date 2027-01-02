@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, test } from "./_expect.ts";
-import { tarBytes } from "../packages/core/src/build.ts";
+import { tarBytes } from "../packages/core/src/build/build.ts";
 
 describe("tarBytes", () => {
   test("単一エントリの tar ヘッダと本文", () => {

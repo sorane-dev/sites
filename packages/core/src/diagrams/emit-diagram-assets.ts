@@ -10,11 +10,10 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import type { DiagramsConfig } from "../config.ts";
-import { installCommandFor } from "../optional-dep.ts";
-import { resolveThemeAssetDir } from "../theme-assets.ts";
+import type { DiagramsConfig } from "../config/config.ts";
+import { installCommandFor } from "../config/optional-dep.ts";
+import { resolveThemeAssetDir } from "../build/theme-assets.ts";
 import { contentNeedsMermaidClient, resolveMermaidMode } from "./diagram-meta.ts";
-
 
 export interface EmitDiagramAssetsOptions {
   readonly cwd: string;
@@ -85,9 +84,8 @@ export function emitDiagramAssets(opts: EmitDiagramAssetsOptions): EmitDiagramAs
     return { copied: false, bytes: 0 };
   }
 
-  const version = JSON.parse(
-    readFileSync(join(mermaidRoot, "package.json"), "utf8"),
-  ).version as string;
+  const version = JSON.parse(readFileSync(join(mermaidRoot, "package.json"), "utf8"))
+    .version as string;
   const distDir = join(mermaidRoot, "dist");
   if (!existsSync(distDir)) {
     log(`diagrams: mermaid dist not found at ${distDir}`);
@@ -109,16 +107,10 @@ export function emitDiagramAssets(opts: EmitDiagramAssetsOptions): EmitDiagramAs
 
   const loaderTemplate =
     resolveThemeAssetDir(opts.cwd, "diagrams") ??
-    resolve(
-      dirname(fileURLToPath(import.meta.url)),
-      "../../assets/default-theme/diagrams",
-    );
+    resolve(dirname(fileURLToPath(import.meta.url)), "../../assets/default-theme/diagrams");
   const loaderSrc = join(loaderTemplate, "sorane-mermaid-loader.mjs");
   if (existsSync(loaderSrc)) {
-    const loaderBody = substituteMermaidVersion(
-      readFileSync(loaderSrc, "utf8"),
-      version,
-    );
+    const loaderBody = substituteMermaidVersion(readFileSync(loaderSrc, "utf8"), version);
     writeFileSync(join(assetsOut, "sorane-mermaid-loader.mjs"), loaderBody, "utf8");
     bytes += Buffer.byteLength(loaderBody, "utf8");
   }

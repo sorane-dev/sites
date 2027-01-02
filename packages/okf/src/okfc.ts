@@ -185,9 +185,7 @@ export function computeOkfcContentSha256(
     readonly source_hash: string;
   }>,
 ): string {
-  const sorted = [...entries].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  const sorted = [...entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const hash = createHash("sha256");
   for (const e of sorted) {
     hash.update(`${e.id}\0${e.type}\0${e.source_hash}\n`, "utf8");

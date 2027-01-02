@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "./_expect.ts";
 import { mmdcCompileWorks } from "./_mmdc-probe.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type SoraneConfig } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type SoraneConfig } from "../packages/core/src/config/config.ts";
 import { diagramSourceHash } from "../packages/core/src/diagrams/diagram-hash.ts";
 
 const ARTICLE = `---
@@ -42,9 +42,7 @@ describe("runBuild (mermaid.mode: build)", () => {
       expect(html).toContain(`assets/diagrams/mermaid/${hash}.svg`);
       expect(html).toContain('class="diagram diagram--mermaid"');
       expect(html.includes("sorane-mermaid-loader.mjs")).toBe(false);
-      expect(existsSync(join(outDir, "assets", "diagrams", "mermaid", `${hash}.svg`))).toBe(
-        true,
-      );
+      expect(existsSync(join(outDir, "assets", "diagrams", "mermaid", `${hash}.svg`))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

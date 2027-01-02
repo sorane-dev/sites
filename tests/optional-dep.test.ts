@@ -7,7 +7,7 @@ import {
   isOptionalModuleMissing,
   OptionalPackageMissingError,
   requireOptionalModule,
-} from "../packages/core/src/optional-dep.ts";
+} from "../packages/core/src/config/optional-dep.ts";
 
 describe("isOptionalModuleMissing", () => {
   test("ERR_MODULE_NOT_FOUND を検出する", () => {

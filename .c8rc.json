@@ -3,13 +3,19 @@
   "exclude": [
     "packages/**/wasm/**",
     "packages/search/**",
-    "packages/cli/src/watch.ts"
+    "packages/cli/src/watch.ts",
+    "packages/core/src/viewer/browser/dom-sanitize.ts",
+    "packages/core/src/viewer/browser/index.ts",
+    "packages/core/src/viewer/browser/mount.ts",
+    "packages/core/src/viewer/browser/reports.ts",
+    "packages/core/src/viewer/browser/strings.ts",
+    "packages/core/src/viewer/browser/webmcp.ts"
   ],
   "exclude-after-remap": true,
   "check-coverage": true,
   "lines": 90,
-  "branches": 65,
-  "functions": 60,
+  "branches": 75,
+  "functions": 85,
   "reporter": ["text-summary", "lcov", "json-summary"],
   "reports-dir": "coverage"
 }

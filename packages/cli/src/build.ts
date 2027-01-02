@@ -1,4 +1,12 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { runBuild } from "@sorane/core";
 import { loadSoraneConfig, parseCwdFlag } from "./config-load.ts";
@@ -30,14 +38,16 @@ export async function runBuildCmd(argv: string[]): Promise<void> {
   const actualPublic = filesystemPath(publicDir);
   const actualPreview = filesystemPath(previewDir);
   const actualOutput = filesystemPath(outDir);
-  const inputs = [config.build.content_dir, config.build.static_dir ?? "static"].map(path => filesystemPath(resolve(cwd, path)));
+  const inputs = [config.build.content_dir, config.build.static_dir ?? "static"].map((path) =>
+    filesystemPath(resolve(cwd, path)),
+  );
   if (
     actualOutput === cwdReal ||
     !contains(cwdReal, actualOutput) ||
     contains(actualPublic, actualPreview) ||
     contains(actualPreview, actualPublic) ||
     contains(actualOutput, cwdReal) ||
-    inputs.some(path => contains(actualOutput, path) || contains(path, actualOutput))
+    inputs.some((path) => contains(actualOutput, path) || contains(path, actualOutput))
   ) {
     throw new Error(`refusing to replace overlapping or external output directory: ${outDir}`);
   }
@@ -59,7 +69,8 @@ export async function runBuildCmd(argv: string[]): Promise<void> {
     mkdirSync(lock);
     try {
       const existing = lstatSync(outDir, { throwIfNoEntry: false });
-      if (existing && !existing.isDirectory()) throw new Error(`output must be a directory: ${outDir}`);
+      if (existing && !existing.isDirectory())
+        throw new Error(`output must be a directory: ${outDir}`);
       if (existing) renameSync(outDir, previous);
       try {
         renameSync(next, outDir);
@@ -75,7 +86,9 @@ export async function runBuildCmd(argv: string[]): Promise<void> {
       rmSync(lock, { recursive: true, force: true });
     }
     const secs = (result.durationMs / 1000).toFixed(1);
-    process.stdout.write(`[sorane] built ${result.pages} page(s) in ${secs}s → ${relative(cwd, outDir) || "."}/\n`);
+    process.stdout.write(
+      `[sorane] built ${result.pages} page(s) in ${secs}s → ${relative(cwd, outDir) || "."}/\n`,
+    );
   } finally {
     if (!preserveStage) rmSync(stage, { recursive: true, force: true });
   }

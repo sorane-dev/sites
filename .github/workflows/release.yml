@@ -116,7 +116,7 @@ jobs:
           # Brand-new package names need a one-time create (NPM_TOKEN) before OIDC Trusted Publisher works.
           failed=0
           skipped_new=0
-          for ws in @sorane/font @sorane/okf @sorane/search @sorane/core @sorane/cli; do
+          for ws in @sorane/font @sorane/xml-viewer-assets @sorane/okf @sorane/search @sorane/core @sorane/cli; do
             target="$(node -p "require('./packages/${ws#@sorane/}/package.json').version")"
             published="$(npm view "${ws}@${target}" version 2>/dev/null || true)"
             any_published="$(npm view "$ws" version 2>/dev/null || true)"
@@ -225,7 +225,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p packs
-          for ws in @sorane/font @sorane/okf @sorane/search @sorane/core @sorane/cli; do
+          for ws in @sorane/font @sorane/xml-viewer-assets @sorane/okf @sorane/search @sorane/core @sorane/cli; do
             npm pack -w "$ws" --pack-destination packs
           done
           if ! compgen -G "packs/*.tgz" > /dev/null; then

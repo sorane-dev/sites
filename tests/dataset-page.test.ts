@@ -6,8 +6,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   renderDatasetPageBody,
   validateDatasetWarnings,
-} from "../packages/core/src/dataset-page.ts";
-import { resolveMediaType } from "../packages/core/src/open-data.ts";
+} from "../packages/core/src/render/dataset-page.ts";
+import { resolveMediaType } from "../packages/core/src/opendata/open-data.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
 describe("validateDatasetWarnings", () => {
@@ -113,7 +113,13 @@ describe("renderDatasetPageBody", () => {
         publisher: { name: "Org", url: "https://ex.dev" },
         distributions: [
           { title: "Tiny", format: "json", accessURL: "tiny.json", byteSize: 512 },
-          { title: "CSV", format: "csv", accessURL: "data.csv", byteSize: 2048, checksum: "sha256:abc" },
+          {
+            title: "CSV",
+            format: "csv",
+            accessURL: "data.csv",
+            byteSize: 2048,
+            checksum: "sha256:abc",
+          },
         ],
       },
       "<p>Body</p>",

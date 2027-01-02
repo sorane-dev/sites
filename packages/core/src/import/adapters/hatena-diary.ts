@@ -1,4 +1,4 @@
-import type { ImportEntry } from '../types.ts';
+import type { ImportEntry } from "../types.ts";
 import {
   decodeXmlContent,
   extractCategoryTerms,
@@ -7,7 +7,7 @@ import {
   extractHatenaFormattedContent,
   parseAtomTimestamp,
   splitAtomEntryFragments,
-} from '../atom-parse.ts';
+} from "../atom-parse.ts";
 
 export interface ParseHatenaDiaryExportOptions {
   readonly skipDrafts?: boolean;
@@ -26,14 +26,14 @@ export function parseHatenaDiaryExport(
 
   for (const fragment of splitAtomEntryFragments(text)) {
     const isDraft = extractDraftFlag(fragment);
-    const status = isDraft ? 'draft' : 'publish';
-    if (skipDrafts && status !== 'publish') continue;
+    const status = isDraft ? "draft" : "publish";
+    if (skipDrafts && status !== "publish") continue;
 
-    const title = extractElementText(fragment, ['title']) ?? 'Untitled';
+    const title = extractElementText(fragment, ["title"]) ?? "Untitled";
     const sourceId =
-      extractElementText(fragment, ['id']) ??
-      extractLinkHref(fragment, 'edit') ??
-      extractLinkHref(fragment, 'alternate') ??
+      extractElementText(fragment, ["id"]) ??
+      extractLinkHref(fragment, "edit") ??
+      extractLinkHref(fragment, "alternate") ??
       `hatena:${title}`;
 
     const timestamp = parseAtomTimestamp(fragment) ?? new Date().toISOString();
@@ -57,33 +57,30 @@ function resolveBody(fragment: string): string {
   const formatted = extractHatenaFormattedContent(fragment);
   if (formatted !== undefined && formatted.length > 0) return formatted;
 
-  const contentHtml = extractContentByType(fragment, 'text/html');
+  const contentHtml = extractContentByType(fragment, "text/html");
   if (contentHtml !== undefined && contentHtml.length > 0) return contentHtml;
 
-  const syntax = extractElementText(fragment, ['syntax']);
+  const syntax = extractElementText(fragment, ["syntax"]);
   if (syntax !== undefined && syntax.length > 0) return syntax;
 
-  const content = extractElementText(fragment, ['content', 'encoded']);
+  const content = extractElementText(fragment, ["content", "encoded"]);
   if (content !== undefined && content.length > 0) return content;
 
-  const summary = extractElementText(fragment, ['summary']);
-  return summary ?? '';
+  const summary = extractElementText(fragment, ["summary"]);
+  return summary ?? "";
 }
 
 function extractContentByType(fragment: string, type: string): string | undefined {
   const re = new RegExp(
-    `<(?:[\\w.-]+:)?content\\b[^>]*\\btype=["']${type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?content>`,
-    'i',
+    `<(?:[\\w.-]+:)?content\\b[^>]*\\btype=["']${type.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?content>`,
+    "i",
   );
   const m = re.exec(fragment);
   return m ? decodeXmlContent(m[1]!.trim()) : undefined;
 }
 
 function extractLinkHref(fragment: string, rel: string): string | undefined {
-  const re = new RegExp(
-    `<link\\b[^>]*\\brel=["']${rel}["'][^>]*\\bhref=["']([^"']+)["']`,
-    'i',
-  );
+  const re = new RegExp(`<link\\b[^>]*\\brel=["']${rel}["'][^>]*\\bhref=["']([^"']+)["']`, "i");
   const m = re.exec(fragment);
   return m?.[1];
 }

@@ -8,7 +8,7 @@ import {
   emitDiagramAssets,
   substituteMermaidVersion,
 } from "../packages/core/src/diagrams/emit-diagram-assets.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 
 describe("substituteMermaidVersion", () => {

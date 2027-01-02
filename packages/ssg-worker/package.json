@@ -4,11 +4,21 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "exports": {
+    "./artifacts": "./src/artifacts.ts",
+    "./content-workspace": "./src/content-workspace.ts",
+    "./draft-input": "./src/draft-input.ts",
+    "./manifest": "./src/manifest.ts",
+    "./source-limits": "./src/source-limits.ts"
+  },
   "scripts": {
     "bundle": "node scripts/bundle.ts",
     "build": "node scripts/bundle.ts && wrangler deploy --dry-run",
     "types": "wrangler types --env-interface SoraneBuildEnv worker-configuration.d.ts",
     "check": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": { "@sorane/core": "1.0.0", "@sorane/okf": "1.0.0" }
+  "dependencies": {
+    "@sorane/core": "1.1.0",
+    "@sorane/okf": "1.1.0"
+  }
 }

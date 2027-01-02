@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig, type MergeConfigInput } from "../packages/core/src/config/config.ts";
 import { createPagesMiddleware } from "../packages/core/src/pages-adapter.ts";
 import {
   SORANE_PORTAL_POINTER_SCHEMA,
@@ -15,7 +23,7 @@ import {
   loadAndValidateSiteSend,
   validateSoranePortalPointer,
   type SoranePortalPointerV1,
-} from "../packages/core/src/sorane-send.ts";
+} from "../packages/core/src/web/sorane-send.ts";
 
 function encodeCborUint(major: number, value: number): Uint8Array {
   const mt = major << 5;
@@ -102,7 +110,12 @@ function makePortalId(ownerHex: string, seed = "portal-token-v1"): string {
 
 function makeEs256Identity() {
   const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = pair.publicKey.export({ format: "jwk" }) as { crv: string; kty: string; x: string; y: string };
+  const jwk = pair.publicKey.export({ format: "jwk" }) as {
+    crv: string;
+    kty: string;
+    x: string;
+    y: string;
+  };
   const did = makeDidJwk({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y });
   const keyHash = computeDidJwkKeyHash(did);
   return { pair, did, keyHash };
@@ -130,7 +143,10 @@ describe("sorane-portal pointer validation and site emission", () => {
   test("validates authentic ES256 COSE_Sign1 sorane.procedure.portal.pointer.v1", () => {
     const id = makeEs256Identity();
     const pointer = makeSamplePortalPointer(id);
-    const verified = validateSoranePortalPointer(pointer, { minSeq: 2, expectedOrganizerDid: id.did });
+    const verified = validateSoranePortalPointer(pointer, {
+      minSeq: 2,
+      expectedOrganizerDid: id.did,
+    });
     assert.equal(verified.schema, SORANE_PORTAL_POINTER_SCHEMA);
     assert.equal(verified.seq, 2);
     assert.equal(verified.portal_id, pointer.portal_id);
@@ -162,16 +178,10 @@ describe("sorane-portal pointer validation and site emission", () => {
       ...wrongOwnerBody,
       proof: makeEs256CoseSign1(wrongOwnerBody, id.pair.privateKey),
     };
-    assert.throws(
-      () => validateSoranePortalPointer(wrongOwnerPointer),
-      /owner hash/i,
-    );
+    assert.throws(() => validateSoranePortalPointer(wrongOwnerPointer), /owner hash/i);
 
     // Rollback (seq < minSeq)
-    assert.throws(
-      () => validateSoranePortalPointer(pointer, { minSeq: 3 }),
-      /rollback/i,
-    );
+    assert.throws(() => validateSoranePortalPointer(pointer, { minSeq: 3 }), /rollback/i);
 
     // Non-HTTPS okfc_url
     const httpBody = {
@@ -184,7 +194,11 @@ describe("sorane-portal pointer validation and site emission", () => {
       updated_at: 1798600000,
     };
     assert.throws(
-      () => validateSoranePortalPointer({ ...httpBody, proof: makeEs256CoseSign1(httpBody, id.pair.privateKey) }),
+      () =>
+        validateSoranePortalPointer({
+          ...httpBody,
+          proof: makeEs256CoseSign1(httpBody, id.pair.privateKey),
+        }),
       /okfc_url/i,
     );
 
@@ -198,7 +212,11 @@ describe("sorane-portal pointer validation and site emission", () => {
       updated_at: 1798600000,
     };
     assert.throws(
-      () => validateSoranePortalPointer({ ...noShaBody, proof: makeEs256CoseSign1(noShaBody, id.pair.privateKey) }),
+      () =>
+        validateSoranePortalPointer({
+          ...noShaBody,
+          proof: makeEs256CoseSign1(noShaBody, id.pair.privateKey),
+        }),
       /okfc_sha256/i,
     );
 
@@ -227,7 +245,10 @@ describe("sorane-portal pointer validation and site emission", () => {
     const pointer = makeSamplePortalPointer(id, { seq: 1 });
     writeFileSync(join(outside, "sorane-portal.json"), JSON.stringify(pointer), "utf8");
     mkdirSync(join(dir, "static", ".well-known"), { recursive: true });
-    symlinkSync(join(outside, "sorane-portal.json"), join(dir, "static", ".well-known", "sorane-portal.json"));
+    symlinkSync(
+      join(outside, "sorane-portal.json"),
+      join(dir, "static", ".well-known", "sorane-portal.json"),
+    );
 
     const config = mergeConfig({
       site: {
@@ -244,11 +265,26 @@ describe("sorane-portal pointer validation and site emission", () => {
 
     // Descriptor DID mismatch check using a different ES256 descriptor vs pointer
     const otherId = makeEs256Identity();
-    const unsignedDesc = { schema: SORANE_SEND_WELL_KNOWN_SCHEMA, did: otherId.did, key_hash: otherId.keyHash };
-    const desc = { ...unsignedDesc, proof: makeEs256CoseSign1(unsignedDesc, otherId.pair.privateKey, false) };
-    writeFileSync(join(dir, "static", ".well-known", "sorane-send.json"), JSON.stringify(desc), "utf8");
+    const unsignedDesc = {
+      schema: SORANE_SEND_WELL_KNOWN_SCHEMA,
+      did: otherId.did,
+      key_hash: otherId.keyHash,
+    };
+    const desc = {
+      ...unsignedDesc,
+      proof: makeEs256CoseSign1(unsignedDesc, otherId.pair.privateKey, false),
+    };
+    writeFileSync(
+      join(dir, "static", ".well-known", "sorane-send.json"),
+      JSON.stringify(desc),
+      "utf8",
+    );
     rmSync(join(dir, "static", ".well-known", "sorane-portal.json"));
-    writeFileSync(join(dir, "static", ".well-known", "sorane-portal.json"), JSON.stringify(pointer), "utf8");
+    writeFileSync(
+      join(dir, "static", ".well-known", "sorane-portal.json"),
+      JSON.stringify(pointer),
+      "utf8",
+    );
 
     const mismatchConfig = mergeConfig({
       site: {
@@ -261,7 +297,9 @@ describe("sorane-portal pointer validation and site emission", () => {
       },
     } as MergeConfigInput);
     const mismatched = loadAndValidateSiteSend(dir, mismatchConfig);
-    assert.ok(mismatched.findings.some((f) => /does not match site\.send\.descriptor/i.test(f.message)));
+    assert.ok(
+      mismatched.findings.some((f) => /does not match site\.send\.descriptor/i.test(f.message)),
+    );
   });
 
   test("runBuild emits .well-known/sorane-portal.json, data/faq.json, and cross-origin CORS/CORP _headers", async (t) => {
@@ -280,7 +318,7 @@ describe("sorane-portal pointer validation and site emission", () => {
     );
     writeFileSync(
       join(dir, "content", "faq", "child-allowance.md"),
-      "---\ntype: faq\ntitle: 児童手当の添付書類について\nprofile: sorane-okf/0.3\nupdated: \"2026-12-30\"\n---\n\n## 別居監護申立書は XML で提出できますか？ {#xml}\n\nはい、無損失 XML として提出できます。\n",
+      '---\ntype: faq\ntitle: 児童手当の添付書類について\nprofile: sorane-okf/0.3\nupdated: "2026-12-30"\n---\n\n## 別居監護申立書は XML で提出できますか？ {#xml}\n\nはい、無損失 XML として提出できます。\n',
       "utf8",
     );
     writeFileSync(
@@ -323,8 +361,14 @@ describe("sorane-portal pointer validation and site emission", () => {
     assert.equal(existsSync(join(dir, "dist", "data", "faq.json")), true);
 
     const headers = readFileSync(join(dir, "dist", "_headers"), "utf8");
-    assert.match(headers, /\/\.well-known\/sorane-portal\.json[\s\S]*Access-Control-Allow-Origin: \*/);
-    assert.match(headers, /\/\.well-known\/sorane-portal\.json[\s\S]*Cross-Origin-Resource-Policy: cross-origin/);
+    assert.match(
+      headers,
+      /\/\.well-known\/sorane-portal\.json[\s\S]*Access-Control-Allow-Origin: \*/,
+    );
+    assert.match(
+      headers,
+      /\/\.well-known\/sorane-portal\.json[\s\S]*Cross-Origin-Resource-Policy: cross-origin/,
+    );
     assert.match(headers, /\/data\/faq\.json[\s\S]*Access-Control-Allow-Origin: \*/);
     assert.match(headers, /\/data\/faq\.json[\s\S]*Cross-Origin-Resource-Policy: cross-origin/);
     if (existsSync(join(dir, "dist", "okf", "site.okfc"))) {
@@ -367,6 +411,8 @@ describe("sorane-portal pointer validation and site emission", () => {
     });
     assert.equal(mcpRes.status, 200);
     const mcpJson = (await mcpRes.json()) as { result: { resources: Array<{ uri: string }> } };
-    assert.ok(mcpJson.result.resources.some((r) => r.uri.endsWith("/.well-known/sorane-portal.json")));
+    assert.ok(
+      mcpJson.result.resources.some((r) => r.uri.endsWith("/.well-known/sorane-portal.json")),
+    );
   });
 });

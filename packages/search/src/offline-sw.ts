@@ -18,13 +18,9 @@ function normalizePrecachePath(p: string): string {
 }
 
 /** Generate service worker source (scope = site root). */
-export function buildSearchServiceWorkerSource(
-  opts: WriteSearchServiceWorkerOptions,
-): string {
+export function buildSearchServiceWorkerSource(opts: WriteSearchServiceWorkerOptions): string {
   const version = opts.version ?? "v1";
-  const paths = [...new Set(opts.precache.map(normalizePrecachePath))].filter(
-    Boolean,
-  );
+  const paths = [...new Set(opts.precache.map(normalizePrecachePath))].filter(Boolean);
   // Paths as site-root relative (no leading ./) for matching.
   return `/* sorane offline search service worker — generated */
 const SCOPE = new URL(self.registration.scope);

@@ -18,11 +18,7 @@ export function pandocCliAvailable(binary = resolvePandocBinary()): boolean {
 }
 
 /** Pandoc JSON AST を docx に変換する（`pandoc` CLI 必須、`--sandbox` 有効）。 */
-export function pandocJsonToDocx(
-  doc: Doc,
-  outPath: string,
-  binary = resolvePandocBinary(),
-): void {
+export function pandocJsonToDocx(doc: Doc, outPath: string, binary = resolvePandocBinary()): void {
   const outAbs = resolve(outPath);
   mkdirSync(dirname(outAbs), { recursive: true });
   const tmpDir = mkdtempSync(join(tmpdir(), "sorane-pandoc-"));
@@ -35,13 +31,13 @@ export function pandocJsonToDocx(
     });
   } catch (err) {
     const detail =
-      err instanceof Error && "stderr" in err && Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)
+      err instanceof Error &&
+      "stderr" in err &&
+      Buffer.isBuffer((err as NodeJS.ErrnoException & { stderr?: Buffer }).stderr)
         ? (err as NodeJS.ErrnoException & { stderr: Buffer }).stderr.toString("utf8").trim()
         : "";
     throw new Error(
-      detail.length > 0
-        ? `pandoc failed: ${detail}`
-        : `pandoc failed (is '${binary}' installed?)`,
+      detail.length > 0 ? `pandoc failed: ${detail}` : `pandoc failed (is '${binary}' installed?)`,
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

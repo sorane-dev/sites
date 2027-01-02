@@ -14,7 +14,12 @@ import {
   type SoraneConfig,
   type UsagePolicyDirectives,
 } from "@sorane/core";
-import { isOkfNonConceptReservedFile, parseConcept, walkMarkdown, type ParsedConcept } from "@sorane/okf";
+import {
+  isOkfNonConceptReservedFile,
+  parseConcept,
+  walkMarkdown,
+  type ParsedConcept,
+} from "@sorane/okf";
 import { loadSoraneConfig, parseCwdFlag } from "./config-load.ts";
 
 interface InspectedPagePolicy {
@@ -73,11 +78,7 @@ function inspectPages(
     const info = resolvePageLocaleInfo(p, config, i18n);
     const outRel = info.outRel.replace(/\\/g, "/");
     const urlPath = `/${outRel.replace(/^\/+/, "")}`;
-    const eff = resolveEffectivePagePolicy(
-      sitePolicy,
-      urlPath,
-      p.concept.frontmatter.usage_policy,
-    );
+    const eff = resolveEffectivePagePolicy(sitePolicy, urlPath, p.concept.frontmatter.usage_policy);
     const slug = rel.split("/").pop()!.replace(/\.md$/i, "");
     pages.push({
       file: rel,
@@ -110,7 +111,11 @@ export async function runPolicyCmd(argv: string[]): Promise<void> {
       (p) => p.file === cleanRel || p.outRel === cleanRel || p.urlPath === normUrl,
     );
     const effective = matched
-      ? { directives: matched.directives, overridden: matched.overridden, warnings: matched.warnings }
+      ? {
+          directives: matched.directives,
+          overridden: matched.overridden,
+          warnings: matched.warnings,
+        }
       : resolveEffectivePagePolicy(sitePolicy, normUrl, undefined);
 
     const payload = {
@@ -194,9 +199,13 @@ export async function runPolicyCmd(argv: string[]): Promise<void> {
     return;
   }
 
-  process.stdout.write(`[sorane] site policy (enabled=${report.enabled}, override=${report.frontmatterOverride})\n`);
+  process.stdout.write(
+    `[sorane] site policy (enabled=${report.enabled}, override=${report.frontmatterOverride})\n`,
+  );
   process.stdout.write(`  directives: ${JSON.stringify(report.directives)}\n`);
-  process.stdout.write(`  rules: ${report.rules.length}, page overrides: ${report.overriddenPages.length}\n`);
+  process.stdout.write(
+    `  rules: ${report.rules.length}, page overrides: ${report.overriddenPages.length}\n`,
+  );
   if (report.iptcDataMiningUri) {
     process.stdout.write(`  XMP-plus:DataMining: ${report.iptcDataMiningUri}\n`);
   }

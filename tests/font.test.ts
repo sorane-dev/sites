@@ -2,10 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "./_expect.ts";
-import {
-  buildFontStackCss,
-  createFontProcessor,
-} from "../packages/font/src/index.ts";
+import { buildFontStackCss, createFontProcessor } from "../packages/font/src/index.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 const fixtureMono = join(repoRoot, "tests/fixtures/fonts/NotoSansMono-Regular.ttf");
@@ -27,7 +24,11 @@ describe("buildFontStackCss", () => {
 
 describe("createFontProcessor", () => {
   test("disabled は null", async () => {
-    const proc = await createFontProcessor(repoRoot, { enabled: false, cache_dir: ".cache", skip_key: "skip" }, "dist");
+    const proc = await createFontProcessor(
+      repoRoot,
+      { enabled: false, cache_dir: ".cache", skip_key: "skip" },
+      "dist",
+    );
     expect(proc).toBe(null);
   });
 
@@ -43,7 +44,10 @@ describe("createFontProcessor", () => {
           skip_key: "skip",
           roles: { body: ["Missing Family", "Noto Sans Mono"] },
           sources: {
-            "Noto Sans Mono": { source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf", embed: "static" },
+            "Noto Sans Mono": {
+              source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf",
+              embed: "static",
+            },
           },
         },
         join(tmp, "dist"),
@@ -77,11 +81,15 @@ describe("createFontProcessor", () => {
   });
 
   test("font stack 未設定は null", async () => {
-    const proc = await createFontProcessor(repoRoot, {
-      enabled: true,
-      cache_dir: ".cache",
-      skip_key: "skip",
-    }, "dist");
+    const proc = await createFontProcessor(
+      repoRoot,
+      {
+        enabled: true,
+        cache_dir: ".cache",
+        skip_key: "skip",
+      },
+      "dist",
+    );
     expect(proc).toBe(null);
   });
 
@@ -97,7 +105,10 @@ describe("createFontProcessor", () => {
           skip_key: "noFontEmbedding",
           roles: { body: ["Noto Sans Mono"], code: ["Noto Sans Mono"] },
           sources: {
-            "Noto Sans Mono": { source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf", embed: "static" },
+            "Noto Sans Mono": {
+              source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf",
+              embed: "static",
+            },
           },
         },
         join(tmp, "dist"),
@@ -128,7 +139,10 @@ describe("createFontProcessor", () => {
           skip_key: "noFontEmbedding",
           roles: { body: ["Noto Sans Mono"], code: ["Noto Sans Mono"] },
           sources: {
-            "Noto Sans Mono": { source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf", embed: "static" },
+            "Noto Sans Mono": {
+              source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf",
+              embed: "static",
+            },
           },
         },
         join(tmp, "dist"),
@@ -157,7 +171,10 @@ describe("createFontProcessor", () => {
           skip_key: "noFontEmbedding",
           roles: { body: ["Noto Sans Mono"], heading: ["Noto Sans Mono"] },
           sources: {
-            "Noto Sans Mono": { source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf", weight: "400" },
+            "Noto Sans Mono": {
+              source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf",
+              weight: "400",
+            },
           },
         },
         join(tmp, "dist"),
@@ -243,7 +260,10 @@ describe("createFontProcessor", () => {
           skip_key: "noFontEmbedding",
           roles: { body: ["Noto Sans Mono"] },
           sources: {
-            "Noto Sans Mono": { source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf", weight: "400" },
+            "Noto Sans Mono": {
+              source: "tests/fixtures/fonts/NotoSansMono-Regular.ttf",
+              weight: "400",
+            },
           },
         },
         join(tmp, "dist"),

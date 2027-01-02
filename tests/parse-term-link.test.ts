@@ -1,7 +1,10 @@
 import { describe, expect, test } from "./_expect.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { parseTermLinkPlugin, type TermLinkNode } from "../packages/core/src/markup/parse-term-link.ts";
+import {
+  parseTermLinkPlugin,
+  type TermLinkNode,
+} from "../packages/core/src/markup/parse-term-link.ts";
 import type { Root, Paragraph, Text, Link } from "mdast";
 
 function parse(markdown: string): Root {
@@ -11,7 +14,9 @@ function parse(markdown: string): Root {
 }
 
 function isTermLink(node: unknown): node is TermLinkNode {
-  return typeof node === "object" && node !== null && (node as { type: string }).type === "termLink";
+  return (
+    typeof node === "object" && node !== null && (node as { type: string }).type === "termLink"
+  );
 }
 
 describe("parseTermLinkPlugin", () => {
@@ -36,7 +41,9 @@ describe("parseTermLinkPlugin", () => {
 
 describe("resolveTermLinksPlugin", () => {
   test("インデックスで link に解決する", async () => {
-    const { processMarkdownToMdast } = await import("../packages/core/src/markup/process-markdown.ts");
+    const { processMarkdownToMdast } = await import(
+      "../packages/core/src/markup/process-markdown.ts"
+    );
     const index = new Map([
       [
         "distribution",

@@ -28,8 +28,6 @@ export async function loadBetterSqlite3(purpose: string): Promise<BetterSqliteCt
     return (mod.default ?? mod) as BetterSqliteCtor;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(
-      `${purpose} requires better-sqlite3 (npm install better-sqlite3): ${msg}`,
-    );
+    throw new Error(`${purpose} requires better-sqlite3 (npm install better-sqlite3): ${msg}`);
   }
 }

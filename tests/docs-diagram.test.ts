@@ -2,8 +2,8 @@ import { describe, expect, test } from "./_expect.ts";
 import {
   renderDocsArticleFromConcept,
   renderDocsArticleFromConceptWithMeta,
-} from "../packages/core/src/docs.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+} from "../packages/core/src/render/docs.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 import { normalizeConcept } from "../packages/okf/src/index.ts";
 
@@ -11,15 +11,12 @@ describe("renderDocsArticleFromConceptWithMeta", () => {
   test("docs ページで mermaid メタを返す", () => {
     const concept = normalizeConcept(
       { type: "article", title: "Docs diagram", excludeFromList: true },
-      "## Section\n\nText.\n\n## Another\n\n```mermaid alt=\"Docs\"\nsequenceDiagram\n  A->>B: hi\n```\n",
+      '## Section\n\nText.\n\n## Another\n\n```mermaid alt="Docs"\nsequenceDiagram\n  A->>B: hi\n```\n',
       "docs-diagram",
     );
-    const { bodyHtml, diagrams } = renderDocsArticleFromConceptWithMeta(
-      concept,
-      undefined,
-      "ja",
-      { diagrams: DIAGRAMS_ON },
-    );
+    const { bodyHtml, diagrams } = renderDocsArticleFromConceptWithMeta(concept, undefined, "ja", {
+      diagrams: DIAGRAMS_ON,
+    });
     expect(diagrams.mermaid).toBe(1);
     expect(bodyHtml).toContain("language-mermaid");
     expect(bodyHtml).toContain('class="page-toc"');

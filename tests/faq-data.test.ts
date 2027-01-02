@@ -24,14 +24,22 @@ test("FAQ data follows published FAQ pages, keeps their links and escapes CSV ce
   const jsonPath = join(root, "dist", "data", "faq.json");
   await runBuild({ cwd: root, config, clean: true });
   const data = JSON.parse(readFileSync(jsonPath, "utf8"));
-  assert.deepEqual(data.entries, [{
-    page: '=Published "guide"', question: "When?", answer: "The answer.",
-    answer_markdown: "The answer.",
-    url: "https://example.test/guide/public.html#%E5%8F%97%E4%BB%98",
-    lang: "ja", updated: "2026-12-08",
-  }]);
+  assert.deepEqual(data.entries, [
+    {
+      page: '=Published "guide"',
+      question: "When?",
+      answer: "The answer.",
+      answer_markdown: "The answer.",
+      url: "https://example.test/guide/public.html#%E5%8F%97%E4%BB%98",
+      lang: "ja",
+      updated: "2026-12-08",
+    },
+  ]);
   assert.match(data.version, /^[a-f0-9]{12}$/);
-  assert.match(readFileSync(join(root, "dist", "data", "faq.csv"), "utf8"), /"'=Published ""guide"""/);
+  assert.match(
+    readFileSync(join(root, "dist", "data", "faq.csv"), "utf8"),
+    /"'=Published ""guide"""/,
+  );
   await runBuild({ cwd: root, config, clean: true, includeDrafts: true });
   assert.ok(!existsSync(jsonPath));
   assert.ok(existsSync(join(root, "dist", "draft.html")));
@@ -124,7 +132,9 @@ test("FAQ optional metadata emits in faq.json while procedure and portal build i
   await runBuild({ cwd: root, config, clean: true });
 
   const faqJson = JSON.parse(readFileSync(join(root, "dist", "data", "faq.json"), "utf8"));
-  const singleEntry = faqJson.entries.find((e: { question: string }) => e.question === "How to join?");
+  const singleEntry = faqJson.entries.find(
+    (e: { question: string }) => e.question === "How to join?",
+  );
   assert.deepEqual(singleEntry, {
     id: "faq-join",
     page: "Single FAQ",
@@ -164,7 +174,9 @@ test("FAQ optional metadata emits in faq.json while procedure and portal build i
       .get("sorane.content_sha256");
     assert.match(String(contentSha), /^[a-f0-9]{64}$/);
     const rows = db
-      .prepare("SELECT type, body_format FROM concepts WHERE type IN ('procedure', 'portal') ORDER BY type")
+      .prepare(
+        "SELECT type, body_format FROM concepts WHERE type IN ('procedure', 'portal') ORDER BY type",
+      )
       .all();
     assert.deepEqual(rows, [
       { type: "portal", body_format: "json" },

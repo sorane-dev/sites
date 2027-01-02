@@ -63,13 +63,15 @@ describe("OKF v0.2 trust fields", () => {
 
   test("trust tiers from verified actors", () => {
     expect(deriveTrustTier(undefined)).toBe("unverified");
-    expect(deriveTrustTier([{ by: "process:nightly", at: "2026-06-25T09:00:00Z" }])).toBe("machine-confirmed");
-    expect(deriveTrustTier([
-      { by: "agent/1", at: "2026-06-25T09:00:00Z" },
-      { by: "human:bob", at: "2026-06-25T09:00:00Z" },
-    ])).toBe(
-      "human-reviewed",
+    expect(deriveTrustTier([{ by: "process:nightly", at: "2026-06-25T09:00:00Z" }])).toBe(
+      "machine-confirmed",
     );
+    expect(
+      deriveTrustTier([
+        { by: "agent/1", at: "2026-06-25T09:00:00Z" },
+        { by: "human:bob", at: "2026-06-25T09:00:00Z" },
+      ]),
+    ).toBe("human-reviewed");
   });
 
   test("isStale compares absolute instants", () => {
@@ -151,10 +153,7 @@ describe("OKF v0.2 trust fields", () => {
   });
 
   test("non-string status is an error", () => {
-    const r = validateSource(
-      "a.md",
-      "---\ntype: article\ntitle: T\nstatus: 123\n---\n\nbody\n",
-    );
+    const r = validateSource("a.md", "---\ntype: article\ntitle: T\nstatus: 123\n---\n\nbody\n");
     expect(r.ok).toBe(false);
   });
 
@@ -345,9 +344,9 @@ describe("OKF v0.2 trust fields", () => {
     expect(isOkfNonConceptReservedFile("log.md", "# Log\n")).toBe(true);
     expect(isOkfNonConceptReservedFile("sub/log.md", "# Log\n")).toBe(true);
     expect(isOkfNonConceptReservedFile("sub/index.md", "# Sub\n")).toBe(true);
-    expect(
-      isOkfNonConceptReservedFile("sub/index.md", "---\ntype: index\ntitle: Sub\n---\n"),
-    ).toBe(false);
+    expect(isOkfNonConceptReservedFile("sub/index.md", "---\ntype: index\ntitle: Sub\n---\n")).toBe(
+      false,
+    );
     expect(isOkfNonConceptReservedFile("index.md", "# Root\n")).toBe(false);
   });
 

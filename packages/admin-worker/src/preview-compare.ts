@@ -1,5 +1,9 @@
 import { escape } from "../vendor/mikaki/oidc.ts";
-import { ARTIFACT_KIND_LABELS, type PublicationBundleArtifact, type PublicationRelease } from "./cms-publications.ts";
+import {
+  ARTIFACT_KIND_LABELS,
+  type PublicationBundleArtifact,
+  type PublicationRelease,
+} from "./cms-publications.ts";
 import type { Site } from "./store.ts";
 import { icon } from "./ui.ts";
 
@@ -98,11 +102,22 @@ export function buildCompareItemsFromFrontmatter(
     });
   }
   const seen = new Set<string>(landingUrl ? [landingUrl] : []);
-  const addLink = (label: string, href: string, format: string | undefined, pane: "web" | "companion") => {
+  const addLink = (
+    label: string,
+    href: string,
+    format: string | undefined,
+    pane: "web" | "companion",
+  ) => {
     const url = resolveConstrainedPreviewUrl(publicOrigin, baseUrl, href);
     if (!url || seen.has(url)) return;
     seen.add(url);
-    items.push({ label, kind: format ?? (pane === "web" ? "WebPub" : "Edition"), format, url, pane });
+    items.push({
+      label,
+      kind: format ?? (pane === "web" ? "WebPub" : "Edition"),
+      format,
+      url,
+      pane,
+    });
   };
 
   if (pub.primary_cta && typeof pub.primary_cta === "object" && !Array.isArray(pub.primary_cta)) {
@@ -118,8 +133,7 @@ export function buildCompareItemsFromFrontmatter(
       if (typeof ed.title !== "string" || typeof ed.href !== "string") continue;
       const fmt = typeof ed.format === "string" ? ed.format : undefined;
       const isWeb =
-        /webpub/i.test(fmt ?? "") ||
-        (/\.html?$/i.test(ed.href) && !/slides/i.test(ed.href));
+        /webpub/i.test(fmt ?? "") || (/\.html?$/i.test(ed.href) && !/slides/i.test(ed.href));
       addLink(ed.title, ed.href, fmt, isWeb ? "web" : "companion");
     }
   }
@@ -156,7 +170,8 @@ export function previewComparePage(opts: {
   const badges: string[] = [];
   if (opts.code) badges.push(`<span class="pill">${escape(opts.code)}</span>`);
   if (opts.version) badges.push(`<span class="pill neutral">v${escape(opts.version)}</span>`);
-  if (opts.status) badges.push(`<span class="pill pending">${escape(opts.status.toUpperCase())}</span>`);
+  if (opts.status)
+    badges.push(`<span class="pill pending">${escape(opts.status.toUpperCase())}</span>`);
   if (opts.tlp) badges.push(`<span class="pill neutral">TLP:${escape(opts.tlp)}</span>`);
   if (opts.isCandidatePreview) badges.push(`<span class="pill">変更案プレビュー</span>`);
 
@@ -242,6 +257,8 @@ export function previewComparePage(opts: {
 
 export function summarizeReleaseArtifacts(artifacts: readonly PublicationBundleArtifact[]): string {
   return artifacts
-    .map((a) => `<span class="pill neutral">${escape(ARTIFACT_KIND_LABELS[a.kind] ?? a.kind)}</span>`)
+    .map(
+      (a) => `<span class="pill neutral">${escape(ARTIFACT_KIND_LABELS[a.kind] ?? a.kind)}</span>`,
+    )
     .join(" ");
 }

@@ -71,8 +71,7 @@ export const SUPPORTED_HASH_ALGORITHMS: readonly HashAlgorithmSpec[] = [
     bomRef: "sorane-crypto-sha512",
     name: "SHA-512",
     nodeName: "sha512",
-    description:
-      "High-margin SHA-512 for dataset distribution checksum verification.",
+    description: "High-margin SHA-512 for dataset distribution checksum verification.",
     oid: "2.16.840.1.101.3.4.2.3",
     role: "integrity-cnsa2",
     nistQuantumSecurityLevel: 5,
@@ -117,7 +116,8 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
     description:
       "ES256 JWS assertion & ID-token verification in vendored masanork/mikaki OIDC client (NIST IR 8547 deprecation track).",
     nistQuantumSecurityLevel: 0,
-    pqcMigrationTarget: "ML-DSA-87 / ML-DSA-65 (CNSA 2.0) + ES384 transition in upstream masanork/mikaki",
+    pqcMigrationTarget:
+      "ML-DSA-87 / ML-DSA-65 (CNSA 2.0) + ES384 transition in upstream masanork/mikaki",
     scopePath: "packages/admin-worker/vendor/mikaki/oidc.ts",
   },
   {
@@ -136,7 +136,8 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
     role: "provenance-delegated",
     description:
       "Optional media & document Content Credentials (JPEG/PNG/WebP/AVIF/SVG/PDF) delegated to external SHA-256-pinned c2patool, paired with CNSA 2.0 SHA-384 + hybrid PQC sorane-provenance-manifest/1 co-signing.",
-    pqcMigrationTarget: "Dual-layer hybrid Ed25519 + ML-DSA-87 provenance co-signing today; native C2PA ML-DSA once standardized",
+    pqcMigrationTarget:
+      "Dual-layer hybrid Ed25519 + ML-DSA-87 provenance co-signing today; native C2PA ML-DSA once standardized",
   },
   {
     bomRef: "sorane-crypto-ed25519",
@@ -179,24 +180,8 @@ export const ADDITIONAL_CRYPTO_INVENTORY: readonly CryptographicInventoryEntry[]
   },
 ] as const;
 
-export const BANNED_HASH_ALGORITHMS = new Set([
-  "md4",
-  "md5",
-  "sha1",
-  "ripemd160",
-]);
+export const BANNED_HASH_ALGORITHMS = new Set(["md4", "md5", "sha1", "ripemd160"]);
 
-export const BANNED_MAC_ALGORITHMS = new Set([
-  "md5",
-  "sha1",
-  "hmac-md5",
-  "hmac-sha1",
-]);
+export const BANNED_MAC_ALGORITHMS = new Set(["md5", "sha1", "hmac-md5", "hmac-sha1"]);
 
-export const BANNED_JWS_ALGORITHMS = new Set([
-  "none",
-  "HS256",
-  "HS384",
-  "HS512",
-  "RS256",
-]);
+export const BANNED_JWS_ALGORITHMS = new Set(["none", "HS256", "HS384", "HS512", "RS256"]);

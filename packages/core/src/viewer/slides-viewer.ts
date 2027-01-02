@@ -2,10 +2,10 @@ import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import type { OkfConcept } from "@sorane/okf";
-import type { SlideDeckConfig, SlidesViewerConfig, SoraneConfig } from "../config.ts";
+import type { SlideDeckConfig, SlidesViewerConfig, SoraneConfig } from "../config/config.ts";
 import { resolveConfinedProjectFile } from "../diagrams/compile-native-fences.ts";
-import { resolveSafeUnderDir } from "../safe-path.ts";
-import type { ValidateFinding } from "../validate-site.ts";
+import { resolveSafeUnderDir } from "../security/safe-path.ts";
+import type { ValidateFinding } from "../validate/validate-site.ts";
 
 export const SLIDES_VIEWER_ASSETS_SUBDIR = "assets/slides-viewer";
 
@@ -110,11 +110,7 @@ function resolveStylesheetHref(rootPrefix: string, raw: string): string {
   return `${rootPrefix}${trimmed.replace(/^\.\//, "")}`;
 }
 
-function stringOption(
-  args: string[],
-  flag: string,
-  value: string | undefined,
-): void {
+function stringOption(args: string[], flag: string, value: string | undefined): void {
   if (typeof value === "string" && value.trim().length > 0) {
     args.push(flag, value.trim());
   }
@@ -212,7 +208,11 @@ export async function compileSlideDeckWithMark(
       (error, stdout, stderr) => {
         if (error) {
           const detail = stderr?.trim() ? `: ${stderr.trim()}` : "";
-          reject(new Error(`sorane-render --slides-json failed: ${error.message}${detail}`, { cause: error }));
+          reject(
+            new Error(`sorane-render --slides-json failed: ${error.message}${detail}`, {
+              cause: error,
+            }),
+          );
         } else {
           resolvePromise(stdout);
         }
@@ -243,11 +243,7 @@ export async function compileSlideDeckWithMark(
 
 let emittedSlidesAssetsDir: string | undefined;
 
-export function emitSlidesViewerAssets(
-  outDir: string,
-  css: string,
-  js: string,
-): void {
+export function emitSlidesViewerAssets(outDir: string, css: string, js: string): void {
   const targetDir = join(outDir, SLIDES_VIEWER_ASSETS_SUBDIR);
   mkdirSync(targetDir, { recursive: true });
   writeFileSync(join(targetDir, "slides.css"), css, "utf8");

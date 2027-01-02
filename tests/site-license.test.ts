@@ -4,24 +4,18 @@ import {
   resolveCopyrightNotice,
   resolveSiteLicense,
   siteLicenseFooterMeta,
-} from "../packages/core/src/site-license.ts";
+} from "../packages/core/src/config/site-license.ts";
 
 describe("resolveCopyrightNotice", () => {
   test("copyright_since と holder で範囲を組み立て", () => {
     expect(
-      resolveCopyrightNotice(
-        { copyright_since: 2023, copyright_holder: "Example" },
-        2026,
-      ),
+      resolveCopyrightNotice({ copyright_since: 2023, copyright_holder: "Example" }, 2026),
     ).toBe("2023–2026 Example");
   });
 
   test("初出年とビルド年が同じなら単年", () => {
     expect(
-      resolveCopyrightNotice(
-        { copyright_since: 2026, copyright_holder: "Example" },
-        2026,
-      ),
+      resolveCopyrightNotice({ copyright_since: 2026, copyright_holder: "Example" }, 2026),
     ).toBe("2026 Example");
   });
 

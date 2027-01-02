@@ -41,7 +41,10 @@ function createMockStrictViewerDir(dir: string) {
   writeFileSync(join(dir, "viewer.mjs"), "export {};\n", "utf8");
   writeFileSync(join(dir, "worker.js"), "// worker\n", "utf8");
   writeFileSync(join(dir, "sorane_xml.js"), "// glue\n", "utf8");
-  writeFileSync(join(dir, "sorane_xml_bg.wasm"), Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+  writeFileSync(
+    join(dir, "sorane_xml_bg.wasm"),
+    Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+  );
   writeFileSync(join(dir, "public-trust.json"), "{}\n", "utf8");
 }
 
@@ -97,11 +100,15 @@ test("GOV_XML_FENCE_LANGUAGES includes all 122 sorane-xml fence languages", () =
 test("Strict-CSP viewer head detection and _headers generation isolate wasm-unsafe-eval to worker.js", () => {
   assert.equal(isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX), true);
   assert.equal(
-    isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")),
+    isStrictCspViewerHtmlHead(
+      SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"),
+    ),
     true,
   );
   assert.equal(
-    isStrictCspViewerHtmlHead(SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")),
+    isStrictCspViewerHtmlHead(
+      SAMPLE_STRICT_INDEX.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'"),
+    ),
     false,
   );
   assert.equal(
@@ -128,16 +135,27 @@ test("Strict-CSP viewer head detection and _headers generation isolate wasm-unsa
   assert.ok(!embedCsp.includes("/path"));
 
   const headers = buildSecurityHeadersFile(undefined, {
-    strictViewerPaths: [{ path: "/viewer-strict/index.html", embedParentOrigin: "https://portal.example.go.jp" }],
+    strictViewerPaths: [
+      { path: "/viewer-strict/index.html", embedParentOrigin: "https://portal.example.go.jp" },
+    ],
   });
-  for (const loc of ["/viewer-strict/index.html", "/viewer-strict/", "/viewer-strict", "/viewer-strict/worker.js"]) {
+  for (const loc of [
+    "/viewer-strict/index.html",
+    "/viewer-strict/",
+    "/viewer-strict",
+    "/viewer-strict/worker.js",
+  ]) {
     assert.ok(headers.includes(`${loc}\n`), `missing header block for ${loc}`);
   }
   assert.ok(headers.includes("frame-ancestors https://portal.example.go.jp"));
   assert.ok(headers.includes("  ! X-Frame-Options"));
   assert.ok(headers.includes("  Referrer-Policy: no-referrer"));
   assert.ok(headers.includes("  Cache-Control: no-transform"));
-  assert.ok(headers.includes(`/viewer-strict/worker.js\n  ! Content-Security-Policy\n  Content-Security-Policy: ${workerCsp}`));
+  assert.ok(
+    headers.includes(
+      `/viewer-strict/worker.js\n  ! Content-Security-Policy\n  Content-Security-Policy: ${workerCsp}`,
+    ),
+  );
 });
 
 test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified static outputs", () => {
@@ -150,15 +168,28 @@ test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified 
     // 1. XSL / xml_view catalog
     const catalogSrc = join(projectDir, "catalog-src");
     mkdirSync(catalogSrc, { recursive: true });
-    const sampleXsl = Buffer.from('<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>', "utf8");
+    const sampleXsl = Buffer.from(
+      '<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>',
+      "utf8",
+    );
     writeFileSync(join(catalogSrc, "notice.xsl"), sampleXsl);
     writeFileSync(
       join(catalogSrc, "notice.meta.json"),
-      JSON.stringify({ id: "jp-notice-01", label: "通知書様式", form_id: "JP_NOTICE_01", root_tag: "Notice" }),
+      JSON.stringify({
+        id: "jp-notice-01",
+        label: "通知書様式",
+        form_id: "JP_NOTICE_01",
+        root_tag: "Notice",
+      }),
       "utf8",
     );
     const sampleView = Buffer.from(
-      JSON.stringify({ schema: "sorane-xml-view/v2", id: "custom-cert", title: "独自証明書", root: { name: "Certificate" } }),
+      JSON.stringify({
+        schema: "sorane-xml-view/v2",
+        id: "custom-cert",
+        title: "独自証明書",
+        root: { name: "Certificate" },
+      }),
       "utf8",
     );
     writeFileSync(join(catalogSrc, "custom-cert.json"), sampleView);
@@ -166,7 +197,9 @@ test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified 
     const catRes = emitXslCatalog({ projectDir, outDir, config: { source_dir: "catalog-src" } });
     assert.equal(catRes.entryCount, 2);
     assert.equal(catRes.manifestWebPath, "/api/xsl-catalog/manifest.json");
-    const catManifest = JSON.parse(readFileSync(join(outDir, "api/xsl-catalog/manifest.json"), "utf8"));
+    const catManifest = JSON.parse(
+      readFileSync(join(outDir, "api/xsl-catalog/manifest.json"), "utf8"),
+    );
     assert.equal(catManifest.version, 1);
     assert.equal(catManifest.entries.length, 2);
     const xslEntry = catManifest.entries.find((e: { id: string }) => e.id === "jp-notice-01");
@@ -186,14 +219,23 @@ test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified 
       JSON.stringify({
         family: "Bunsen Mincho",
         version: "1.0",
-        chunks: [{ id: "kana-ascii", file: "bunsen-00.woff2", unicode_range: "U+0020-007E", bases: ["8fba"] }],
+        chunks: [
+          {
+            id: "kana-ascii",
+            file: "bunsen-00.woff2",
+            unicode_range: "U+0020-007E",
+            bases: ["8fba"],
+          },
+        ],
       }),
       "utf8",
     );
     const fontRes = emitFontBundle({ projectDir, outDir, config: { source_dir: "fonts-src" } });
     assert.equal(fontRes.chunkCount, 1);
     assert.equal(fontRes.manifestWebPath, "/fonts/bunsen/bunsen-manifest.json");
-    const outFontManifest = JSON.parse(readFileSync(join(outDir, "fonts/bunsen/bunsen-manifest.json"), "utf8"));
+    const outFontManifest = JSON.parse(
+      readFileSync(join(outDir, "fonts/bunsen/bunsen-manifest.json"), "utf8"),
+    );
     assert.equal(outFontManifest.chunks[0].sha384, computeSha384Sri(fakeWoff2));
     assert.equal(outFontManifest.chunks[0].url, "/fonts/bunsen/bunsen-00.woff2");
     assert.deepEqual(outFontManifest.chunks[0].bases, ["8FBA"]);
@@ -208,7 +250,10 @@ test("emitXslCatalog, emitFontBundle, and emitStrictViewerBundle build verified 
       }),
       "utf8",
     );
-    assert.throws(() => emitFontBundle({ projectDir, outDir, config: { source_dir: "fonts-src" } }), /SHA-384 mismatch/);
+    assert.throws(
+      () => emitFontBundle({ projectDir, outDir, config: { source_dir: "fonts-src" } }),
+      /SHA-384 mismatch/,
+    );
 
     // 3. Strict-CSP viewer bundle + automatic wiring
     const strictSrc = join(projectDir, "strict-src");
@@ -263,25 +308,44 @@ test("buildSite integrates strict_viewer, xsl_catalog, font_bundle, and _headers
     mkdirSync(join(work, "vendor/xsl-catalog"), { recursive: true });
     writeFileSync(
       join(work, "vendor/xsl-catalog/demo-view.json"),
-      JSON.stringify({ schema: "sorane-xml-view/v2", id: "demo-view", title: "Demo View", root: { name: "Demo" } }),
+      JSON.stringify({
+        schema: "sorane-xml-view/v2",
+        id: "demo-view",
+        title: "Demo View",
+        root: { name: "Demo" },
+      }),
       "utf8",
     );
     mkdirSync(join(work, "vendor/bunsen"), { recursive: true });
     writeFileSync(join(work, "vendor/bunsen/bunsen-00.woff2"), Buffer.from("wOF2-demo", "utf8"));
     writeFileSync(
       join(work, "vendor/bunsen/bunsen-manifest.json"),
-      JSON.stringify({ family: "Bunsen Mincho", version: "1.0", chunks: [{ id: "c0", file: "bunsen-00.woff2", unicode_range: "U+0020-007E" }] }),
+      JSON.stringify({
+        family: "Bunsen Mincho",
+        version: "1.0",
+        chunks: [{ id: "c0", file: "bunsen-00.woff2", unicode_range: "U+0020-007E" }],
+      }),
       "utf8",
     );
 
     const config = mergeConfig({
-      site: { ...DEFAULT_CONFIG.site, title: "Strict Demo", description: "Demo", base_url: "https://example.jp", lang: "ja" },
+      site: {
+        ...DEFAULT_CONFIG.site,
+        title: "Strict Demo",
+        description: "Demo",
+        base_url: "https://example.jp",
+        lang: "ja",
+      },
       build: {
         ...DEFAULT_CONFIG.build,
         content_dir: "content",
         out_dir: "dist",
         permalink: "{{slug}}.html",
-        security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+        security: {
+          ...DEFAULT_CONFIG.build.security,
+          emit_security_headers: true,
+          csp_profile: "strict",
+        },
         viewer: {
           gov_xml: {
             xsl_catalog: { source_dir: "vendor/xsl-catalog" },
@@ -311,7 +375,9 @@ test("buildSite integrates strict_viewer, xsl_catalog, font_bundle, and _headers
     assert.ok(indexHtml.includes('data-font-bundle="/fonts/bunsen/bunsen-manifest.json"'));
     assert.ok(indexHtml.includes('data-revocation-proxy="/api/revocation"'));
 
-    const updated = applyStrictViewerDataAttributes(indexHtml, { "data-revocation-proxy": "/api/rev2" });
+    const updated = applyStrictViewerDataAttributes(indexHtml, {
+      "data-revocation-proxy": "/api/rev2",
+    });
     assert.ok(updated.includes('data-revocation-proxy="/api/rev2"'));
     assert.ok(!updated.includes('data-revocation-proxy="/api/revocation"'));
   } finally {
@@ -328,7 +394,11 @@ test("buildFontBundleManifest builds deterministic SHA-384 bunsen-manifest.json 
     writeFileSync(join(work, "bunsen-00.woff2"), chunkBytes);
     writeFileSync(
       join(work, "bunsen-00.meta.json"),
-      JSON.stringify({ id: "kana-ascii", unicode_range: "U+0020-007E, U+3000-30FF", bases: ["8fba"] }),
+      JSON.stringify({
+        id: "kana-ascii",
+        unicode_range: "U+0020-007E, U+3000-30FF",
+        bases: ["8fba"],
+      }),
       "utf8",
     );
     const manifest = buildFontBundleManifest({ dir: work, baseUrl: "/fonts/bunsen" });
@@ -340,7 +410,13 @@ test("buildFontBundleManifest builds deterministic SHA-384 bunsen-manifest.json 
     assert.deepEqual(manifest.chunks[0]?.bases, ["8FBA"]);
 
     const badConfig = mergeConfig({
-      site: { ...DEFAULT_CONFIG.site, title: "Bad", description: "Bad", base_url: "https://example.jp", lang: "ja" },
+      site: {
+        ...DEFAULT_CONFIG.site,
+        title: "Bad",
+        description: "Bad",
+        base_url: "https://example.jp",
+        lang: "ja",
+      },
       build: {
         ...DEFAULT_CONFIG.build,
         viewer: {
@@ -361,7 +437,9 @@ test("buildFontBundleManifest builds deterministic SHA-384 bunsen-manifest.json 
 });
 
 test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-locates cmap format 14 IVS sequences", async () => {
-  const { parseOpenTypeCmap, planFontChunks, splitFontToBundle } = await import("../scripts/build-font-bundle.ts");
+  const { parseOpenTypeCmap, planFontChunks, splitFontToBundle } = await import(
+    "../scripts/build-font-bundle.ts"
+  );
   const work = mkdtempSync(join(tmpdir(), "sorane-split-font-"));
   try {
     // 1. Real TTF -> WOFF2 chunk bundle via bundled @sorane/font Wasm subsetter -> emitFontBundle verification
@@ -399,20 +477,24 @@ test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-loca
     fmt14.writeUInt32BE(fmt14.length, 2); // length
     fmt14.writeUInt32BE(2, 6); // numVarSelectorRecords
     // Record 0: selector U+E0100 -> nonDefault offset 32 (base U+9AD9)
-    fmt14.writeUInt8(0x0e, 10); fmt14.writeUInt16BE(0x0100, 11);
+    fmt14.writeUInt8(0x0e, 10);
+    fmt14.writeUInt16BE(0x0100, 11);
     fmt14.writeUInt32BE(0, 13);
     fmt14.writeUInt32BE(32, 17);
     // Record 1: selector U+E0101 -> nonDefault offset 41 (base U+8FBA)
-    fmt14.writeUInt8(0x0e, 21); fmt14.writeUInt16BE(0x0101, 22);
+    fmt14.writeUInt8(0x0e, 21);
+    fmt14.writeUInt16BE(0x0101, 22);
     fmt14.writeUInt32BE(0, 24);
     fmt14.writeUInt32BE(41, 28);
     // NonDefault table 0 at 32: 1 mapping (U+9AD9 -> glyph 10)
     fmt14.writeUInt32BE(1, 32);
-    fmt14.writeUInt8(0x00, 36); fmt14.writeUInt16BE(0x9ad9, 37);
+    fmt14.writeUInt8(0x00, 36);
+    fmt14.writeUInt16BE(0x9ad9, 37);
     fmt14.writeUInt16BE(10, 39);
     // NonDefault table 1 at 41: 1 mapping (U+8FBA -> glyph 11)
     fmt14.writeUInt32BE(1, 41);
-    fmt14.writeUInt8(0x00, 45); fmt14.writeUInt16BE(0x8fba, 46);
+    fmt14.writeUInt8(0x00, 45);
+    fmt14.writeUInt16BE(0x8fba, 46);
     fmt14.writeUInt16BE(11, 48);
 
     const cmapHeader = Buffer.alloc(12);
@@ -441,7 +523,10 @@ test("splitFontToBundle splits a real TTF font via @sorane/font Wasm and co-loca
     assert.equal(jis.level1.size, 2965);
     assert.equal(jis.level2.size, 3390);
     assert.ok(jis.level1.has(0x8fba), "辺 (U+8FBA) must be in JIS X 0208 Level 1");
-    assert.ok(!jis.level1.has(0x9ad9) && !jis.level2.has(0x9ad9), "髙 (U+9AD9) must fall into ext tier");
+    assert.ok(
+      !jis.level1.has(0x9ad9) && !jis.level2.has(0x9ad9),
+      "髙 (U+9AD9) must fall into ext tier",
+    );
 
     // Default jis-tiered strategy separates JIS Level 1 (辺) from ext (髙) while keeping IVS co-located
     const tieredPlans = planFontChunks(parsed, { chunkSize: 16 });
@@ -479,13 +564,23 @@ test("embed_mode: strict-embed embeds strict_viewer via same-origin iframe and e
     mkdirSync(join(work, "content"), { recursive: true });
     createMockStrictViewerDir(join(work, "vendor/viewer-strict"));
     const config = mergeConfig({
-      site: { ...DEFAULT_CONFIG.site, title: "Strict Embed Test", description: "Test", base_url: "https://strict-embed.example", lang: "ja" },
+      site: {
+        ...DEFAULT_CONFIG.site,
+        title: "Strict Embed Test",
+        description: "Test",
+        base_url: "https://strict-embed.example",
+        lang: "ja",
+      },
       build: {
         ...DEFAULT_CONFIG.build,
         content_dir: "content",
         out_dir: "dist",
         permalink: "{{slug}}.html",
-        security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+        security: {
+          ...DEFAULT_CONFIG.build.security,
+          emit_security_headers: true,
+          csp_profile: "strict",
+        },
         viewer: {
           gov_xml: {
             enabled: true,
@@ -535,15 +630,27 @@ embed_mode: strict-embed
       schemas: { id: string; file: string; sha384: string }[];
     };
     assert.equal(schemaIndex.schemas.length, 9);
-    assert.ok(schemaIndex.schemas.some((s) => s.id === "https://sorane.dev/schemas/gov-document.schema.json"));
-    assert.ok(schemaIndex.schemas.some((s) => s.id === "https://sorane.dev/schemas/render-envelope.schema.json"));
-    const govDocSchema = JSON.parse(readFileSync(join(work, "dist/schemas/gov-document.schema.json"), "utf8")) as {
+    assert.ok(
+      schemaIndex.schemas.some(
+        (s) => s.id === "https://sorane.dev/schemas/gov-document.schema.json",
+      ),
+    );
+    assert.ok(
+      schemaIndex.schemas.some(
+        (s) => s.id === "https://sorane.dev/schemas/render-envelope.schema.json",
+      ),
+    );
+    const govDocSchema = JSON.parse(
+      readFileSync(join(work, "dist/schemas/gov-document.schema.json"), "utf8"),
+    ) as {
       $schema: string;
       $id: string;
     };
     assert.equal(govDocSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
     assert.equal(govDocSchema.$id, "https://sorane.dev/schemas/gov-document.schema.json");
-    const renderEnvSchema = JSON.parse(readFileSync(join(work, "dist/schemas/render-envelope.schema.json"), "utf8")) as {
+    const renderEnvSchema = JSON.parse(
+      readFileSync(join(work, "dist/schemas/render-envelope.schema.json"), "utf8"),
+    ) as {
       $schema: string;
       $id: string;
     };
@@ -671,9 +778,18 @@ test("strict_viewer verifies upstream manifest.json and SHA256SUMS.txt, fails cl
     await runBuild({ cwd: work, clean: true, config: validCfg });
     const strictPageHtml = readFileSync(join(work, "dist/xml-strict.html"), "utf8");
     assert.ok(strictPageHtml.includes("strict-embed-host.mjs"));
-    assert.match(strictPageHtml, /strict-embed-host\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/);
-    assert.ok(strictPageHtml.includes(`data-site-manifest-integrity="${emitted.siteManifestSha384}"`));
-    assert.ok(strictPageHtml.includes(`data-wasm-integrity="${manifestFiles["sorane_xml_bg.wasm"]!.integrity}"`));
+    assert.match(
+      strictPageHtml,
+      /strict-embed-host\.mjs" integrity="sha384-[A-Za-z0-9+/]{64}" crossorigin="anonymous"/,
+    );
+    assert.ok(
+      strictPageHtml.includes(`data-site-manifest-integrity="${emitted.siteManifestSha384}"`),
+    );
+    assert.ok(
+      strictPageHtml.includes(
+        `data-wasm-integrity="${manifestFiles["sorane_xml_bg.wasm"]!.integrity}"`,
+      ),
+    );
     assert.ok(strictPageHtml.includes(`href="./viewer-authenticity.html"`));
 
     // 3. Wrong pinned manifest SHA-384 fails both validate and emit.
@@ -769,7 +885,11 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
     const sigEnvelope = await signViewerManifest(new Uint8Array(manifestBytes), [
       { alg: "Ed25519", keyId: "release-2026", privateKeyPem: releaseKeys.privateKey },
     ]);
-    writeFileSync(join(strictSrc, "manifest.json.sig.json"), `${JSON.stringify(sigEnvelope, null, 2)}\n`, "utf8");
+    writeFileSync(
+      join(strictSrc, "manifest.json.sig.json"),
+      `${JSON.stringify(sigEnvelope, null, 2)}\n`,
+      "utf8",
+    );
     mkdirSync(join(work, "keys"), { recursive: true });
     writeFileSync(join(work, "keys/release-ed25519.pub.pem"), releaseKeys.publicKey, "utf8");
 
@@ -780,7 +900,11 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
     const validCfg = mergeConfig({
       build: {
         ...DEFAULT_CONFIG.build,
-        security: { ...DEFAULT_CONFIG.build.security, emit_security_headers: true, csp_profile: "strict" },
+        security: {
+          ...DEFAULT_CONFIG.build.security,
+          emit_security_headers: true,
+          csp_profile: "strict",
+        },
         viewer: {
           gov_xml: {
             enabled: true,
@@ -824,7 +948,10 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
     await runBuild({ cwd: work, clean: true, config: validCfg });
     const siteManifest = JSON.parse(
       readFileSync(join(work, "dist/viewer-strict/site-viewer-manifest.json"), "utf8"),
-    ) as { protocol_version: number; provenance: { upstream_signature_file?: string; upstream_signature_key_ids?: string[] } };
+    ) as {
+      protocol_version: number;
+      provenance: { upstream_signature_file?: string; upstream_signature_key_ids?: string[] };
+    };
     assert.equal(siteManifest.protocol_version, 2);
     assert.equal(siteManifest.provenance.upstream_signature_file, "manifest.json.sig.json");
     assert.deepEqual(siteManifest.provenance.upstream_signature_key_ids, ["Ed25519:release-2026"]);
@@ -832,7 +959,10 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
     const deployReport = await verifyViewerDeployment({ target: join(work, "dist") });
     assert.equal(deployReport.ok, true);
     assert.equal(deployReport.cspAudits.length, 2);
-    assert.equal(deployReport.cspAudits.every((c) => c.ok), true);
+    assert.equal(
+      deployReport.cspAudits.every((c) => c.ok),
+      true,
+    );
 
     // 2. Unpinned / wrong public key fails closed in both validate and emit
     const wrongKeyCfg = mergeConfig({
@@ -850,7 +980,9 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
       },
     });
     const wrongKeyFindings = validateGovXmlViewerConfig({ cwd: work, config: wrongKeyCfg });
-    assert.ok(wrongKeyFindings.some((f) => /detached signature verification failed/.test(f.message)));
+    assert.ok(
+      wrongKeyFindings.some((f) => /detached signature verification failed/.test(f.message)),
+    );
     assert.throws(
       () =>
         emitStrictViewerBundle({
@@ -882,10 +1014,12 @@ test("strict_viewer enforces detached Ed25519 signature pinning at validate/buil
         },
       }),
     });
-    assert.ok(noKeysFindings.some((f) => /requires at least one entry in trusted_public_keys/.test(f.message)));
+    assert.ok(
+      noKeysFindings.some((f) =>
+        /requires at least one entry in trusted_public_keys/.test(f.message),
+      ),
+    );
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 });
-
-

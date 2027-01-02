@@ -2,12 +2,8 @@ import type { Element, ElementContent, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import { isSafeUrl } from "../safe-url.ts";
-import {
-  hasUnsafeCssUrl,
-  sanitizeCssText,
-  sanitizeSvgMarkup,
-} from "./compile-mermaid.ts";
+import { isSafeUrl } from "../security/safe-url.ts";
+import { hasUnsafeCssUrl, sanitizeCssText, sanitizeSvgMarkup } from "./compile-mermaid.ts";
 
 const BLOCKED_FENCE_TAGS = new Set([
   "script",
@@ -137,7 +133,8 @@ function sanitizeFenceElement(el: Element): Element | null {
         if (svgB64) {
           const decoded = Buffer.from(svgB64[1]!, "base64").toString("utf8");
           const cleanedSvg = sanitizeSvgMarkup(decoded);
-          cleanProps[key] = `data:image/svg+xml;base64,${Buffer.from(cleanedSvg, "utf8").toString("base64")}`;
+          cleanProps[key] =
+            `data:image/svg+xml;base64,${Buffer.from(cleanedSvg, "utf8").toString("base64")}`;
           continue;
         }
         if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) continue;
@@ -187,8 +184,7 @@ export function rehypeNativeFences(fences: ReadonlyMap<string, string>) {
       if (marker?.type !== "text") return;
       const html = fences.get(marker.value.trimEnd());
       if (html === undefined) return;
-      const children = HTML_FRAGMENT_PARSER
-        .parse(html)
+      const children = HTML_FRAGMENT_PARSER.parse(html)
         .children.filter((child): child is Element => child.type === "element")
         .map((child) => sanitizeFenceElement(child))
         .filter((child): child is Element => child !== null);

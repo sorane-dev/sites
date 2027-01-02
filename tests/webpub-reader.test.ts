@@ -14,9 +14,9 @@ import {
   extractSearchChunksFromChapter,
   renderWebPubReaderBody,
   sanitizePublicationMountPath,
-} from "../packages/core/src/webpub-reader.ts";
-import { runBuild } from "../packages/core/src/build.ts";
-import { mergeConfig } from "../packages/core/src/config.ts";
+} from "../packages/core/src/publications/webpub-reader.ts";
+import { runBuild } from "../packages/core/src/build/build.ts";
+import { mergeConfig } from "../packages/core/src/config/config.ts";
 
 function createSampleWebPubBundle(bundleDir: string): void {
   mkdirSync(join(bundleDir, "foundations/chapters"), { recursive: true });
@@ -61,7 +61,11 @@ function createSampleWebPubBundle(bundleDir: string): void {
   writeFileSync(join(bundleDir, "sorane-mark.css"), ".sorane-lead { color: #00118f; }\n", "utf8");
   writeFileSync(join(bundleDir, "sorane-security-standard.pdf"), "%PDF-1.7\n", "utf8");
   writeFileSync(join(bundleDir, "sorane-security-standard.epub"), "PK\x03\x04", "utf8");
-  writeFileSync(join(bundleDir, "slides/index.html"), "<!doctype html><html><body>Slide 1</body></html>", "utf8");
+  writeFileSync(
+    join(bundleDir, "slides/index.html"),
+    "<!doctype html><html><body>Slide 1</body></html>",
+    "utf8",
+  );
   writeFileSync(
     join(bundleDir, "toc.html"),
     `<!DOCTYPE html>
@@ -193,9 +197,25 @@ describe("webpub-reader parsing & sanitization helpers", () => {
 
   test("renderWebPubReaderBody renders 3-column layout in ja and en with badges, editions, parts, right TOC, and prev/next pager", () => {
     const readingOrder = [
-      { relUrl: "toc.html", title: "目次", partId: "_contents", partTitle: "目次・案内", isContents: true },
-      { relUrl: "foundations/01.html", title: "第1章", partId: "foundations", partTitle: "基礎・原則" },
-      { relUrl: "engineering/02.html", title: "第2章", partId: "engineering", partTitle: "システム構築・実装" },
+      {
+        relUrl: "toc.html",
+        title: "目次",
+        partId: "_contents",
+        partTitle: "目次・案内",
+        isContents: true,
+      },
+      {
+        relUrl: "foundations/01.html",
+        title: "第1章",
+        partId: "foundations",
+        partTitle: "基礎・原則",
+      },
+      {
+        relUrl: "engineering/02.html",
+        title: "第2章",
+        partId: "engineering",
+        partTitle: "システム構築・実装",
+      },
     ];
     const html = renderWebPubReaderBody({
       mountPath: "security",
@@ -215,7 +235,7 @@ describe("webpub-reader parsing & sanitization helpers", () => {
         { label: "PDF", href: "standard.pdf", format: "PDF/A-3b" },
         { label: "Slides", href: "slides/", format: "HTML" },
       ],
-      innerHtml: "<h2 id=\"h1\">節 1</h2><p>内容</p>",
+      innerHtml: '<h2 id="h1">節 1</h2><p>内容</p>',
       lang: "ja",
     });
     expect(html).toContain('class="book-reader"');
@@ -317,7 +337,9 @@ describe("runBuild with build.publications (3-column WebPub Book Reader + full-t
 
       // Sitemap includes wrapped chapters
       const sitemap = readFileSync(join(outDir, "sitemap.xml"), "utf8");
-      expect(sitemap).toContain("https://sorane.dev/security/foundations/chapters/01-threat-model.html");
+      expect(sitemap).toContain(
+        "https://sorane.dev/security/foundations/chapters/01-threat-model.html",
+      );
 
       // Site search index includes chapter section chunks with deep-link URLs
       const searchIdx = readFileSync(join(outDir, "assets/search-index.json"), "utf8");
@@ -383,7 +405,9 @@ describe("runBuild with build.publications (3-column WebPub Book Reader + full-t
                 content_dir: "content",
                 out_dir: outDir,
                 permalink: "{{slug}}.html",
-                publications: [{ id: "required-pub", source_dir: "prebuilt/missing", optional: false }],
+                publications: [
+                  { id: "required-pub", source_dir: "prebuilt/missing", optional: false },
+                ],
               },
             }),
             clean: true,
@@ -465,7 +489,10 @@ describe("runBuild with build.publications (3-column WebPub Book Reader + full-t
       });
 
       const enToc = readFileSync(join(outDir, "security/toc.html"), "utf8");
-      const jaCh1 = readFileSync(join(outDir, "security/ja/foundations/chapters/01-intro.html"), "utf8");
+      const jaCh1 = readFileSync(
+        join(outDir, "security/ja/foundations/chapters/01-intro.html"),
+        "utf8",
+      );
       expect(enToc).toContain('class="book-site"');
       expect(jaCh1).toContain('class="book-site"');
       expect(jaCh1).toContain("概要へ戻る");

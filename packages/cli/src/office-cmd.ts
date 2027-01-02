@@ -36,7 +36,9 @@ export async function runOfficeRenderCmd(args: readonly string[]): Promise<void>
   const width = widthRaw !== undefined ? Number(widthRaw) : undefined;
   const slides = takeFlag(args, "--slides");
   if (!inputPath) {
-    throw new Error("usage: sorane office-render <file.docx|xlsx|pptx> [--format pdf|png|pdf-image] [--out <dir>] [--width <px>] [--slides <range>]");
+    throw new Error(
+      "usage: sorane office-render <file.docx|xlsx|pptx> [--format pdf|png|pdf-image] [--out <dir>] [--width <px>] [--slides <range>]",
+    );
   }
 
   const result = exportOfficeWithIbisCli({ inputPath, format, outDir, width, slides });

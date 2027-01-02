@@ -31,11 +31,15 @@ async function withSearchSite(fn: (root: string) => Promise<void>): Promise<void
   const root = mkdtempSync(join(tmpdir(), "sorane-cli-direct-search-"));
   try {
     mkdirSync(join(root, "content"));
-    writeFileSync(join(root, "content", "guide.md"),
+    writeFileSync(
+      join(root, "content", "guide.md"),
       "---\ntype: article\ntitle: Hello search guide\ntags: [okf]\n---\n\n## Introduction\n\n" +
-      "OKF searchable guide content with a meaningful result snippet. ".repeat(4));
-    writeFileSync(join(root, "sorane.yaml"),
-      "site:\n  title: T\n  description: d\n  lang: ja\nbuild:\n  content_dir: content\n  out_dir: dist\n");
+        "OKF searchable guide content with a meaningful result snippet. ".repeat(4),
+    );
+    writeFileSync(
+      join(root, "sorane.yaml"),
+      "site:\n  title: T\n  description: d\n  lang: ja\nbuild:\n  content_dir: content\n  out_dir: dist\n",
+    );
     await captureStdout(() => runIndexCmd(["--cwd", root, "--force"]));
     await fn(root);
   } finally {
@@ -58,9 +62,7 @@ describe("runBuildCmd", () => {
       "utf8",
     );
     try {
-      const out = await captureStdout(() =>
-        runBuildCmd(["--cwd", root, "--clean", "--skip-c2pa"]),
-      );
+      const out = await captureStdout(() => runBuildCmd(["--cwd", root, "--clean", "--skip-c2pa"]));
       expect(out).toContain("built");
       expect(existsSync(join(root, "dist/index.html"))).toBe(true);
     } finally {
@@ -95,10 +97,13 @@ describe("parseSearchArgs", () => {
 describe("runSearchCmd", () => {
   test("JSON モードで結果を返す", async () => {
     await withSearchSite(async (root) => {
-      const out = await captureStdout(() =>
-        runSearchCmd(["OKF", "--cwd", root, "--json"]),
-      );
-      const results = JSON.parse(out) as { source: string; title: string; backend: string; snippet: string }[];
+      const out = await captureStdout(() => runSearchCmd(["OKF", "--cwd", root, "--json"]));
+      const results = JSON.parse(out) as {
+        source: string;
+        title: string;
+        backend: string;
+        snippet: string;
+      }[];
       expect(results.length > 0).toBe(true);
       expect(results[0]!.source).toBe("guide.md");
       expect(results[0]!.title).toBe("Hello search guide");
@@ -109,9 +114,7 @@ describe("runSearchCmd", () => {
 
   test("テキストモードでスニペットを出す", async () => {
     await withSearchSite(async (root) => {
-      const out = await captureStdout(() =>
-        runSearchCmd(["OKF", "--cwd", root, "--k", "3"]),
-      );
+      const out = await captureStdout(() => runSearchCmd(["OKF", "--cwd", root, "--k", "3"]));
       expect(out).toContain("1.");
       expect(out).toContain("[");
       expect(out).toContain("Hello search guide");

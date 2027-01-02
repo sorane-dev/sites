@@ -34,7 +34,15 @@ const TINY_PNG = Buffer.from(
 );
 
 test("isC2paSupportedPath supports WebP/AVIF/SVG/PDF in addition to JPEG/PNG and rejects unsafe extensions", () => {
-  for (const ok of ["a.jpg", "a.JPEG", "b.png", "cover.webp", "hero.avif", "diagram.svg", "report.pdf"]) {
+  for (const ok of [
+    "a.jpg",
+    "a.JPEG",
+    "b.png",
+    "cover.webp",
+    "hero.avif",
+    "diagram.svg",
+    "report.pdf",
+  ]) {
     assert.equal(isC2paSupportedPath(ok), true, `expected ${ok} to be supported`);
   }
   assert.equal(isC2paSupportedPath("script.js"), false);
@@ -117,8 +125,12 @@ test("asset-provenance.yaml extended fields feed rich C2PA 2.1 manifest assertio
     assert.ok(byLabel.has("stds.schema-org.CreativeWork"));
     assert.ok(byLabel.has("org.sorane.provenance"));
 
-    const actions = (byLabel.get("c2pa.actions") as { actions: Array<Record<string, unknown>> }).actions;
-    assert.equal(actions[0]?.digitalSourceType, "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
+    const actions = (byLabel.get("c2pa.actions") as { actions: Array<Record<string, unknown>> })
+      .actions;
+    assert.equal(
+      actions[0]?.digitalSourceType,
+      "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    );
     assert.equal(actions[0]?.softwareAgent, "ExampleLab ImageGen 3.0");
 
     const prov = byLabel.get("org.sorane.provenance") as Record<string, unknown>;
@@ -127,7 +139,10 @@ test("asset-provenance.yaml extended fields feed rich C2PA 2.1 manifest assertio
     assert.equal(prov.source_url, "https://pqc.sorane.dev/static/network-fiber.webp");
 
     // inspectC2paManifest on missing binary fails closed cleanly with sha384 populated
-    const missingBinInspect = inspectC2paManifest(join(work, "content/asset-provenance.yaml"), "__no_such_c2patool__");
+    const missingBinInspect = inspectC2paManifest(
+      join(work, "content/asset-provenance.yaml"),
+      "__no_such_c2patool__",
+    );
     assert.equal(missingBinInspect.ok, false);
     assert.equal(missingBinInspect.cnsa20Compliant, false);
     assert.equal(missingBinInspect.pqcReady, false);
@@ -146,7 +161,10 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
     mkdirSync(staticSrc, { recursive: true });
     mkdirSync(contentDir, { recursive: true });
     writeFileSync(join(staticSrc, "hero.png"), TINY_PNG);
-    writeFileSync(join(staticSrc, "cover.webp"), Buffer.from("RIFF\x00\x00\x00\x00WEBPVP8 ", "ascii"));
+    writeFileSync(
+      join(staticSrc, "cover.webp"),
+      Buffer.from("RIFF\x00\x00\x00\x00WEBPVP8 ", "ascii"),
+    );
     writeFileSync(
       join(contentDir, "asset-provenance.yaml"),
       [
@@ -246,9 +264,18 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
     // 5. Live HTTP verification with mock fetch passes
     const filesMap = new Map<string, Uint8Array>([
       ["https://sorane.example/provenance-manifest.json", manifestBytes],
-      ["https://sorane.example/provenance-manifest.json.sig.json", new Uint8Array(readFileSync(`${manifestPath}.sig.json`))],
-      ["https://sorane.example/static/hero.png", new Uint8Array(readFileSync(join(outDir, "static/hero.png")))],
-      ["https://sorane.example/static/cover.webp", new Uint8Array(readFileSync(join(outDir, "static/cover.webp")))],
+      [
+        "https://sorane.example/provenance-manifest.json.sig.json",
+        new Uint8Array(readFileSync(`${manifestPath}.sig.json`)),
+      ],
+      [
+        "https://sorane.example/static/hero.png",
+        new Uint8Array(readFileSync(join(outDir, "static/hero.png"))),
+      ],
+      [
+        "https://sorane.example/static/cover.webp",
+        new Uint8Array(readFileSync(join(outDir, "static/cover.webp"))),
+      ],
     ]);
     const httpReport = await verifyProvenanceDeployment({
       target: "https://sorane.example",
@@ -259,7 +286,8 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
       requireAllAlgorithms: ["Ed25519", "ML-DSA-87"],
       customVerify: mockMldsaVerify,
       fetchImpl: (async (input: string | URL | Request) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const body = filesMap.get(url);
         if (!body) return new Response("not found", { status: 404 });
         return new Response(Buffer.from(body), { status: 200 });
@@ -284,8 +312,19 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
       return true;
     }) as typeof process.stderr.write;
     try {
-      await runVerifyViewerCmd(["--keygen", "Ed25519", "--out-dir", keysDir, "--key-id", "test-k1", "--json"]);
-      const keygenJson = JSON.parse(outBuf) as { ok: boolean; keys: Array<{ publicKeyPath: string; privateKeyPath: string }> };
+      await runVerifyViewerCmd([
+        "--keygen",
+        "Ed25519",
+        "--out-dir",
+        keysDir,
+        "--key-id",
+        "test-k1",
+        "--json",
+      ]);
+      const keygenJson = JSON.parse(outBuf) as {
+        ok: boolean;
+        keys: Array<{ publicKeyPath: string; privateKeyPath: string }>;
+      };
       assert.equal(keygenJson.ok, true);
       const { publicKeyPath, privateKeyPath } = keygenJson.keys[0]!;
       assert.equal(existsSync(publicKeyPath), true);
@@ -335,7 +374,13 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
       outBuf = "";
       errBuf = "";
       process.exitCode = undefined;
-      await runVerifyProvenanceCmd([outDir, "--signature", join(outDir, "cli.sig.json"), "--public-key", publicKeyPath]);
+      await runVerifyProvenanceCmd([
+        outDir,
+        "--signature",
+        join(outDir, "cli.sig.json"),
+        "--public-key",
+        publicKeyPath,
+      ]);
       assert.equal(process.exitCode, 1);
       assert.ok(outBuf.includes("FAILED"));
       assert.ok(errBuf.includes("ERROR:"));
@@ -346,7 +391,10 @@ test("processStaticAssets emits dual-layer provenance-manifest.json, enforces fa
     }
 
     // 7. Fail-closed edge cases in verifyProvenanceDeployment
-    const badPin = await verifyProvenanceDeployment({ target: outDir, expectedManifestSha384: "invalid" });
+    const badPin = await verifyProvenanceDeployment({
+      target: outDir,
+      expectedManifestSha384: "invalid",
+    });
     assert.equal(badPin.ok, false);
     const missingTarget = await verifyProvenanceDeployment({ target: join(work, "nope") });
     assert.equal(missingTarget.ok, false);

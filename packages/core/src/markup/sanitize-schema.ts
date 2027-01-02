@@ -14,7 +14,14 @@ const BASE_ATTRIBUTES = {
       (entry) => (typeof entry === "string" ? entry : entry[0]) !== "className",
     ),
     "title",
-    ["className", "data-footnote-backref", "keyword", "okeyword", "heading-anchor", "glossary-term-link"],
+    [
+      "className",
+      "data-footnote-backref",
+      "keyword",
+      "okeyword",
+      "heading-anchor",
+      "glossary-term-link",
+    ],
     "dataSoraneTerm",
   ],
   h1: [...(schemaAttributes.h1 ?? []), "id"],
@@ -30,7 +37,11 @@ const BASE_ATTRIBUTES = {
     "dataDnt",
     "dataConversation",
   ],
-  span: [...(schemaAttributes.span ?? []), "dataSoraneTerm", ["className", "glossary-term-unresolved"]],
+  span: [
+    ...(schemaAttributes.span ?? []),
+    "dataSoraneTerm",
+    ["className", "glossary-term-unresolved"],
+  ],
   ruby: [],
   rt: [],
   figure: [
@@ -75,9 +86,7 @@ export interface SanitizeSchemaOptions {
 /** はてな移行記事の HTML を許可しつつ script 等は落とす。 */
 export function buildSanitizeSchema(opts: SanitizeSchemaOptions = {}): Schema {
   const strict = opts.strictHtml !== false;
-  const tagNames = strict
-    ? BASE_TAG_NAMES
-    : [...BASE_TAG_NAMES, ...EMBED_TAG_NAMES];
+  const tagNames = strict ? BASE_TAG_NAMES : [...BASE_TAG_NAMES, ...EMBED_TAG_NAMES];
   const attributes: Schema["attributes"] = strict
     ? BASE_ATTRIBUTES
     : {

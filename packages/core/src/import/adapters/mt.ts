@@ -1,4 +1,4 @@
-import type { ImportEntry } from '../types.ts';
+import type { ImportEntry } from "../types.ts";
 
 export interface ParseMtExportOptions {
   readonly skipDrafts?: boolean;
@@ -8,39 +8,41 @@ export interface ParseMtExportOptions {
 export function parseMtExport(text: string, opts?: ParseMtExportOptions): ImportEntry[] {
   const skipDrafts = opts?.skipDrafts !== false;
   const entries: ImportEntry[] = [];
-  const chunks = text.split('--------\n');
+  const chunks = text.split("--------\n");
 
   for (let index = 0; index < chunks.length; index++) {
     const chunk = chunks[index]!;
     if (!chunk.trim()) continue;
 
-    const blocks = chunk.split('-----\n');
-    const headerBlock = blocks[0] ?? '';
+    const blocks = chunk.split("-----\n");
+    const headerBlock = blocks[0] ?? "";
 
     const metadata: Record<string, string> = Object.create(null);
-    for (const line of headerBlock.split('\n')) {
+    for (const line of headerBlock.split("\n")) {
       const match = line.match(/^([^:]+): (.*)$/);
       if (match) metadata[match[1]!.trim()] = match[2]!.trim();
     }
 
-    const statusRaw = metadata.STATUS ?? 'Publish';
-    const status = statusRaw === 'Publish' ? 'publish' : 'draft';
-    if (skipDrafts && status !== 'publish') continue;
+    const statusRaw = metadata.STATUS ?? "Publish";
+    const status = statusRaw === "Publish" ? "publish" : "draft";
+    if (skipDrafts && status !== "publish") continue;
 
-    let body = '';
-    let extended = '';
+    let body = "";
+    let extended = "";
     for (let i = 1; i < blocks.length; i++) {
       const block = blocks[i]!;
-      if (block.startsWith('BODY:')) body = block.slice(5).trim();
-      else if (block.startsWith('EXTENDED BODY:')) extended = block.slice(14).trim();
+      if (block.startsWith("BODY:")) body = block.slice(5).trim();
+      else if (block.startsWith("EXTENDED BODY:")) extended = block.slice(14).trim();
     }
 
-    const title = metadata.TITLE ?? 'Untitled';
+    const title = metadata.TITLE ?? "Untitled";
     const timestamp = parseMtDate(metadata.DATE);
-    const sourceId = metadata['PRIMARY KEY'] ?? metadata['BASENAME'] ?? `mt:${index}:${title}`;
+    const sourceId = metadata["PRIMARY KEY"] ?? metadata["BASENAME"] ?? `mt:${index}:${title}`;
 
     const categories = metadata.CATEGORY
-      ? metadata.CATEGORY.split(',').map((c) => c.trim()).filter((c) => c.length > 0)
+      ? metadata.CATEGORY.split(",")
+          .map((c) => c.trim())
+          .filter((c) => c.length > 0)
       : undefined;
 
     entries.push({
@@ -49,7 +51,7 @@ export function parseMtExport(text: string, opts?: ParseMtExportOptions): Import
       timestamp,
       status,
       categories,
-      body: (body + (extended.length > 0 ? `\n\n${extended}` : '')).trim(),
+      body: (body + (extended.length > 0 ? `\n\n${extended}` : "")).trim(),
     });
   }
 

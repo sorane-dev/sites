@@ -1,11 +1,11 @@
-import { readFileSync, statSync } from 'node:fs';
-import { detectEncoding, decodeBytes } from './encoding-detect.ts';
-import type { DecodedImportFile, EncodingName } from './types.ts';
-import { normalizeEncodingLabel, parseXmlEncodingDeclaration } from './xml-encoding.ts';
+import { readFileSync, statSync } from "node:fs";
+import { detectEncoding, decodeBytes } from "./encoding-detect.ts";
+import type { DecodedImportFile, EncodingName } from "./types.ts";
+import { normalizeEncodingLabel, parseXmlEncodingDeclaration } from "./xml-encoding.ts";
 
 const MAX_IMPORT_FILE_BYTES = 100 * 1024 * 1024;
 
-export type EncodingHint = EncodingName | 'auto';
+export type EncodingHint = EncodingName | "auto";
 
 export interface ReadImportFileOptions {
   readonly encoding?: EncodingHint;
@@ -13,8 +13,8 @@ export interface ReadImportFileOptions {
 
 /** Normalize CLI `--encoding` flag value. */
 export function parseEncodingHint(value: string): EncodingHint {
-  const norm = value.trim().toLowerCase().replace(/_/g, '-');
-  if (norm === 'auto') return 'auto';
+  const norm = value.trim().toLowerCase().replace(/_/g, "-");
+  if (norm === "auto") return "auto";
   const mapped = normalizeEncodingLabel(norm);
   if (mapped) return mapped;
   throw new Error(`unsupported --encoding: ${value} (use auto, utf-8, shift_jis, euc-jp)`);
@@ -29,7 +29,7 @@ export function readImportFile(path: string, opts?: ReadImportFileOptions): Deco
   const bytes = readFileSync(path);
   const data = new Uint8Array(bytes);
 
-  if (opts?.encoding !== undefined && opts.encoding !== 'auto') {
+  if (opts?.encoding !== undefined && opts.encoding !== "auto") {
     const text = decodeBytes(data, opts.encoding, detectEncoding(data).bomBytes);
     return {
       text,

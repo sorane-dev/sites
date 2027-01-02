@@ -14,16 +14,12 @@ import {
   walkMarkdown,
   type ParsedConcept,
 } from "@sorane/okf";
-import type { SoraneConfig } from "../config.ts";
-import { resolveI18nContext, resolvePageLocaleInfo } from "../i18n.ts";
-import { okfValidateOptions } from "../okf-config.ts";
-import { isPathInside, resolveSafeUnderDir } from "../safe-path.ts";
+import type { SoraneConfig } from "../config/config.ts";
+import { resolveI18nContext, resolvePageLocaleInfo } from "../config/i18n.ts";
+import { okfValidateOptions } from "../config/okf-config.ts";
+import { isPathInside, resolveSafeUnderDir } from "../security/safe-path.ts";
 import { prepareHtmlForPdfAsync } from "./pdf-html.ts";
-import {
-  typesetCliAvailable,
-  typesetHtmlToPdf,
-  type PdfStandard,
-} from "./typeset-cli.ts";
+import { typesetCliAvailable, typesetHtmlToPdf, type PdfStandard } from "./typeset-cli.ts";
 import {
   resolveVivliostyleInvocation,
   vivliostyleCliAvailable,
@@ -203,7 +199,14 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : join(outAbs, pdfBasenameFromOutRel(relative(distDir, htmlAbs)));
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
+    await exportHtmlToPdf(
+      distDir,
+      htmlAbs,
+      outPath,
+      engine,
+      opts.config.build.diagrams,
+      opts.config.build.security,
+    );
     files.push(outPath);
     return { files };
   }
@@ -237,7 +240,14 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const outPath = outAbs.endsWith(".pdf")
       ? outAbs
       : resolveSafeUnderDir(outAbs, pdfBasenameFromOutRel(outRel), "pdf output");
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
+    await exportHtmlToPdf(
+      distDir,
+      htmlAbs,
+      outPath,
+      engine,
+      opts.config.build.diagrams,
+      opts.config.build.security,
+    );
     files.push(outPath);
     return { files };
   }
@@ -261,7 +271,14 @@ export async function runPdfExport(opts: RunPdfExportOptions): Promise<RunPdfExp
     const pdfRel = pdfOutRelFromHtmlOutRel(outRel);
     const outPath = resolveSafeUnderDir(outAbs, pdfRel, "pdf output");
     mkdirSync(dirname(outPath), { recursive: true });
-    await exportHtmlToPdf(distDir, htmlAbs, outPath, engine, opts.config.build.diagrams, opts.config.build.security);
+    await exportHtmlToPdf(
+      distDir,
+      htmlAbs,
+      outPath,
+      engine,
+      opts.config.build.diagrams,
+      opts.config.build.security,
+    );
     files.push(outPath);
   }
 

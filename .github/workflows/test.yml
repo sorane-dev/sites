@@ -75,6 +75,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint & format (Biome)
+        run: npm run lint
+
       - name: Workers typecheck
         run: npm run workers:types && npm run workers:check
 
@@ -228,4 +231,3 @@ jobs:
 
   security-triad:
     uses: sorane-dev/sorane/.github/workflows/reusable-security-triad.yml@e22c6a30dc8d033019f79d2e0da8242a26c468f4
-

@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { escapeHtml } from "../render.ts";
+import { escapeHtml } from "../render/render.ts";
 import {
   buildViewerIntegrityManifest,
   entryFromBytes,
@@ -11,9 +11,7 @@ import {
 export const SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR = "assets/send-receipt-verifier";
 
 function bundledAssetsDir(): string {
-  return fileURLToPath(
-    new URL("../../assets/send-receipt-verifier", import.meta.url).href,
-  );
+  return fileURLToPath(new URL("../../assets/send-receipt-verifier", import.meta.url).href);
 }
 
 export interface SendReceiptVerifierIntegrity {
@@ -80,7 +78,9 @@ export function buildSendReceiptVerifierMount(
   const integrity = getSendReceiptVerifierIntegrity();
   const manifestUrl = `${rootPrefix}${SEND_RECEIPT_VERIFIER_ASSETS_SUBDIR}/viewer-manifest.json`;
 
-  const privacyBadge = ja ? "完全ローカル検証（サーバー送信なし）" : "100% offline in-browser verification";
+  const privacyBadge = ja
+    ? "完全ローカル検証（サーバー送信なし）"
+    : "100% offline in-browser verification";
   const privacyNote = ja
     ? "読み込んだ受領証 JSON および原本ファイルはブラウザ内だけで耐量子暗号（ML-DSA-65 等）署名・SHA-256 検証され、外部サーバーへ送信されません。"
     : "Receipt JSON and optional original files are verified strictly inside your browser (ML-DSA-65 PQC signatures & SHA-256) and are never uploaded.";
@@ -91,7 +91,9 @@ export function buildSendReceiptVerifierMount(
     ? "対応形式: 3層証跡バンドル（sorane.delivery.receipt_bundle.v1）および問い合わせフォーム等で発行された単体 L1 / L2 / L3 受領証 VC JSON"
     : "Supports 3-layer receipt bundles (sorane.delivery.receipt_bundle.v1) and standalone L1 / L2 / L3 W3C receipt credential JSON";
   const pickReceiptLabel = ja ? "受領証 JSON を選択" : "Choose receipt JSON";
-  const pickDocLabel = ja ? "原本ファイルで doc_sha256 照合（任意）" : "Verify original file SHA-256 (optional)";
+  const pickDocLabel = ja
+    ? "原本ファイルで doc_sha256 照合（任意）"
+    : "Verify original file SHA-256 (optional)";
   const profileLabel = ja ? "検証ポリシー" : "Verification policy";
   const noscriptMsg = ja
     ? "この検証ページはブラウザ内で耐量子暗号署名を検証するため JavaScript を有効にしてください。"

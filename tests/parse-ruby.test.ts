@@ -1,10 +1,7 @@
 import { describe, expect, test } from "./_expect.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import {
-  parseRubyPlugin,
-  type RubyAnnotationNode,
-} from "../packages/core/src/ruby/parse-ruby.ts";
+import { parseRubyPlugin, type RubyAnnotationNode } from "../packages/core/src/ruby/parse-ruby.ts";
 import type { Root, Paragraph, Text, Code, InlineCode } from "mdast";
 
 function parse(markdown: string): Root {

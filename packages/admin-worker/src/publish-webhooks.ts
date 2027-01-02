@@ -1,4 +1,4 @@
-import { isBlockedHostname, isBlockedIpAddress } from "../../core/src/ip-guard.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "@sorane/core/workers";
 
 const SITE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

@@ -1,13 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -15,9 +8,9 @@ import type { Element, ElementContent, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
-import type { DiagramsConfig, SecurityConfig } from "../config.ts";
-import { isSafeUrl } from "../safe-url.ts";
-import { assertBinaryAllowed } from "../validate-config-security.ts";
+import type { DiagramsConfig, SecurityConfig } from "../config/config.ts";
+import { isSafeUrl } from "../security/safe-url.ts";
+import { assertBinaryAllowed } from "../validate/validate-config-security.ts";
 import { diagramSourceHash } from "./diagram-hash.ts";
 
 const execFileAsync = promisify(execFile);
@@ -111,15 +104,9 @@ const SVG_BLOCKED_ATTRS = new Set([
   "xmlbase",
 ]);
 
-const ALLOWED_COLON_ATTRS = new Set([
-  "xmlns:xlink",
-  "xlink:href",
-  "xml:lang",
-  "xml:space",
-]);
+const ALLOWED_COLON_ATTRS = new Set(["xmlns:xlink", "xlink:href", "xml:lang", "xml:space"]);
 
-const SAFE_RASTER_DATA_URI_RE =
-  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_RASTER_DATA_URI_RE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 
 const SVG_PARSER = unified().use(rehypeParse, { fragment: true });
 const SVG_SERIALIZER = unified().use(rehypeStringify, {
@@ -133,45 +120,38 @@ function decodeXmlCharRefs(raw: string): string {
     const next = cur
       .replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) => {
         const cp = Number.parseInt(hex, 16);
-        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
-          ? String.fromCodePoint(cp)
-          : "";
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
       })
       .replace(/&#([0-9]+);?/g, (_m, dec: string) => {
         const cp = Number.parseInt(dec, 10);
-        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
-          ? String.fromCodePoint(cp)
-          : "";
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
       })
-      .replace(
-        /&(amp|lt|gt|quot|apos|colon|tab|newline|sol|bsol);/gi,
-        (_m, name: string) => {
-          switch (name.toLowerCase()) {
-            case "amp":
-              return "&";
-            case "lt":
-              return "<";
-            case "gt":
-              return ">";
-            case "quot":
-              return '"';
-            case "apos":
-              return "'";
-            case "colon":
-              return ":";
-            case "tab":
-              return "\t";
-            case "newline":
-              return "\n";
-            case "sol":
-              return "/";
-            case "bsol":
-              return "\\";
-            default:
-              return "";
-          }
-        },
-      );
+      .replace(/&(amp|lt|gt|quot|apos|colon|tab|newline|sol|bsol);/gi, (_m, name: string) => {
+        switch (name.toLowerCase()) {
+          case "amp":
+            return "&";
+          case "lt":
+            return "<";
+          case "gt":
+            return ">";
+          case "quot":
+            return '"';
+          case "apos":
+            return "'";
+          case "colon":
+            return ":";
+          case "tab":
+            return "\t";
+          case "newline":
+            return "\n";
+          case "sol":
+            return "/";
+          case "bsol":
+            return "\\";
+          default:
+            return "";
+        }
+      });
     if (next === cur) break;
     cur = next;
   }
@@ -182,9 +162,7 @@ function decodeCssEscapes(css: string): string {
   return css
     .replace(/\\([0-9a-f]{1,6})[\t\r\n\f ]?/gi, (_m, hex: string) => {
       const cp = Number.parseInt(hex, 16);
-      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff
-        ? String.fromCodePoint(cp)
-        : "";
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
     })
     .replace(/\\([\s\S])/g, "$1");
 }
@@ -203,11 +181,7 @@ export function hasUnsafeCssUrl(value: string): boolean {
       normalized = normalized.replace(/\/\*[\s\S]*?\*\//g, "");
     }
     if (/\/\*|\*\//.test(normalized)) return true;
-    if (
-      /@import\b|expression\s*\(|image-set\s*\(|(?<![a-z0-9_-])src\s*\(/i.test(
-        normalized,
-      )
-    ) {
+    if (/@import\b|expression\s*\(|image-set\s*\(|(?<![a-z0-9_-])src\s*\(/i.test(normalized)) {
       return true;
     }
     for (const m of normalized.matchAll(/url\s*\(([^)]*)(\)?)/gi)) {
@@ -270,12 +244,7 @@ function sanitizeSvgElement(el: Element): Element | null {
       cleanProps[key] = val;
       continue;
     }
-    if (
-      lower === "href" ||
-      lower === "xlinkhref" ||
-      lower === "xlink:href" ||
-      lower === "src"
-    ) {
+    if (lower === "href" || lower === "xlinkhref" || lower === "xlink:href" || lower === "src") {
       const raw = String(val ?? "");
       const decoded = decodeXmlCharRefs(raw).trim();
       const hasControl = /[\x00-\x1f\x7f]/.test(raw) || /[\x00-\x1f\x7f]/.test(decoded);
@@ -423,11 +392,9 @@ export async function compileMermaidToSvg(
     const configPath = join(tmpDir, "mermaidConfig.json");
     writeFileSync(input, opts.source, "utf8");
     writeFileSync(configPath, JSON.stringify(MERMAID_CONFIG), "utf8");
-    await execFileAsync(
-      opts.binary,
-      ["-i", input, "-o", output, "-c", configPath, "--quiet"],
-      { timeout: 180_000 },
-    );
+    await execFileAsync(opts.binary, ["-i", input, "-o", output, "-c", configPath, "--quiet"], {
+      timeout: 180_000,
+    });
     writeFileSync(dest, sanitizeSvgMarkup(readFileSync(output, "utf8")), "utf8");
     return { hash, svgFileName, ok: true };
   } catch (err) {

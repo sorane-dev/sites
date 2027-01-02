@@ -9,16 +9,14 @@ import {
   resolveLicenseUrl,
   resolveMediaType,
   validateEuThemeWarnings,
-} from "../packages/core/src/open-data.ts";
+} from "../packages/core/src/opendata/open-data.ts";
 
 describe("parseEuDataThemeCode", () => {
   test("短コードと Publications Office URI", () => {
     expect(parseEuDataThemeCode("GOVE")).toBe("GOVE");
     expect(parseEuDataThemeCode("gove")).toBe("GOVE");
     expect(
-      parseEuDataThemeCode(
-        "http://publications.europa.eu/resource/authority/data-theme/ECON",
-      ),
+      parseEuDataThemeCode("http://publications.europa.eu/resource/authority/data-theme/ECON"),
     ).toBe("ECON");
     expect(parseEuDataThemeCode("transport")).toBe(undefined);
   });
@@ -44,12 +42,8 @@ describe("isKnownLicenseId", () => {
 describe("resolveLicenseUrl", () => {
   test("SPDX 短コードを URL に解決する", () => {
     expect(resolveLicenseUrl("MIT")).toBe("https://opensource.org/license/mit");
-    expect(resolveLicenseUrl("CC-BY-4.0")).toBe(
-      "https://creativecommons.org/licenses/by/4.0/",
-    );
-    expect(resolveLicenseUrl("https://example.com/license")).toBe(
-      "https://example.com/license",
-    );
+    expect(resolveLicenseUrl("CC-BY-4.0")).toBe("https://creativecommons.org/licenses/by/4.0/");
+    expect(resolveLicenseUrl("https://example.com/license")).toBe("https://example.com/license");
   });
 });
 

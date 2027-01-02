@@ -1,6 +1,6 @@
 import type { Root } from "mdast";
 import { visit } from "unist-util-visit";
-import type { DiagramsConfig } from "../config.ts";
+import type { DiagramsConfig } from "../config/config.ts";
 import { buildMermaidHead } from "./mermaid-head.ts";
 
 export interface DiagramRenderMeta {
@@ -11,10 +11,7 @@ export function emptyDiagramMeta(): DiagramRenderMeta {
   return { mermaid: 0 };
 }
 
-export function mergeDiagramMeta(
-  a: DiagramRenderMeta,
-  b: DiagramRenderMeta,
-): DiagramRenderMeta {
+export function mergeDiagramMeta(a: DiagramRenderMeta, b: DiagramRenderMeta): DiagramRenderMeta {
   return { mermaid: a.mermaid + b.mermaid };
 }
 

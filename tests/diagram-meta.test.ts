@@ -8,7 +8,7 @@ import {
   resolveMermaidMode,
 } from "../packages/core/src/diagrams/diagram-meta.ts";
 import { buildMermaidHead } from "../packages/core/src/diagrams/mermaid-head.ts";
-import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config.ts";
+import { DEFAULT_DIAGRAMS_CONFIG } from "../packages/core/src/config/config.ts";
 import { DIAGRAMS_ON } from "./_diagrams-config.ts";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -21,9 +21,9 @@ describe("diagram metadata", () => {
   });
 
   test("counts Mermaid fences only", () => {
-    const tree = unified().use(remarkParse).parse(
-      "```mermaid\na\n```\n\n```mermaid\nb\n```\n\n```d2\nc\n```\n",
-    ) as Root;
+    const tree = unified()
+      .use(remarkParse)
+      .parse("```mermaid\na\n```\n\n```mermaid\nb\n```\n\n```d2\nc\n```\n") as Root;
     expect(countDiagramsForConfig(tree, DIAGRAMS_ON)).toEqual({ mermaid: 2 });
     expect(countDiagramsForConfig(tree, { enabled: false })).toEqual({ mermaid: 0 });
   });
@@ -41,9 +41,9 @@ describe("diagram metadata", () => {
     expect(
       diagramHeadForPage({ mermaid: 1 }, "./", { ...DIAGRAMS_ON, mermaid: { mode: "build" } }),
     ).toBe(undefined);
-    expect(
-      diagramHeadForPage({ mermaid: 1 }, "./", { ...DIAGRAMS_ON, native: true }),
-    ).toBe(undefined);
+    expect(diagramHeadForPage({ mermaid: 1 }, "./", { ...DIAGRAMS_ON, native: true })).toBe(
+      undefined,
+    );
     expect(contentNeedsMermaidClient(true, DIAGRAMS_ON)).toBe(true);
     expect(contentNeedsMermaidClient(true, { ...DIAGRAMS_ON, native: true })).toBe(false);
   });

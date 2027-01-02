@@ -36,9 +36,7 @@ export interface ValidationResult {
   readonly warnings: readonly string[];
 }
 
-export function validateProfileFormat(
-  profile: string | undefined,
-): ValidationIssue | null {
+export function validateProfileFormat(profile: string | undefined): ValidationIssue | null {
   if (profile === undefined) return null;
   if (!SUPPORTED_PROFILE_RE.test(profile)) {
     return {
@@ -174,13 +172,7 @@ export function validateSource(
     options?.defaultProfile,
   );
 
-  validateTypeForProfile(
-    concept.type,
-    profile,
-    issues,
-    warnings,
-    options?.unknownType ?? "warn",
-  );
+  validateTypeForProfile(concept.type, profile, issues, warnings, options?.unknownType ?? "warn");
 
   if (issues.every((i) => i.where !== "profile")) {
     const validate = getProfileValidator(profile);

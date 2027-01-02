@@ -15,14 +15,14 @@ import {
   resolveSafeUnderDir,
   startPreviewServer,
 } from "@sorane/core";
-import { isBlockedHostname, isBlockedIpAddress } from "../packages/core/src/ip-guard.ts";
-import { processStaticAssets } from "../packages/core/src/static-assets.ts";
+import { isBlockedHostname, isBlockedIpAddress } from "../packages/core/src/security/ip-guard.ts";
+import { processStaticAssets } from "../packages/core/src/build/static-assets.ts";
 import { pandocToHtml } from "../packages/core/src/ast/pandoc-to-html.ts";
 import {
   SORANE_SEND_WELL_KNOWN_SCHEMA,
   computeDidJwkKeyHash,
   validateSoraneSendDescriptor,
-} from "../packages/core/src/sorane-send.ts";
+} from "../packages/core/src/web/sorane-send.ts";
 import { buildFtsQuery } from "../packages/search/src/search.ts";
 import { validateWebhookEndpointUrl } from "../packages/admin-worker/src/publish-webhooks.ts";
 import {
@@ -145,10 +145,9 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
 
     assert.throws(() => parseYaml("a: &loop\n  self: *loop\n"), /cyclic/i);
 
-    const parsed = parseYaml("__proto__:\n  polluted: true\nconstructor:\n  evil: 1\ntitle: Safe\n") as Record<
-      string,
-      unknown
-    >;
+    const parsed = parseYaml(
+      "__proto__:\n  polluted: true\nconstructor:\n  evil: 1\ntitle: Safe\n",
+    ) as Record<string, unknown>;
     assert.equal(parsed.title, "Safe");
     assert.equal(Object.hasOwn(parsed, "__proto__"), false);
     assert.equal(Object.hasOwn(parsed, "constructor"), false);
@@ -209,7 +208,10 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
     ]) {
       assert.throws(() => validateWebhookEndpointUrl(bad), `expected webhook block for ${bad}`);
     }
-    assert.equal(validateWebhookEndpointUrl("https://hooks.example.org:443/hook"), "https://hooks.example.org/hook");
+    assert.equal(
+      validateWebhookEndpointUrl("https://hooks.example.org:443/hook"),
+      "https://hooks.example.org/hook",
+    );
 
     for (const bad of [
       "https://127.0.0.1/a.crl",
@@ -268,7 +270,12 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
 
   test("sorane-send verifies real EC P-256 COSE_Sign1 signatures and rejects forged proofs", () => {
     const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-    const pubJwk = publicKey.export({ format: "jwk" }) as { kty: string; crv: string; x: string; y: string };
+    const pubJwk = publicKey.export({ format: "jwk" }) as {
+      kty: string;
+      crv: string;
+      x: string;
+      y: string;
+    };
     const did = `did:jwk:${Buffer.from(
       JSON.stringify({ crv: pubJwk.crv, kty: pubJwk.kty, x: pubJwk.x, y: pubJwk.y }),
       "utf8",
@@ -359,7 +366,10 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
       { name: "[Content_Types].xml", data: contentTypes, method: 0 },
       { name: "_rels/.rels", data: dtdRels, method: 0 },
     ]);
-    assert.throws(() => decodeOfficeBase64(Buffer.from(zipDtd).toString("base64")), /invalid_content_draft/);
+    assert.throws(
+      () => decodeOfficeBase64(Buffer.from(zipDtd).toString("base64")),
+      /invalid_content_draft/,
+    );
 
     // 3. Duplicate ZIP entry names (case-insensitive)
     const zipDup = buildZip([
@@ -367,7 +377,10 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
       { name: "_rels/.rels", data: new TextEncoder().encode("<Relationships/>"), method: 0 },
       { name: "_RELS/.RELS", data: new TextEncoder().encode("<Relationships/>"), method: 0 },
     ]);
-    assert.throws(() => decodeOfficeBase64(Buffer.from(zipDup).toString("base64")), /invalid_content_draft/);
+    assert.throws(
+      () => decodeOfficeBase64(Buffer.from(zipDup).toString("base64")),
+      /invalid_content_draft/,
+    );
 
     // 4. LFH vs Central Directory filename mismatch
     const zipMismatch = buildZip([
@@ -379,12 +392,19 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
         method: 0,
       },
     ]);
-    assert.throws(() => decodeOfficeBase64(Buffer.from(zipMismatch).toString("base64")), /invalid_content_draft/);
+    assert.throws(
+      () => decodeOfficeBase64(Buffer.from(zipMismatch).toString("base64")),
+      /invalid_content_draft/,
+    );
   });
 
   test("revocation and TSA proxies enforce same-origin checks, Content-Type, and streaming body limits", async () => {
-    const revHandler = createRevocationProxyHandler({ crlUrls: ["https://ca.example.go.jp/a.crl"] });
-    const tsaHandler = createTsaProxyHandler({ tsaResponders: { tsa1: "https://tsa.example.go.jp/rfc3161" } });
+    const revHandler = createRevocationProxyHandler({
+      crlUrls: ["https://ca.example.go.jp/a.crl"],
+    });
+    const tsaHandler = createTsaProxyHandler({
+      tsaResponders: { tsa1: "https://tsa.example.go.jp/rfc3161" },
+    });
 
     const crossSite = await revHandler(
       new Request("https://sorane.dev/api/revocation", {
@@ -472,7 +492,10 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
     const addr = server.address();
     assert.ok(addr && typeof addr === "object");
 
-    const sendRaw = (method: string, hostHeader: string): Promise<{ status: number; body: string }> =>
+    const sendRaw = (
+      method: string,
+      hostHeader: string,
+    ): Promise<{ status: number; body: string }> =>
       new Promise((resolve, reject) => {
         const req = httpRequest(
           {
@@ -488,7 +511,12 @@ describe("v1.0.0-rc.2 security hardening regressions", () => {
           (res) => {
             const chunks: Buffer[] = [];
             res.on("data", (c: Buffer) => chunks.push(c));
-            res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
+            res.on("end", () =>
+              resolve({
+                status: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString("utf8"),
+              }),
+            );
           },
         );
         req.on("error", reject);

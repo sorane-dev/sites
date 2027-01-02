@@ -1,6 +1,6 @@
 {
   "name": "sorane",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OKF-native static site generator (TypeScript)",
   "private": true,
   "type": "module",
@@ -32,6 +32,9 @@
     "test:c2pa": "node --conditions=sorane-source --test tests/c2pa-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts",
     "test:image-metadata": "node --conditions=sorane-source --test tests/iptc-xmp-pass.test.ts tests/static-assets.test.ts tests/asset-provenance.test.ts",
     "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
     "admin:dev": "npm run dev -w @sorane/admin-worker --",
     "admin:types": "npm run types -w @sorane/admin-worker",
     "admin:check": "npm run check -w @sorane/admin-worker",
@@ -52,12 +55,13 @@
     "stats:history": "node scripts/stats-history.ts",
     "stats:trend": "node scripts/stats-history.ts trend",
     "pack:cli": "npm run build:packages && npm pack -w @sorane/cli",
-    "publish:workspaces": "npm run build:packages && npm publish -w @sorane/font --access public && npm publish -w @sorane/okf --access public && npm publish -w @sorane/search --access public && npm publish -w @sorane/core --access public && npm publish -w @sorane/cli --access public"
+    "publish:workspaces": "npm run build:packages && npm publish -w @sorane/font --access public && npm publish -w @sorane/xml-viewer-assets --access public && npm publish -w @sorane/okf --access public && npm publish -w @sorane/search --access public && npm publish -w @sorane/core --access public && npm publish -w @sorane/cli --access public"
   },
   "engines": {
     "node": ">=22.18.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@cloudflare/workers-types": "5.20261229.1",
     "@playwright/test": "^1.66.1",
     "@types/js-yaml": "^4.0.9",
