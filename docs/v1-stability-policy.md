@@ -6,7 +6,7 @@ This document defines the compatibility contract for **`sorane-dev/sites` `1.x`*
 
 ## 1. Versioning & Runtime Baseline
 
-- All five published npm workspaces (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`) are versioned in lockstep following [SemVer 2.0.0](https://semver.org/).
+- All published npm workspaces (`@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, and optional `@sorane/xml-viewer-assets`) are versioned in lockstep following [SemVer 2.0.0](https://semver.org/).
 - **Supported Node.js baseline for `1.x`**: **Node.js `>=22.18.0`** (CI and official release validation target **Node.js 24 LTS**; container images run on `node:26-bookworm-slim`).
 - Published npm packages ship compiled **ESM JavaScript (`.js`) and TypeScript declarations (`.d.ts`)** under `dist/`, so both the `sorane` CLI and programmatic `import` work in plain Node.js without requiring `tsx` or a TypeScript loader.
 
@@ -60,12 +60,12 @@ The following entrypoints and core APIs are covered by `tests/public-api-v1-cont
 
 The following components are explicitly **opt-in / experimental** or **private** and may evolve in minor releases (always documented in `CHANGELOG.md`):
 
-| Component                                                             | Status                           | Notes                                                                                         |
-| --------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `search.webmcp` (`document.modelContext.registerTool`)                | Experimental                     | Tracks the upstream W3C Web Machine Learning WebMCP draft specification.                      |
-| `search.ai_answer` (Web Prompt API `LanguageModel`)                   | Experimental                     | Depends on browser-native Prompt API availability.                                            |
+| Component | Status | Notes |
+| --- | --- | --- |
+| `search.webmcp` (`document.modelContext.registerTool`) | Experimental | Tracks the upstream W3C Web Machine Learning WebMCP draft specification. |
+| `search.ai_answer` (Web Prompt API `LanguageModel`) | Experimental | Depends on browser-native Prompt API availability. |
 | `@sorane/admin-worker`, `@sorane/ssg-worker`, `@sorane/public-worker` | Private (`0.x`, `private: true`) | Reference Cloudflare Workers CMS / Artifacts / Mikaki deployment stack; not published to npm. |
-| `site.send` / `view: send-receipt-verifier`                           | Opt-in / Tracking `soraneSend`   | Tracks `sorane-dev/send` PQC delivery protocol schemas (`sorane.delivery.*.v1`).              |
+| `site.send` / `view: send-receipt-verifier` | Opt-in / Tracking `soraneSend` | Tracks `sorane-dev/send` PQC delivery protocol schemas (`sorane.delivery.*.v1`). |
 
 ---
 
@@ -73,11 +73,11 @@ The following components are explicitly **opt-in / experimental** or **private**
 
 To avoid unnecessary breakage for existing `0.x` users upgrading to `1.0.0`, the following legacy aliases remain supported throughout `1.x` (marked deprecated for `2.0.0`):
 
-| Legacy Name                                                              | Canonical `1.x` Name             | Status                                                       |
-| ------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------ |
-| `SORANE_GOV_XML_BIN` / `sorane-gov-xml` binary                           | `SORANE_XML_BIN` / `sorane-xml`  | Deprecated alias (kept in `1.x`, planned removal in `2.0.0`) |
-| `initGovXml` Wasm entrypoint                                             | `initXml` (`@sorane/xml` v1.0.0) | Deprecated fallback (kept in `1.x`)                          |
-| `build.diagrams.gov_xml`, `build.viewer.gov_xml`, `view: gov-xml-viewer` | Retained as stable `1.x` keys    | Supported throughout `1.x` for backward compatibility        |
+| Legacy Name | Canonical `1.x` Name | Status |
+| --- | --- | --- |
+| `SORANE_GOV_XML_BIN` / `sorane-gov-xml` binary | `SORANE_XML_BIN` / `sorane-xml` | Deprecated alias (kept in `1.x`, planned removal in `2.0.0`) |
+| `initGovXml` Wasm entrypoint | `initXml` (`@sorane/xml` v1.0.0) | Deprecated fallback (kept in `1.x`) |
+| `build.diagrams.gov_xml`, `build.viewer.gov_xml`, `view: gov-xml-viewer` | Retained as stable `1.x` keys | Supported throughout `1.x` for backward compatibility |
 
 ---
 

@@ -9,14 +9,14 @@ source by the sorane release workflow.
 
 ## What a release contains
 
-| Asset                       | What it is                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------- |
-| `sorane-*.tgz` (×5)         | npm pack outputs for `@sorane/font`, `@sorane/okf`, `@sorane/search`, `@sorane/core`, `@sorane/cli` |
-| `sorane-<tag>.tar.gz`       | tag-pinned source archive                                                                           |
-| `cbom.json`                 | Cryptography BOM: in-process cryptographic algorithms and delegated/transport baselines             |
-| `sbom.json`                 | Software BOM: third-party npm packages from `package-lock.json`                                     |
-| `*.sha256` / `*.sha384`     | SHA-256 and SHA-384 sidecars for every tarball, source archive, `cbom.json`, and `sbom.json`        |
-| `sorane-<tag>.intoto.jsonl` | SLSA Build-L3 provenance covering the tarballs, `cbom.json`, and `sbom.json`                        |
+| Asset | What it is |
+|-------|------------|
+| `sorane-*.tgz` (×5) | npm pack outputs for `@sorane/font`, `@sorane/okf`, `@sorane/search`, `@sorane/core`, `@sorane/cli` |
+| `sorane-<tag>.tar.gz` | tag-pinned source archive |
+| `cbom.json` | Cryptography BOM: in-process cryptographic algorithms and delegated/transport baselines |
+| `sbom.json` | Software BOM: third-party npm packages from `package-lock.json` |
+| `*.sha256` / `*.sha384` | SHA-256 and SHA-384 sidecars for every tarball, source archive, `cbom.json`, and `sbom.json` |
+| `sorane-<tag>.intoto.jsonl` | SLSA Build-L3 provenance covering the tarballs, `cbom.json`, and `sbom.json` |
 
 > CBOM vs SBOM: the **CBOM** inventories cryptography used in-process (e.g., SHA-256,
 > SHA-384, SHA-512, HMAC-SHA-384) along with documented delegated C2PA signing

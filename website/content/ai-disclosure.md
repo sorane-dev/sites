@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: AI 開示
 profile: sorane-okf/0.1
@@ -14,11 +13,11 @@ excludeFromList: true
 
 **既定は「付けない」。** 人が普通に書いた記事（IME・スペルチェックのみ）では `digitalSourceType` は不要です。
 
-| 状況                                                 | 推奨                                   |
-| ---------------------------------------------------- | -------------------------------------- |
-| 人が書き、AI に推敲・要約・翻訳などを部分的に依頼    | `compositeWithTrainedAlgorithmicMedia` |
-| 生成 AI が本文の大部分を書き、人は軽い確認のみ       | `trainedAlgorithmicMedia`              |
-| 「人が書いた」と明示的に機械可読で宣言したい（任意） | `humanEdits`（バッジは出ない）         |
+| 状況 | 推奨 |
+|---|---|
+| 人が書き、AI に推敲・要約・翻訳などを部分的に依頼 | `compositeWithTrainedAlgorithmicMedia` |
+| 生成 AI が本文の大部分を書き、人は軽い確認のみ | `trainedAlgorithmicMedia` |
+| 「人が書いた」と明示的に機械可読で宣言したい（任意） | `humanEdits`（バッジは出ない） |
 
 ## 最小例
 
@@ -52,11 +51,11 @@ aiSystems:
 ```yaml
 build:
   ai_disclosure:
-    badges: true # HTML バッジ（既定: 開示あり時 true）
-    json_ld: true # BlogPosting JSON-LD
-    machine_readable: true # catalog / search-index
-    atom: true # feed.xml の category term
-    show_on_lists: true # 一覧のコンパクトアイコン
+    badges: true              # HTML バッジ（既定: 開示あり時 true）
+    json_ld: true             # BlogPosting JSON-LD
+    machine_readable: true    # catalog / search-index
+    atom: true                # feed.xml の category term
+    show_on_lists: true       # 一覧のコンパクトアイコン
     policy_url: https://example.com/ai-policy.html
 ```
 
@@ -104,7 +103,7 @@ assets:
 build:
   image_metadata:
     enabled: true
-    exiftool: exiftool # 省略時は PATH の exiftool
+    exiftool: exiftool   # 省略時は PATH の exiftool
 ```
 
 - マニフェストにエントリが無い画像はコピーのみ
@@ -139,8 +138,8 @@ build:
   c2pa:
     enabled: true
     embed: true
-    certificate_path: /path/to/cert.pem # または env SORANE_C2PA_CERT
-    private_key_path: /path/to/key.pem # または env SORANE_C2PA_KEY
+    certificate_path: /path/to/cert.pem   # または env SORANE_C2PA_CERT
+    private_key_path: /path/to/key.pem    # または env SORANE_C2PA_KEY
 ```
 
 - 証明書はリポジトリにコミットしない（CI Secrets / ローカル dev key）

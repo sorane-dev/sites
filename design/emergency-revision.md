@@ -10,7 +10,7 @@ Configured in `sorane.yaml`. Shown on **every page** above the site header (`rol
 site:
   emergency:
     message: ただいまメンテナンス中です。復旧までお待ちください。
-    severity: warning # info | warning | emergency（既定: warning）
+    severity: warning   # info | warning | emergency（既定: warning）
     href: https://status.example.go.jp/
     link_text: 状況ページ
     locales:
@@ -43,8 +43,8 @@ revisions:
 
 ### validate --json
 
-| category   | Rule                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------- |
+| category | Rule |
+|----------|------|
 | `revision` | `revisions` must be an array; rows need date + summary; dates parseable; newest-first order |
 
 ## Roadmap

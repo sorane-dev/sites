@@ -4,10 +4,10 @@
 
 Security fixes are provided for the latest release line:
 
-| Version | Supported                     |
-| ------- | ----------------------------- |
-| `1.x`   | Yes (current GA release line) |
-| `< 1.0` | No (upgrade to `1.x`)         |
+| Version | Supported |
+| --- | --- |
+| `1.x` | Yes (current GA release line) |
+| `< 1.0` | No (upgrade to `1.x`) |
 
 ## Reporting a Vulnerability
 

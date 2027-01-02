@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: "23 4 * * 1"
+    - cron: '23 4 * * 1'
   workflow_dispatch:
 
 permissions: {}
@@ -20,7 +20,7 @@ jobs:
       contents: read
       security-events: write
     with:
-      tooling_ref: "d6172242cbe119857993127f127ffa1534b40f1e"
+      tooling_ref: 'd6172242cbe119857993127f127ffa1534b40f1e'
       iac_strict_dockerfile: true
       cbom_path: cbom.json
       cbom_skip_source_drift: true

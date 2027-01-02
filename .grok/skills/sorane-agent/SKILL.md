@@ -1,10 +1,9 @@
 ---
-
 name: sorane-agent
 description: >
-Develop or extend the sorane SSG monorepo (packages/core, cli, okf, tests).
-Use when implementing sorane features, fixing validate/build bugs, updating
-AGENTS.md or agent skills, or when the user says sorane development or /sorane-agent.
+  Develop or extend the sorane SSG monorepo (packages/core, cli, okf, tests).
+  Use when implementing sorane features, fixing validate/build bugs, updating
+  AGENTS.md or agent skills, or when the user says sorane development or /sorane-agent.
 ---
 
 # 空音 (sorane) monorepo development

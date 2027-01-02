@@ -1,6 +1,6 @@
 {
   "name": "@sorane/core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OKF-native static site build engine for sorane",
   "type": "module",
   "license": "MIT",
@@ -51,7 +51,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@sorane/okf": "1.0.0",
+    "@sorane/okf": "1.1.0",
     "iconv-lite": "^1.1.0",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-parse": "^9.0.1",
@@ -67,9 +67,9 @@
   },
   "optionalDependencies": {
     "@mermaid-js/mermaid-cli": "~12.2.0",
-    "@sorane/font": "1.0.0",
-    "@sorane/search": "1.0.0",
-    "@sorane/xml-viewer-assets": "1.0.0",
+    "@sorane/font": "1.1.0",
+    "@sorane/search": "1.1.0",
+    "@sorane/xml-viewer-assets": "1.1.0",
     "mermaid": "~13.0.0"
   }
 }

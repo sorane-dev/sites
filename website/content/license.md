@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: ライセンス
 profile: sorane-okf/0.1

@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: 空音の由来と Web/A の契機
 description: 行政事務標準文字・オープンデータ・紙 Excel 問題から空音の再実装と Web/A Form へ至る経緯。
@@ -7,9 +6,7 @@ profile: sorane-okf/0.2
 timestamp: 2025-12-27T00:00:00Z
 author: Masanori Kusunoki
 tags:
-
-- product
-
+  - product
 ---
 
 振り返ると最初に Python で実装した空音を公表したのは 2023 年 8 月頃だった。ちょうど GPT-4o あたりを使った vibe coding が流行り始めた頃で、わたしはマイナンバー紐付け誤り問題の善後策で氏名等の表記揺らぎ問題に直面し、行政事務標準文字を今後どうするかで悩んでいた頃だ。

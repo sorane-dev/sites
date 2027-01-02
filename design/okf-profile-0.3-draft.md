@@ -1,11 +1,11 @@
 # sorane-okf/0.3 Profile Draft — Open Data & Extended Types
 
-| Field              | Value                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| **Status**         | Draft (Phases A–D shipped)                                                                        |
-| **Date**           | 2026-06-21                                                                                        |
-| **Base**           | OKF v0.2 (trust fields optional) + sorane-okf/0.2 (AI disclosure). See `design/okf-v0.2-trust.md` |
-| **Target profile** | `sorane-okf/0.3` (additive; `0.1` / `0.2` remain valid)                                           |
+| Field | Value |
+|-------|-------|
+| **Status** | Draft (Phases A–D shipped) |
+| **Date** | 2026-06-21 |
+| **Base** | OKF v0.2 (trust fields optional) + sorane-okf/0.2 (AI disclosure). See `design/okf-v0.2-trust.md` |
+| **Target profile** | `sorane-okf/0.3` (additive; `0.1` / `0.2` remain valid) |
 
 ---
 
@@ -28,13 +28,13 @@ Goals for 0.3:
 
 Source: [Google Cloud OKF specification](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md)
 
-| Topic          | OKF position                                                            |
-| -------------- | ----------------------------------------------------------------------- |
-| `type`         | **Required**, free-form string; **no central registry**                 |
-| Unknown types  | Consumers **must not reject**; treat as generic concept                 |
-| Examples       | `BigQuery Table`, `BigQuery Dataset`, `Playbook`, `Reference`, `Metric` |
-| Data shape     | `resource` URI + body `# Schema` table for structured assets            |
-| Reserved files | `index.md` (directory listing, **no frontmatter**), `log.md`            |
+| Topic | OKF position |
+|-------|----------------|
+| `type` | **Required**, free-form string; **no central registry** |
+| Unknown types | Consumers **must not reject**; treat as generic concept |
+| Examples | `BigQuery Table`, `BigQuery Dataset`, `Playbook`, `Reference`, `Metric` |
+| Data shape | `resource` URI + body `# Schema` table for structured assets |
+| Reserved files | `index.md` (directory listing, **no frontmatter**), `log.md` |
 
 OKF is the **floor**: sorane profiles may be stricter, not looser on the single required field `type`.
 
@@ -46,12 +46,12 @@ Core graph: **Catalogue → Dataset → Distribution** (+ optional Data Service,
 
 **Provider must supply (high level):**
 
-| Class        | Mandatory (DCAT-AP)                                    | Notes for sorane                                                       |
-| ------------ | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Catalogue    | `dct:title`, `dct:description`                         | Map from `sorane.yaml` `site.*` (already partial via `catalog.jsonld`) |
-| Dataset      | `dct:title`, `dct:description`, ≥1 `dcat:distribution` | New `type: dataset` concepts                                           |
-| Distribution | `dcat:accessURL`, `dct:format` _or_ `dcat:mediaType`   | `distributions[]` in frontmatter                                       |
-| Agent        | `foaf:name` (when referenced)                          | `publisher` block                                                      |
+| Class | Mandatory (DCAT-AP) | Notes for sorane |
+|-------|---------------------|------------------|
+| Catalogue | `dct:title`, `dct:description` | Map from `sorane.yaml` `site.*` (already partial via `catalog.jsonld`) |
+| Dataset | `dct:title`, `dct:description`, ≥1 `dcat:distribution` | New `type: dataset` concepts |
+| Distribution | `dcat:accessURL`, `dct:format` *or* `dcat:mediaType` | `distributions[]` in frontmatter |
+| Agent | `foaf:name` (when referenced) | `publisher` block |
 
 **Heavily used recommended fields** (portal quality, harvesting):
 
@@ -66,22 +66,22 @@ Core graph: **Catalogue → Dataset → Distribution** (+ optional Data Service,
 
 Source: [CKAN user guide](https://docs.ckan.org/en/latest/user-guide.html)
 
-| CKAN                  | Maps to                                                             |
-| --------------------- | ------------------------------------------------------------------- |
-| Dataset metadata      | `title`, `description`, `tags`, `license`, `organization`, `author` |
-| Resource(s)           | File/link + `name`, `description`, `format`                         |
-| Organization          | Out of scope (single-site `sorane.yaml` publisher)                  |
-| API / Solr / workflow | Out of scope                                                        |
+| CKAN | Maps to |
+|------|---------|
+| Dataset metadata | `title`, `description`, `tags`, `license`, `organization`, `author` |
+| Resource(s) | File/link + `name`, `description`, `format` |
+| Organization | Out of scope (single-site `sorane.yaml` publisher) |
+| API / Solr / workflow | Out of scope |
 
 CKAN is a useful **authoring checklist**, not an implementation target. sorane static output ≈ “dataset landing page + downloadable resources”.
 
 ### 2.4 EU legal context (why metadata matters)
 
-| Instrument                          | Relevance                                                                                           |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Open Data Directive** (2019/1024) | Public sector datasets should be discoverable, machine-readable, with open licence                  |
-| **High-value datasets**             | Thematic metadata, API/ bulk access—sorane can link, not host APIs                                  |
-| **data.europa.eu harvesting**       | Expects DCAT-AP (or mappable) catalogue feeds—not something a single static site must satisfy alone |
+| Instrument | Relevance |
+|------------|-----------|
+| **Open Data Directive** (2019/1024) | Public sector datasets should be discoverable, machine-readable, with open licence |
+| **High-value datasets** | Thematic metadata, API/ bulk access—sorane can link, not host APIs |
+| **data.europa.eu harvesting** | Expects DCAT-AP (or mappable) catalogue feeds—not something a single static site must satisfy alone |
 
 **Practical takeaway:** For a sorane site publishing CSV/API links, aim for **DCAT-AP-shaped frontmatter** that can be transformed to RDF by an external harvester, not in-site portal compliance.
 
@@ -89,13 +89,13 @@ CKAN is a useful **authoring checklist**, not an implementation target. sorane s
 
 ## 3. sorane today vs target
 
-| Area             | Today (`0.2`)                                               | Gap                                                         |
-| ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| Allowed `type`   | `article`, `index` only                                     | Blocks `dataset`, `faq`, `glossary`, OKF-native `Reference` |
-| `resource`       | Parsed, rarely used                                         | Should be required for `dataset`                            |
-| `catalog.jsonld` | Every page → `schema.org/Dataset` + markdown `DataDownload` | No licence, publisher, CSV distribution, `dct:format`       |
-| `index.md`       | `type: index` landing (frontmatter)                         | Differs from OKF directory `index.md` (no FM)               |
-| Build            | Article / docs / blog layouts                               | No dataset landing template                                 |
+| Area | Today (`0.2`) | Gap |
+|------|---------------|-----|
+| Allowed `type` | `article`, `index` only | Blocks `dataset`, `faq`, `glossary`, OKF-native `Reference` |
+| `resource` | Parsed, rarely used | Should be required for `dataset` |
+| `catalog.jsonld` | Every page → `schema.org/Dataset` + markdown `DataDownload` | No licence, publisher, CSV distribution, `dct:format` |
+| `index.md` | `type: index` landing (frontmatter) | Differs from OKF directory `index.md` (no FM) |
+| Build | Article / docs / blog layouts | No dataset landing template |
 
 ---
 
@@ -121,27 +121,27 @@ Existing 0.2 fields unchanged:
 
 ```yaml
 # Open-data metadata (DCAT-AP inspired; flat author ergonomics)
-identifier: "urn:uuid:…" # or national ID URI
-language: "ja" # BCP 47
-license: "CC-BY-4.0" # SPDX id or licence URI
+identifier: "urn:uuid:…"          # or national ID URI
+language: "ja"                    # BCP 47
+license: "CC-BY-4.0"              # SPDX id or licence URI
 publisher:
   name: "Example Municipality"
   url: "https://example.gov"
-  email: "data@example.gov" # optional
-theme: "GOVE" # EU data-theme code or free tag
+  email: "data@example.gov"       # optional
+theme: "GOVE"                     # EU data-theme code or free tag
 temporal:
   start: "2020-01-01"
   end: "2025-12-31"
-spatial: "https://…" # URI to GeoJSON or locn string (optional, loose)
+spatial: "https://…"              # URI to GeoJSON or locn string (optional, loose)
 
 # One or more downloadable representations (CKAN "resources")
 distributions:
   - title: "2025 CSV"
-    format: "csv" # short id; maps to dct:format / IANA media type
+    format: "csv"                 # short id; maps to dct:format / IANA media type
     accessURL: "https://…/data.csv"
-    downloadURL: "https://…/data.csv" # optional if same as accessURL
-    byteSize: 1048576 # optional
-    checksum: "sha256:…" # optional
+    downloadURL: "https://…/data.csv"   # optional if same as accessURL
+    byteSize: 1048576             # optional
+    checksum: "sha256:…"          # optional
 ```
 
 Validation notes:
@@ -162,16 +162,16 @@ Site landing page (sorane-specific). **Not** OKF directory listing.
 
 ### 5.4 `dataset` (new — primary open-data type)
 
-| Field           | Cardinality       | Notes                                   |
-| --------------- | ----------------- | --------------------------------------- |
-| `type`          | const `dataset`   |                                         |
-| `title`         | required          | DCAT `dct:title`                        |
-| `description`   | required          | DCAT `dct:description`                  |
-| `resource`      | required          | Canonical dataset URI (page URL or URN) |
-| `license`       | required          |                                         |
-| `publisher`     | required (`name`) |                                         |
-| `distributions` | ≥1                | CKAN resources / DCAT distributions     |
-| `timestamp`     | recommended       | `dct:modified`                          |
+| Field | Cardinality | Notes |
+|-------|-------------|-------|
+| `type` | const `dataset` | |
+| `title` | required | DCAT `dct:title` |
+| `description` | required | DCAT `dct:description` |
+| `resource` | required | Canonical dataset URI (page URL or URN) |
+| `license` | required | |
+| `publisher` | required (`name`) | |
+| `distributions` | ≥1 | CKAN resources / DCAT distributions |
+| `timestamp` | recommended | `dct:modified` |
 
 Body conventions:
 
@@ -191,11 +191,11 @@ Build output:
 
 Aligned with upstream `type: Reference` (enum tables, metric defs, external doc summaries).
 
-| Field         | Required                 |
-| ------------- | ------------------------ |
-| `title`       | yes                      |
-| `description` | recommended              |
-| `resource`    | recommended (source URI) |
+| Field | Required |
+|-------|----------|
+| `title` | yes |
+| `description` | recommended |
+| `resource` | recommended (source URI) |
 
 Body: tables, bullet definitions. Renders like docs article; catalog keywords include `reference`.
 
@@ -205,11 +205,11 @@ Use for: code lists, API field enums, **glossary term deep-dives** (single term)
 
 **Decision (2026-06-21):** Term-per-file is too verbose. Use **field-specific vocabulary files** (分野別語彙集); homonyms across glossaries are expected and in scope.
 
-| Unit         | Layout                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| One glossary | `content/glossary/stats.md` → `type: glossary`                                                                           |
-| Many terms   | Inside one file (structured body or `terms:` YAML)                                                                       |
-| Overlap      | Same label (e.g. 「分散」) may differ by glossary; disambiguate by **glossary page + anchor `id`**, not global term slug |
+| Unit | Layout |
+|------|--------|
+| One glossary | `content/glossary/stats.md` → `type: glossary` |
+| Many terms | Inside one file (structured body or `terms:` YAML) |
+| Overlap | Same label (e.g. 「分散」) may differ by glossary; disambiguate by **glossary page + anchor `id`**, not global term slug |
 
 Example:
 
@@ -250,20 +250,18 @@ JSON-LD: one glossary page → `DefinedTermSet`; terms → `hasDefinedTerm` / `D
 
 ### 5.7 `faq` (new)
 
-| Field         | Required    |
-| ------------- | ----------- |
-| `title`       | yes         |
+| Field | Required |
+|-------|----------|
+| `title` | yes |
 | `description` | recommended |
 
 Body structure (validate with heading lint):
 
 ```markdown
 ## Question one?
-
 Answer paragraph.
 
 ## Question two?
-
 Answer paragraph.
 ```
 
@@ -281,15 +279,15 @@ JSON-LD: optional `FAQPage` when `build.json_ld.faq: true` (site config).
 
 ## 6. Type summary table
 
-| `type`          | Primary use                                 | DCAT role              | sorane build lift               |
-| --------------- | ------------------------------------------- | ---------------------- | ------------------------------- |
-| `article`       | docs, blog                                  | — (documentation)      | none                            |
-| `index`         | site home                                   | Catalogue homepage     | none                            |
-| `dataset`       | CSV/API open data                           | Dataset + Distribution | **medium** (template + catalog) |
-| `reference`     | enums, specs                                | — (supporting doc)     | low (reuse docs)                |
-| `glossary`      | 分野別語彙集（多 term / 1 file）            | — (`DefinedTermSet`)   | low–medium                      |
-| `glossary-term` | 単一用語ページ（transclusion / 深いリンク） | — (`DefinedTerm`)      | low                             |
-| `faq`           | Q&A page                                    | —                      | low (+ optional FAQPage)        |
+| `type` | Primary use | DCAT role | sorane build lift |
+|--------|-------------|-----------|-------------------|
+| `article` | docs, blog | — (documentation) | none |
+| `index` | site home | Catalogue homepage | none |
+| `dataset` | CSV/API open data | Dataset + Distribution | **medium** (template + catalog) |
+| `reference` | enums, specs | — (supporting doc) | low (reuse docs) |
+| `glossary` | 分野別語彙集（多 term / 1 file） | — (`DefinedTermSet`) | low–medium |
+| `glossary-term` | 単一用語ページ（transclusion / 深いリンク） | — (`DefinedTerm`) | low |
+| `faq` | Q&A page | — | low (+ optional FAQPage) |
 
 **Deferred types:** `playbook`, `metric`, `data-service`, `dataset-series`, `BigQuery Table` (use free-form `type` + warning in 0.3 if needed).
 
@@ -301,11 +299,11 @@ JSON-LD: optional `FAQPage` when `build.json_ld.faq: true` (site config).
 
 Today every built page → `schema.org/Dataset` inside `DataCatalog.dataset` ([`catalog.ts`](../packages/core/src/catalog.ts)).
 
-| Issue             | Why it matters                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| DCAT/EU semantics | A blog post is not a **Dataset** (no distributable data collection)                    |
-| Harvesting noise  | Portal crawlers may treat docs as open-data records missing `license` / `distribution` |
-| Agent confusion   | `Dataset` implies CSV/API-style reuse; docs are **CreativeWork**                       |
+| Issue | Why it matters |
+|-------|----------------|
+| DCAT/EU semantics | A blog post is not a **Dataset** (no distributable data collection) |
+| Harvesting noise | Portal crawlers may treat docs as open-data records missing `license` / `distribution` |
+| Agent confusion | `Dataset` implies CSV/API-style reuse; docs are **CreativeWork** |
 
 Historical rationale was “one machine-readable list for agents.” That job is already covered by **`okf/bundle.tar.gz`** and per-page `.md` alternates.
 
@@ -313,14 +311,14 @@ Historical rationale was “one machine-readable list for agents.” That job is
 
 **Breaking change accepted.** `catalog.jsonld` should mean “what this site publishes as catalogued **knowledge / data products**,” split by type:
 
-| `type`      | `catalog.jsonld` placement     | `@type`                                       |
-| ----------- | ------------------------------ | --------------------------------------------- |
-| `dataset`   | `DataCatalog.dataset[]`        | `Dataset` (+ full DCAT-shaped fields)         |
-| `article`   | `DataCatalog.hasPart[]`        | `BlogPosting` **or** `TechArticle` (see §7.7) |
-| `reference` | `hasPart[]`                    | `TechArticle`                                 |
-| `faq`       | `hasPart[]`                    | `FAQPage`                                     |
-| `glossary`  | `hasPart[]`                    | `DefinedTermSet`                              |
-| `index`     | omit or `hasPart` as `WebPage` | site chrome only                              |
+| `type` | `catalog.jsonld` placement | `@type` |
+|--------|---------------------------|---------|
+| `dataset` | `DataCatalog.dataset[]` | `Dataset` (+ full DCAT-shaped fields) |
+| `article` | `DataCatalog.hasPart[]` | `BlogPosting` **or** `TechArticle` (see §7.7) |
+| `reference` | `hasPart[]` | `TechArticle` |
+| `faq` | `hasPart[]` | `FAQPage` |
+| `glossary` | `hasPart[]` | `DefinedTermSet` |
+| `index` | omit or `hasPart` as `WebPage` | site chrome only |
 
 `schema.org/DataCatalog` supports **`dataset`** and **`hasPart`** (from `CreativeWork`). One file, two buckets—agents filter by property.
 
@@ -339,7 +337,9 @@ Historical rationale was “one machine-readable list for agents.” That job is
       "@id": "https://example.gov/dataset/budget-2025.html",
       "name": "…",
       "license": "https://creativecommons.org/licenses/by/4.0/",
-      "distribution": [{ "@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "…" }]
+      "distribution": [
+        { "@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "…" }
+      ]
     }
   ],
   "hasPart": [
@@ -348,11 +348,7 @@ Historical rationale was “one machine-readable list for agents.” That job is
       "@id": "https://example.gov/getting-started.html",
       "name": "Getting started",
       "distribution": [
-        {
-          "@type": "DataDownload",
-          "encodingFormat": "text/markdown",
-          "contentUrl": "…/getting-started.md"
-        }
+        { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "…/getting-started.md" }
       ]
     },
     {
@@ -368,12 +364,12 @@ Markdown `DataDownload` on articles **stays** under `hasPart`—agents still get
 
 ### 7.4 Discoverability after the break
 
-| Consumer need         | Surface                                                               |
-| --------------------- | --------------------------------------------------------------------- |
-| All concepts (agents) | `okf/bundle.tar.gz` (unchanged)                                       |
-| Open data only        | `catalog.jsonld` → `dataset[]`                                        |
-| Docs + data sitemap   | `catalog.jsonld` full file or `hasPart` + `dataset`                   |
-| Human                 | `llms.txt` — update copy: bundle = full corpus; catalog = typed index |
+| Consumer need | Surface |
+|---------------|---------|
+| All concepts (agents) | `okf/bundle.tar.gz` (unchanged) |
+| Open data only | `catalog.jsonld` → `dataset[]` |
+| Docs + data sitemap | `catalog.jsonld` full file or `hasPart` + `dataset` |
+| Human | `llms.txt` — update copy: bundle = full corpus; catalog = typed index |
 
 `llms.txt` line change (draft):
 
@@ -393,11 +389,11 @@ Markdown `DataDownload` on articles **stays** under `hasPart`—agents still get
 
 Both occur depending on site shape—not a single global choice.
 
-| Condition                                                 | `catalog.jsonld` + page JSON-LD `@type`                           |
-| --------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Docs site** (`sorane.yaml` `nav:` present → `docsMode`) | `TechArticle`                                                     |
-| **Blog site** (index + archive/tag flows; no docs nav)    | `BlogPosting`                                                     |
-| **Override**                                              | frontmatter `creativeWorkType: TechArticle` or `BlogPosting` wins |
+| Condition | `catalog.jsonld` + page JSON-LD `@type` |
+|-----------|----------------------------------------|
+| **Docs site** (`sorane.yaml` `nav:` present → `docsMode`) | `TechArticle` |
+| **Blog site** (index + archive/tag flows; no docs nav) | `BlogPosting` |
+| **Override** | frontmatter `creativeWorkType: TechArticle` or `BlogPosting` wins |
 
 `reference` → always `TechArticle` (spec-like content).
 
@@ -426,11 +422,11 @@ site:
 
 ## 8. OKF `index.md` vs sorane `index`
 
-|             | OKF SPEC          | sorane today           |
-| ----------- | ----------------- | ---------------------- |
-| File        | `**/index.md`     | `content/index.md`     |
-| Frontmatter | none              | `type: index` required |
-| Body        | directory listing | site intro             |
+| | OKF SPEC | sorane today |
+|--|----------|--------------|
+| File | `**/index.md` | `content/index.md` |
+| Frontmatter | none | `type: index` required |
+| Body | directory listing | site intro |
 
 **0.3 policy (draft):**
 
@@ -442,10 +438,10 @@ site:
 
 ## 9. Validation tiers
 
-| Tier                 | Behaviour                                           |
-| -------------------- | --------------------------------------------------- |
-| **0.1 / 0.2 sites**  | Unchanged                                           |
-| **0.3 strict**       | Whitelist types; `dataset` enforced fields          |
+| Tier | Behaviour |
+|------|-----------|
+| **0.1 / 0.2 sites** | Unchanged |
+| **0.3 strict** | Whitelist types; `dataset` enforced fields |
 | **0.3 unknown type** | **Warning** + render/build as `article` (confirmed) |
 
 **Decision (2026-06-21):** Default `unknown_type: warn` with `article` fallback—preserves OKF spirit (tolerate unknown types) while keeping sorane layouts predictable.
@@ -455,7 +451,7 @@ Per-file `profile:` selects schema; missing profile defaults to `0.1` behaviour 
 ```yaml
 okf:
   default_profile: "sorane-okf/0.3"
-  unknown_type: warn # warn only in 0.3; error optional for strict sites
+  unknown_type: warn   # warn only in 0.3; error optional for strict sites
 ```
 
 ---

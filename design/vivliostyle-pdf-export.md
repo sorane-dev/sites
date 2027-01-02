@@ -1,10 +1,10 @@
 # Vivliostyle PDF export (sketch)
 
-| Field       | Value                                                             |
-| ----------- | ----------------------------------------------------------------- |
-| **Date**    | 2026-06-21                                                        |
-| **Status**  | Implemented (print.css, chrome strip, diagram prerender/fallback) |
-| **Related** | `design/markup-interchange.md`                                    |
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-06-21 |
+| **Status** | Implemented (print.css, chrome strip, diagram prerender/fallback) |
+| **Related** | `design/markup-interchange.md` |
 
 ---
 
@@ -48,13 +48,13 @@ sorane export --format pdf --cwd <site> --out article.pdf \
 sorane export --format pdf --cwd <site> --out export-pdf/
 ```
 
-| Flag           | Meaning                                                   |
-| -------------- | --------------------------------------------------------- |
-| `--format pdf` | Vivliostyle export (required)                             |
-| `--cwd`        | Site root (`sorane.yaml`)                                 |
-| `--out`        | Output `.pdf` file or directory                           |
-| `--file`       | Content-relative `.md` (mutually exclusive with `--html`) |
-| `--html`       | `out_dir`-relative `.html`                                |
+| Flag | Meaning |
+|------|---------|
+| `--format pdf` | Vivliostyle export (required) |
+| `--cwd` | Site root (`sorane.yaml`) |
+| `--out` | Output `.pdf` file or directory |
+| `--file` | Content-relative `.md` (mutually exclusive with `--html`) |
+| `--html` | `out_dir`-relative `.html` |
 
 Batch mode preserves locale/path structure under `--out` (e.g. `en/page.html` → `en/page.pdf`).
 
@@ -62,11 +62,11 @@ Batch mode preserves locale/path structure under `--out` (e.g. `en/page.html` �
 
 ## Implementation
 
-| Module                                        | Role                                         |
-| --------------------------------------------- | -------------------------------------------- |
+| Module | Role |
+|--------|------|
 | `packages/core/src/export/vivliostyle-cli.ts` | Binary resolution, `vivliostyle build` spawn |
-| `packages/core/src/export/pdf.ts`             | Map content → `outRel`, invoke CLI           |
-| `packages/cli/src/export.ts`                  | `--format pdf` wiring                        |
+| `packages/core/src/export/pdf.ts` | Map content → `outRel`, invoke CLI |
+| `packages/cli/src/export.ts` | `--format pdf` wiring |
 
 Vivliostyle runs with `cwd = dist/` so relative `./assets/main.css` links resolve like the static server.
 

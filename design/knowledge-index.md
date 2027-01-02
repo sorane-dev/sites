@@ -31,13 +31,13 @@ index.
 
 ## Code map
 
-| Piece                          | Location                             |
-| ------------------------------ | ------------------------------------ |
-| Knowledge IR and shared chunks | `packages/okf/src/knowledge-ir.ts`   |
-| OKFC packing and FTS schema    | `packages/okf/src/okfc-pack.ts`      |
-| Site search index              | `packages/search/src/build-index.ts` |
-| Local FTS store                | `packages/search/src/store.ts`       |
-| CLI backend selection          | `packages/cli/src/search-cmd.ts`     |
+| Piece | Location |
+|-------|----------|
+| Knowledge IR and shared chunks | `packages/okf/src/knowledge-ir.ts` |
+| OKFC packing and FTS schema | `packages/okf/src/okfc-pack.ts` |
+| Site search index | `packages/search/src/build-index.ts` |
+| Local FTS store | `packages/search/src/store.ts` |
+| CLI backend selection | `packages/cli/src/search-cmd.ts` |
 
 Browser search reads JSON and does not open SQLite. Local and agent tools query
 OKFC packs or the local index through SQLite FTS.

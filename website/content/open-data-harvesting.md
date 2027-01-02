@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: Open Data Portal 連携
 profile: sorane-okf/0.1
@@ -10,17 +9,17 @@ excludeFromList: true
 
 ## 空音が出すファイル
 
-| ファイル                  | 用途                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `catalog.jsonld`          | schema.org カタログ（全ページ）                                                                  |
-| `catalog-dcat.jsonld`     | DCAT-AP 3.0 形状の JSON-LD（`type: dataset` のみ、opt-in）                                       |
-| `catalog-dcat.ttl`        | DCAT-AP 3.0 W3C Turtle 1.1（`dcat_catalog: true` 時に既定で併設、`dcat_turtle: false` で抑止可） |
-| `datapackage.json`        | Frictionless Data Package v2（`datapackage: true` 時）                                           |
-| `csvw/*-metadata.json`    | W3C CSV on the Web テーブルスキーマ（`csvw: true` 時）                                           |
-| `policy.odrl.jsonld`      | W3C ODRL 2.2 利用条件オファー（`site.usage_policy` 設定時）                                      |
-| `.well-known/tdmrep.json` | W3C TDM Reservation Protocol（`site.usage_policy` 設定時）                                       |
-| `*.html` / `*.md`         | 人間・エージェント向けランディング（`<link rel="alternate">` で DCAT / ODRL へ誘導）             |
-| `llms.txt`                | サイト全体の機械可読ガイド                                                                       |
+| ファイル | 用途 |
+|----------|------|
+| `catalog.jsonld` | schema.org カタログ（全ページ） |
+| `catalog-dcat.jsonld` | DCAT-AP 3.0 形状の JSON-LD（`type: dataset` のみ、opt-in） |
+| `catalog-dcat.ttl` | DCAT-AP 3.0 W3C Turtle 1.1（`dcat_catalog: true` 時に既定で併設、`dcat_turtle: false` で抑止可） |
+| `datapackage.json` | Frictionless Data Package v2（`datapackage: true` 時） |
+| `csvw/*-metadata.json` | W3C CSV on the Web テーブルスキーマ（`csvw: true` 時） |
+| `policy.odrl.jsonld` | W3C ODRL 2.2 利用条件オファー（`site.usage_policy` 設定時） |
+| `.well-known/tdmrep.json` | W3C TDM Reservation Protocol（`site.usage_policy` 設定時） |
+| `*.html` / `*.md` | 人間・エージェント向けランディング（`<link rel="alternate">` で DCAT / ODRL へ誘導） |
+| `llms.txt` | サイト全体の機械可読ガイド |
 
 DCAT カタログを有効にする:
 
@@ -36,16 +35,16 @@ site:
 
 空音は CKAN API や Solr を実装しません。運用者が **CKAN のデータセット UI** でメタデータを登録し、`distributions[].accessURL` を空音の静的ファイル URL に合わせます。
 
-| CKAN フィールド | 空音 OKF / ビルド                                                  |
-| --------------- | ------------------------------------------------------------------ |
-| Title           | frontmatter `title`                                                |
-| Description     | `description`                                                      |
-| License         | `license`（SPDX 推奨）                                             |
-| Tags            | `tags` + `theme:`（dataset 検索タグ）                              |
-| Organization    | `publisher.name`（サイト単位; CKAN Organization は手動で対応付け） |
-| Resource name   | `distributions[].title`                                            |
-| Resource format | `distributions[].format`（`text/csv` 等）                          |
-| Resource URL    | `distributions[].accessURL`（`static/` 配下の絶対 URL）            |
+| CKAN フィールド | 空音 OKF / ビルド |
+|-----------------|---------------------|
+| Title | frontmatter `title` |
+| Description | `description` |
+| License | `license`（SPDX 推奨） |
+| Tags | `tags` + `theme:`（dataset 検索タグ） |
+| Organization | `publisher.name`（サイト単位; CKAN Organization は手動で対応付け） |
+| Resource name | `distributions[].title` |
+| Resource format | `distributions[].format`（`text/csv` 等） |
+| Resource URL | `distributions[].accessURL`（`static/` 配下の絶対 URL） |
 
 **手順（概要）**
 
@@ -59,20 +58,20 @@ site:
 
 [data.europa.eu](https://data.europa.eu) のハーベストは **DCAT-AP カタログフィード** を前提とします。空音単体はポータル準拠の RDF ストアではありませんが、`catalog-dcat.jsonld` とランディングページで次の項目を満たしやすくします。
 
-| 品質観点                   | 空音での対応                                                                                                                                                           |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| データセットの発見可能性   | `catalog-dcat.jsonld` / `catalog-dcat.ttl` + HTML `<link rel="alternate">` + `llms.txt`                                                                                |
-| タイトル・説明             | OKF `title` / `description` → DCAT `dct:title` / `dct:description`、`dcat:landingPage`                                                                                 |
-| ライセンス・権利・利用方針 | `license` → `dct:license`（URI 推奨）、`rights` → `dct:rights`、`site.usage_policy` → `odrl:hasPolicy`                                                                 |
-| 連絡窓口                   | `contactPoint` / `publisher.email` / `site.contact` → `dcat:contactPoint`（`vcard:Kind`）                                                                              |
-| 配布形式の明示             | `distributions[].format` → `dcat:mediaType`、`conformsTo` → `dct:conformsTo`                                                                                           |
-| ダウンロード URL・検証     | `distributions[].accessURL` → `dcat:downloadURL`、`checksum` → `spdx:checksum`（`spdx:Checksum`）                                                                      |
-| 発行・更新日・更新頻度     | `timestamp` / `updated` → `dct:issued` / `dct:modified`、`accrualPeriodicity` → `dct:accrualPeriodicity`                                                               |
-| テーマ・キーワード分類     | `theme` → `dcat:theme`（EU `data-theme` URI）、`tags` → `dcat:keyword`                                                                                                 |
-| 機械可読メタデータ         | DCAT-AP 3.0 JSON-LD & W3C Turtle 1.1（`catalog-dcat.ttl`）、`datapackage.json`、CSVW                                                                                   |
-| 系列・API・レコード・HVD   | `series` → `dcat:DatasetSeries`、`data_services` → `dcat:DataService`、`catalog_records` → `dcat:CatalogRecord`、`applicableLegislation` / `hvdCategory` → DCAT-AP HVD |
-| 複数言語                   | `site.i18n` + `translation_key`（DCAT では `@language` 配列 / `@lang` リテラルへ統合）                                                                                 |
-| API エンドポイント         | `data_services` 宣言および `distributions[].accessService`（実行自体は外部）                                                                                           |
+| 品質観点 | 空音での対応 |
+|----------|-----------------|
+| データセットの発見可能性 | `catalog-dcat.jsonld` / `catalog-dcat.ttl` + HTML `<link rel="alternate">` + `llms.txt` |
+| タイトル・説明 | OKF `title` / `description` → DCAT `dct:title` / `dct:description`、`dcat:landingPage` |
+| ライセンス・権利・利用方針 | `license` → `dct:license`（URI 推奨）、`rights` → `dct:rights`、`site.usage_policy` → `odrl:hasPolicy` |
+| 連絡窓口 | `contactPoint` / `publisher.email` / `site.contact` → `dcat:contactPoint`（`vcard:Kind`） |
+| 配布形式の明示 | `distributions[].format` → `dcat:mediaType`、`conformsTo` → `dct:conformsTo` |
+| ダウンロード URL・検証 | `distributions[].accessURL` → `dcat:downloadURL`、`checksum` → `spdx:checksum`（`spdx:Checksum`） |
+| 発行・更新日・更新頻度 | `timestamp` / `updated` → `dct:issued` / `dct:modified`、`accrualPeriodicity` → `dct:accrualPeriodicity` |
+| テーマ・キーワード分類 | `theme` → `dcat:theme`（EU `data-theme` URI）、`tags` → `dcat:keyword` |
+| 機械可読メタデータ | DCAT-AP 3.0 JSON-LD & W3C Turtle 1.1（`catalog-dcat.ttl`）、`datapackage.json`、CSVW |
+| 系列・API・レコード・HVD | `series` → `dcat:DatasetSeries`、`data_services` → `dcat:DataService`、`catalog_records` → `dcat:CatalogRecord`、`applicableLegislation` / `hvdCategory` → DCAT-AP HVD |
+| 複数言語 | `site.i18n` + `translation_key`（DCAT では `@language` 配列 / `@lang` リテラルへ統合） |
+| API エンドポイント | `data_services` 宣言および `distributions[].accessService`（実行自体は外部） |
 
 **運用上の注意**
 

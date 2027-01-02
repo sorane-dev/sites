@@ -18,7 +18,7 @@
     "check": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@sorane/core": "1.0.0",
-    "@sorane/okf": "1.0.0"
+    "@sorane/core": "1.1.0",
+    "@sorane/okf": "1.1.0"
   }
 }

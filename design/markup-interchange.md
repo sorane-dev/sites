@@ -1,12 +1,12 @@
 # Markup interchange layer (mdast → Pandoc AST → outputs)
 
-| Field              | Value                                                                |
-| ------------------ | -------------------------------------------------------------------- |
-| **Author**         | _(TBD)_                                                              |
-| **Date**           | 2026-06-21                                                           |
-| **Status**         | PR1–PR4 complete; PR5–PR6 shipped (docx / PDF sketch)                |
+| Field | Value |
+|-------|-------|
+| **Author** | _(TBD)_ |
+| **Date** | 2026-06-21 |
+| **Status** | PR1–PR4 complete; PR5–PR6 shipped (docx / PDF sketch) |
 | **Profile target** | Body syntax only; OKF frontmatter unchanged (`sorane-okf/0.1`–`0.3`) |
-| **Prior art**      | bunsen `specs/004-ruby-annotations`, `specs/023-kind-pandoc-filter`  |
+| **Prior art** | bunsen `specs/004-ruby-annotations`, `specs/023-kind-pandoc-filter` |
 
 ---
 
@@ -31,14 +31,14 @@ Markdown (OKF body, non-destructive)
 
 ## Goals
 
-| ID  | Goal                                                                                                   |
-| --- | ------------------------------------------------------------------------------------------------------ |
-| G1  | **Single mdast tree** per page body shared by render, font charset, glossary/FAQ extract, search chunk |
-| G2  | **Ruby** (furigana) with bunsen-compatible syntax and `<ruby><rt>` HTML                                |
-| G3  | **Glossary term links** resolving OKF `glossary` / `glossary-term` index at build time                 |
-| G4  | **Deterministic** md → HTML for golden fixtures (byte-stable modulo agreed normalization)              |
-| G5  | **Accessibility**: semantic `<ruby>`, descriptive term link `title`, no JS-required reading            |
-| G6  | **Future outputs** without re-parsing: docx via Pandoc CLI; PDF via Vivliostyle on HTML                |
+| ID | Goal |
+|----|------|
+| G1 | **Single mdast tree** per page body shared by render, font charset, glossary/FAQ extract, search chunk |
+| G2 | **Ruby** (furigana) with bunsen-compatible syntax and `<ruby><rt>` HTML |
+| G3 | **Glossary term links** resolving OKF `glossary` / `glossary-term` index at build time |
+| G4 | **Deterministic** md → HTML for golden fixtures (byte-stable modulo agreed normalization) |
+| G5 | **Accessibility**: semantic `<ruby>`, descriptive term link `title`, no JS-required reading |
+| G6 | **Future outputs** without re-parsing: docx via Pandoc CLI; PDF via Vivliostyle on HTML |
 
 ## Non-goals (this design)
 
@@ -84,18 +84,21 @@ export interface ProcessMarkdownOptions {
   readonly glossaryIndex?: GlossaryLinkIndex; // build-time term → href map
 }
 
-export function processMarkdownToMdast(source: string, opts?: ProcessMarkdownOptions): MdastRoot;
+export function processMarkdownToMdast(
+  source: string,
+  opts?: ProcessMarkdownOptions,
+): MdastRoot;
 ```
 
 **Consumers (same tree):**
 
-| Consumer               | Status                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| `render.ts`            | `processMarkdownToMdast` → `mdastToPandoc` → `pandocToHtml`                    |
-| `glossary-page.ts`     | `splitMarkdownOnH2` (mdast); line validators for warnings                      |
-| `faq-page.ts`          | `splitMarkdownOnH2` (mdast); line validators for warnings                      |
-| `@sorane/font` charset | `extractRubyCharset(mdast)`                                                    |
-| `search/chunker.ts`    | FAQ/glossary: `splitMdastH2Sections` (mdast); articles: existing mdast chunker |
+| Consumer | Status |
+|----------|--------|
+| `render.ts` | `processMarkdownToMdast` → `mdastToPandoc` → `pandocToHtml` |
+| `glossary-page.ts` | `splitMarkdownOnH2` (mdast); line validators for warnings |
+| `faq-page.ts` | `splitMarkdownOnH2` (mdast); line validators for warnings |
+| `@sorane/font` charset | `extractRubyCharset(mdast)` |
+| `search/chunker.ts` | FAQ/glossary: `splitMdastH2Sections` (mdast); articles: existing mdast chunker |
 
 ---
 
@@ -107,21 +110,21 @@ Extensions are **mdast nodes** inserted by remark plugins. Code fences and `inli
 
 ```typescript
 interface RubyAnnotationNode {
-  type: "ruby";
-  base: string; // 親文字
-  text: string; // ふりがな（rt）
-  source: "aozora" | "markdown";
+  type: 'ruby';
+  base: string;       // 親文字
+  text: string;       // ふりがな（rt）
+  source: 'aozora' | 'markdown';
   position?: Position;
 }
 ```
 
 **Syntax (MUST parse identically to bunsen `specs/004-ruby-annotations/contracts/ruby-parser.md`):**
 
-| Style           | Example                      | Notes                                            |
-| --------------- | ---------------------------- | ------------------------------------------------ |
-| Aozora          | `朝日新聞《あさひしんぶん》` | Base = trailing kanji run or `\|`-delimited span |
-| Markdown        | `{振り仮名                   | ふりがな}`                                       | Pipe form |
-| Aozora explicit | `夕{\|ゆう}`                 | `｜` (U+FF5C) before `《》`                      |
+| Style | Example | Notes |
+|-------|---------|-------|
+| Aozora | `朝日新聞《あさひしんぶん》` | Base = trailing kanji run or `\|`-delimited span |
+| Markdown | `{振り仮名|ふりがな}` | Pipe form |
+| Aozora explicit | `夕{\|ゆう}` | `｜` (U+FF5C) before `《》` |
 
 **MUST NOT** parse inside: `code`, `inlineCode`, fenced blocks, `termLink` literals (plugin order: ruby before term links).
 
@@ -131,9 +134,9 @@ Unresolved in source; **resolved at build** when `glossaryIndex` is provided.
 
 ```typescript
 interface TermLinkNode {
-  type: "termLink";
-  termId: string; // stable id, e.g. "distribution"
-  label?: string; // optional display override
+  type: 'termLink';
+  termId: string;           // stable id, e.g. "distribution"
+  label?: string;           // optional display override
   position?: Position;
 }
 ```
@@ -145,10 +148,10 @@ interface TermLinkNode {
 [[term:dcat|DCAT]]
 ```
 
-| Form                     | Meaning                                                          |
-| ------------------------ | ---------------------------------------------------------------- |
-| `[[term:{id}]]`          | Link text = glossary term `title` or glossary `##` heading label |
-| `[[term:{id}\|{label}]]` | Link text = `{label}`                                            |
+| Form | Meaning |
+|------|---------|
+| `[[term:{id}]]` | Link text = glossary term `title` or glossary `##` heading label |
+| `[[term:{id}\|{label}]]` | Link text = `{label}` |
 
 **Resolution (build):**
 
@@ -162,8 +165,8 @@ interface TermLinkNode {
 
 `sorane` already has `remarkDiagramFences` → mdast mutation / rehype pre. In Pandoc mapping:
 
-| mdast                             | Pandoc (Phase 1)                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------- |
+| mdast | Pandoc (Phase 1) |
+|-------|------------------|
 | `code` fence `mermaid` / `d2` / … | `CodeBlock` with lang; diagram HTML path unchanged (rehype or pre-rendered `RawBlock`) |
 
 Diagram Pandoc mapping follows `design/diagram-formats.md`; golden fixtures live under `design/golden/diagrams/` when added. Markup golden set covers **ruby + termLink** first.
@@ -190,11 +193,11 @@ export function mdastToPandoc(tree: MdastRoot): PandocDoc;
 
 **sorane extensions:**
 
-| mdast                   | Pandoc Inline / Block                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| `ruby`                  | `Span ("", [], [("data-sorane-rt", text)], [Str base])`                                      |
-| `termLink` (resolved)   | `Link (("", ["glossary-term-link"], [("data-sorane-term", id)]), [Str label], (url, title))` |
-| `termLink` (unresolved) | `Span ("", ["glossary-term-unresolved"], [("data-sorane-term", id)], [Str label])`           |
+| mdast | Pandoc Inline / Block |
+|-------|------------------------|
+| `ruby` | `Span ("", [], [("data-sorane-rt", text)], [Str base])` |
+| `termLink` (resolved) | `Link (("", ["glossary-term-link"], [("data-sorane-term", id)]), [Str label], (url, title))` |
+| `termLink` (unresolved) | `Span ("", ["glossary-term-unresolved"], [("data-sorane-term", id)], [Str label])` |
 
 Properties:
 
@@ -209,17 +212,17 @@ API:
 ```typescript
 // packages/core/src/ast/pandoc-to-html.ts
 
-export function pandocToHtml(doc: PandocDoc, opts?: { sanitize: "strict" }): string;
+export function pandocToHtml(doc: PandocDoc, opts?: { sanitize: 'strict' }): string;
 ```
 
 **Standard nodes:** bunsen `pandoc-to-html.md` R2 table (subset sufficient for sorane sites).
 
 **sorane-specific:**
 
-| Pandoc                                  | HTML                                                                                           |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Span` with `data-sorane-rt`            | `<ruby>{base}<rt>{rt}</rt></ruby>`                                                             |
-| `Link` with class `glossary-term-link`  | `<a href="…" class="glossary-term-link" title="…">…</a>`                                       |
+| Pandoc | HTML |
+|--------|------|
+| `Span` with `data-sorane-rt` | `<ruby>{base}<rt>{rt}</rt></ruby>` |
+| `Link` with class `glossary-term-link` | `<a href="…" class="glossary-term-link" title="…">…</a>` |
 | `Span` class `glossary-term-unresolved` | `<span class="glossary-term-unresolved" data-sorane-term="…" title="Unresolved term">…</span>` |
 
 Sanitize: extend `sanitizeSchema` in `render.ts` with `ruby`, `rt`, and `data-sorane-term` on `span`/`a` as needed.
@@ -232,10 +235,10 @@ Built once per `runBuild()` from parsed concepts:
 
 ```typescript
 interface GlossaryLinkEntry {
-  termId: string; // term_id or {#anchor}
-  href: string; // outRel, e.g. distribution.html
-  title: string; // human label
-  description?: string; // for link title attribute
+  termId: string;           // term_id or {#anchor}
+  href: string;             // outRel, e.g. distribution.html
+  title: string;            // human label
+  description?: string;     // for link title attribute
 }
 
 type GlossaryLinkIndex = ReadonlyMap<string, GlossaryLinkEntry>;
@@ -253,14 +256,14 @@ Duplicate `termId`: last wins in index; `validate --json` warns on collision.
 
 ## OKF / bundle / search
 
-| Surface             | Ruby                                 | Term link                        |
-| ------------------- | ------------------------------------ | -------------------------------- |
-| Source `.md`        | `{漢字\|かんじ}` preserved           | `[[term:id]]` preserved          |
-| HTML                | `<ruby><rt>`                         | `<a class="glossary-term-link">` |
-| `.md` alternate     | unchanged                            | unchanged                        |
-| `okf/bundle.tar.gz` | unchanged                            | unchanged                        |
-| `search-index.json` | plain text includes base+rt readings | chunk text includes link label   |
-| `catalog.jsonld`    | —                                    | —                                |
+| Surface | Ruby | Term link |
+|---------|------|-----------|
+| Source `.md` | `{漢字\|かんじ}` preserved | `[[term:id]]` preserved |
+| HTML | `<ruby><rt>` | `<a class="glossary-term-link">` |
+| `.md` alternate | unchanged | unchanged |
+| `okf/bundle.tar.gz` | unchanged | unchanged |
+| `search-index.json` | plain text includes base+rt readings | chunk text includes link label |
+| `catalog.jsonld` | — | — |
 
 Charset: `extractRubyCharset(mdast)` merges into `@sorane/font` subset inputs (bunsen `extract-ruby-charset.ts` port).
 
@@ -268,10 +271,10 @@ Charset: `extractRubyCharset(mdast)` merges into `@sorane/font` subset inputs (b
 
 ## Validation
 
-| category   | When                                                                  |
-| ---------- | --------------------------------------------------------------------- |
+| category | When |
+|----------|------|
 | `glossary` | Unresolved `[[term:…]]`; duplicate `term_id`; term link to missing id |
-| `lang`     | (existing) mixed script without `lang` markup                         |
+| `lang` | (existing) mixed script without `lang` markup |
 
 Ruby parse failures (unclosed `《》`) → `category: okf` or new `markup` category (TBD in PR 2); default **warning** in Phase 1.
 
@@ -281,11 +284,11 @@ Ruby parse failures (unclosed `《》`) → `category: okf` or new `markup` cate
 
 Directory: `design/golden/markup/`
 
-| ID            | Input                                | Assert             |
-| ------------- | ------------------------------------ | ------------------ |
-| `1-ruby`      | Aozora + pipe ruby                   | `1-ruby.html`      |
-| `2-term-link` | `[[term:…]]` with mock index         | `2-term-link.html` |
-| `3-combined`  | ruby inside paragraph with term link | `3-combined.html`  |
+| ID | Input | Assert |
+|----|-------|--------|
+| `1-ruby` | Aozora + pipe ruby | `1-ruby.html` |
+| `2-term-link` | `[[term:…]]` with mock index | `2-term-link.html` |
+| `3-combined` | ruby inside paragraph with term link | `3-combined.html` |
 
 Test (after implementation):
 
@@ -305,25 +308,25 @@ Normalization rules for byte compare:
 
 ## Phased implementation (PR plan)
 
-| PR      | Scope                                                                          | Acceptance |
-| ------- | ------------------------------------------------------------------------------ | ---------- |
-| **PR1** | `ast/pandoc-types.ts`, `mdast-to-pandoc`, `pandoc-to-html`; golden `0-article` | ✅         |
-| **PR2** | `parse-ruby.ts` + charset extract; golden `1-ruby`                             | ✅         |
-| **PR3** | `GlossaryLinkIndex` + term links; golden `2-term-link`, `3-combined`           | ✅         |
-| **PR4** | mdast FAQ/glossary extract + chunker mdast `##` split                          | ✅         |
-| **PR5** | `sorane export --format docx` (optional Pandoc CLI)                            | ✅         |
-| **PR6** | Vivliostyle + `print.css` / `prepareHtmlForPdf`                                | ✅         |
+| PR | Scope | Acceptance |
+|----|-------|------------|
+| **PR1** | `ast/pandoc-types.ts`, `mdast-to-pandoc`, `pandoc-to-html`; golden `0-article` | ✅ |
+| **PR2** | `parse-ruby.ts` + charset extract; golden `1-ruby` | ✅ |
+| **PR3** | `GlossaryLinkIndex` + term links; golden `2-term-link`, `3-combined` | ✅ |
+| **PR4** | mdast FAQ/glossary extract + chunker mdast `##` split | ✅ |
+| **PR5** | `sorane export --format docx` (optional Pandoc CLI) | ✅ |
+| **PR6** | Vivliostyle + `print.css` / `prepareHtmlForPdf` | ✅ |
 
 ---
 
 ## Open questions
 
-| ID  | Question                                                       | Default if silent                                      |
-| --- | -------------------------------------------------------------- | ------------------------------------------------------ |
-| OQ1 | Unresolved term: `span` vs plain text + footnote?              | `span.glossary-term-unresolved` (visible in authoring) |
-| OQ2 | Export `[[term:id]]` in docx as hyperlink or footnote?         | Hyperlink (Pandoc `Link`)                              |
-| OQ3 | Share `parse-ruby.ts` as `@sorane/markup` package with bunsen? | Copy into sorane first; extract later                  |
-| OQ4 | `markup` vs `glossary` validate category for parse errors?     | `glossary` for term; `okf` for ruby syntax             |
+| ID | Question | Default if silent |
+|----|----------|-----------------|
+| OQ1 | Unresolved term: `span` vs plain text + footnote? | `span.glossary-term-unresolved` (visible in authoring) |
+| OQ2 | Export `[[term:id]]` in docx as hyperlink or footnote? | Hyperlink (Pandoc `Link`) |
+| OQ3 | Share `parse-ruby.ts` as `@sorane/markup` package with bunsen? | Copy into sorane first; extract later |
+| OQ4 | `markup` vs `glossary` validate category for parse errors? | `glossary` for term; `okf` for ruby syntax |
 
 ---
 

@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: 公文書 XML ビューア
 description: e-Gov・e-Tax・法務局地図 XML・EDINET XBRL・JP PINT 等の公文書 XML / ZIP をブラウザ内だけで安全に閲覧できます。
@@ -51,3 +50,4 @@ view: gov-xml-viewer
 - **気象庁 防災情報 XML**: [気象庁 防災情報XMLフォーマット 情報提供ページ](https://www.data.jma.go.jp/developer/xml/data/20261227065046_0_VXSE53_010000.xml)（震源・震度に関する情報、2026年12月27日発表）。
 - **EDINET 有価証券報告書 XBRL**: 金融庁 EDINET 公開有価証券報告書「トヨタ自動車株式会社（EDINETコード E02144・証券コード 72030）第121期（2025年3月期・2025年6月18日提出・書類管理番号 S100VWVY）」XBRL インスタンスより DEI 及び主要連結財務数値（IFRS）を抜粋。
 - **JP PINT インボイス・PII 墨塗りテスト**: 企業間請求書およびマイナンバー等の個人情報は非公開・法令規制対象のため、JP PINT 仕様準拠のテストデータおよびチェックディジット適合の架空番号（実在の行政事務標準文字 IVS 異体字を含む）を使用しています。
+

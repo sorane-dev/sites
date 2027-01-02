@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: 公文書 XML ビューア 使い方・サンプル案内
 description: 公文書 XML ビューアの基本操作、XSLT 様式プレビュー・カスタム xml_view の使い方、および検証用サンプルデータの入手先を案内します。

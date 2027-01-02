@@ -1,23 +1,29 @@
 ---
-
 type: article
 title: リリースと配布
 profile: sorane-okf/0.1
 excludeFromList: true
 ---
 
-## 公開済み v1.0.0
+## 公開準備中 v1.1.0（最新安定版 v1.0.0）
 
-| 手段                 | 状態                           | 用途                                                                                |
-| -------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
-| `npx @sorane/cli`    | **利用可能**（安定版 `1.0.0`） | サイトビルド・検証（検索は `@sorane/search` を追加）                                |
-| git clone + `npm ci` | **利用可能**                   | 空音本体の開発                                                                      |
-| GitHub Release タグ  | **v1.0.0**                     | バージョン固定・SLSA 成果物                                                         |
-| Homebrew             | **利用可能**                   | `sorane-dev/sites` formula                                                          |
-| Docker / GHCR        | **利用可能**                   | `ghcr.io/sorane-dev/sites`（amd64 / arm64）                                         |
-| Bunsen フォント資産  | **利用可能**                   | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
+| 手段 | 状態 | 用途 |
+|------|------|------|
+| `npx @sorane/cli` | **利用可能**（安定版 `1.0.0` / 次期 `1.1.0`） | サイトビルド・検証（検索は `@sorane/search`、XML ビューア Wasm は optional な `@sorane/xml-viewer-assets`） |
+| git clone + `npm ci` | **利用可能** | 空音本体の開発 |
+| GitHub Release タグ | **v1.0.0**（次期 `v1.1.0`） | バージョン固定・SLSA 成果物 |
+| Homebrew | **利用可能** | `sorane-dev/sites` formula |
+| Docker / GHCR | **利用可能** | `ghcr.io/sorane-dev/sites`（amd64 / arm64） |
+| Bunsen フォント資産 | **利用可能** | [bunsen-fonts-v1](https://github.com/sorane-dev/sites/releases/tag/bunsen-fonts-v1) |
 
-npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`
+npm パッケージ: `@sorane/cli`, `@sorane/core`, `@sorane/okf`, `@sorane/search`, `@sorane/font`, `@sorane/xml-viewer-assets`（optional）
+
+### v1.1.0 の主な変更
+
+- **WebPub 3 カラムリーダー・16:9 Strict-CSP スライドビューア・CMS 出版物バンドル管理** — `build.publications` による書籍／仕様書 3 カラムリーダーと章別全文検索・WebMCP 連携、ゼロ `'unsafe-inline'` スライドビューア、`.well-known/sorane-portal.json` 署名配信、および `admin-worker` の出版物バンドル＆並列比較プレビューを追加。
+- **ビューア真正性検証（`sorane verify-viewer`）・`@sorane/xml` v1.4.1・サンプル分離とヘルプページ新設** — SHA-384 / Ed25519 / ML-DSA 署名検証と fail-closed `wasm/manifest.json` 転送を実装。組み込みビューアから 4,258 行のインラインサンプルを廃止して [`xml-viewer-help.html`](xml-viewer-help.html) と `build.viewer.gov_xml.help_url` 設定を新設し、`gov-xml-viewer.mjs` を TypeScript モジュール分割（810 KB → 86 KB）。
+- **`@sorane/xml-viewer-assets` 分離・`@sorane/core` ドメイン整理・Workers 境界と Biome 導入** — 8.0 MiB の XML Wasm ランタイムを optional パッケージへ分離して `@sorane/core` 資産を 92% 削減、`packages/core/src/` をドメイン別ディレクトリへ整理、Workers 間の相対直参照をワークスペース正式 export 経由へ統一し、Biome によるフォーマット・lint チェックを CI に追加。
+- **SORANE-SEC-GL 多層セキュリティ強化 & CI ゲート拡充** — Wave 0–4.4 セキュリティ強化、OOXML / ブラウザ DOMParser サニタイザ強化、Security CI Triad（Gitleaks / zizmor / OSV / CodeQL）、`scripts/` 型チェック・ブラウザ資産 CBOM スキャン・カバレッジ閾値引き上げを統合。
 
 ### v1.0.0 の主な変更
 

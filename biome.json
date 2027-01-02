@@ -9,6 +9,10 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
+      "!**/*.md",
+      "!**/*.yml",
+      "!**/*.yaml",
+      "!**/*.html",
       "!**/node_modules",
       "!**/dist",
       "!coverage",

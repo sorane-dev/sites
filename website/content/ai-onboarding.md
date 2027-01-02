@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: AI 向け解説
 profile: sorane-okf/0.1

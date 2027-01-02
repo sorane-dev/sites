@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: 図表・soraneMark・公文書 XML
 profile: sorane-okf/0.1
@@ -80,7 +79,7 @@ build:
     enabled: true
     gov_xml:
       enabled: true
-      views_dir: views # 任意の xml_view v2 JSON 定義（sorane validate で検証）
+      views_dir: views   # 任意の xml_view v2 JSON 定義（sorane validate で検証）
 ```
 
 ブラウザ上でファイルをドロップして閲覧する対話型ビューアについては [公文書 XML ビューア](xml-viewer.html) を、詳細なオプションは [設定（図表）](configuration.html#図表) と [デプロイ](deployment.html) を参照してください。

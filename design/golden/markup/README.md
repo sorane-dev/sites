@@ -4,11 +4,11 @@ Contract tests for `design/markup-interchange.md`.
 
 ## Layout
 
-| File           | Purpose                                                                   |
-| -------------- | ------------------------------------------------------------------------- |
-| `*.md`         | Input Markdown (body only; no frontmatter)                                |
-| `*.html`       | Expected `pandocToHtml(mdastToPandoc(processMarkdownToMdast(md)))` output |
-| `*.index.json` | Optional `GlossaryLinkIndex` for term-link fixtures                       |
+| File | Purpose |
+|------|---------|
+| `*.md` | Input Markdown (body only; no frontmatter) |
+| `*.html` | Expected `pandocToHtml(mdastToPandoc(processMarkdownToMdast(md)))` output |
+| `*.index.json` | Optional `GlossaryLinkIndex` for term-link fixtures |
 
 ## Running (after PR1+)
 

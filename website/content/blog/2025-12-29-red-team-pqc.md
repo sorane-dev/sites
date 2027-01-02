@@ -1,5 +1,4 @@
 ---
-
 type: article
 title: レッドチームと踊る：AIエージェントと構築する耐量子暗号とE2EE、PFS
 description: Web/A Layer 2 暗号化の実装で、AI 監査エージェントと Rust/WASM・PFS を駆け抜けた一日の記録。
@@ -9,11 +8,9 @@ author: Masanori Kusunoki
 digitalSourceType: trainedAlgorithmicMedia
 aiDisclosureNote: 本文は生成 AI エージェントとの対話を通じて起草された。事実関係と掲載判断は著者が確認した。
 aiSystems:
-
-- name: Antigravity
-  tags:
-- product
-
+  - name: Antigravity
+tags:
+  - product
 ---
 
 今日という一日は、開発者として、そして「Vibe Coding」の熱狂的なフォロワーとして、忘れられないほどエキサイティングなものだった。

@@ -1,11 +1,11 @@
 # OKFC multi-unit packing
 
-| Field      | Value                               |
-| ---------- | ----------------------------------- |
-| **Status** | Implemented (Phase A′)              |
-| **Date**   | 2026-08-01                          |
-| **Spec**   | bunko `docs/okfc-spec.md` 0.1-draft |
-| **Search** | FTS5                                |
+| Field | Value |
+|-------|-------|
+| **Status** | Implemented (Phase A′) |
+| **Date** | 2026-08-01 |
+| **Spec** | bunko `docs/okfc-spec.md` 0.1-draft |
+| **Search** | FTS5 |
 
 ---
 
@@ -34,12 +34,12 @@ Defaults when `build.outputs.okfc: true`:
 
 ## Code map
 
-| Area            | Path                                       |
-| --------------- | ------------------------------------------ |
+| Area | Path |
+|------|------|
 | Pack SQL / rows | `packages/okf/src/okfc.ts`, `okfc-pack.ts` |
-| FTS query       | `packages/okf/src/okfc-query.ts`           |
-| Registry JSON   | `packages/okf/src/okfc-registry.ts`        |
-| Unit resolution | `packages/core/src/okfc-units.ts`          |
-| Config          | `packages/core/src/okfc-config.ts`         |
-| Build wire      | `packages/core/src/build.ts`               |
-| CLI             | `packages/cli/src/okfc-cmd.ts`             |
+| FTS query | `packages/okf/src/okfc-query.ts` |
+| Registry JSON | `packages/okf/src/okfc-registry.ts` |
+| Unit resolution | `packages/core/src/okfc-units.ts` |
+| Config | `packages/core/src/okfc-config.ts` |
+| Build wire | `packages/core/src/build.ts` |
+| CLI | `packages/cli/src/okfc-cmd.ts` |

@@ -88,12 +88,7 @@ Cloudflare の [Email Sending](https://developers.cloudflare.com/email-service/g
 所有者が複数いる場合だけ、通知を受け取る所有者の本番 RP の subject を私有ファイルに指定します。
 
 ```json
-{
-  "site": "my-site",
-  "from": "inquiries@notify.example.com",
-  "to": "owner@example.com",
-  "adminOrigin": "https://admin.example.com"
-}
+{"site":"my-site","from":"inquiries@notify.example.com","to":"owner@example.com","adminOrigin":"https://admin.example.com"}
 ```
 
 ```sh
