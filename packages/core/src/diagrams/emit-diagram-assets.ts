@@ -129,6 +129,13 @@ export function emitDiagramAssets(opts: EmitDiagramAssetsOptions): EmitDiagramAs
 
 const MERMAID_FENCE_RE = /```mermaid\b/m;
 
+export function bodiesHaveMermaidFences(bodies: readonly string[]): boolean {
+  for (const body of bodies) {
+    if (MERMAID_FENCE_RE.test(body)) return true;
+  }
+  return false;
+}
+
 export function contentHasMermaidFences(mdFiles: readonly string[]): boolean {
   for (const abs of mdFiles) {
     const text = readFileSync(abs, "utf8");

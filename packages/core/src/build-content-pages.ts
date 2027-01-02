@@ -4,7 +4,6 @@ import { buildOkfBundle, resolveEffectiveType } from "@sorane/okf";
 import { buildAiBadgeHtml, parseAiDisclosure, resolveAiDisclosureFlags } from "./ai-disclosure.ts";
 import { buildAssociatedMediaForArticle } from "./associated-media.ts";
 import {
-  articleNavFor,
   frontmatterString,
   slugFromRel,
   syntheticConcept,
@@ -25,7 +24,7 @@ import {
   humanizeDirectoryLabel,
   renderDirectoryIndexBody,
 } from "./directory-index.ts";
-import { docsNavFor, docsSidebarHtml, renderDocsArticleFromConceptWithMetaForConfig } from "./docs.ts";
+import { docsNavLinks, docsSidebarHtml, renderDocsArticleFromConceptWithMetaForConfig, type ArticleNav } from "./docs.ts";
 import { emitPage } from "./emit-page.ts";
 import { buildFaqPageJsonLd, parseFaqBody, renderFaqPageBody } from "./faq-page.ts";
 import { breadcrumbItemsForPage, buildBreadcrumbJsonLd, resolveSitemapLastmod } from "./findability.ts";
@@ -129,6 +128,35 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     faqData,
   } = ctx;
 
+  const docsNavMap = new Map<string, ArticleNav>();
+  if (docsMode) {
+    const links = docsNavLinks(docsNav);
+    for (let i = 0; i < links.length; i++) {
+      const href = links[i]!.href;
+      if (docsNavMap.has(href)) continue;
+      const prev = i > 0 ? { href: links[i - 1]!.href, title: links[i - 1]!.title } : undefined;
+      const next =
+        i < links.length - 1
+          ? { href: links[i + 1]!.href, title: links[i + 1]!.title }
+          : undefined;
+      if (prev || next) docsNavMap.set(href, { prev, next });
+    }
+  }
+  const articleNavMap = new Map<string, ArticleNav>();
+  for (let i = 0; i < articleSummaries.length; i++) {
+    const href = articleSummaries[i]!.href;
+    if (articleNavMap.has(href)) continue;
+    const prev =
+      i > 0
+        ? { href: articleSummaries[i - 1]!.href, title: articleSummaries[i - 1]!.title }
+        : undefined;
+    const next =
+      i < articleSummaries.length - 1
+        ? { href: articleSummaries[i + 1]!.href, title: articleSummaries[i + 1]!.title }
+        : undefined;
+    if (prev || next) articleNavMap.set(href, { prev, next });
+  }
+
   for (const source of contentPages) {
     const body = glossary.htmlBodies.get(source);
     const p = body === undefined ? source : { ...source, concept: { ...source.concept, body } };
@@ -150,8 +178,7 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
       i18n,
     );
     const slug = slugFromRel(pageLocale.logicalRelPath);
-    const depth = outRel.replace(/\\/g, "/").split("/").length - 1;
-    const rootPrefix = depth > 0 ? "../".repeat(depth) : "./";
+    const rootPrefix = rootPrefixFromRel(outRel);
     const isSearch =
       effectiveType === "article" && isSearchView(p.concept.frontmatter);
     const isGovXmlViewer =
@@ -181,8 +208,8 @@ export async function emitContentPages(ctx: BuildContext): Promise<DirectoryInde
     const nav = isSearch
       ? undefined
       : isDocsPage
-        ? docsNavFor(outRel, docsNav)
-        : articleNavFor(outRel, articleSummaries);
+        ? docsNavMap.get(outRel)
+        : articleNavMap.get(outRel);
     const aiDisclosure = parseAiDisclosure(p.concept.frontmatter);
     const pageAiFlags = resolveAiDisclosureFlags(
       config.build.ai_disclosure,

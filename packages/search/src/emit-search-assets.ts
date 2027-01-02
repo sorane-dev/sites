@@ -12,6 +12,7 @@ export interface EmitSearchAssetsOptions {
   readonly chunks: readonly WebExportChunk[];
   readonly sourceToUrl: (source: string) => string;
   readonly contentDir?: string;
+  readonly disclosureMap?: ReadonlyMap<string, string>;
   readonly machineReadable?: boolean;
   readonly snippetOnly?: boolean;
   readonly metadataBySource?: ReadonlyMap<string, { lang: string; updated?: string }>;
@@ -44,6 +45,7 @@ export function emitSearchAssets(opts: EmitSearchAssetsOptions): EmitSearchAsset
     {
       navigationPages: opts.navigationPages,
       contentDir: opts.contentDir,
+      disclosureMap: opts.disclosureMap,
       machineReadable: opts.machineReadable,
       snippetOnly: opts.snippetOnly,
       metadataBySource: opts.metadataBySource,

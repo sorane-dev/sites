@@ -47,13 +47,23 @@ const JA_STOP = new Set([
   "から", "まで", "より", "など", "こと", "もの", "ため", "ある", "いる", "する", "れる", "られる",
 ]);
 
+const COMPACT_STRIP_RE = /[\s・･‐‑–—()（）「」『』【】\[\].,、。:：;；/／]+/g;
+const JA_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("ja", { granularity: "word" })
+    : null;
+
 function normalizeText(text) {
   return String(text).normalize("NFKC").toLowerCase()
     .replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
 }
 
+function compactFromNormalized(norm) {
+  return norm.replace(COMPACT_STRIP_RE, "");
+}
+
 function compactText(text) {
-  return normalizeText(text).replace(/[\s・･‐‑–—()（）「」『』【】\[\].,、。:：;；/／]+/g, "");
+  return compactFromNormalized(normalizeText(text));
 }
 
 function tokenizeQuery(query) {
@@ -74,9 +84,9 @@ function tokenizeQuery(query) {
     for (const span of katakanaSpans) {
       out.add(normalizeText(span.text));
     }
-    if (typeof Intl.Segmenter === "function") {
+    if (JA_SEGMENTER) {
       const pureHiragana = /^[ぁ-ゖー]{4,}$/.test(chunk);
-      for (const seg of new Intl.Segmenter("ja", { granularity: "word" }).segment(chunk)) {
+      for (const seg of JA_SEGMENTER.segment(chunk)) {
         if (!seg.isWordLike) continue;
         const insideKatakana = katakanaSpans.some(
           (s) => seg.index >= s.start && seg.index + seg.segment.length <= s.end && seg.segment.length < s.text.length,
@@ -97,7 +107,7 @@ const AI_SOURCE_CODES = [
   "algorithmicMedia",
   "compositeSynthetic",
   "algorithmicallyEnhanced",
-];
+].map((code) => code.toLowerCase());
 const HUMAN_SOURCE_CODES = [
   "digitalCapture",
   "digitalCreation",
@@ -107,7 +117,7 @@ const HUMAN_SOURCE_CODES = [
   "negativeFilm",
   "positiveFilm",
   "print",
-];
+].map((code) => code.toLowerCase());
 
 function matchesSourceFacet(digitalSourceType, facet) {
   if (!facet) return true;
@@ -116,34 +126,20 @@ function matchesSourceFacet(digitalSourceType, facet) {
   if (dst.length === 0) return false;
   const lower = dst.toLowerCase();
   if (facet === "ai-generated") {
-    return AI_SOURCE_CODES.some((code) => lower.includes(code.toLowerCase()));
+    return AI_SOURCE_CODES.some((code) => lower.includes(code));
   }
   if (facet === "human") {
-    return HUMAN_SOURCE_CODES.some((code) => lower.includes(code.toLowerCase()));
+    return HUMAN_SOURCE_CODES.some((code) => lower.includes(code));
   }
   return true;
 }
 
-function ftsSearch(index, query, type, source, filters = {}, faqRanks) {
-  const terms = tokenizeQuery(query);
-  const browsing = !query;
-  if (!browsing && terms.length === 0) return [];
-  const hits = [];
-  for (let i = 0; i < index.chunks.length; i++) {
-    const chunk = index.chunks[i];
-    if (type && chunk.doc_type !== type) continue;
-    if (!matchesSourceFacet(chunk.digital_source_type, source)) continue;
-    const tags = String(chunk.tags || "").split(/[,\n]/).map((tag) => normalizeText(tag.trim()));
-    if (filters.tags?.some((tag) => !tags.includes(normalizeText(tag)))) continue;
-    if (filters.lang && (chunk.lang || "").toLowerCase() !== filters.lang.toLowerCase()) continue;
-    const updated = chunk.updated?.slice(0, 10);
-    if (filters.updated_after && (!updated || updated < filters.updated_after)) continue;
-    if (filters.updated_before && (!updated || updated > filters.updated_before)) continue;
-    if (faqRanks) {
-      const rank = faqRanks.get(`${chunk.url}#${chunk.heading_slug}`);
-      if (rank !== undefined) hits.push({ index: i, score: faqRanks.size - rank, chunk });
-      continue;
-    }
+const preparedIndexCache = new WeakMap();
+
+function prepareIndex(index) {
+  let prepared = preparedIndexCache.get(index);
+  if (prepared) return prepared;
+  prepared = index.chunks.map((chunk) => {
     const rawHay = [
       chunk.text || chunk.snippet || "",
       chunk.title || "",
@@ -151,21 +147,59 @@ function ftsSearch(index, query, type, source, filters = {}, faqRanks) {
       chunk.tags || "",
     ].join(" ");
     const hay = normalizeText(rawHay);
-    const hayCompact = compactText(rawHay);
     const titleNorm = normalizeText(chunk.title || "");
-    const titleCompact = compactText(chunk.title || "");
     const headingNorm = normalizeText(chunk.heading_path || "");
-    const headingCompact = compactText(chunk.heading_path || "");
+    return {
+      hay,
+      hayCompact: compactFromNormalized(hay),
+      titleNorm,
+      titleCompact: compactFromNormalized(titleNorm),
+      headingNorm,
+      headingCompact: compactFromNormalized(headingNorm),
+      normTags: new Set(
+        String(chunk.tags || "").split(/[,\n]/).map((tag) => normalizeText(tag.trim())),
+      ),
+      langLower: (chunk.lang || "").toLowerCase(),
+      updatedDate: chunk.updated?.slice(0, 10) || "",
+    };
+  });
+  preparedIndexCache.set(index, prepared);
+  return prepared;
+}
+
+function ftsSearch(index, query, type, source, filters = {}, faqRanks) {
+  const terms = tokenizeQuery(query);
+  const browsing = !query;
+  if (!browsing && terms.length === 0) return [];
+  const prepared = prepareIndex(index);
+  const termPairs = terms.map((term) => [term, compactFromNormalized(term)]);
+  const normFilterTags = filters.tags?.length ? filters.tags.map((tag) => normalizeText(tag)) : null;
+  const filterLangLower = filters.lang ? filters.lang.toLowerCase() : "";
+  const hits = [];
+  for (let i = 0; i < index.chunks.length; i++) {
+    const chunk = index.chunks[i];
+    const meta = prepared[i];
+    if (type && chunk.doc_type !== type) continue;
+    if (!matchesSourceFacet(chunk.digital_source_type, source)) continue;
+    if (normFilterTags && normFilterTags.some((tag) => !meta.normTags.has(tag))) continue;
+    if (filterLangLower && meta.langLower !== filterLangLower) continue;
+    const updated = meta.updatedDate;
+    if (filters.updated_after && (!updated || updated < filters.updated_after)) continue;
+    if (filters.updated_before && (!updated || updated > filters.updated_before)) continue;
+    if (faqRanks) {
+      const rank = faqRanks.get(`${chunk.url}#${chunk.heading_slug}`);
+      if (rank !== undefined) hits.push({ index: i, score: faqRanks.size - rank, chunk });
+      continue;
+    }
     let score = 0;
     let matched = 0;
-    for (const term of terms) {
-      const tc = compactText(term);
-      const inHay = hay.includes(term) || (tc.length >= 2 && hayCompact.includes(tc));
+    for (const [term, tc] of termPairs) {
+      const inHay = meta.hay.includes(term) || (tc.length >= 2 && meta.hayCompact.includes(tc));
       if (!inHay) continue;
       matched += 1;
       score += 1;
-      if (titleNorm.includes(term) || (tc.length >= 2 && titleCompact.includes(tc))) score += 2;
-      if (headingNorm.includes(term) || (tc.length >= 2 && headingCompact.includes(tc))) score += 1;
+      if (meta.titleNorm.includes(term) || (tc.length >= 2 && meta.titleCompact.includes(tc))) score += 2;
+      if (meta.headingNorm.includes(term) || (tc.length >= 2 && meta.headingCompact.includes(tc))) score += 1;
     }
     if (!browsing && matched > 0) {
       score *= 0.35 + 0.65 * (matched / terms.length);
@@ -227,6 +261,7 @@ function searchBackend(indexUrl, onLoading) {
     const json = await res.json();
     signal?.throwIfAborted();
     if (!Array.isArray(json.chunks)) throw new Error("invalid search index");
+    prepareIndex(json);
     index = json;
     return index;
   }
@@ -318,6 +353,7 @@ function setup(root) {
   let active = null;
   let searchGeneration = 0;
   let cachedContent = null;
+  let cachedByPath = null;
   const contentUrl = root.getAttribute("data-webmcp-content");
   const aiEnabled = root.getAttribute("data-ai-answer") === "true" && !root.classList.contains("search--header");
 
@@ -341,11 +377,19 @@ function setup(root) {
     if (!cachedContent) {
       const res = await fetch(contentUrl, { signal });
       signal?.throwIfAborted();
-      if (res.ok) cachedContent = await res.json();
+      if (res.ok) {
+        cachedContent = await res.json();
+        cachedByPath = null;
+      }
     }
     if (!cachedContent || !Array.isArray(cachedContent.pages)) return selected;
     const siteUrl = new URL("../", new URL(indexUrl, document.baseURI));
-    const byPath = new Map(cachedContent.pages.map((page) => [new URL(page.url, siteUrl).pathname, page]));
+    if (!cachedByPath) {
+      cachedByPath = new Map(
+        cachedContent.pages.map((page) => [new URL(page.url, siteUrl).pathname, page]),
+      );
+    }
+    const byPath = cachedByPath;
     return selected.map((item) => {
       try {
         const u = new URL(item.url, siteUrl);
@@ -393,6 +437,7 @@ function setup(root) {
       return;
     }
     root.setAttribute("aria-expanded", "true");
+    const frag = document.createDocumentFragment();
     for (const result of results) {
       const li = document.createElement("li");
       li.className = "search-hit";
@@ -424,8 +469,9 @@ function setup(root) {
         snip.textContent = snippet;
         li.appendChild(snip);
       }
-      resultsEl.appendChild(li);
+      frag.appendChild(li);
     }
+    resultsEl.appendChild(frag);
   }
 
   async function search({ query, type = "", source = "", limit = TOP_K, tags = [], lang = "", updated_after = "", updated_before = "", offset = 0, group_by_page = false }, { signal } = {}) {
@@ -634,6 +680,6 @@ if (toolRoot && (typeof document.modelContext?.registerTool === "function" || is
       return { query, type, source, ...filters, ...match };
     },
   });
-  registerContentTools(toolRoot, { tokenizeQuery, normalizeText, compactText });
+  registerContentTools(toolRoot, { tokenizeQuery, normalizeText, compactText, compactFromNormalized });
   initWebMcpUi(toolRoot);
 }

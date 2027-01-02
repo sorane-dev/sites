@@ -19,6 +19,7 @@ import type {
   TableRow,
   TableCell,
 } from './pandoc-types.ts';
+import { escapeHtml as escapeAttr } from '../html-escape.ts';
 import { isSafeUrl } from '../safe-url.ts';
 
 export interface RenderHtmlOpts {
@@ -524,11 +525,4 @@ function encodeUrl(url: string): string {
 
 function escapeText(s: string): string {
   return s.replace(/&/g, '&#x26;').replace(/</g, '&#x3C;');
-}
-
-function escapeAttr(s: string): string {
-  return s
-    .replace(/&/g, '&#x26;')
-    .replace(/</g, '&#x3C;')
-    .replace(/"/g, '&#x22;');
 }

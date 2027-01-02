@@ -16,6 +16,8 @@ import { SlugLedger, slugifyHeading } from "./heading-slug.ts";
 export const PROSE_MIN_BODY = 50;
 export const PROSE_MAX_BODY = 800;
 
+const MARKDOWN_PARSER = unified().use(remarkParse).use(remarkGfm).freeze();
+
 export interface ProseChunk {
   readonly text: string;
   readonly heading_path: string;
@@ -44,7 +46,7 @@ export function chunkProseMarkdown(
 ): ProseChunk[] {
   const minChars = opts.minChars ?? PROSE_MIN_BODY;
   const maxChars = opts.maxChars ?? PROSE_MAX_BODY;
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as Root;
+  const tree = MARKDOWN_PARSER.parse(body) as Root;
   const ledger = new SlugLedger();
   const out: ProseChunk[] = [];
 

@@ -779,22 +779,32 @@ function textInput(value, name, max = 2048) {
 const urlSchema = { type: "string", minLength: 1, maxLength: 2048,
   description: "Published page URL returned by search_site or list_pages; absolute or site-relative." };
 
+const COMPACT_STRIP_RE = /[\s・･‐‑–—()（）「」『』【】\[\].,、。:：;；/／]+/g;
+
 function defaultNormalize(text) {
   return String(text).normalize("NFKC").toLowerCase()
     .replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
 }
 
-function defaultCompact(text) {
-  return defaultNormalize(text).replace(/[\s・･‐‑–—()（）「」『』【】\[\].,、。:：;；/／]+/g, "");
+function defaultCompactFromNormalized(norm) {
+  return norm.replace(COMPACT_STRIP_RE, "");
 }
 
-export function registerContentTools(root, { tokenizeQuery, normalizeText = defaultNormalize, compactText = defaultCompact } = {}) {
+function defaultCompact(text) {
+  return defaultCompactFromNormalized(defaultNormalize(text));
+}
+
+export function registerContentTools(root, { tokenizeQuery, normalizeText = defaultNormalize, compactText = defaultCompact, compactFromNormalized } = {}) {
   if (root) uiOptInRoot = root;
+  const compactNorm = compactFromNormalized ?? (compactText === defaultCompact ? defaultCompactFromNormalized : compactText);
   const indexUrl = new URL(root.getAttribute("data-index"), document.baseURI);
   const siteUrl = new URL("../", indexUrl);
   const ja = root.getAttribute("data-lang")?.startsWith("ja");
   const manifestUrl = root.getAttribute("data-webmcp-content");
   let manifest;
+  let pagesByPath;
+  const pageSearchCache = new WeakMap();
+  const passageSearchCache = new WeakMap();
   let panel;
 
   function display(title, body, links = []) {
@@ -831,6 +841,40 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
     (document.querySelector("main") || root.parentElement).append(panel);
   }
 
+  function prepareManifest(data) {
+    const byPath = new Map();
+    for (const entry of data.pages) {
+      try {
+        const pathname = new URL(entry.url, siteUrl).pathname;
+        if (!byPath.has(pathname)) byPath.set(pathname, entry);
+      } catch {
+        /* skip malformed URL */
+      }
+      const titleNorm = normalizeText(entry.title);
+      const listHayNorm = normalizeText(`${entry.title} ${entry.url}`);
+      pageSearchCache.set(entry, {
+        titleNorm,
+        titleCompact: compactNorm(titleNorm),
+        listHayNorm,
+        listHayCompact: compactNorm(listHayNorm),
+      });
+      for (const passage of entry.passages ?? []) {
+        const headingRaw = (passage.heading ?? []).join(" ");
+        const headingNorm = normalizeText(headingRaw);
+        const bodyNorm = normalizeText(passage.text);
+        passageSearchCache.set(passage, {
+          headingNorm,
+          headingCompact: compactNorm(headingNorm),
+          policyIds: (passage.policy_ids ?? []).map(normalizeText),
+          bodyNorm,
+          bodyCompact: compactNorm(bodyNorm),
+          trimmedLen: passage.text.trim().length,
+        });
+      }
+    }
+    pagesByPath = byPath;
+  }
+
   async function load(signal) {
     signal?.throwIfAborted();
     if (manifest) return manifest;
@@ -841,6 +885,7 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
     if (data.schema_version !== 1 || !Array.isArray(data.pages) || !Array.isArray(data.packs)) {
       throw new Error("Invalid WebMCP content manifest");
     }
+    prepareManifest(data);
     manifest = data;
     return data;
   }
@@ -860,7 +905,7 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
   function findPage(data, raw) {
     const url = localUrl(raw);
     const path = url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
-    const page = data.pages.find((entry) => new URL(entry.url, siteUrl).pathname === path);
+    const page = pagesByPath?.get(path) ?? data.pages.find((entry) => new URL(entry.url, siteUrl).pathname === path);
     if (!page) throw new Error("Published page not found");
     return { page, url };
   }
@@ -902,9 +947,10 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
         const path = here.pathname.endsWith("/") ? here.pathname + "index.html" : here.pathname;
         let heading;
         try { heading = decodeURIComponent(here.hash.slice(1)); } catch { heading = ""; }
-        const current = data.pages.find(page => localUrl(page.url).pathname === path);
+        const current = pagesByPath?.get(path) ?? data.pages.find(page => localUrl(page.url).pathname === path);
         const scopedPage = input.url !== undefined ? findPage(data, input.url).page : input.current_page ? current : null;
         const terms = query ? tokenizeQuery(query) : [];
+        const termPairs = terms.map((term) => [term, compactNorm(term)]);
         const compactQuery = query ? compactText(query) : "";
         const queryIds = query
           ? [...String(query).normalize("NFKC").matchAll(/[0-9a-zA-Z]+-[0-9a-zA-Z]+/g)].map((m) => normalizeText(m[0]))
@@ -913,37 +959,39 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
         const targetPages = (input.url !== undefined || input.current_page)
           ? (scopedPage ? [scopedPage] : [])
           : data.pages;
-        for (const page of targetPages) {
-          const pageTitleNorm = normalizeText(page.title);
-          const pageTitleCompact = compactText(page.title);
-          for (const passage of page.passages ?? []) {
-            if (query && !terms.length) continue;
-            const headingRaw = (passage.heading ?? []).join(" ");
-            const headingNorm = normalizeText(headingRaw);
-            const headingCompact = compactText(headingRaw);
-            const policyIds = (passage.policy_ids ?? []).map(normalizeText);
-            const bodyNorm = normalizeText(passage.text);
-            const bodyCompact = compactText(passage.text);
-            let bodyMatched = false;
-            const matches = terms.map((term) => {
-              const tc = compactText(term);
-              const inBody = bodyNorm.includes(term) || (tc.length >= 2 && bodyCompact.includes(tc));
-              const inHeading = headingNorm.includes(term) || (tc.length >= 2 && headingCompact.includes(tc));
-              const inTitle = pageTitleNorm.includes(term) || (tc.length >= 2 && pageTitleCompact.includes(tc));
-              const inId = policyIds.includes(term);
-              if (inBody) bodyMatched = true;
-              if (inId) return 4.0;
-              if (inBody && (inHeading || inTitle)) return 3.6;
-              if (inHeading) return 3.0;
-              if (inBody) return 2.5;
-              if (inTitle) return 2.2;
-              return 0;
-            });
-            if (query && !matches.some(Boolean)) continue;
-            const idExact = queryIds.some((id) => policyIds.includes(id) || pageTitleNorm.startsWith(id + " "));
-            candidates.push({
-              page, passage, matches, bodyMatched, bodyCompact, headingCompact, pageTitleCompact, idExact,
-            });
+        if (!query || terms.length > 0) {
+          for (const page of targetPages) {
+            const pageMeta = pageSearchCache.get(page);
+            const pageTitleNorm = pageMeta ? pageMeta.titleNorm : normalizeText(page.title);
+            const pageTitleCompact = pageMeta ? pageMeta.titleCompact : compactNorm(pageTitleNorm);
+            for (const passage of page.passages ?? []) {
+              const pMeta = passageSearchCache.get(passage);
+              const headingNorm = pMeta ? pMeta.headingNorm : normalizeText((passage.heading ?? []).join(" "));
+              const headingCompact = pMeta ? pMeta.headingCompact : compactNorm(headingNorm);
+              const policyIds = pMeta ? pMeta.policyIds : (passage.policy_ids ?? []).map(normalizeText);
+              const bodyNorm = pMeta ? pMeta.bodyNorm : normalizeText(passage.text);
+              const bodyCompact = pMeta ? pMeta.bodyCompact : compactNorm(bodyNorm);
+              const trimmedLen = pMeta ? pMeta.trimmedLen : passage.text.trim().length;
+              let bodyMatched = false;
+              const matches = termPairs.map(([term, tc]) => {
+                const inBody = bodyNorm.includes(term) || (tc.length >= 2 && bodyCompact.includes(tc));
+                const inHeading = headingNorm.includes(term) || (tc.length >= 2 && headingCompact.includes(tc));
+                const inTitle = pageTitleNorm.includes(term) || (tc.length >= 2 && pageTitleCompact.includes(tc));
+                const inId = policyIds.includes(term);
+                if (inBody) bodyMatched = true;
+                if (inId) return 4.0;
+                if (inBody && (inHeading || inTitle)) return 3.6;
+                if (inHeading) return 3.0;
+                if (inBody) return 2.5;
+                if (inTitle) return 2.2;
+                return 0;
+              });
+              if (query && !matches.some(Boolean)) continue;
+              const idExact = queryIds.some((id) => policyIds.includes(id) || pageTitleNorm.startsWith(id + " "));
+              candidates.push({
+                page, passage, matches, bodyMatched, bodyCompact, headingCompact, pageTitleCompact, idExact, trimmedLen,
+              });
+            }
           }
         }
         const weights = terms.map((_, i) => 1 + Math.log((candidates.length + 1) /
@@ -966,7 +1014,7 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
             relevance *= 1.5;
           }
           if (candidate.idExact) relevance *= 1.6;
-          const len = candidate.passage.text.trim().length;
+          const len = candidate.trimmedLen;
           if (len < 50 && !candidate.bodyMatched) relevance *= 0.25;
           else if (len < 40) relevance *= 0.5;
           candidate.score = relevance * boost;
@@ -1121,7 +1169,7 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
         const currentPath = here.pathname.endsWith("/") ? here.pathname + "index.html" : here.pathname;
         let currentHash = "";
         try { currentHash = here.hash ? decodeURIComponent(here.hash.slice(1)) : ""; } catch { currentHash = ""; }
-        const currentEntry = data.pages.find((entry) => localUrl(entry.url).pathname === currentPath);
+        const currentEntry = pagesByPath?.get(currentPath) ?? data.pages.find((entry) => localUrl(entry.url).pathname === currentPath);
         const bodyLen = (entry) => typeof entry.body === "string"
           ? entry.body.length
           : (entry.passages ?? []).reduce((sum, p) => sum + (p.text || "").length, 0);
@@ -1137,12 +1185,14 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
           })),
         } : null;
         const qNorm = query ? normalizeText(query) : "";
-        const qCompact = query ? compactText(query) : "";
+        const qCompact = query ? compactNorm(qNorm) : "";
         const filtered = data.pages.filter((entry) => {
           if (docType && entry.doc_type !== docType) return false;
           if (!query) return true;
-          const hay = `${entry.title} ${entry.url}`;
-          return normalizeText(hay).includes(qNorm) || (qCompact.length >= 2 && compactText(hay).includes(qCompact));
+          const meta = pageSearchCache.get(entry);
+          const hayNorm = meta ? meta.listHayNorm : normalizeText(`${entry.title} ${entry.url}`);
+          const hayCompact = meta ? meta.listHayCompact : compactNorm(hayNorm);
+          return hayNorm.includes(qNorm) || (qCompact.length >= 2 && hayCompact.includes(qCompact));
         });
         signal?.throwIfAborted();
         return {
@@ -1214,7 +1264,8 @@ export function registerContentTools(root, { tokenizeQuery, normalizeText = defa
         const packs = data.packs.filter((pack) => !target || pack.pages.includes(target))
           .sort((a, b) => a.concept_count - b.concept_count || a.id.localeCompare(b.id))
           .map((pack) => {
-            const pages = data.pages.filter((page) => pack.pages.includes(page.url));
+            const packPages = new Set(pack.pages);
+            const pages = data.pages.filter((page) => packPages.has(page.url));
             const unique = (key) => [...new Set(pages.flatMap((page) => page[key] || []))].sort();
             return { id: pack.id, title: pack.title, description: pack.description,
               url: localUrl(pack.path).href, format: "okfc", concept_count: pack.concept_count,

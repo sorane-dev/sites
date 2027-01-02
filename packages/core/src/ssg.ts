@@ -24,6 +24,7 @@ import {
   searchFacetOptionsHtml,
   searchSourceFacetOptionsHtml,
 } from "./search-facets.ts";
+import { decodeHtmlEntities } from "./html-escape.ts";
 import { escapeHtml, serializeJsonLdScript, stripDuplicateTitleHeading } from "./render.ts";
 import { isSafeUrl } from "./safe-url.ts";
 import { ogLocaleFromLang } from "./og-meta.ts";
@@ -78,13 +79,11 @@ export function extractDescription(body: string, maxLen = 200): string | null {
 
 /** リスト用 description の HTML タグ・エスケープ残骸を除去する。 */
 export function sanitizeListDescription(text: string, maxLen = 200): string {
-  let t = text
-    .replace(/\\</g, "<")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
+  const t = decodeHtmlEntities(
+    text
+      .replace(/\\</g, "<")
+      .replace(/<[^>]+>/g, ""),
+  )
     .replace(/\s+/g, " ")
     .trim();
   if (t.length <= maxLen) return t;

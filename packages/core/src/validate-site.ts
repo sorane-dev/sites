@@ -6,8 +6,6 @@ import {
   extract,
   isOkfNonConceptReservedFile,
   parseConcept,
-  parseYaml,
-  validateSource,
   walkMarkdown,
   type ValidationIssue,
 } from "@sorane/okf";
@@ -140,23 +138,6 @@ function headingSeverity(quality: SoraneConfig["build"]["quality"]): ValidateFin
   return quality?.heading === "error" ? "error" : "warning";
 }
 
-function frontmatterRecord(source: string): Record<string, unknown> {
-  const { frontmatter } = extract(source);
-  if (frontmatter === null || frontmatter.length === 0) return {};
-  try {
-    const parsed = parseYaml(frontmatter);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-function profileFromSource(source: string): string | undefined {
-  const profile = frontmatterRecord(source).profile;
-  return typeof profile === "string" ? profile : undefined;
-}
-
 /** `content/` 配下の Markdown を検証し、エージェント向けレポートを返す。 */
 export function validateSiteContent(
   cwd: string,
@@ -169,7 +150,25 @@ export function validateSiteContent(
   }
 
   const okfOpts = okfValidateOptions(config);
-  const files: ValidateFileReport[] = [];
+  const fileReports = new Map<string, ValidateFileReport>();
+  const appendFindings = (filePath: string, extra: readonly ValidateFinding[]): void => {
+    if (extra.length === 0) return;
+    const hasError = extra.some((x) => x.severity === "error");
+    const existing = fileReports.get(filePath);
+    if (existing) {
+      fileReports.set(filePath, {
+        ...existing,
+        ok: existing.ok && !hasError,
+        findings: [...existing.findings, ...extra],
+      });
+    } else {
+      fileReports.set(filePath, {
+        file: filePath,
+        ok: !hasError,
+        findings: [...extra],
+      });
+    }
+  };
   const i18nEntries: Array<{ rel: string; source: string; abs: string }> = [];
   const reservedEntries: Array<{ rel: string; source: string }> = [];
   let errorCount = 0;
@@ -179,6 +178,9 @@ export function validateSiteContent(
   const redirectOpts = redirectValidationOptions(config);
   const linkSchemeEnabled = linkSchemeGateEnabled(config);
   const linkSchemeSeverity = linkSchemeGateSeverity(config);
+  const configuredStatic = config.build.static_dir ?? "static";
+  const staticAbs = resolve(cwd, configuredStatic);
+  const staticDir = existsSync(staticAbs) ? staticAbs : undefined;
 
   for (const abs of walkMarkdown(contentDir, { includeMdx: true })) {
     const rel = relative(contentDir, abs);
@@ -199,17 +201,22 @@ export function validateSiteContent(
       );
       warningCount++;
     }
-    files.push({ file: rel, ok: true, findings });
+    fileReports.set(rel, { file: rel, ok: true, findings });
   }
 
+  const parsedConcepts = i18nEntries.map((e) =>
+    parseConcept("", e.rel, e.source, okfOpts),
+  );
+
   const glossaryLinkIndex = buildGlossaryLinkIndex(
-    i18nEntries.map((e) => parseConcept("", e.rel, e.source, okfOpts)),
+    parsedConcepts,
     config,
     i18n,
   );
 
-  for (const { rel, source } of i18nEntries) {
-    const result = validateSource(rel, source, okfOpts);
+  for (const parsed of parsedConcepts) {
+    const rel = parsed.relPath;
+    const result = parsed.validation;
     const findings: ValidateFinding[] = [];
 
     for (const w of result.warnings) {
@@ -217,107 +224,109 @@ export function validateSiteContent(
       warningCount++;
     }
 
-    const { frontmatter, body } = extract(source);
-    if (body !== null) {
-      for (const w of validateDiagramAltWarnings(body, config.build.diagrams ?? {})) {
-        findings.push(warningToFinding("diagram", w));
+    const body = parsed.concept.body;
+    const fm: Record<string, unknown> = {
+      ...parsed.concept.frontmatter,
+      ...(parsed.concept.title ? { title: parsed.concept.title } : {}),
+      ...(parsed.concept.timestamp !== undefined ? { timestamp: parsed.concept.timestamp } : {}),
+      ...(parsed.concept.generated !== undefined ? { generated: parsed.concept.generated } : {}),
+    };
+
+    for (const w of validateDiagramAltWarnings(body, config.build.diagrams ?? {})) {
+      findings.push(warningToFinding("diagram", w));
+      warningCount++;
+    }
+    if (headingGateEnabled(config.build.quality) && !isSlideViewerView(fm)) {
+      const hSeverity = headingSeverity(config.build.quality);
+      for (const w of validateHeadingWarnings(body)) {
+        findings.push(findingWithSeverity(hSeverity, "heading", w));
+        if (hSeverity === "error") errorCount++;
+        else warningCount++;
+      }
+    }
+    const pageLang =
+      typeof fm.lang === "string" && fm.lang.length > 0
+        ? fm.lang
+        : config.site.lang;
+    for (const w of validateLangMixingWarnings(body, pageLang, config.build.quality)) {
+      findings.push(warningToFinding("lang", w));
+      warningCount++;
+    }
+    for (const w of validateTermLinkWarnings(body, glossaryLinkIndex)) {
+      findings.push(warningToFinding("glossary", w));
+      warningCount++;
+    }
+    if (result.type === "faq") {
+      for (const w of validateFaqWarnings(body)) {
+        findings.push(warningToFinding("faq", w));
         warningCount++;
       }
-      const fm = frontmatterRecord(source);
-      if (headingGateEnabled(config.build.quality) && !isSlideViewerView(fm)) {
-        const hSeverity = headingSeverity(config.build.quality);
-        for (const w of validateHeadingWarnings(body)) {
-          findings.push(findingWithSeverity(hSeverity, "heading", w));
-          if (hSeverity === "error") errorCount++;
-          else warningCount++;
-        }
-      }
-      const pageLang =
-        typeof fm.lang === "string" && fm.lang.length > 0
-          ? fm.lang
-          : config.site.lang;
-      for (const w of validateLangMixingWarnings(body, pageLang, config.build.quality)) {
-        findings.push(warningToFinding("lang", w));
-        warningCount++;
-      }
-      for (const w of validateTermLinkWarnings(body, glossaryLinkIndex)) {
+    }
+    if (result.type === "glossary") {
+      for (const w of validateGlossaryWarnings(body, fm)) {
         findings.push(warningToFinding("glossary", w));
         warningCount++;
       }
-      if (result.type === "faq") {
-        for (const w of validateFaqWarnings(body)) {
-          findings.push(warningToFinding("faq", w));
-          warningCount++;
-        }
-      }
-      if (result.type === "glossary") {
-        for (const w of validateGlossaryWarnings(body, fm)) {
-          findings.push(warningToFinding("glossary", w));
-          warningCount++;
-        }
-      }
-      if (result.type === "glossary-term") {
-        for (const w of validateGlossaryTermWarnings(body, fm)) {
-          findings.push(warningToFinding("glossary", w));
-          warningCount++;
-        }
-      }
-      if (result.type === "reference") {
-        for (const w of validateReferenceWarnings(body, {
-          description: typeof fm.description === "string" ? fm.description : undefined,
-          resource: typeof fm.resource === "string" ? fm.resource : undefined,
-          frontmatter: fm,
-        })) {
-          findings.push(warningToFinding("reference", w));
-          warningCount++;
-        }
-      }
-      if (result.type === "dataset") {
-        const configuredStatic = config.build.static_dir ?? "static";
-        const staticAbs = resolve(cwd, configuredStatic);
-        for (const w of validateDatasetWarnings(fm, {
-          staticDir: existsSync(staticAbs) ? staticAbs : undefined,
-          body,
-          openData: config.site.open_data,
-        })) {
-          findings.push(warningToFinding("dataset", w));
-          warningCount++;
-        }
-      }
-      if (typeof fm.theme === "string" && fm.theme.length > 0 && result.type !== "dataset") {
-        for (const w of validateEuThemeWarnings(fm.theme, result.type ?? "page")) {
-          findings.push(warningToFinding("dataset", w));
-          warningCount++;
-        }
-      }
-      for (const f of validateContentQualityFindings(body, fm, config.build.quality)) {
-        findings.push(warningToFinding(f.category, f.message));
+    }
+    if (result.type === "glossary-term") {
+      for (const w of validateGlossaryTermWarnings(body, fm)) {
+        findings.push(warningToFinding("glossary", w));
         warningCount++;
       }
-      if (linkSchemeEnabled) {
-        for (const f of validateUnsafeLinkFindings(body, config)) {
-          const linkSeverity: ValidateFindingSeverity =
-            linkSchemeSeverity === "error" ? "error" : "warning";
-          findings.push(findingWithSeverity(linkSeverity, "link", f.message));
-          if (linkSeverity === "error") errorCount++;
-          else warningCount++;
-        }
-      }
-      for (const f of validateRevisionFindings(fm)) {
-        findings.push(warningToFinding(f.category, f.message));
+    }
+    if (result.type === "reference") {
+      for (const w of validateReferenceWarnings(body, {
+        description: typeof fm.description === "string" ? fm.description : undefined,
+        resource: typeof fm.resource === "string" ? fm.resource : undefined,
+        frontmatter: fm,
+      })) {
+        findings.push(warningToFinding("reference", w));
         warningCount++;
       }
-      for (const f of validateRedirectFrontmatter(fm, redirectOpts)) {
-        findings.push(findingWithSeverity(f.severity, "redirect", f.message));
-        if (f.severity === "error") errorCount++;
+    }
+    if (result.type === "dataset") {
+      for (const w of validateDatasetWarnings(fm, {
+        staticDir,
+        body,
+        openData: config.site.open_data,
+      })) {
+        findings.push(warningToFinding("dataset", w));
+        warningCount++;
+      }
+    }
+    if (typeof fm.theme === "string" && fm.theme.length > 0 && result.type !== "dataset") {
+      for (const w of validateEuThemeWarnings(fm.theme, result.type ?? "page")) {
+        findings.push(warningToFinding("dataset", w));
+        warningCount++;
+      }
+    }
+    for (const f of validateContentQualityFindings(body, fm, config.build.quality)) {
+      findings.push(warningToFinding(f.category, f.message));
+      warningCount++;
+    }
+    if (linkSchemeEnabled) {
+      for (const f of validateUnsafeLinkFindings(body, config)) {
+        const linkSeverity: ValidateFindingSeverity =
+          linkSchemeSeverity === "error" ? "error" : "warning";
+        findings.push(findingWithSeverity(linkSeverity, "link", f.message));
+        if (linkSeverity === "error") errorCount++;
         else warningCount++;
       }
-      if (siteUsagePolicy.enabled && fm.usage_policy !== undefined) {
-        const eff = resolveEffectivePagePolicy(siteUsagePolicy, rel, fm.usage_policy);
-        for (const w of eff.warnings) {
-          findings.push(warningToFinding("policy", w));
-          warningCount++;
-        }
+    }
+    for (const f of validateRevisionFindings(fm)) {
+      findings.push(warningToFinding(f.category, f.message));
+      warningCount++;
+    }
+    for (const f of validateRedirectFrontmatter(fm, redirectOpts)) {
+      findings.push(findingWithSeverity(f.severity, "redirect", f.message));
+      if (f.severity === "error") errorCount++;
+      else warningCount++;
+    }
+    if (siteUsagePolicy.enabled && fm.usage_policy !== undefined) {
+      const eff = resolveEffectivePagePolicy(siteUsagePolicy, rel, fm.usage_policy);
+      for (const w of eff.warnings) {
+        findings.push(warningToFinding("policy", w));
+        warningCount++;
       }
     }
 
@@ -329,36 +338,36 @@ export function validateSiteContent(
     }
 
     const hasErrorFinding = findings.some((f) => f.severity === "error");
-    files.push({
+    const explicitProfile =
+      typeof parsed.concept.frontmatter.profile === "string"
+        ? parsed.concept.frontmatter.profile
+        : undefined;
+    fileReports.set(rel, {
       file: rel,
       ok: result.ok && !hasErrorFinding,
       type: result.type,
-      profile: profileFromSource(source),
+      profile: explicitProfile,
       findings,
     });
   }
 
-  const parsedConcepts = i18nEntries.map((e) =>
-    parseConcept("", e.rel, e.source, okfOpts),
-  );
   const routeConflicts = authoredRouteConflicts(parsedConcepts, config, i18n);
   if (routeConflicts.length) {
     errorCount += routeConflicts.length;
-    files.push({ file: "sorane.yaml", ok: false, findings: routeConflicts.map(message => findingWithSeverity("error", "redirect", message)) });
+    appendFindings(
+      "sorane.yaml",
+      routeConflicts.map((message) => findingWithSeverity("error", "redirect", message)),
+    );
   }
   for (const spec of discoverDirectoryIndexes(parsedConcepts, config, i18n, {
     reservedRelPaths: reservedEntries.map((e) => e.rel),
   })) {
-    files.push({
-      file: `${spec.dirRel}/`,
-      ok: true,
-      findings: [
-        warningToFinding(
-          "okf",
-          `okf: directory ${spec.dirRel}/ has no index.md; build auto-generates OKF listing`,
-        ),
-      ],
-    });
+    appendFindings(`${spec.dirRel}/`, [
+      warningToFinding(
+        "okf",
+        `okf: directory ${spec.dirRel}/ has no index.md; build auto-generates OKF listing`,
+      ),
+    ]);
     warningCount++;
   }
 
@@ -408,27 +417,19 @@ export function validateSiteContent(
     ...contactSendFindings,
   ];
   if (configSecurityFindings.length > 0) {
-    const findings: ValidateFinding[] = [];
     for (const f of configSecurityFindings) {
-      findings.push(f);
       if (f.severity === "error") errorCount++;
       else warningCount++;
     }
-    files.push({
-      file: "sorane.yaml",
-      ok: !findings.some((x) => x.severity === "error"),
-      findings,
-    });
+    appendFindings("sorane.yaml", configSecurityFindings);
   }
 
   try {
     readDesignSystemCss(cwd, config.design_system);
   } catch (error) {
-    files.push({
-      file: "sorane.yaml",
-      ok: false,
-      findings: [findingWithSeverity("error", "design_system", error instanceof Error ? error.message : String(error))],
-    });
+    appendFindings("sorane.yaml", [
+      findingWithSeverity("error", "design_system", error instanceof Error ? error.message : String(error)),
+    ]);
     errorCount++;
   }
 
@@ -443,25 +444,18 @@ export function validateSiteContent(
       if (f.severity === "error") errorCount++;
       else warningCount++;
     }
-    files.push({
-      file: "sorane.yaml",
-      ok: !findings.some((x) => x.severity === "error"),
-      findings,
-    });
+    appendFindings("sorane.yaml", findings);
   }
 
-  const i18nWarnings = validateI18nWarnings(i18nEntries, config.site);
+  const i18nWarnings = validateI18nWarnings(i18nEntries, config.site, parsedConcepts);
   if (i18nWarnings.size > 0) {
-    for (const file of files) {
-      const extra = i18nWarnings.get(file.file);
-      if (!extra || extra.length === 0) continue;
-      const merged = [...file.findings];
-      for (const w of extra) {
-        merged.push(warningToFinding("i18n", w.message));
-        warningCount++;
-      }
-      const idx = files.indexOf(file);
-      files[idx] = { ...file, findings: merged };
+    for (const [rel, extra] of i18nWarnings) {
+      if (extra.length === 0) continue;
+      const existing = fileReports.get(rel);
+      if (!existing) continue;
+      const mapped = extra.map((w) => warningToFinding("i18n", w.message));
+      warningCount += mapped.length;
+      fileReports.set(rel, { ...existing, findings: [...existing.findings, ...mapped] });
     }
   }
 
@@ -480,35 +474,16 @@ export function validateSiteContent(
           if (f.severity === "error") errorCount++;
           else warningCount++;
         }
-        const idx = files.findIndex((file) => file.file === rel);
-        if (idx >= 0) {
-          const existing = files[idx]!;
-          const merged = [...existing.findings, ...extra];
-          files[idx] = {
-            ...existing,
-            ok: existing.ok && !extra.some((x) => x.severity === "error"),
-            findings: merged,
-          };
-        } else {
-          files.push({
-            file: rel,
-            ok: !extra.some((x) => x.severity === "error"),
-            findings: [...extra],
-          });
-        }
+        appendFindings(rel, extra);
       }
     } catch (error) {
-      files.push({
-        file: "sorane.yaml",
-        ok: false,
-        findings: [
-          findingWithSeverity(
-            "error",
-            "mark",
-            error instanceof Error ? error.message : String(error),
-          ),
-        ],
-      });
+      appendFindings("sorane.yaml", [
+        findingWithSeverity(
+          "error",
+          "mark",
+          error instanceof Error ? error.message : String(error),
+        ),
+      ]);
       errorCount++;
     }
   }
@@ -534,21 +509,7 @@ export function validateSiteContent(
       if (f.severity === "error") errorCount++;
       else warningCount++;
     }
-    const existingIdx = files.findIndex((file) => file.file === "sorane.yaml");
-    if (existingIdx >= 0) {
-      const existing = files[existingIdx]!;
-      files[existingIdx] = {
-        ...existing,
-        ok: existing.ok && !govXmlViewFindings.some((x) => x.severity === "error"),
-        findings: [...existing.findings, ...govXmlViewFindings],
-      };
-    } else {
-      files.push({
-        file: "sorane.yaml",
-        ok: !govXmlViewFindings.some((x) => x.severity === "error"),
-        findings: [...govXmlViewFindings],
-      });
-    }
+    appendFindings("sorane.yaml", govXmlViewFindings);
   }
 
   return {
@@ -556,6 +517,6 @@ export function validateSiteContent(
     ok: errorCount === 0,
     error_count: errorCount,
     warning_count: warningCount,
-    files,
+    files: [...fileReports.values()],
   };
 }

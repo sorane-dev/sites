@@ -287,6 +287,8 @@ export async function readBoundedBytes(
   return { ok: true, bytes: out };
 }
 
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+
 export async function readBoundedUtf8Body(
   message: Request | Response,
   maxBytes: number,
@@ -294,7 +296,7 @@ export async function readBoundedUtf8Body(
   const res = await readBoundedBytes(message, maxBytes);
   if (!res.ok) return res;
   try {
-    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(res.bytes) };
+    return { ok: true, text: UTF8_DECODER.decode(res.bytes) };
   } catch {
     return { ok: false, reason: "invalid" };
   }

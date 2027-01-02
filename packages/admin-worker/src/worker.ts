@@ -44,6 +44,7 @@ const SITE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 const WEBHOOK_NOTICES = new Set<WebhookNotice>(["ping_ok", "ping_failed", "retry_ok", "retry_queued", "retry_none"]);
+const UTF8_ENCODER = new TextEncoder();
 
 function json(env: SoraneAdminEnv, value: unknown, status = 200): Response {
   const headers = baseHeaders(env);
@@ -76,10 +77,9 @@ async function assertConstantTimeCsrf(request: Request, env: SoraneAdminEnv, sup
   if (request.headers.get("Origin") !== env.RP_ORIGIN) fail(403, "invalid_origin");
   const browser = cookie(request, BROWSER);
   if (!browser || !supplied) fail(403, "invalid_csrf");
-  const encoder = new TextEncoder();
   const [left, right] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(await hash(browser))),
-    crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
+    crypto.subtle.digest("SHA-256", UTF8_ENCODER.encode(await hash(browser))),
+    crypto.subtle.digest("SHA-256", UTF8_ENCODER.encode(supplied)),
   ]);
   if (!crypto.subtle.timingSafeEqual(left, right)) fail(403, "invalid_csrf");
 }
@@ -123,22 +123,16 @@ async function body(request: Request, env: SoraneAdminEnv, limit=8192): Promise<
   }
   await csrf(request, env);
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") fail(415, "unsupported_media_type");
-  const reader = request.body?.getReader();
-  if (!reader) fail(400, "missing_body");
-  let size = 0;
-  const chunks: Uint8Array[] = [];
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) { await reader.cancel(); fail(413, "request_too_large"); }
-    chunks.push(value);
+  if (!request.body) fail(400, "missing_body");
+  const bodyRes = await readBoundedUtf8Body(request, limit);
+  if (!bodyRes.ok) {
+    fail(
+      bodyRes.reason === "too_large" ? 413 : 400,
+      bodyRes.reason === "too_large" ? "request_too_large" : "invalid_json",
+    );
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   let value: unknown;
-  try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes)); }
+  try { value = JSON.parse(bodyRes.text); }
   catch { fail(400, "invalid_json"); }
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(400, "invalid_json");
   return value as Record<string, unknown>;
@@ -442,7 +436,7 @@ export default {
           const ws = await workspace(env, claims.siteId, claims.proposalId);
           const md = ws.articles.find((entry) => entry.path === claims.path);
           if (!md) fail(404, "article_not_found");
-          const mdBytes = new TextEncoder().encode(md.text);
+          const mdBytes = UTF8_ENCODER.encode(md.text);
           headers.set("Content-Type", "text/markdown; charset=utf-8");
           headers.set("X-Sorane-Blob-SHA384", await sha384Sri(mdBytes));
           return new Response(mdBytes, { status: 200, headers });

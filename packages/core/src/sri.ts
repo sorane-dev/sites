@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isPathInside } from "./safe-path.ts";
 
@@ -8,15 +8,26 @@ export function computeSha384Integrity(data: Uint8Array | Buffer | string): stri
   return `sha384-${hash}`;
 }
 
+const attrValueRegexCache = new Map<string, RegExp>();
+const attrPresenceRegexCache = new Map<string, RegExp>();
+
 function getHtmlAttr(attrs: string, name: string): string | undefined {
-  const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + "`" + `]+))`, "i");
+  let re = attrValueRegexCache.get(name);
+  if (!re) {
+    re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + "`" + `]+))`, "i");
+    attrValueRegexCache.set(name, re);
+  }
   const match = re.exec(attrs);
   if (!match) return undefined;
   return match[1] ?? match[2] ?? match[3];
 }
 
 function hasHtmlAttr(attrs: string, name: string): boolean {
-  const re = new RegExp(`(?:^|\\s)${name}(?:\\s*=|\\s|$)`, "i");
+  let re = attrPresenceRegexCache.get(name);
+  if (!re) {
+    re = new RegExp(`(?:^|\\s)${name}(?:\\s*=|\\s|$)`, "i");
+    attrPresenceRegexCache.set(name, re);
+  }
   return re.test(attrs);
 }
 
@@ -163,9 +174,13 @@ export function injectHtmlSubresourceIntegrity(
   htmlRelPath: string,
   outDir: string,
   hashCache = new Map<string, string | null>(),
+  outDirReal?: string,
 ): { readonly html: string; readonly injected: number } {
-  if (!existsSync(outDir)) return { html, injected: 0 };
-  const outDirReal = realpathSync(outDir);
+  let resolvedOutDirReal = outDirReal;
+  if (!resolvedOutDirReal) {
+    if (!existsSync(outDir)) return { html, injected: 0 };
+    resolvedOutDirReal = realpathSync(outDir);
+  }
   let injected = 0;
 
   let updated = html.replace(/<link\b([^>]*)>/gi, (full, attrs: string) => {
@@ -178,7 +193,7 @@ export function injectHtmlSubresourceIntegrity(
     if (!relTokens.includes("stylesheet") && !relTokens.includes("modulepreload")) return full;
     const href = getHtmlAttr(cleanAttrs, "href");
     if (!href) return full;
-    const integrity = resolveLocalAssetIntegrity(href, htmlRelPath, outDirReal, hashCache);
+    const integrity = resolveLocalAssetIntegrity(href, htmlRelPath, resolvedOutDirReal, hashCache);
     if (!integrity) return full;
     injected += 1;
     return `<link${appendSriAttributes(cleanAttrs, integrity)}${selfClose}>`;
@@ -188,7 +203,7 @@ export function injectHtmlSubresourceIntegrity(
     if (hasHtmlAttr(attrs, "integrity")) return full;
     const src = getHtmlAttr(attrs, "src");
     if (!src) return full;
-    const integrity = resolveLocalAssetIntegrity(src, htmlRelPath, outDirReal, hashCache);
+    const integrity = resolveLocalAssetIntegrity(src, htmlRelPath, resolvedOutDirReal, hashCache);
     if (!integrity) return full;
     injected += 1;
     return `<script${appendSriAttributes(attrs, integrity)}>`;
@@ -207,18 +222,12 @@ function collectHtmlFiles(rootDir: string, currentRel: string, out: string[]): v
   }
   for (const entry of entries) {
     if (entry.name.startsWith(".")) continue;
+    if (entry.isSymbolicLink()) continue;
     const rel = currentRel ? `${currentRel}/${entry.name}` : entry.name;
-    const abs = join(rootDir, rel);
-    try {
-      const lst = lstatSync(abs);
-      if (lst.isSymbolicLink()) continue;
-      if (lst.isDirectory()) {
-        collectHtmlFiles(rootDir, rel, out);
-      } else if (lst.isFile() && entry.name.toLowerCase().endsWith(".html")) {
-        out.push(rel);
-      }
-    } catch {
-      // Ignore unreadable entries.
+    if (entry.isDirectory()) {
+      collectHtmlFiles(rootDir, rel, out);
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".html")) {
+      out.push(rel);
     }
   }
 }
@@ -227,6 +236,7 @@ export function injectSiteSubresourceIntegrity(
   outDir: string,
 ): { readonly filesUpdated: number; readonly tagsUpdated: number } {
   if (!existsSync(outDir)) return { filesUpdated: 0, tagsUpdated: 0 };
+  const outDirReal = realpathSync(outDir);
   const htmlFiles: string[] = [];
   collectHtmlFiles(outDir, "", htmlFiles);
   const hashCache = new Map<string, string | null>();
@@ -236,7 +246,7 @@ export function injectSiteSubresourceIntegrity(
   for (const rel of htmlFiles) {
     const abs = join(outDir, rel);
     const original = readFileSync(abs, "utf8");
-    const result = injectHtmlSubresourceIntegrity(original, rel, outDir, hashCache);
+    const result = injectHtmlSubresourceIntegrity(original, rel, outDir, hashCache, outDirReal);
     if (result.injected > 0) {
       writeFileSync(abs, result.html, "utf8");
       filesUpdated += 1;

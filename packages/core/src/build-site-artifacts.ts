@@ -10,9 +10,10 @@ import {
   okfcRegistryToJson,
   packOkfcFromIr,
   sliceKnowledgeIr,
+  type KnowledgeIr,
   type OkfcRegistryBundle,
 } from "@sorane/okf";
-import { resolveAiDisclosureFlags } from "./ai-disclosure.ts";
+import { parseAiDisclosure, resolveAiDisclosureFlags } from "./ai-disclosure.ts";
 import {
   includePageInBuild,
   isSystemPage,
@@ -73,7 +74,7 @@ import { loadMarkPassages } from "./webmcp-passages.ts";
 export async function emitSiteFeedsAndCatalogs(
   ctx: BuildContext,
   directoryIndexBundleRows: readonly DirectoryIndexBundleRow[],
-): Promise<WebMcpPack[]> {
+): Promise<{ readonly webmcpPacks: WebMcpPack[]; readonly siteIr?: KnowledgeIr }> {
   const {
     config,
     outDir,
@@ -261,26 +262,6 @@ export async function emitSiteFeedsAndCatalogs(
     }).join("\n"),
     llmsHostingSection(config.site, baseUrl).join("\n"),
   ].filter((s) => s.length > 0);
-  if (buildOutputs.llms_txt) {
-    writeFileSync(
-      join(outDir, "llms.txt"),
-      buildLlmsTxt({
-        siteTitle: config.site.title,
-        siteDescription: config.site.description,
-        baseUrl,
-        aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
-        diagramsEnabled: diagramConfig.enabled !== false,
-        dcatCatalog: dcatCatalogEnabled,
-        dcatTurtle: dcatTurtleEnabled,
-        datapackage: datapackageWritten,
-        csvwFiles: csvwRelPaths,
-        mcpEnabled: config.site.mcp?.enabled === true,
-        okfc: buildOutputs.okfc,
-        extraSections: llmsExtraSections,
-      }),
-      "utf8",
-    );
-  }
 
   const cloudflareOps = buildCloudflareOpsManifest(config.site);
   if (cloudflareOps) {
@@ -431,8 +412,11 @@ export async function emitSiteFeedsAndCatalogs(
     writeFileSync(join(outDir, "assets", CONTACT_CSS_FILE), CONTACT_CSS, "utf8");
   }
   const webmcpPacks: WebMcpPack[] = [];
+  let okfcSiteEnabled = false;
+  let siteIr: KnowledgeIr | undefined;
   if (buildOutputs.okfc) {
     const okfcCfg = resolveOkfcBuildConfig(config.build.okfc, true);
+    okfcSiteEnabled = okfcCfg.site;
     const eligible = toOkfcEligible(parsed, {
       includeDrafts,
       includePageInBuild,
@@ -445,7 +429,7 @@ export async function emitSiteFeedsAndCatalogs(
     for (const e of eligible) {
       pathById.set(conceptIdFor(e.concept.type, e.slug), e.relPath);
     }
-    const siteIr = buildKnowledgeIr(
+    siteIr = buildKnowledgeIr(
       eligible.map((e) => ({ concept: e.concept, slug: e.slug })),
       { sourcePathByConceptId: pathById },
     );
@@ -479,10 +463,11 @@ export async function emitSiteFeedsAndCatalogs(
           id: plan.id,
           title: plan.meta.title,
         });
+        const planConcepts = new Set(plan.concepts.map((item) => item.concept));
         webmcpPacks.push({
           id: plan.id, path: plan.outRel, title: plan.meta.title,
           description: plan.meta.description, concept_count: okfcResult.conceptCount,
-          pages: eligible.filter((entry) => plan.concepts.some((item) => item.concept === entry.concept))
+          pages: eligible.filter((entry) => planConcepts.has(entry.concept))
             .map((entry) => sourceToUrl.get(entry.relPath)).filter((url): url is string => url !== undefined),
         });
         registryBundles.push({
@@ -512,31 +497,31 @@ export async function emitSiteFeedsAndCatalogs(
         "utf8",
       );
     }
-    // Refresh llms.txt with unit OKFC links (written earlier without unit list).
-    if (buildOutputs.llms_txt) {
-      writeFileSync(
-        join(outDir, "llms.txt"),
-        buildLlmsTxt({
-          siteTitle: config.site.title,
-          siteDescription: config.site.description,
-          baseUrl,
-          aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
-          diagramsEnabled: diagramConfig.enabled !== false,
-          dcatCatalog: dcatCatalogEnabled,
-          dcatTurtle: dcatTurtleEnabled,
-          datapackage: datapackageWritten,
-          csvwFiles: csvwRelPaths,
-          mcpEnabled: config.site.mcp?.enabled === true,
-          okfc: true,
-          okfcBundles: okfcPackPlans,
-          extraSections: llmsExtraSections,
-        }),
-        "utf8",
-      );
-    }
   }
 
-  return webmcpPacks;
+  if (buildOutputs.llms_txt) {
+    writeFileSync(
+      join(outDir, "llms.txt"),
+      buildLlmsTxt({
+        siteTitle: config.site.title,
+        siteDescription: config.site.description,
+        baseUrl,
+        aiLabeledCount: siteAiFlags.machineReadable ? aiLabeledCount : undefined,
+        diagramsEnabled: diagramConfig.enabled !== false,
+        dcatCatalog: dcatCatalogEnabled,
+        dcatTurtle: dcatTurtleEnabled,
+        datapackage: datapackageWritten,
+        csvwFiles: csvwRelPaths,
+        mcpEnabled: config.site.mcp?.enabled === true,
+        okfc: okfcSiteEnabled,
+        okfcBundles: okfcPackPlans.length > 0 ? okfcPackPlans : undefined,
+        extraSections: llmsExtraSections,
+      }),
+      "utf8",
+    );
+  }
+
+  return { webmcpPacks, siteIr };
 }
 
 /** 検索インデックスと WebMCP コンテンツアセットを出力する。 */
@@ -545,6 +530,7 @@ export async function emitSiteSearchAssets(
   topicPages: readonly BuildTopicPage[],
   webmcpPacks: readonly WebMcpPack[],
   webpubSearchChunks: readonly import("./webpub-reader.ts").WebPubSearchChunk[] = [],
+  siteIr?: KnowledgeIr,
 ): Promise<void> {
   const {
     cwd,
@@ -582,6 +568,7 @@ export async function emitSiteSearchAssets(
       emitted.has(outHtmlRelForParsed(p, config, i18n)));
     const searchPathById = new Map<string, string>();
     const metadataBySource = new Map<string, { lang: string; updated?: string }>();
+    const disclosureMap = new Map<string, string>();
     const webpubUrlBySource = new Map<string, string>();
     for (const p of searchEligible) {
       const source = p.relPath.replace(/\\/g, "/");
@@ -590,6 +577,12 @@ export async function emitSiteSearchAssets(
         source,
       );
       metadataBySource.set(source, { lang: resolvePageLocaleInfo(p, config, i18n).lang, updated: webMcpUpdated(p.concept) });
+      if (siteAiFlags.machineReadable) {
+        const disclosure = parseAiDisclosure(p.concept.frontmatter);
+        if (disclosure) {
+          disclosureMap.set(source, disclosure.digitalSourceType);
+        }
+      }
     }
     for (const chunk of webpubSearchChunks) {
       webpubUrlBySource.set(chunk.source, chunk.url);
@@ -602,13 +595,44 @@ export async function emitSiteSearchAssets(
     }
     const resolveSourceUrl = (source: string): string =>
       webpubUrlBySource.get(source) ?? sourceToUrl.get(source) ?? source.replace(/\.md$/i, ".html");
-    const searchIr = buildKnowledgeIr(
-      searchEligible.map((p) => ({
-        concept: p.concept,
-        slug: p.relPath.replace(/\\/g, "/").replace(/\.md$/i, ""),
-      })),
-      { sourcePathByConceptId: searchPathById },
-    );
+    let searchIr: KnowledgeIr;
+    if (siteIr) {
+      const existingById = new Map(siteIr.concepts.map((c) => [c.id, c]));
+      const reusedIds = new Set<string>();
+      const missing: Array<{ concept: (typeof searchEligible)[number]["concept"]; slug: string }> = [];
+      for (const p of searchEligible) {
+        const slug = p.relPath.replace(/\\/g, "/").replace(/\.md$/i, "");
+        const id = conceptIdFor(p.concept.type, slug);
+        const hit = existingById.get(id);
+        if (hit && hit.concept === p.concept) {
+          reusedIds.add(id);
+        } else {
+          missing.push({ concept: p.concept, slug });
+        }
+      }
+      const sliced = sliceKnowledgeIr(siteIr, reusedIds);
+      if (missing.length === 0) {
+        searchIr = sliced;
+      } else {
+        const extraIr = buildKnowledgeIr(missing, { sourcePathByConceptId: searchPathById });
+        const concepts = [...sliced.concepts, ...extraIr.concepts].sort((a, b) =>
+          a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+        );
+        const chunks = [...sliced.chunks, ...extraIr.chunks].sort((a, b) => {
+          const c = a.concept_id.localeCompare(b.concept_id);
+          return c !== 0 ? c : a.chunk_index - b.chunk_index;
+        });
+        searchIr = { concepts, chunks };
+      }
+    } else {
+      searchIr = buildKnowledgeIr(
+        searchEligible.map((p) => ({
+          concept: p.concept,
+          slug: p.relPath.replace(/\\/g, "/").replace(/\.md$/i, ""),
+        })),
+        { sourcePathByConceptId: searchPathById },
+      );
+    }
     const webmcpContent = webmcpFeatures.read_page || webmcpFeatures.datasets || webmcpFeatures.knowledge_packs || webmcpFeatures.mark_chunks_dir
       ? buildWebMcpContent(searchIr, {
         webmcp, metadataBySource,
@@ -647,6 +671,7 @@ export async function emitSiteSearchAssets(
       outDir,
       chunks: combinedChunks,
       contentDir,
+      disclosureMap,
       machineReadable: siteAiFlags.machineReadable,
       snippetOnly: security.search_snippet_only,
       metadataBySource,

@@ -173,10 +173,11 @@ function sanitizeFenceElement(el: Element): Element | null {
   return el;
 }
 
+const HTML_FRAGMENT_PARSER = unified().use(rehypeParse, { fragment: true }).freeze();
+
 // Insert the installed renderer's output after user-authored HTML has been sanitized,
 // applying defense-in-depth HTML/SVG sanitization on external CLI output.
 export function rehypeNativeFences(fences: ReadonlyMap<string, string>) {
-  const parser = unified().use(rehypeParse, { fragment: true });
   return () => (tree: Root) => {
     visit(tree, "element", (node, index, parent) => {
       if (node.tagName !== "pre" || index === undefined || parent === undefined) return;
@@ -186,7 +187,7 @@ export function rehypeNativeFences(fences: ReadonlyMap<string, string>) {
       if (marker?.type !== "text") return;
       const html = fences.get(marker.value.trimEnd());
       if (html === undefined) return;
-      const children = parser
+      const children = HTML_FRAGMENT_PARSER
         .parse(html)
         .children.filter((child): child is Element => child.type === "element")
         .map((child) => sanitizeFenceElement(child))
